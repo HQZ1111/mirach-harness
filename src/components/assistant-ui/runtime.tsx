@@ -69,6 +69,7 @@ import { usageBridge, type UsageState } from './usage-bridge'
 import { checkpointBridge, type RewindRequest } from './checkpoint-store'
 import { costBridge } from './cost-bridge'
 import { isQueueParked, sessionQueue } from './session-queue-store'
+import { setQueueBridge } from './queue-bridge'
 import { sendOutbox } from './send-outbox'
 import { isSessionBusy, noteStallIfAny, sessionWork } from './session-work-store'
 import { resumeBackoffMs, sessionResume } from './session-resume-state'
@@ -382,6 +383,61 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   /** 在途的引擎打开（peek-first 会先画，但发送必须等引擎真就绪——
    *  prompt 持锁，打在旧会话上/撞 no active session 都是错误投递）。 */
   const pendingOpenRef = useRef<Promise<void> | null>(null)
+  /** 切换落定闸（2026-11-28 实锤）：从**乐观选中那一帧**开始（不等防抖
+   *  定时器），到 pi_open_session + 文件水合都完成才 resolve。
+   *  用户实报"发出去的消息不显示、无报错，切换会话又出来了"的根因就是
+   *  send 撞进这个窗口：currentThreadId 已指向新会话、引擎句柄/水合没就绪，
+   *  POST 成功后随后的水合把投影按文件覆盖 → 乐观消息消失；切走再切回
+   *  （重新水合）又出现。send 路径先等它。 */
+  const switchSettledRef = useRef<{
+    key: string
+    promise: Promise<void>
+    done: () => void
+  } | null>(null)
+  /** 每会话提交闸（hermes `acquireSubmitInFlight` 对偶，2026-11-28）：
+   *  同一会话同一时刻只允许一个 POST 在飞——用户 Enter 与队列 drain 共用。
+   *  没有它时两侧都能看到"空闲"并各发一次，引擎 lane 拒掉一个，留下一条
+   *  空 assistant 段（用户实报"回复了三段，是错误的"）。TTL = hermes 的
+   *  30s（POST 挂死不能永久锁死会话）。 */
+  const submitInFlightRef = useRef(new Map<string, number>())
+  const SUBMIT_IN_FLIGHT_TTL_MS = 30_000
+  const acquireSubmit = useCallback((key: string): boolean => {
+    const map = submitInFlightRef.current
+    const at = map.get(key)
+    const now = Date.now()
+    if (at !== undefined && now - at < SUBMIT_IN_FLIGHT_TTL_MS) return false
+    map.set(key, now)
+    return true
+  }, [])
+  const releaseSubmit = useCallback((key: string) => {
+    submitInFlightRef.current.delete(key)
+  }, [])
+  const isSubmitInFlight = useCallback((key: string): boolean => {
+    const at = submitInFlightRef.current.get(key)
+    return at !== undefined && Date.now() - at < SUBMIT_IN_FLIGHT_TTL_MS
+  }, [])
+
+  /** 等切换落定（有界：超时也放行，错误/超时由后续路径可见）。 */
+  const waitForSwitchSettled = useCallback(async (timeoutMs: number) => {
+    const current = switchSettledRef.current
+    if (!current) return
+    let timer: number | null = null
+    try {
+      await Promise.race([
+        current.promise,
+        new Promise<void>((resolve) => {
+          timer = window.setTimeout(() => {
+            console.error(
+              `[pi] 会话切换 ${current.key} 未在 ${timeoutMs}ms 内落定——发送先继续（可能撞水合）`,
+            )
+            resolve()
+          }, timeoutMs)
+        }),
+      ])
+    } finally {
+      if (timer !== null) window.clearTimeout(timer)
+    }
+  }, [])
   /** 内容加载防抖（快速连点会话 → 取消上一次的 pending 加载，只执行最后一次） */
   const switchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // 转录补页通道（thread.aui 的「显示更早」→ PREPEND_HISTORY）：模块级注册，
@@ -1215,9 +1271,22 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     }
   }, [actorRef, refreshThreads])
 
-  const postRun = useCallback((message: string, images?: PiImagePayload[], submissionId?: string) => {
+  const postRun = useCallback(
+    (message: string, images?: PiImagePayload[], submissionId?: string, keyAtSend?: string) => {
     const ep = endpointRef.current
     if (!ep) return
+    // **发送落点的会话键在发起点同步捕获**（2026-11-28 实锤）：此前
+    // 闭包里三处 `sessionThreadKey(currentThreadIdRef.current)` 都在 await
+    // 之后求值——POST/POST 成功后的发件箱退场/drain 预算归零会落到**切换后的
+    // 另一个会话**上（用户实报"消息不知道去哪了、这个会话里什么都不显示"）。
+    const sendKey = keyAtSend ?? sessionThreadKey(currentThreadIdRef.current)
+    const sessionIdAtSend = currentThreadIdRef.current
+    // 提交闸：本会话已有 POST 在飞时**不重复发**（调用方已经按"忙"入队；
+    // 这里再兜一层，防别处直接调 postRun 造成两个 run）。
+    if (!acquireSubmit(sendKey)) {
+      console.error(`[agui] ${sendKey} 已有提交在飞——本次 POST 取消（应已入队）`)
+      return
+    }
     void (async () => {
       // peek-first 打开期间发送：先等引擎打开完成（打开失败在切换路径
       // 已可见；这里照常走 POST，让错误收敛到同一条可见路径）。
@@ -1238,13 +1307,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           // `main:<id>`（多会话并存：引擎把本 run 的事件路由到该会话专属
           // 缓冲——与 SSE 订阅键同源，切换会话互不串台）。
           body: JSON.stringify({
-            threadId: sessionThreadKey(currentThreadIdRef.current),
+            threadId: sendKey,
             message,
             // v7.4 双对话分栏：会话分栏发送会把引擎切到它自己的会话——工作区
             // 的每次发送都带上自己会话的 path，引擎切回工作区会话再跑（缺
             // path = 尚未落盘的新会话，ensure 按需创建不变）
-            ...(sessionCatalog.getState().entries[currentThreadIdRef.current ?? '']?.path
-              ? { sessionPath: sessionCatalog.getState().entries[currentThreadIdRef.current ?? '']!.path }
+            ...(sessionCatalog.getState().entries[sessionIdAtSend ?? '']?.path
+              ? { sessionPath: sessionCatalog.getState().entries[sessionIdAtSend ?? '']!.path }
               : {}),
             ...(images && images.length > 0 ? { images } : {}),
           }),
@@ -1270,9 +1339,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         throw new Error(msg)
       }
       // POST 成功 = 发送落定：发件箱条目退场 + drain 失败预算归零。
-      sessionQueue.getState().resetDrainFailures(sessionThreadKey(currentThreadIdRef.current))
+      // 一律用**发起点捕获的 sendKey**（切走了也不能把退场记到别的会话）。
+      sessionQueue.getState().resetDrainFailures(sendKey)
       if (submissionId) {
-        sendOutbox.getState().retireSend(sessionThreadKey(currentThreadIdRef.current), submissionId)
+        sendOutbox.getState().retireSend(sendKey, submissionId)
       }
       // POST 成功即触发自动命名（maybeAutoNameSession 内部全 try/catch，
       // 不向外抛——外层 catch 仍只服务 POST 本身的失败）。同时清掉上一次
@@ -1282,7 +1352,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     })().catch((e) => {
       console.error('[agui] POST 失败', e)
       // drain 失败预算（hermes 同款）：连续失败达上限则该会话停放自动重试
-      sessionQueue.getState().noteDrainFailure(sessionThreadKey(currentThreadIdRef.current), e)
+      sessionQueue.getState().noteDrainFailure(sendKey, e)
       // 网络层失败（fetch 直接 reject）也要可见——错误条是用户唯一的
       // 反馈面（乐观消息已经进投影，不能让用户以为消息在跑）。
       if (!errorBridge.getState().error) {
@@ -1291,8 +1361,11 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           false,
           )
         }
+      }).finally(() => {
+        // 提交闸释放：POST 落定（成功/失败）后本会话可再发下一条
+        releaseSubmit(sendKey)
       })
-  }, [maybeAutoNameSession])
+  }, [maybeAutoNameSession, acquireSubmit, releaseSubmit])
 
   /** 最后一条 user 消息（TurnMessage 形）——onReload 重发文本的来源 */
   const lastUserMessage = useCallback((): TurnMessage | null => {
@@ -1707,6 +1780,12 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // 守卫：run 进行中先中断（照抄 switchToThread/onEdit——fork 与
       // prompt 同抢会话锁）
       if (!(await interruptIfRunning())) return
+      // **id 锚定优先**（ZCode/hermes 的 entry-id 语义）：UI 传了该 user
+      // 消息的 durable entry id 就直接按 id fork——序号锚定会被投影里多出
+      // 来的乐观/重复 user 行顶偏（用户实报"fork 分叉的位置也是错误的"）。
+      // 没有 id（乐观行）才退回"清单下标 + 文本比对"。
+      let forkEntryId = req.entryId
+      if (!forkEntryId) {
       // fork 点清单 + index 映射：thread 第 N 条 user 消息 = 清单第 N 项
       // （同源水合+流式追加按序对应）。清单解析失败/越界 = 该消息尚未
       // 落盘（fork 点只在已水合历史上有）；text 不匹配 = 投影与 pi 路径
@@ -1731,11 +1810,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         )
         return
       }
+      forkEntryId = point.entryId
+      }
       let forked: { path: string; sessionId: string; selectedText: string }
       try {
         forked = await invoke<{ path: string; sessionId: string; selectedText: string }>(
           'pi_fork_session',
-          { entryId: point.entryId },
+          { entryId: forkEntryId },
         )
       } catch (e) {
         console.error('[pi] fork 失败（保持当前会话）', e)
@@ -2132,7 +2213,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         submission: next.submission ?? next.text,
         createdAt: Date.now(),
       })
-      postRun(next.submission ?? next.text, next.images, next.id)
+      postRun(next.submission ?? next.text, next.images, next.id, drainKey)
       void refreshThreads()
     } finally {
       drainInFlightRef.current = false
@@ -2161,6 +2242,86 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       }
     })()
   }, [])
+
+  /** 「立即发送」排队的某条（hermes queueSendNext / ZCode sendQueuedNow：
+   *  stop 当前 + 消费该项）。实现 = 提到队首 → 忙则中断 → 交给 drainQueue
+   *  （它自己轮询空闲、走发件箱与乐观 USER_SUBMIT 的同一条安全路径，避免
+   *  与收尾 drain 抢同一条 lane）。 */
+  const sendQueuedNow = useCallback(
+    async (id: string) => {
+      const key = sessionThreadKey(currentThreadIdRef.current)
+      const items = sessionQueue.getState().bySession[key] ?? []
+      if (!items.some((m) => m.id === id)) {
+        throw new Error('排队消息已不在队列中（可能已发送或被移除）')
+      }
+      sessionQueue.getState().promote(key, id)
+      let busy = false
+      try {
+        busy = await invoke<boolean>('pi_lane_busy', { thread: key })
+      } catch (e) {
+        console.error('[queue] lane_busy 查询失败——按空闲处理', e)
+      }
+      if (busy) {
+        try {
+          await invoke('pi_interrupt', { thread: key })
+        } catch (e) {
+          // 中断失败 = 立即发送语义无法成立：错误可见，条目留在队首由 drain 发
+          console.error('[queue] 立即发送前中断失败', e)
+          throw new Error(
+            `立即发送失败：无法中断当前回合（${e instanceof Error ? e.message : String(e)}）`,
+          )
+        }
+      }
+      void drainQueue()
+    },
+    [drainQueue],
+  )
+
+  /** 「引导当前回合」（hermes queueSteer：不中断，注入活跃 run 的下一个工具
+   *  批次后）。条目出队 + 乐观 USER_SUBMIT（与 composer 的 guide 路径同款）。 */
+  const steerQueuedNow = useCallback(
+    async (id: string) => {
+      const key = sessionThreadKey(currentThreadIdRef.current)
+      const item = (sessionQueue.getState().bySession[key] ?? []).find((m) => m.id === id)
+      if (!item) throw new Error('排队消息已不在队列中（可能已发送或被移除）')
+      try {
+        await invoke('pi_steer', {
+          text: item.submission ?? item.text,
+          thread: key,
+          ...(item.images && item.images.length > 0 ? { images: item.images } : {}),
+        })
+      } catch (e) {
+        throw new Error(
+          `引导失败：${e instanceof Error ? e.message : String(e)}`,
+        )
+      }
+      sessionQueue.getState().remove(key, id)
+      actorRef.send({
+        type: 'USER_SUBMIT',
+        text: item.text,
+        messageId: item.id,
+        ...(item.imageDataUrls && item.imageDataUrls.length > 0
+          ? { images: item.imageDataUrls }
+          : {}),
+        ...(item.files && item.files.length > 0 ? { files: item.files } : {}),
+      })
+      void refreshThreads()
+    },
+    [actorRef, refreshThreads],
+  )
+
+  useEffect(() => {
+    setQueueBridge({ sendNow: sendQueuedNow, steer: steerQueuedNow })
+    return () => setQueueBridge(null)
+  }, [sendQueuedNow, steerQueuedNow])
+
+  // 焦点会话 → 队列 activeKey 同步（**2026-11-28 实锤漏接线**：store 注释写
+  // "runtime 随 currentThreadId 同步"，但 setActiveKey 只有测试在调——面板
+  // 永远读 `main:__new__` 桶，而入队在 `main:<id>` 下 ⇒ 排队消息在界面上
+  // 完全不显示，用户实报"插话排队加入队列，完全都是错的什么都没显示"）。
+  useEffect(() => {
+    sessionQueue.getState().setActiveKey(sessionThreadKey(currentThreadId))
+  }, [currentThreadId])
 
   useEffect(() => {
     if (isRunning) {
@@ -2210,7 +2371,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         return
       }
       actorRef.send({ type: 'USER_SUBMIT', text, messageId: `user-edit-${Date.now()}` })
-      postRun(text)
+      postRun(text, undefined, undefined, sessionThreadKey(currentThreadIdRef.current))
       void refreshThreads()
       // retry_edit 已建兄弟分支——分支条/fork 点刷新
       branchBridge.getState().requestRefresh()
@@ -2275,7 +2436,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         console.error('[pi] retry_edit 失败——重发取消', e)
         return
       }
-      postRun(lastUser.content)
+      postRun(lastUser.content, undefined, undefined, sessionThreadKey(currentThreadIdRef.current))
       void refreshThreads()
       // retry_edit 已建重试分支——分支条/fork 点刷新
       branchBridge.getState().requestRefresh()
@@ -2344,6 +2505,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       mainViewStore.getState().showChat()
       const targetKey = sessionThreadKey(id)
       const warm = hydratedKeys.has(targetKey)
+      // 落定闸：先给**上一次**未落定的切换放行（它被这次取代），再建本次的。
+      switchSettledRef.current?.done()
+      let settleDone: () => void = () => {}
+      const settlePromise = new Promise<void>((resolve) => {
+        settleDone = resolve
+      })
+      switchSettledRef.current = { key: targetKey, promise: settlePromise, done: settleDone }
       // **内容加载防抖**（2026-11-21 用户实测：快速连点会话卡顿）：
       // 乐观 UI 零成本即时；peek+open+hydrate 的 React 提交 ~300-500ms/次，
       // 连点会堆叠。取消上一次的 pending 加载，只执行最后一次点击的加载。
@@ -2500,6 +2668,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
             `无法打开会话：${e instanceof Error ? e.message : String(e)}`,
             false,
           )
+        } finally {
+          // 落定闸放行（成功/失败/被取代都算落定）：send 在等待中的那次
+          // 会在水合完成后才继续，不再撞"文件水合覆盖乐观消息"的窗口。
+          settleDone()
         }
         })
     },
@@ -2793,6 +2965,12 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       if (!endpointRef.current) {
         throw new MessageNotSentError('[agui] endpoint 未就绪，消息未发送')
       }
+      // **切会话在途先等落定**（2026-11-28 用户实报"发出去的消息不显示、
+      // 无报错，切换会话又出来了"）：乐观选中那一帧 currentThreadId 已指向
+      // 新会话，但 pi_open_session / 文件水合还没完成——直接 POST 会先落
+      // 进引擎，随后水合按文件覆盖投影，乐观消息在界面上消失（数据在磁盘，
+      // 切走再切回又出现）。等 open+水合完成（有界 20s）再判忙/入队。
+      await waitForSwitchSettled(20_000)
       // run 进行中（actor streaming **或** 引擎 lane 仍 busy）→ 入队：
       // 后者覆盖 RUN_FINISHED 到 prompt 返回之间的收尾窗口——此时直接
       // POST 会被引擎拒绝（"Lane main already has an active run operation"，
@@ -2808,51 +2986,49 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         console.error('[pi] lane_busy 查询失败——按 actor 状态判断', e)
       }
       const streaming = actorRef.getSnapshot().matches('streaming')
-      if (laneBusy || streaming) {
-        // 交互行为 = 引导（ZCode「引导至下一轮工具调用后运行」）：把消息注入
-        // 当前活跃 run 的 steer 队列（pi_steer → AgentLane::steer，引擎在
-        // 下一次工具调用批后注入）。仅 **真活跃 run**（streaming + laneBusy）
-        // 时走此路；收尾窗口/断流残留（lane 忙但 UI 已 idle）没有可注入的
-        // run，仍按队列处理（下面的重试 drain 覆盖该窗口）。
-        if (conversationDisplayStore.getState().interactionBehavior === 'guide' && streaming && laneBusy) {
+      // **drain 在飞 / 本会话已有 POST 在飞也算忙**（2026-11-28）：hermes
+      // `acquireSubmitInFlight` 的对偶——drainQueue 或用户 Enter 之一发出后，
+      // 另一个必须排队；两侧都看到"空闲"各发一次时引擎 lane 只收一个，另一
+      // 个失败留下空 assistant 段（用户实报"回复了三段，是错误的"）。
+      const draining = drainInFlightRef.current || isSubmitInFlight(sessionThreadKey(currentThreadIdRef.current))
+      if (laneBusy || streaming || draining) {
+        // **运行中提交一律先入队**（2026-11-28 用户："应该在输入框上面显示
+        // 排队的话啊"）：队列 = 唯一的可见面，每条都能 立即发送 / 引导 /
+        // 退回修改 / 移除（queued-messages 面板）。此前的「行为=guide 时静默
+        // pi_steer 直投」在界面上什么都不留（用户实报"插话排队完全都是错
+        // 的、什么都没显示"）。
+        // 交互行为 = guide 时，入队后**再对刚入队这条执行引导**（与面板的
+        // 引导按钮同一条路径 steerQueuedNow：不中断当前 run，条目出队 +
+        // 乐观用户消息）——条目仍先出现在队列里，不是不可见直投。
+        const activeSendKey = sessionThreadKey(currentThreadIdRef.current)
+        const queuedId = `queued-${++queuedSeq}`
+        sessionQueue.getState().enqueue(activeSendKey, {
+          id: queuedId,
+          text,
+          ...(submission !== text ? { submission } : {}),
+          ...(plan.images.length > 0
+            ? { images: plan.images, imageDataUrls: plan.imageDataUrls }
+            : {}),
+          ...(plan.files.length > 0 ? { files: plan.files } : {}),
+        })
+        const guide = conversationDisplayStore.getState().interactionBehavior === 'guide'
+        if (guide && streaming && laneBusy) {
           try {
-            await invoke('pi_steer', {
-              text: submission,
-              thread: sessionThreadKey(currentThreadIdRef.current),
-              ...(plan.images.length > 0 ? { images: plan.images } : {}),
-            })
+            await steerQueuedNow(queuedId)
           } catch (e) {
-            console.error('[pi] steer 注入失败', e)
-            // 消息未发送：MessageNotSentError 让 assistant-ui 回填草稿与附件
-            throw new MessageNotSentError(
-              `[pi] 引导注入失败：${e instanceof Error ? e.message : String(e)}`,
+            // 引导失败：条目**留在队列**（不丢消息），错误可见（TOAST/控制台）
+            console.error('[pi] 引导注入失败——消息留在队列', e)
+            errorBridge.getState().setError(
+              `引导未生效（消息仍在队列）：${e instanceof Error ? e.message : String(e)}`,
+              false,
             )
           }
-          // steer 已入引擎队列：乐观用户消息进本轮投影（引擎注入后落成会话条目）
-          actorRef.send({
-            type: 'USER_SUBMIT',
-            text,
-            messageId: `user-${Date.now()}`,
-            ...(plan.imageDataUrls.length > 0 ? { images: plan.imageDataUrls } : {}),
-            ...(plan.files.length > 0 ? { files: plan.files } : {}),
-          })
-          void refreshThreads()
           return
         }
-        sessionQueue
-          .getState()
-          .enqueue(sessionThreadKey(currentThreadIdRef.current), {
-            id: `queued-${++queuedSeq}`,
-            text,
-            ...(submission !== text ? { submission } : {}),
-            ...(plan.images.length > 0
-              ? { images: plan.images, imageDataUrls: plan.imageDataUrls }
-              : {}),
-            ...(plan.files.length > 0 ? { files: plan.files } : {}),
-          })
         // lane 忙但 **UI 已 idle**（收尾窗口/断流残留）：没有 run 收尾事件
         // 会来触发 drain，必须自己排一次重试——否则排队消息永远不发出。
-        if (laneBusy && !streaming) {
+        // drain 在飞时同样排一次（它只发队首一条，刚入队的需要下一圈）。
+        if ((laneBusy || draining) && !streaming) {
           if (drainRetryRef.current === null) {
             drainRetryRef.current = window.setTimeout(() => {
               drainRetryRef.current = null
@@ -2888,7 +3064,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         ...(plan.imageDataUrls.length > 0 ? { images: plan.imageDataUrls } : {}),
         ...(plan.files.length > 0 ? { files: plan.files } : {}),
       })
-      postRun(submission, plan.images, submissionId)
+      postRun(submission, plan.images, submissionId, sendKey)
       // 首条消息触发会话创建 → 线程列表出现当前会话
       void refreshThreads()
     },

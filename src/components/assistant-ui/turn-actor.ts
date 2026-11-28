@@ -252,6 +252,17 @@ const isMessageWriteEvent = (ev: AguiEvent): boolean =>
   // 工具执行维度（start/update/end 全家族）：同为 run 归属事件
   (ev.type === 'CUSTOM' && ev.name === 'tool_execution')
 
+/** 一段 assistant 消息是否**有可见内容**（RUN_ERROR 清空段用）：非空
+ *  text/thinking 文本，或工具调用/图片部件。空段（RUN_STARTED 后什么都没
+ *  流出来）返回 false。 */
+function hasVisibleTurnContent(content: string | TurnPart[]): boolean {
+  if (typeof content === 'string') return content.trim() !== ''
+  return content.some((part) => {
+    if (part.type === 'text' || part.type === 'thinking') return part.text.trim() !== ''
+    return part.type === 'tool-call' || part.type === 'image'
+  })
+}
+
 /** 归约单条 AG-UI 事件 → 上下文（纯函数，可单测）。 */
 export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): TurnContext {
   // ── 游标去重（根因修复，2026-11-15）────────────────────────────────────
@@ -485,13 +496,26 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
         providerRetry: null,
       }
     }
-    case 'RUN_ERROR':
+    case 'RUN_ERROR': {
+      // 失败 run 不留空 assistant 气泡（2026-11-28 用户实报"回复了三段，是
+      // 错误的"）：RUN_STARTED 先落一条 assistant 段，被拒/失败的 POST
+      // （lane 忙、HTTP 500）不会写任何内容——错误另有可见面（error 卡），
+      // 空段就是"多出来的一段"。规则保守：只在尾段**完全没有可见内容**
+      // （无非空 text/thinking 文本、无工具调用/图片部件）时删除。
+      const messages = [...ctx.messages]
+      const last = messages[messages.length - 1]
+      const trimmed =
+        last && last.role === 'assistant' && !hasVisibleTurnContent(last.content)
+          ? messages.slice(0, -1)
+          : messages
       return {
         ...next,
+        messages: trimmed,
         currentRunId: null,
         error: String(ev.message ?? 'run error'),
         providerRetry: null,
       }
+    }
     default:
       return next // run 外/未映射事件透传（§0.3-5）
   }
@@ -599,7 +623,10 @@ export const turnMachine = setup({
       const incomingIds = new Set(event.messages.map((m) => m.id))
       const pending = context.messages.filter((m) => {
         if (incomingIds.has(m.id)) return false
-        if (m.id.startsWith('user-')) return true
+        // 'user-' = composer 乐观提交；'queued-' = 队列 drain 的乐观提交
+        // （2026-11-28 修：此前只认 'user-' 前缀——排队发出的消息在水合
+        // 撞上时被抹掉，用户报"排队消息发出去不显示、切换会话又出来"）
+        if (m.id.startsWith('user-') || m.id.startsWith('queued-')) return true
         if (context.currentRunId !== null) return true
         const t = m.createdAt instanceof Date ? m.createdAt.getTime() : 0
         return lastIncomingAt > 0 && t > lastIncomingAt

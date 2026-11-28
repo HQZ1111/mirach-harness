@@ -120,6 +120,9 @@ interface SessionQueueState {
   remove: (key: string, id: string) => void
   /** 出队队首（drain 消费）；空队列返回 null 且不动状态 */
   takeFirst: (key: string) => QueuedMessage | null
+  /** 把指定条目提到队首（其余保持原序）——「立即发送」用：中断后交给 drain，
+   *  第一条就是它；条目不存在 = 无操作。 */
+  promote: (key: string, id: string) => void
   /** 清空指定会话的队列——只在**会话删除**时调用（切换不清！） */
   clearSession: (key: string) => void
   setActiveKey: (key: string) => void
@@ -153,6 +156,19 @@ export const sessionQueue = createStore<SessionQueueState>((set, get) => ({
     })
     return first ?? null
   },
+  promote: (key, id) =>
+    set((s) => {
+      const items = s.bySession[key] ?? []
+      const at = items.findIndex((m) => m.id === id)
+      if (at <= 0) return {}
+      const item = items[at]!
+      const bySession = {
+        ...s.bySession,
+        [key]: [item, ...items.slice(0, at), ...items.slice(at + 1)],
+      }
+      persist(bySession)
+      return { bySession }
+    }),
   clearSession: (key) =>
     set((s) => {
       if (!(key in s.bySession)) return {}

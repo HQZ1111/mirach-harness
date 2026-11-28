@@ -48,6 +48,11 @@ export interface ForkRequest {
   userOrdinal: number
   /** 该消息的投影文本（与 fork 点 text 比对，防投影与 pi 路径漂移） */
   expectText: string
+  /** 该 user 消息的 **durable entry id**（水合行 = pi entryId）。有它就直接
+   *  按 id fork（ZCode/hermes 的 id 锚定对偶）——序号锚定会被投影里多出来
+   *  的乐观/重复 user 行顶偏（用户 2026-11-28 实报"fork 分叉的位置也是错误
+   *  的"）。乐观行（user- 与 queued- 前缀）没有 entry id，退回序号+文本比对。 */
+  entryId?: string
 }
 
 /** UI 投递的分支切换请求（runtime 执行器消费） */
@@ -196,7 +201,7 @@ interface BranchBridgeState {
   requestRefresh: () => void
   refresh: () => Promise<void>
   forkRequest: ForkRequest | null
-  requestFork: (userOrdinal: number, expectText: string) => void
+  requestFork: (userOrdinal: number, expectText: string, entryId?: string) => void
   clearForkRequest: (seq: number) => void
   switchRequest: SwitchRequest | null
   requestSwitch: (leafId: string) => void
@@ -248,9 +253,9 @@ export const branchBridge = createStore<BranchBridgeState>(() => ({
     }
   },
   forkRequest: null,
-  requestFork: (userOrdinal, expectText) =>
+  requestFork: (userOrdinal, expectText, entryId) =>
     branchBridge.setState({
-      forkRequest: { seq: nextSeq(), userOrdinal, expectText },
+      forkRequest: { seq: nextSeq(), userOrdinal, expectText, ...(entryId ? { entryId } : {}) },
     }),
   clearForkRequest: (seq) =>
     branchBridge.setState((s) =>

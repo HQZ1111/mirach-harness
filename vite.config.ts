@@ -33,8 +33,19 @@ export default defineConfig({
     // （规矩 8 的 tauri dev 形态），tauri dev 的 Rust 重编由 CLI 自己管。
     // crates/** 同理：N1 的 agent-protocol 有自己的 target/**，cargo 锁
     // build_script_build-*.exe 时同样 EBUSY 杀死 vite（2026-10-14 实锤）。
+    // .rpi/** 与根目录 *.log（2026-11-28）：引擎在本会话 cwd 落盘
+    // （sessions/*.jsonl、*.jsonl.lock）**每轮对话都在写**——HMR 把这类
+    // 变更喂给 @tailwindcss/vite 的 hotUpdate，后者对"带 vite 模块的非
+    // js/css 文件"直接发 `{type:'full-reload'}`（实锤：发消息后页面自己
+    // 刷新、用户报"发送消息后没显示、软件自己重启"）。这些路径与前端
+    // 模块图无关，不 watch。
     watch: {
-      ignored: ['**/src-tauri/**', '**/crates/**']
+      ignored: [
+        '**/src-tauri/**',
+        '**/crates/**',
+        '**/.rpi/**',
+        '**/*.log'
+      ]
     }
   }
 })

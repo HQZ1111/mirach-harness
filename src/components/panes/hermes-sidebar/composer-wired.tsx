@@ -40,6 +40,7 @@ import {
 import { useContributions } from '@/hermes-shim/contrib/react/use-contributions'
 import { COMPOSER_AT_COMPLETIONS_AREA } from '@/hermes-shim/contrib/composer-middleware'
 import { getComposerDraft, setComposerDraft } from '@/components/assistant-ui/composer-draft-store'
+import { setComposerTextHandler } from '@/components/assistant-ui/queue-bridge'
 import { lastPendingSend, sendOutbox } from '@/components/assistant-ui/send-outbox'
 import { sessionThreadKey } from '@/components/assistant-ui/session-thread-key'
 import { ComposerAttachments as ComposerAttachmentsRow } from '@/components/assistant-ui/elements/attachment.aui'
@@ -390,6 +391,29 @@ export function ComposerWired() {
   //    **切键首帧必须跳过 stash**：此刻 value 还是旧会话文本，直接写会把
   //    A 的草稿落进 B 的键——只做恢复（setText 新键草稿）。
   const lastDraftKeyRef = useRef<string | null>(null)
+
+  // 队列项「退回来修改」（hermes `queueEdit` / ZCode 编辑态）：把文本放进
+  // 输入框并聚焦。登记到 queue-bridge（面板在 feasibility footer、composer
+  // 在这里，跨子树传话用模块级登记表，与 preview-opener 同款）。
+  useEffect(() => {
+    setComposerTextHandler((text) => {
+      setText(text)
+      requestAnimationFrame(() => {
+        const ta = document.querySelector<HTMLTextAreaElement>(
+          '.aui-composer textarea, textarea',
+        )
+        ta?.focus()
+        // 光标到末尾（编辑语义）
+        try {
+          ta?.setSelectionRange(ta.value.length, ta.value.length)
+        } catch {
+          /* range API 不可用（罕见）：焦点已给，不影响编辑 */
+        }
+      })
+    })
+    return () => setComposerTextHandler(null)
+  }, [setText])
+
   useEffect(() => {
     if (lastDraftKeyRef.current !== threadId) {
       lastDraftKeyRef.current = threadId

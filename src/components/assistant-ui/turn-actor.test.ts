@@ -288,6 +288,23 @@ describe('run boundary: RUN_ERROR visibility', () => {
     expect(c.error).toBe('run error')
   })
 
+  it('失败的 run 不留空 assistant 段（用户报"回复了三段"的成因）', () => {
+    // RUN_STARTED 落了段但什么都没流出（lane 忙被拒 / HTTP 500）→ RUN_ERROR
+    // 删掉尾段；错误本身仍可见（error 字段）。
+    let c = send(ctx(), 'RUN_STARTED', { runId: 'r1' })
+    expect(c.messages.some((m) => m.role === 'assistant')).toBe(true)
+    c = send(c, 'RUN_ERROR', { message: 'Lane main already has an active run operation' })
+    expect(c.messages.some((m) => m.role === 'assistant')).toBe(false)
+    expect(c.error).toContain('Lane main')
+  })
+
+  it('有可见内容的失败 run 保留该段（部分流式不能抹）', () => {
+    let c = send(ctx(), 'RUN_STARTED', { runId: 'r1' })
+    c = send(c, 'TEXT_MESSAGE_CONTENT', { delta: '半句话' })
+    c = send(c, 'RUN_ERROR', { message: 'boom' })
+    expect(c.messages.some((m) => m.role === 'assistant')).toBe(true)
+  })
+
   it('next RUN_STARTED clears the error (banner lifecycle ends at next run)', () => {
     let c = send(ctx(), 'RUN_STARTED', { runId: 'r1' })
     c = send(c, 'RUN_ERROR', { message: 'boom' })
@@ -740,6 +757,15 @@ describe('HYDRATE 保留在途乐观消息（2026-11-28 竞态回归锁）', () 
     actor.send({ type: 'HYDRATE', messages: [hist('x')] })
     actor.send({ type: 'HYDRATE', messages: [hist('y')] })
     expect(actor.getSnapshot().context.messages.map((m) => m.id)).toEqual(['y'])
+  })
+
+  it('队列 drain 的 queued-* 乐观消息与水合撞车时同样保留（2026-11-28）', () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    // 排队消息出队：USER_SUBMIT 的 id = 队列条目 id（queued-7）
+    actor.send({ type: 'USER_SUBMIT', text: '排队的', messageId: 'queued-7' })
+    actor.send({ type: 'HYDRATE', messages: [hist('a')] })
+    expect(actor.getSnapshot().context.messages.map((m) => m.id)).toEqual(['a', 'queued-7'])
   })
 })
 

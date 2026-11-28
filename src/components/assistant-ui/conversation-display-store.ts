@@ -46,6 +46,21 @@ const readBool = (key: string, fallback: boolean): boolean => {
 
 const readInteractionBehavior = (): InteractionBehavior => {
   try {
+    // **一次性迁移**（2026-11-28 用户："插话排队加入队列完全都是错的、什么都
+    // 没显示，应该在输入框上面显示排队的话"）：旧语义的 'guide' = 运行中静默
+    // 直投（pi_steer），界面上什么都不留；现在队列是唯一可见面（条目先入队，
+    // guide = 入队后再自动点「引导」）。旧存量 'guide' 重置为 'queue' 一次，
+    // 迁移标记写入之后用户再选 guide 按新语义生效、不再重置。
+    const MIGRATION = 'mirach:interaction-behavior.v2'
+    if (window.localStorage.getItem(MIGRATION) !== '1') {
+      if (window.localStorage.getItem(KEY_INTERACTION_BEHAVIOR) === 'guide') {
+        window.localStorage.setItem(KEY_INTERACTION_BEHAVIOR, 'queue')
+        console.info(
+          '[conversation-display] 旧「引导」直投语义已迁移为「排队」（队列可见，引导是条目动作）',
+        )
+      }
+      window.localStorage.setItem(MIGRATION, '1')
+    }
     return window.localStorage.getItem(KEY_INTERACTION_BEHAVIOR) === 'guide' ? 'guide' : 'queue'
   } catch {
     return 'queue'

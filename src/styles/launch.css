@@ -41,11 +41,11 @@
   flex: none;
   justify-content: center;
   position: relative;
-  /* 兜底尺寸（首帧/未量测时）：真正的高度由组件量测**字标墨迹高度**后内联
-     覆盖——用户 2026-11-28："logo 大小，上下对齐文字的上下大小，中心对齐
-     文字的中心"。flex 的 items-center 保证两者中线一致。 */
-  height: clamp(64px, 12vh, 120px);
-  width: clamp(64px, 12vh, 120px);
+  /* 兜底尺寸（首帧/未量测时）：量测完成后由组件内联覆盖为
+     **字标墨迹高 × 左栏 logo:文字比例（≈1.73）**——与主页同一比例
+     （用户 2026-11-28："和主页的 logo 和文字比例一样"）。 */
+  height: clamp(88px, 18vh, 176px);
+  width: clamp(88px, 18vh, 176px);
 }
 
 .launch-overlay__logo-particles {

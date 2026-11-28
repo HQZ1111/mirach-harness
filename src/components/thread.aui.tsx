@@ -37,7 +37,6 @@ import {
 import { useErrorBridge } from "@/components/assistant-ui/error-bridge";
 import { useUsageBridge } from "@/components/assistant-ui/usage-bridge";
 import { invoke } from "@tauri-apps/api/core";
-import { MessageQueue } from "@/components/assistant-ui/elements/message-queue";
 import { ReadAloud } from "@/components/assistant-ui/elements/read-aloud";
 import {
   RegenerateMenu,
@@ -47,10 +46,7 @@ import {
   checkpointBridge,
   formatCheckpointTime,
 } from "@/components/assistant-ui/checkpoint-store";
-import {
-  sessionQueue,
-  useSessionQueueItems,
-} from "@/components/assistant-ui/session-queue-store";
+import { QueuedMessagesPanel } from "@/components/assistant-ui/queued-messages";
 import {
   modelCatalogStore,
   toModelOptions,
@@ -603,48 +599,15 @@ const RunErrorRow: FC = () => {
   );
 };
 
-// ── message-queue（官方元素）：isRunning 时用户提交的新消息排队可视化 ──
-// 数据 = session-queue-store（runtime onNew 入队 / run 收尾 drain 逐条
-// 发出）。running 标签 = 当前 run 的来源消息（最后一条 user 文本）。
-// 仅 isRunning 且队列非空时渲染——队列存在本身就是"何时发出"的说明
-// （模板自带 "sends when this finishes"）。「立即发送」不做：立即发送
-// 必须先 pi_interrupt 中断当前 run（prompt 持锁跨整个 run），把中断语义
-// 藏进一个发送钮会误伤正在跑的 run——队列本就按序自动发出，语义等价，
-// 不做双入口（删除钮保留，模板 onCancel）。
-const MessageQueueWired: FC = () => {
-  const isRunning = useAuiState((s) => s.thread.isRunning);
-  // 排队队列 = 焦点会话自己的桶（多会话并存：切换会话后 A 的排队消息留在
-  // A 的键下，切回后仍在；runtime 随焦点同步 activeKey）
-  const queued = useSessionQueueItems();
-  const runningText = useAuiState((s) => {
-    const msgs = s.thread.messages;
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      const m = msgs[i];
-      if (m.role === "user") {
-        return typeof m.content === "string"
-          ? m.content
-          : m.content
-              .filter((p): p is { type: "text"; text: string } => p.type === "text")
-              .map((p) => p.text)
-              .join("");
-      }
-    }
-    return null;
-  });
-  if (!isRunning || queued.length === 0) return null;
-  return (
-    <MessageQueue
-      data-slot="aui_message-queue"
-      running={runningText?.trim() || "正在处理当前消息"}
-      queued={queued}
-      onCancel={(id) => {
-        const key = sessionQueue.getState().activeKey;
-        sessionQueue.getState().remove(key, id);
-      }}
-      className="w-full max-w-none"
-    />
-  );
-};
+// ── 排队消息面板（输入框上方）──────────────────────────────────────────
+// 2026-11-28 重做（用户："应该在输入框上面显示排队的话啊，然后点击发送能
+// 直接发送，而且还能退回来修改啊，仔细看看这部分 hermes 和 zcode 是怎么做
+// 的"）：旧的官方 message-queue 元素在 `!isRunning` 时直接 return null（收尾
+// 窗口里队列在界面上完全消失），且没有「立即发送 / 退回编辑」入口。
+// 现由 `QueuedMessagesPanel`（hermes QueuePanel + ZCode ConversationQueuePanel
+// 的宿主形态，含 立即发送/引导/编辑/移除 四个行内动作）替代；队列非空即渲染。
+// 「立即发送」= runtime 的 sendQueuedNow（提队首 + 中断 + drain），不再是
+// "不做双入口"的旧口径——hermes/ZCode 两个参照都有这个入口。
 
 // ── 运行成本组件已删除（2026-11-15 用户要求）────────────────────────────
 // 原 CostMeterWired（cost-meter 元素：run 成本 + 会话累计）在 composer
@@ -1588,9 +1551,9 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                       ——运行中压缩会与自动压缩打架，撤销会与工具写入竞争。 */}
                   <SessionMaintenanceBar />
                 </div>
-                {/* 运行成本（cost-meter）已按用户要求移除（2026-11-15）；
-                    排队消息（message-queue）保留在 composer 上方 */}
-                <MessageQueueWired />
+                {/* 排队消息（输入框上方；队列非空即渲染——旧元素版在
+                    !isRunning 时整块消失，用户实报"排队什么都没显示"） */}
+                <QueuedMessagesPanel />
               </>
             )}
             <ComposerWired />

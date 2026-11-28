@@ -5889,3 +5889,84 @@ ellipsis），已被本节的逐段移植替换。
 `cargo test` **747 过 1 ignored** / `cargo check` 0 错。新增回归用例：
 `session-projects.test.ts` 的「无 projectId 的行按 cwd 落进活跃项目根」与
 「软删项目不吸无归属行」。
+
+## 2026-11-28（二十八）发送链路四根因（对照 hermes/ZCode）· 队列成唯一可见面 · 工作区重复组 · 启动页 logo 比例（当前有效）
+
+用户："两个消息什么都没回，也没有错误提示，直接被吃，切换会话又出来了，还是之前的毛病" +
+"回复了三段，是错误的，最新的回复，点击分叉，fork 分叉的位置也是错误的" +
+"插话排队加入队列完全都是错的什么都没显示，应该在输入框上面显示排队的话，然后点击发送能
+直接发送，还能退回来修改" + "启动页的 logo 再大一点，和主页的 logo 和文字比例一样就行"。
+
+### 1. 发送链路四个根因（已修，均有单测/实机）
+
+- **切会话窗口内发送**：`switchToThreadPath` 乐观选中 → 300-500ms 防抖 → `pi_open_session`
+  → `hydrateTranscriptTail`（文件页**整表替换**）。窗口内 POST 的消息随后被水合覆盖 →
+  "界面上被吃、切走再切回又出现"。修：`switchSettledRef` 落定闸（乐观选中那一帧就建
+  promise，open+水合 or 失败回滚时 resolve），`onNew` 先 `await waitForSwitchSettled(20s)`。
+- **POST 落点漂移**：`postRun` 闭包里三处 `sessionThreadKey(currentThreadIdRef.current)`
+  在 `await` 之后求值（POST body / 发件箱退场 / drain 预算）→ 切走了记到别的会话。修：
+  `sendKey`/`sessionIdAtSend` 在发起点同步捕获，全闭包用它；`postRun` 第 4 参显式传键。
+- **同会话并发提交**：drain 与用户 Enter 各自查 `lane_busy` 都看到空闲 → 两个 POST，
+  引擎 lane 只收一个，另一个失败留下空 assistant 段（用户报"回复了三段"）。修：
+  每会话提交闸 `acquireSubmit/releaseSubmit`（hermes `acquireSubmitInFlight` 对偶，
+  30s TTL）+ `drainInFlightRef` 也计入"忙"。
+- **水合与乐观行对账**：此前只认 `user-` 前缀，队列 drain 的 `queued-*` 行会被水合抹掉
+  （与"排队消息发出去不显示"同源）。修：两前缀都保留。
+
+### 2. 失败/空的 assistant 段
+
+- `RUN_STARTED` 无条件 append 一条 assistant 段；被拒/失败的 POST 不写内容 → 空段。
+  修：`RUN_ERROR` 时若尾段**无任何可见内容**（非空 text/thinking、工具/图片部件）就删
+  （`hasVisibleTurnContent`），有部分流式则保留。hermes 的正面解法是**懒创建**
+  （`message.start` 只置忙，首条 delta 才建气泡）——留给下一轮结构性对齐。
+- **fork 锚定**：宿主原为"投影里第 N 条 user + 文本比对"（序号会被多出来的乐观行顶偏）。
+  修：`ForkRequest.entryId`（水合行的 durable entry id）优先按 id fork，乐观行才退回
+  序号+文本（ZCode `{rowId, entityId}` / hermes durable row id 的对偶）。
+
+### 3. 队列 = 运行中提交的唯一可见面（用户口径）
+
+- 实锤：存量 `mirach:interaction-behavior = "guide"` → 运行中提交走**静默 pi_steer**，
+  界面上什么都不留（用户"什么都没显示"）。现在**一律先入队**（`onNew` 的忙分支），
+  guide 仅表示"入队后再自动点一次引导"（`steerQueuedNow`，失败则条目留在队列 + 错误条）；
+  存量 guide 一次性迁移为 queue（标记 `mirach:interaction-behavior.v2`）。
+- **`activeKey` 从未同步的实锤**：store 注释写"runtime 随 currentThreadId 同步"，但
+  `setActiveKey` 只有测试在调 → 面板永远读 `main:__new__` 桶，入队在 `main:<id>` 下
+  ⇒ 排队消息在界面上完全不显示。修：runtime `useEffect([currentThreadId])` 同步。
+- 面板 `queued-messages.tsx`（hermes QueuePanel + ZCode ConversationQueuePanel 的宿主形态）：
+  输入框**上方**、**队列非空即渲染**（旧官方元素在 `!isRunning` 时整块消失）。每行：
+  序号 + 预览 + `引导当前回合`（仅运行中）/ `立即发送（中断当前回合）` / `退回来修改` /
+  `移除`。立即发送 = `promote` 到队首 + `pi_interrupt`（忙时）+ `drainQueue`；
+  退回修改 = 出队 + `setComposerTextHandler` 把文本放回输入框并聚焦。
+- 实机（sleep-25 长回合）：排队 3 条 → 「退回来修改」后队列 2 条且输入框拿到原文；
+  「立即发送」→ 条目出队、run 立即开跑、用户消息进投影；剩余条目在收尾后自动 drain；
+  assistant 段数 3→4→5（**一轮一段**，无空段）。
+
+### 4. 侧栏两个同名工作区
+
+- 索引/项目注册的两套桶：`pj:<id>`（标签 = 项目名）+ `w:<cwd>`（标签 = 末段）。旧行
+  没有 projectId（项目登记前建的）→ 同目录出两个同名组。修：`ProjectGroupRef.roots` +
+  `projectIdForCwd`（hermes `liveSessionProjectId`：活跃项目根**最长前缀**、软删项目不吸行）
+  → 无 projectId 的行并进项目桶；`w:` 只留给不落任何项目根的行。实机：只剩一个
+  Administrator 组头 + mirach-harness。
+
+### 5. 启动页 logo 与主页同比例
+
+- 左栏实测 logo 45px : "Mirach" 墨迹 26px ≈ **1.73**；启动页 logo 盒 = 字标墨迹高 ×
+  该比例（运行时用 `measureRailLogoTextRatio()` 从真实元素重量，缺省 1.73）。实机
+  1800×1056：字标墨迹 94 → logo 盒 161（粒子墨迹 158），中线与字标一致。
+- 上一轮的两处根因保留：`.particle-text` 的 `min-height: 240px` 必须覆盖（否则墨迹
+  偏盒中线 25px）+ FLIP 补偿 `logoOffsetY`。
+
+### 6. dev 自身"软件自己重启"= vite HMR full-reload
+
+- 实锤抓栈：`Page.frameRequestedNavigation reason=reload` ← `@vite/client:881`
+  （`handleMessage` 的 `full-reload` 分支）← 服务端 `{type:"full-reload"}`（无 path，
+  = @tailwindcss/vite 的 `hotUpdate` 直发）。触发源 = 引擎每轮都在会话 cwd 写
+  `.rpi/sessions/*.jsonl(.lock)`。修：`vite.config.ts` 的 `server.watch.ignored` 加
+  `**/.rpi/**`、`**/*.log`。实机：连续发送 3 条 + 长回合，`navType=navigate`、
+  `performance.now()` 不归零（不再重载）。
+
+### 门禁
+`npx tsc --noEmit` 改动文件 0 新增错误；`npm test` / `cargo test`（747）见提交说明。
+新增回归用例：`turn-actor.test.ts`（失败 run 撤空段 ×2、`queued-*` 水合保留）、
+`session-projects.test.ts`（cwd 落项目根 ×2）。

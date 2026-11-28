@@ -55,6 +55,30 @@ function clearRevealAttrs(): void {
   delete document.documentElement.dataset.launchHandoff
 }
 
+/** 左栏（主页）的 logo : 文字墨迹高比例。实测基线 = --logo-size 45px :
+ *  "Mirach" 墨迹 26px ≈ 1.73；运行时按真实元素重量（字号令牌改了也跟着走），
+ *  元素不在场（窄布局）才回基线。 */
+function measureRailLogoTextRatio(): number {
+  const FALLBACK = 1.73
+  try {
+    const mark = document.querySelector<HTMLElement>('.rail-logo-mark')
+    const word = document.querySelector<HTMLElement>('.rail-logo-word')
+    if (!mark || !word) return FALLBACK
+    const markH = mark.getBoundingClientRect().height
+    const cs = window.getComputedStyle(word)
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!ctx || markH <= 0) return FALLBACK
+    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+    const metrics = ctx.measureText(word.textContent?.trim() || 'Mirach')
+    const inkH =
+      (metrics.actualBoundingBoxAscent || 0) + (metrics.actualBoundingBoxDescent || 0)
+    return inkH > 0 ? markH / inkH : FALLBACK
+  } catch (e) {
+    console.error('[launch] 左栏 logo:文字比例量测失败——用基线比例', e)
+    return FALLBACK
+  }
+}
+
 export function LaunchOverlay() {
   const bootPhase = useStore(bootBridge, (s) => s.phase)
   const bootError = useStore(bootBridge, (s) => s.error)
@@ -70,9 +94,13 @@ export function LaunchOverlay() {
   const [textComplete, setTextComplete] = useState(prefersReducedMotion())
   /** 粒子聚合完成 → 交叉淡入真 logo（用户："粒子最后变成 logo 不是点"）。 */
   const [logoAssembled, setLogoAssembled] = useState(prefersReducedMotion())
-  /** 字标**墨迹高度**（像素）：logo 盒子按它设方（上下对齐文字上下、中心对齐
-   *  文字中心——用户 2026-11-28）。未量到前用 CSS 兜底 clamp。 */
+  /** 字标**墨迹高度**（像素）：即 MIRACH 文字的可见高度（量测所得）。 */
   const [wordInkHeight, setWordInkHeight] = useState<number | null>(null)
+  /** logo 盒边长：**主页（左栏）logo : 文字墨迹高的比例** × 字标墨迹高。
+   *  用户 2026-11-28："启动页的 logo 再大一点，和主页的 logo 和文字比例一样
+   *  就行"——左栏实测 --logo-size 45px : "Mirach" 墨迹 26px（比 ≈1.73），
+   *  所以启动页 logo 不再与文字同高，而是按同一比例放大。 */
+  const [logoBoxSize, setLogoBoxSize] = useState<number | null>(null)
   /** 墨迹中线相对字标盒子中线的位移：logo 要**中心对齐文字的中心**（文字
    *  的墨迹在盒子里偏下——descender 空间）。 */
   const [logoOffsetY, setLogoOffsetY] = useState(0)
@@ -158,8 +186,11 @@ export function LaunchOverlay() {
               if (inkCss >= 24) {
                 stopped = true
                 setWordInkHeight(Math.round(inkCss))
-                // 墨迹中线 − 盒子中线（CSS px）：logo 盒按同高方盒 + 该位移
-                // 才与文字上下同高、中心对齐。
+                // logo 盒边长 = 字标墨迹高 × 左栏的 logo:文字比例（1.73 基线）
+                // ——与主页同一比例（用户："和主页的 logo 和文字比例一样"）。
+                setLogoBoxSize(Math.round(inkCss * measureRailLogoTextRatio()))
+                // 墨迹中线 − 盒子中线（CSS px）：logo 盒 + 该位移才与文字
+                // 中心对齐（墨迹在盒子里偏下——descender 空间）。
                 const inkCenter = rect.top + ((top + bottom + 1) / 2) * scale
                 // 参照 = **字标盒子**（flex 的 items-center 对齐的是盒子，
                 // 不是画布：画布可能比盒子高，墨迹中心因此偏下）。
@@ -372,10 +403,10 @@ export function LaunchOverlay() {
             className="launch-overlay__brand"
             ref={logoRef}
             style={
-              wordInkHeight !== null && wordInkHeight > 0
+              logoBoxSize !== null && logoBoxSize > 0
                 ? {
-                    height: wordInkHeight,
-                    width: wordInkHeight,
+                    height: logoBoxSize,
+                    width: logoBoxSize,
                     transform: `translateY(${logoOffsetY}px)`,
                   }
                 : undefined
