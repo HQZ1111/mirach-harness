@@ -6049,3 +6049,76 @@ ellipsis），已被本节的逐段移植替换。
 - **假阳性**（报告基于截断副本）：`switchSettledRef` 从未赋值 / `waitForSwitchSettled` 从未被调
   —— 实际都已接线（本次再把 `postRun` 也接上，覆盖 drain/onReload/onEdit 三个入口）；
   `hydratedKeys` 只写不读（2507 行在读）；`profileForSession`/`lastUserMessage` 未调用（都在用）。
+
+## 2026-11-29（二十五）v0.1.13：文件预览按 DSH 重做 + 启动页 logo 突变 + 审查 P0/P1 批次
+
+### 文件预览面板（DSH `ui-sidebar-textpreview` 移植 + 宿主扩展）
+
+- **外壳/正文逐项照 DSH `TextPreview.tsx` + `TextPreview.module.css`**：
+  面板 body 即 surface，**不再有背景容器**（用户实报"在面板栏中有背景容器"）；
+  路径行 = 12px tertiary + 0.5px 下边线 + 行尾 24×24 工具钮（hover 才染色）；
+  正文 mono 13px / 行高 1.6 / `white-space: pre`，文本模式逐行一 div
+  （`data-preview-line`，给"跳到某行"导航留锚点）。
+- **DSH 只有两个钮**：换行（`state.wrap`）与重新加载。**「文本 ↔ 代码」与
+  「用默认程序打开 / 在文件管理器中显示」是宿主扩展**（DSH Host 侧没有外开入口），
+  不要再写成"移植自 DSH"。
+- `CodePreview` 新增 `bare` prop（`.cp-card.cp-bare`：去底色/外边距/圆角）——
+  面板内嵌时不再套一层代码卡；`CodePreview` 自己的分块窗口化/预算降级不变。
+- 格式分流：图片、**pdf（WebView2 内建阅读器，iframe 喂 data URL，实测可渲染）**、
+  音频/视频（原生 media）、html（WebPreview）、文本/代码、二进制提示。
+  文本解码改 `TextDecoder('utf-8', { fatal: true })`：非法 UTF-8 = 二进制，
+  其余错误如实报（此前一律可能误判）。
+- **「N 个文件已更改」的行是按钮**：`openFileFromToolPath`（相对路径按会话 cwd
+  拼绝对）→ 单实例 preview 面板；工具 chip 与本入口共用同一条链。
+- **审查面板**选中文件头补「用默认程序打开 / 在文件管理器中显示」；无行级 diff
+  的空态文案说明这两个出口（二进制/改名/子模块此前没有任何可点的地方）。
+- **文件树**右键菜单补「用默认程序打开（文件）/ 在文件管理器中显示」。
+- 新 IPC：`fs_open_path`（`explorer <path>`，默认程序）与 `fs_reveal_path`
+  （`raw_arg("/select,\"<path>\"")`——explorer 的私有解析要求同一 argv 元素，
+  分开传含空格路径会被截断）。两者都校验**绝对路径 + 存在**。
+
+### 启动页：接力前 logo 无过渡突变（用户："先缩小一圈，而且是直接变小"）
+
+- **根因（逐帧采样实锤）**：盒子先按 CSS 兜底 `clamp(88px,18vh,176px)` 画，
+  量测完成后内联 width/height 直接覆盖成墨迹比例值（本机 176 → 159）——
+  10% 的无过渡突变正好落在 `logoDwell`（接力前 450ms），观感是"卡了一下的跳闪"。
+- **修法 = 布局槽位与视觉尺寸解耦**：盒子边长固定 `max(CSS 兜底, 量测值)`，
+  从第一帧起不变（字标不再被挤动）；量测值只写 img；img **定尺后才淡入**
+  （`.launch-overlay__brand-img--pending` opacity 0 → 200ms）。量测失败（-1）
+  仍放行（否则 logo 永远不出现）。
+- **FLIP 的源尺寸/中心改用 img 的 rect**（此前用盒子 offsetWidth）：槽位固定后
+  用盒子宽会让落点小一截、卸载时再跳。实测落点 dx=dy=dw=0。
+
+### 审查报告 P0/P1 批次（thread / turn-actor / runtime）
+
+- thread P0：RUN_ERROR 裁空 assistant 段后，错误卡被 `lastRole !== 'assistant'`
+  门禁整块藏掉（裁段正是为它服务的场景）→ 只按 `isRunning` 让位；尾行是 user
+  时重试走 `startRun({ parentId })`，`onReload` 侧归一化 `msg-<entryId>-user` 再比。
+- thread P1：自动重试 effect 补 `stale` dep；`StoppedRunRow` 的 dismissed 在
+  `interrupted` 清掉后复位（此前 Discard 一次就再也不显示）。
+- turn-actor P0：乐观 `user-*`/`queued-*` 行与文件行 id 永不相等 → 同一条消息
+  出现两遍且落在末尾。现在按**归一化文本 + 5min 时间窗**对账（文件行胜出），
+  存活行按 `createdAt` 归位（有 3 条回归测试）。
+- runtime：丢提交闸时**放回队列**（此前只打日志 → 消息消失）；`ensureDraftSession`
+  单飞；会话内容加载防抖从 `setTimeout(fn)`（=0ms，等于没防抖）改为真实 250ms；
+  `teardownToNewChat`/切环境清 `engineAttaching` 与 `resumeRetryTimers`；
+  手动 Reconnect 先关全部流再对账；**哨兵键 `main:__new__` 绝不入队**（draining
+  判据按会话，用 `drainKeyRef`）；压缩横幅在 RUN_FINISHED/RUN_ERROR 收尾。
+- **滚动恢复**：内容异步落进视口，请求到达时 `scrollHeight` 还是空的 → 按帧等待，
+  但**只在目标真的变了才滚 + 100ms 节流**。逐帧 `scrollTo` 会持续制造 scroll
+  事件，assistant-ui Viewport 每次 setState → `Maximum update depth exceeded`
+  整页只剩背景图 + 一行错误（2026-11-29 实机崩页，已用 stash 二分定位）。
+  采样归属改为当前活动会话（此前只在 restore 请求时更新 → 切会话后 300ms 内的
+  滚动会记到旧会话键）。
+- **选择器纪律再确认**：`useAuiState` 返回 `{text, entryId}` 新对象 =
+  `getSnapshot should be cached` 无限重渲染。只返回原始值，派生值在组件体算。
+
+### 发布
+
+- 版本 0.1.13；GitHub Release `v0.1.13` 三件套：`Mirach.Harness_0.1.13_x64-setup.exe`
+  + `.sig` + `latest.json`（`platforms.windows-x86_64.{signature,url}`）。
+- 构建：`TAURI_SIGNING_PRIVATE_KEY=%USERPROFILE%\.tauri\mirach-updater.key
+  TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" npx tauri build --config
+  src-tauri/tauri.prod.conf.json --config '{"build":{"beforeBuildCommand":"npx vite build"}}'`。
+- 发布脚本形态见 `E:\Temp\mirach-release-0113.js`（`git credential fill` 取 token，
+  已存在则复用 release / 跳过同名资产，最后回读 `releases/latest/download/latest.json` 校验版本）。
