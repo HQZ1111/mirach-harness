@@ -49,14 +49,23 @@
 }
 
 /* logo **不用粒子**（用户 2026-11-28："启动页的 logo 不要粒子效果了，
-   衔接不好"）：常显位图，盒子边长 = 字标墨迹高 × 左栏 logo:文字比例（内联
-   覆盖），与字标同一中线（brand-row 的 items-center）。 */
+   衔接不好"）：常显位图，视觉边长 = 字标墨迹高 × 左栏 logo:文字比例（内联
+   覆盖在 img 上，盒子槽位保持 CSS 兜底边长），与字标同一中线（brand-row 的
+   items-center）。 */
 .launch-overlay__brand-img {
   border-radius: 50%;
   filter: hue-rotate(var(--logo-hue-rotate, 0deg)) saturate(var(--logo-saturate, 1));
   height: 100%;
   object-fit: contain;
+  transition: opacity 200ms ease-out;
   width: 100%;
+}
+
+/* 定尺前不画（2026-11-29 用户："logo 会先缩小一圈，而且是直接变小"）：
+   旧实现先按 CSS 兜底 176px 画出来、量测完成后无过渡地改成 159px——那一下
+   突变正好落在接力前 450ms，观感是"卡了一下"。现在尺寸定下来才淡入。 */
+.launch-overlay__brand-img--pending {
+  opacity: 0;
 }
 
 .launch-overlay__word-box {

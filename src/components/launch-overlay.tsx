@@ -86,6 +86,14 @@ function measureRailLogoTextRatio(): number {
   }
 }
 
+/** CSS 兜底盒边长（= `launch.css` 的 `clamp(88px, 18vh, 176px)`）。
+ *  **布局槽位**用它，视觉尺寸用量测值——量测完成前后槽位不变，字标不会被
+ *  挤动一次（2026-11-29 用户："logo 会先缩小一圈，而且是直接变小"）。 */
+function cssFallbackBoxPx(): number {
+  if (typeof window === 'undefined') return 176
+  return Math.round(Math.min(176, Math.max(88, 0.18 * window.innerHeight)))
+}
+
 export function LaunchOverlay() {
   const bootPhase = useStore(bootBridge, (s) => s.phase)
   const bootError = useStore(bootBridge, (s) => s.error)
@@ -114,6 +122,7 @@ export function LaunchOverlay() {
   const [logoDwell, setLogoDwell] = useState(() => prefersReducedMotion())
   const handleTextComplete = useCallback(() => setTextComplete(true), [])
   const logoRef = useRef<HTMLDivElement | null>(null)
+  const logoImgRef = useRef<HTMLImageElement | null>(null)
   const wordRef = useRef<HTMLSpanElement | null>(null)
   const handoffTimerRef = useRef<number | null>(null)
 
@@ -312,7 +321,12 @@ export function LaunchOverlay() {
     const fromWord = wordEl.getBoundingClientRect()
     const toLogo = railMark.getBoundingClientRect()
     const toWord = railWord.getBoundingClientRect()
-    const logoBaseW = logoEl.offsetWidth || 1
+    // 源尺寸取**视觉 logo 本体**（img 的 rect）：盒子的布局槽位是固定的 CSS
+    // 兜底边长（见 cssFallbackBoxPx），量测值只作用在 img 上——用盒子宽做
+    // FLIP 的源尺寸会让落点小一截（落地后真实 logo 出现 = 又跳一下）。
+    const logoImgEl = logoImgRef.current
+    const fromImg = logoImgEl?.getBoundingClientRect() ?? fromLogo
+    const logoBaseW = fromImg.width || logoEl.offsetWidth || 1
     const wordBaseW = wordEl.offsetWidth || 1
     // 目标尺寸用 offsetWidth（不受 transform 影响；rail 元素将来加 scale 也
     // 不会算错比例）。rail 的终位矩形在无 transform 时 = getBoundingClientRect。
@@ -420,6 +434,16 @@ export function LaunchOverlay() {
 
   const failed = bootPhase === 'failed'
   const handoff = phase === 'handoff'
+  /** 视觉 logo 的边长已定（量测成功；-1 = 量测失败 → 用兜底尺寸直接显示）。 */
+  const logoSizeKnown = logoBoxSize !== null && logoBoxSize > 0
+  /** 定尺前不画 logo（2026-11-29 用户："logo 会先缩小一圈，而且是直接变小"）。
+   *  旧实现先按 CSS 兜底 176px 画出来，量测完成后内联改成 159px —— 差 10% 的
+   *  **无过渡突变**正好落在接力前 450ms，观感是"卡了一下"。现在：盒子槽位从
+   *  第一帧就是固定值（不参与量测变化），logo 本体等定尺后淡入（200ms），
+   *  尺寸从此不再变化。量测失败（-1）也放行，避免 logo 永远不出现。 */
+  const logoVisible = logoSizeKnown || wordInkHeight === -1
+  /** 布局槽位：CSS 兜底边长与量测值取大（量测值更大时不挤压字标）。 */
+  const brandSlot = Math.max(cssFallbackBoxPx(), logoBoxSize ?? 0)
 
   return (
     <div
@@ -439,28 +463,29 @@ export function LaunchOverlay() {
           {/* 品牌行：logo 在左、文字在右（用户 2026-11-27 定稿）。
               **logo 不再用粒子**（用户 2026-11-28："启动页的 logo 不要粒子效果
               了，衔接不好"）：粒子成形再淡成位图的那一帧与字标节奏对不上。
-              现在 logo 是常显位图，盒子边长 = 字标墨迹高 × 左栏 logo:文字
-              比例（量测值；量到前用 CSS 兜底）。 */}
+              现在 logo 是常显位图，边长 = 字标墨迹高 × 左栏 logo:文字比例
+              （量测值；量到前用 CSS 兜底）。 */}
           <div className="launch-overlay__brand-row">
             <div
               className="launch-overlay__brand"
               ref={logoRef}
-              style={
-                logoBoxSize !== null && logoBoxSize > 0
-                  ? {
-                      height: logoBoxSize,
-                      width: logoBoxSize,
-                      transform: `translateY(${logoOffsetY}px)`,
-                    }
-                  : undefined
-              }
+              style={{
+                height: brandSlot,
+                width: brandSlot,
+                transform: `translateY(${logoOffsetY}px)`,
+              }}
             >
               <img
                 alt=""
                 aria-hidden
-                className="launch-overlay__brand-img"
+                className={cn(
+                  'launch-overlay__brand-img',
+                  !logoVisible && 'launch-overlay__brand-img--pending',
+                )}
                 draggable={false}
+                ref={logoImgRef}
                 src="/brand/logo.png"
+                style={logoSizeKnown ? { height: logoBoxSize, width: logoBoxSize } : undefined}
               />
             </div>
 
