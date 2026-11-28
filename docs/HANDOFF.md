@@ -6,6 +6,26 @@
 
 ## 当前状态
 
+**✅ 2026-11-29（二十五）：v0.1.13 文件预览按 DSH 重做 + 启动页 logo 突变 + 审查 P0/P1 批次**
+
+- **发布**：GitHub Release `v0.1.13`（https://github.com/HQZ1111/mirach-harness/releases/tag/v0.1.13）
+  三件套 = `Mirach.Harness_0.1.13_x64-setup.exe`（120,809,510 B）+ `.exe.sig` + `latest.json`；
+  `releases/latest/download/latest.json` 已回读确认 version=0.1.13（应用内更新可拉到）。
+  构建命令与 .sig 形态（**base64 编码的 minisign 文本**，原样进 latest.json）见 AGENTS.md 二十五节。
+- **文件预览**：按 DSH `ui-sidebar-textpreview` 重做外壳（**无背景容器** / 路径行 +
+  0.5px 下边线 + 24×24 工具钮）；新增「文本 ↔ 代码」切换与「用默认程序打开 /
+  在文件管理器中显示」（**宿主扩展**，DSH 没有）；「N 个文件已更改」行可点开；
+  审查面板选中文件头与文件树右键补外开/定位入口；PDF / 图片 / 音视频 / HTML /
+  文本·代码分流（新 IPC `fs_open_path` / `fs_reveal_path`）。
+- **启动页**：修「进入主页瞬间 logo 先缩小一圈」（CSS 兜底 176px → 量测 159px 的
+  无过渡突变落在接力前 450ms）——布局槽位固定 + 定尺后淡入 + FLIP 源尺寸改用 img；
+  实测落点 dx=dy=dw=0。
+- **审查 P0/P1**：错误卡被裁段门禁藏掉 / 乐观消息与文件行对账去重（+3 回归测试）/
+  丢闸消息回队 / 草稿会话单飞 / 切换防抖 250ms / 哨兵键不入队 / 压缩横幅收尾 /
+  滚动恢复按帧节流（修掉 Maximum update depth 崩页）。
+- 实机：普通会话单段回复「对话正常」无错误卡、切走切回无重复；群聊两成员各回
+  一条并正常收尾。门禁：tsc 0 新错 / npm test 1187 过 / cargo test 747 过 1 ignored。
+
 **✅ 2026-11-28（二十四）：v0.1.7 多会话并存（后台继续跑）+ 草稿/队列持久化**
 
 - **根因三宗罪**（用户："切换会话时要不中断对话……切换会话后内容就没了……

@@ -6122,3 +6122,9 @@ ellipsis），已被本节的逐段移植替换。
   src-tauri/tauri.prod.conf.json --config '{"build":{"beforeBuildCommand":"npx vite build"}}'`。
 - 发布脚本形态见 `E:\Temp\mirach-release-0113.js`（`git credential fill` 取 token，
   已存在则复用 release / 跳过同名资产，最后回读 `releases/latest/download/latest.json` 校验版本）。
+- **已发布**：`v0.1.13`（https://github.com/HQZ1111/mirach-harness/releases/tag/v0.1.13，
+  资产 = `Mirach.Harness_0.1.13_x64-setup.exe` 120,809,510 B + `.exe.sig` 448 B + `latest.json`；
+  `releases/latest/download/latest.json` 回读 = version 0.1.13）。上一版 = v0.1.11（**0.1.12 从未发版**）。
+- **`.sig` 的形态**：Tauri 当前产物是**base64 编码的 minisign 文本**（解码后以
+  `untrusted comment: signature from tauri secret key` 开头）；`latest.json` 的
+  `signature` 字段就填**文件原文**（别再按明文 minisign 校验——0.1.13 首次脚本因此误报）。
