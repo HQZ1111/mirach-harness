@@ -475,12 +475,18 @@ const StoppedRunRow: FC = () => {
     return null;
   });
   // 本地放弃标记：Discard 只收起本次横幅（UI 态——轮次真相里的
-  // interrupted 标记由下一个 run 的 RUN_STARTED 归约清除）
+  // interrupted 标记由下一个 run 的 RUN_STARTED 归约清除）。
+  // **2026-11-28 审查 P1**：标记必须在 interrupted 清掉后复位，否则第一次
+  // Discard 之后永不再显示（下一个中断轮到 dismissed 仍是 true）。
   const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!interrupted) setDismissed(false);
+  }, [interrupted]);
+  // 尾行角色走 useAuiState（非 getState）——渲染期读快照要订阅才有重渲
+  const lastRole = useAuiState((s) => s.thread.messages.at(-1)?.role);
   if (!interrupted || isRunning || dismissed || error) return null;
   // 中断的是最后一个 run 段（最后一条消息是 assistant）才展示——若用户
   // 中断后又发了新消息，横幅已无意义
-  const lastRole = aui.thread.getState().messages.at(-1)?.role;
   if (lastRole !== "assistant") return null;
 
   const onContinue = () => {
@@ -515,30 +521,47 @@ const StoppedRunRow: FC = () => {
 // 同一机制：message.reload → startRun → onReload）。
 //
 // **挂点**（2026-11-27 用户：「错误信息是否应该显示在那轮对话的地方，参考
-// hermes」）：不再挂 footer，而是挂在对话流末尾。只在「本轮最后一条是
-// assistant」时渲染——否则错误已经属于更早的轮，不该再占着最新位置。
+// hermes」）：不再挂 footer，而是挂在对话流末尾。
 const RunErrorRow: FC = () => {
   const { error, retryable } = useErrorBridge();
   const aui = useAui();
-  const lastRole = useAuiState((s) => s.thread.messages.at(-1)?.role);
   const isRunning = useAuiState((s) => s.thread.isRunning);
+  // 最后一条 user 消息的 aui id（重试的父锚）。RUN_ERROR 会裁掉空的 assistant
+  // 段——此刻尾行就是 user，重试必须以它为父重发（startRun），不能再要求
+  // 「尾行是 assistant」。
+  const lastUserId = useAuiState((s) => {
+    const msgs = s.thread.messages;
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i]!.role === "user") return msgs[i]!.id;
+    }
+    return null;
+  });
   // 自动重试倒计时（对照 hermes assistant-message 的 scheduled-retry）：
   // 用户 2026-11-27：「任务执行过程中卡住或者出现问题没法感知自己重试或者
   // 停掉正在进行的任务」。可重试错误自动排一次退避重试，且**倒计时可见、
   // 可取消**（不做静默重试）。fireAt=null 表示没排。
   const [fireAt, setFireAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const stale = isRunning || lastRole !== "assistant";
+  // 「过期」= 不该再自动重试：运行中、或找不到可重发的 user 锚
+  const stale = isRunning || lastUserId === null;
 
   const reload = useCallback(() => {
     const msgs = aui.thread.getState().messages;
     const last = msgs[msgs.length - 1];
-    if (!last || last.role !== "assistant") {
-      console.error("[aui] 错误重试：最后一条消息不是 assistant 段——无法 reload");
+    if (last && last.role === "assistant") {
+      aui.thread.message({ index: last.index }).reload();
       return;
     }
-    aui.thread.message({ index: last.index }).reload();
-  }, [aui]);
+    // 尾行是 user（RUN_ERROR 裁掉了空 assistant 段）= 用户实报"什么都没回也
+    // 没有错误提示"的那条路径：以该 user 为父重发（→ onReload → pi_retry_edit
+    // → POST）。
+    const userId = lastUserId;
+    if (!userId) {
+      console.error("[aui] 错误重试：没有可重发的 user 消息——忽略");
+      return;
+    }
+    aui.thread.startRun({ parentId: userId });
+  }, [aui, lastUserId]);
 
   // 可重试错误到达时排一次 5s 后的自动重试（用户可随时取消）。
   useEffect(() => {
@@ -547,9 +570,10 @@ const RunErrorRow: FC = () => {
       return;
     }
     setFireAt(Date.now() + 5000);
-    // 只在错误本身变化时重排；stale/上下文变化由下面的守卫收起。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error, retryable]);
+    // **2026-11-28 审查 P1**：stale 必须在 deps 里——旧实现只在 error 变化时
+    // 重排，运行中排下的 fireAt 在 stale 变 false 后会立刻到期（倒计时卡在 0s
+    // 或直接触发一次不该发生的重试）。
+  }, [error, retryable, stale]);
 
   useEffect(() => {
     if (fireAt === null || stale) return;
@@ -565,7 +589,11 @@ const RunErrorRow: FC = () => {
   }, [fireAt, stale, reload]);
 
   if (!error) return null;
-  if (lastRole !== "assistant") return null;
+  // **2026-11-28 审查 P0（本轮引入的回归）**：旧判据 `lastRole !== 'assistant'`
+  // 与本轮新增的「RUN_ERROR 裁空 assistant 段」互斥——裁完之后尾行必然是
+  // user，错误卡被整块藏掉（正是这次裁剪要服务的场景）。现在只按「运行中」
+  // 让位：error 在下一个 RUN_STARTED 归约时清空，所以它天然只属于最新一轮。
+  if (isRunning) return null;
 
   const secondsLeft =
     fireAt === null ? null : Math.max(0, Math.ceil((fireAt - now) / 1000));
@@ -577,7 +605,7 @@ const RunErrorRow: FC = () => {
         title={retryable ? "运行出错" : "会话打开失败"}
         detail={error}
         retrying={false}
-        onRetry={retryable ? reload : undefined}
+        onRetry={retryable && lastUserId !== null ? reload : undefined}
         className="mt-1 w-full max-w-none"
       />
       {secondsLeft !== null && (
@@ -1346,16 +1374,90 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
     [scoped, statusPanelPresent, statusPanelVariant],
   );
   const sessionIdRef = useRef<string | null>(null);
+  // 采样归属 = 当前活动会话（**2026-11-28 审查 P1**：此前只在 restore 请求
+  // 到达时更新，切换后 300ms 去抖窗口内到达的滚动事件会把新会话的滚动位置
+  // 记到旧会话键上）。
+  const activeSessionId = useStore(sessionCatalog, (s) => s.activeId);
+  useEffect(() => {
+    sessionIdRef.current = activeSessionId ?? null;
+  }, [activeSessionId]);
+  // 恢复：内容（peek 预览 / 文件水合）是异步落进视口的，恢复请求到达时
+  // scrollHeight 往往还是空的——旧实现只量一次，量到空内容时 target 被夹成
+  // 底部/0，位置直接丢（"切回来位置不对"）。现在按帧重试：内容出现且高度
+  // 稳定（或 2s 超时）才收工；用户手动滚动立即让位。
+  //
+  // **不要每帧都 scrollTo**（2026-11-29 实机崩页）：逐帧 scrollTo 会持续制造
+  // scroll 事件 → assistant-ui Viewport 每次 setState 跟踪 isAtBottom →
+  // "Maximum update depth exceeded"（整页只乘一段错误文本）。现在：只在目标
+  // 位置真的变了才滚，且 100ms 节流。
   useEffect(() => {
     if (!restoreRequest) return;
-    sessionIdRef.current = restoreRequest.sessionId;
-    const el = viewportRef.current;
-    if (!el) return;
-    const saved =
-      getSavedThreadScroll(restoreRequest.sessionId) ??
-      ({ mode: "bottom" as const } as const);
-    el.scrollTo({ top: threadScrollTargetTop(saved, el), behavior: "instant" });
-    threadScrollBridge.getState().consumeRestoreRequest(restoreRequest.seq);
+    const target = restoreRequest.sessionId;
+    const seq = restoreRequest.seq;
+    let el: HTMLDivElement | null = viewportRef.current;
+    let raf = 0;
+    let attempts = 0;
+    let lastHeight = -1;
+    let lastAppliedAt = 0;
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+      threadScrollBridge.getState().consumeRestoreRequest(seq);
+    };
+    const bind = (node: HTMLDivElement) => {
+      node.addEventListener("wheel", cancel, { passive: true });
+      node.addEventListener("touchstart", cancel, { passive: true });
+    };
+    if (el) bind(el);
+    const step = () => {
+      if (cancelled) return;
+      if (!el) {
+        el = viewportRef.current;
+        if (el) bind(el);
+      }
+      const elNow = el;
+      if (!elNow) {
+        // 视口还没挂（面板刚激活/首帧）：下一帧再试，别把请求吞掉
+        if (++attempts > 120) {
+          threadScrollBridge.getState().consumeRestoreRequest(seq);
+          return;
+        }
+        raf = requestAnimationFrame(step);
+        return;
+      }
+      const saved =
+        getSavedThreadScroll(target) ?? ({ mode: "bottom" as const } as const);
+      const heightSame = elNow.scrollHeight === lastHeight;
+      lastHeight = elNow.scrollHeight;
+      const hasContent = elNow.scrollHeight > elNow.clientHeight + 1;
+      if (hasContent || saved.mode === "bottom") {
+        const top = threadScrollTargetTop(saved, elNow);
+        const now = performance.now();
+        if (Math.abs(elNow.scrollTop - top) > 1 && now - lastAppliedAt >= 100) {
+          lastAppliedAt = now;
+          elNow.scrollTo({ top, behavior: "instant" });
+        }
+        // 高度稳定 = 内容已落定（水合尾部/增量不再追加），恢复完成
+        if (heightSame) {
+          threadScrollBridge.getState().consumeRestoreRequest(seq);
+          return;
+        }
+      }
+      if (++attempts > 120) {
+        // ~2s 仍不稳定（流式 inflight 在长高）：交还给视口自己的粘底行为
+        threadScrollBridge.getState().consumeRestoreRequest(seq);
+        return;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (el) {
+        el.removeEventListener("wheel", cancel);
+        el.removeEventListener("touchstart", cancel);
+      }
+    };
   }, [restoreRequest]);
   const scrollTimerRef = useRef<number | undefined>(undefined);
   useEffect(
@@ -1372,7 +1474,9 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
     scrollTimerRef.current = window.setTimeout(() => {
       scrollTimerRef.current = undefined;
       const elNow = viewportRef.current;
-      if (!elNow) return;
+      // 去抖窗口内换了会话：这次的量测属于新会话的 DOM，记到旧键会是错的
+      // （恢复位置被污染）——直接丢弃，等新会话自己的滚动采样。
+      if (!elNow || sessionIdRef.current !== sid) return;
       saveThreadScroll(sid, classifyScrollState(elNow));
     }, 300);
   }, []);
@@ -2081,6 +2185,21 @@ const MessageTimeLabel: FC = () => {
   );
 };
 
+/**
+ * 从投影消息 id 解出 **durable entry id**（水合行 id = `msg-<entryId>-user`，
+ * 见 pi-hydrate.ts）。乐观行（user- / queued- / run- 前缀）没有 entry id。
+ *
+ * **2026-11-28 审查 P0-3**：fork 目标此前只有"投影里的 user 序号 + 文本比对"，
+ * 而 forkPoints 是**整条分支**的清单、投影只有尾页（256 条，还可能被
+ * TRIM_HISTORY 再裁）——长会话里序号必然错位；同文本重复（"继续"）时文本守卫
+ * 也放行 → 从**错误的 entry** fork（用户实报"fork 分叉的位置也是错误的"）。
+ * 水合行带得动真 entry id，就按 id fork（runtime 的 runFork 已支持 entryId）。
+ */
+const entryIdFromMessageId = (id: string | undefined): string | undefined => {
+  const m = /^msg-(.+)-(user|assistant)$/.exec(id ?? "");
+  return m?.[1];
+};
+
 /** 本轮分叉目标 = 本 assistant 消息之前最近的一条 user 消息。 */
 const useTurnForkTarget = () => {
   const userOrdinal = useAuiState((s) => {
@@ -2091,21 +2210,36 @@ const useTurnForkTarget = () => {
     }
     return count - 1;
   });
+  // **选择器只能返回原始值**（2026-11-29 实机修：返回 `{text, entryId}` 新对象
+  // = getSnapshot 永不缓存 → "Maximum update depth exceeded" 整页崩）。拆成
+  // 两个原始值选择器，entryId 在组件体里解。
+  const targetMessageId = useAuiState((s) => {
+    const msgs = s.thread.messages;
+    for (let i = s.message.index - 1; i >= 0; i--) {
+      const m = msgs[i];
+      if (m && m.role === "user") return m.id;
+    }
+    return null;
+  });
   const messageText = useAuiState((s) => {
     const msgs = s.thread.messages;
     for (let i = s.message.index - 1; i >= 0; i--) {
       const m = msgs[i];
       if (!m || m.role !== "user") continue;
-      if (typeof m.content === "string") return m.content;
-      return m.content
-        .filter((p): p is { type: "text"; text: string } => p.type === "text")
-        .map((p) => p.text)
-        .join("");
+      return typeof m.content === "string"
+        ? m.content
+        : m.content
+            .filter((p): p is { type: "text"; text: string } => p.type === "text")
+            .map((p) => p.text)
+            .join("");
     }
     return null;
   });
+  const forkEntryId = entryIdFromMessageId(targetMessageId ?? undefined);
   const forkable = useStore(branchBridge, (s) => {
     if (userOrdinal < 0 || messageText === null) return false;
+    // 有 durable entry id = 直接按 id fork（不依赖可能错位的序号清单）
+    if (forkEntryId !== undefined) return true;
     const point = s.forkPoints[userOrdinal];
     return point !== undefined && point.text === messageText;
   });
@@ -2114,7 +2248,7 @@ const useTurnForkTarget = () => {
       console.error("[aui] fork：无法定位本轮 user 消息的序号/文本——取消");
       return;
     }
-    branchBridge.getState().requestFork(userOrdinal, messageText);
+    branchBridge.getState().requestFork(userOrdinal, messageText, forkEntryId);
   };
   return { forkable, fork };
 };
@@ -2291,8 +2425,12 @@ const MessageVariantPicker: FC = () => {
   // 会无限重渲），视图在组件体计算并 memo
   const branches = useStore(branchBridge, (s) => s.branches);
   const forkPoints = useStore(branchBridge, (s) => s.forkPoints);
+  // 自身消息 id 就是 durable entry id（水合行）→ 优先；否则退回序号清单。
+  // 走 useAuiState 读（非 getState）——选择器要跟着消息身份重渲。
+  const selfMessageId = useAuiState((s) => s.message.id);
   const entryId =
-    userOrdinal >= 0 ? forkPoints[userOrdinal]?.entryId : undefined;
+    entryIdFromMessageId(selfMessageId) ??
+    (userOrdinal >= 0 ? forkPoints[userOrdinal]?.entryId : undefined);
   const view = useMemo(() => {
     if (!entryId || !branches) return null;
     if (branches.forkPointId !== entryId || branches.branches.length < 2)
@@ -2455,7 +2593,11 @@ const UserActionBar: FC = () => {
       console.error("[aui] fork：无法定位该 user 消息的序号/文本——取消");
       return;
     }
-    branchBridge.getState().requestFork(userOrdinal, messageText);
+    branchBridge.getState().requestFork(
+      userOrdinal,
+      messageText,
+      entryIdFromMessageId(aui.message.getState().id as string | undefined),
+    );
   };
 
   return (

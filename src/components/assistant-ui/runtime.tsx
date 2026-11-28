@@ -297,6 +297,9 @@ let queuedSeq = 0
 /** resume 自动重试定时器（按会话 id；用户手动切换会清掉）。 */
 const resumeRetryTimers = new Map<string, number>()
 
+/** 会话内容加载防抖窗口（peek+open+hydrate 每次 300-500ms；连点只跑最后一次）。 */
+const SWITCH_DEBOUNCE_MS = 250
+
 /** titling.auto_title 配置门（pi Config TitlingSettings，config.rs:434-440；
  * settings.json 落盘 snake_case `auto_title`，读取侧 pi 另收 autoTitle/auto
  * 别名——门保持同款别名集）。显式 false = 用户关掉自动命名；缺省（无
@@ -1185,6 +1188,16 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     reconcileStreams()
   }, [focusedThreadKeyForStream, endpoint, reconcileStreams])
 
+  // **手动 Reconnect：先关掉全部流再重开**（2026-11-28 审查 P1）。EventSource
+  // 在 readyState 仍为 CONNECTING/OPEN 时也可能已经死了（网络切换/引擎重启前的
+  // 半开连接）——旧实现只靠 reconcile，`openStream` 因注册表命中直接返回，
+  // 「重连」按钮实际什么都没做。关掉后下面这轮 reconcile 会按新游标重开。
+  useEffect(() => {
+    if (reconnectSeq === 0) return
+    for (const key of [...streamRegistry.keys()]) closeStreamFor(key)
+    reconcileStreams()
+  }, [reconnectSeq, endpoint, reconcileStreams])
+
   // 周期对账（2s）：捕获后台 run 起跑（run start 时 actor 可能不在焦点）
   // 与收尾（idle → 关流 + drain 该会话的队列）。
   useEffect(() => {
@@ -1361,7 +1374,25 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     // 调用方已持有（drainQueue 先 acquire 再 takeFirst，防"出队后又被挡"丢
     // 消息，审查 P0-2）时跳过 acquire，release 仍由下面 finally 统一做。
     if (!gateHeldByCaller && !acquireSubmit(sendKey)) {
-      console.error(`[agui] ${sendKey} 已有提交在飞——本次 POST 取消（应已入队）`)
+      // **2026-11-28 审查 P0-1**：不能只打日志——那条消息就凭空消失了。
+      // 放回该会话的队列（队列是唯一的可见面），由 drain / 2s 后台对账续发。
+      // 幂等：同 submissionId 已在队列里就不重复入队。
+      const itemId = submissionId ?? `queued-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const alreadyQueued = (sessionQueue.getState().bySession[sendKey] ?? []).some(
+        (q) => q.id === itemId,
+      )
+      if (!alreadyQueued) {
+        sessionQueue.getState().enqueue(sendKey, {
+          id: itemId,
+          text: message,
+          ...(images && images.length > 0
+            ? { images: images.map((img) => ({ data: img.data, mimeType: img.mimeType })) }
+            : {}),
+        })
+      }
+      console.error(
+        `[agui] ${sendKey} 已有提交在飞——本次 POST 转回队列（${itemId}），由 drain 续发`,
+      )
       return
     }
     /** 提交闸心跳：POST 在飞期间每 5s 续期（引擎的 run 可以跑几十分钟，
@@ -1616,7 +1647,11 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
    * 立即 `pi_new_session`）。返回新会话 id；无 pendingCwd（普通 New Chat）
    * 返回 null（由 agui ensure 按当前环境懒创建，既有路径不变）。
    */
-  const ensureDraftSession = useCallback(async (): Promise<string | null> => {
+  /** 草稿会话建会话的**单飞**句柄（2026-11-28 审查 P0-2）：连点两次发送 /
+   *  队列 drain 与用户首发同时到达时，旧实现会各建一个 pi 会话（第二条消息
+   *  落在孤儿会话里）。同一时刻只允许一个建会话请求在飞，双方共享同一 Promise。 */
+  const draftSessionInFlightRef = useRef<Promise<string | null> | null>(null)
+  const ensureDraftSessionInner = useCallback(async (): Promise<string | null> => {
     if (currentThreadIdRef.current) return currentThreadIdRef.current
     const pendingCwd = sessionCatalog.getState().pendingCwd
     const pendingBot = pendingBotChatStore.getState().pending
@@ -1719,6 +1754,20 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     }
   }, [refreshThreads, resetSessionScopedBridges])
 
+  /** `ensureDraftSessionInner` 的单飞包装（New Chat 首发 / bot 草稿共用）。 */
+  const ensureDraftSession = useCallback(async (): Promise<string | null> => {
+    if (currentThreadIdRef.current) return currentThreadIdRef.current
+    const inFlight = draftSessionInFlightRef.current
+    if (inFlight) return inFlight
+    const job = ensureDraftSessionInner()
+    draftSessionInFlightRef.current = job
+    try {
+      return await job
+    } finally {
+      if (draftSessionInFlightRef.current === job) draftSessionInFlightRef.current = null
+    }
+  }, [ensureDraftSessionInner])
+
   /** 离开当前前台会话 → New Chat 草稿（不切环境）。切环境与 host.newChat
    *  的 bot 草稿共用同一条拆除链。 */
   const teardownToNewChat = useCallback(async (): Promise<void> => {
@@ -1741,6 +1790,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     sessionCatalog.getState().setActive(null)
     sessionCatalog.getState().setPendingCwd(null)
     resetSessionScopedBridges(null)
+    // **装配提示不在 New Chat 挂**（2026-11-28 审查 P1）：冷切换的 open 在飞时
+    // 用户点了 New Chat / 删会话，冷切换路径的 finally 因 activeId 已换而不撤旗标
+    // ——「引擎还在准备中」会永久挂在输入区上方。这里无条件撤。
+    setEngineAttaching(false)
+    // 会话恢复重试定时器同批作废（旧会话的重试在新落点上没有意义）
+    for (const timer of resumeRetryTimers.values()) window.clearTimeout(timer)
+    resumeRetryTimers.clear()
     try {
       await refreshThreads()
     } catch (e) {
@@ -2259,10 +2315,14 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   const drainRetryRef = useRef<number | null>(null)
   /** 并发闸：一次只允许一个 drain（effect 边沿 + 重试定时器可能同时到） */
   const drainInFlightRef = useRef(false)
+  /** 在飞 drain 的目标会话键（"忙"的判据要按会话——别的会话在 drain 不能把
+   *  本会话的提交塞进队列，尤其不能塞进 New Chat 哨兵桶）。 */
+  const drainKeyRef = useRef<string | null>(null)
   const drainQueue = useCallback(async () => {
     if (drainInFlightRef.current) return
     drainInFlightRef.current = true
     let drainKey = sessionThreadKey(currentThreadIdRef.current)
+    drainKeyRef.current = drainKey
     /** 闸是否已移交 postRun（见下）；finally 据此决定要不要自己释放。 */
     let gateHandedOff = false
     try {
@@ -2342,6 +2402,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     } finally {
       if (!gateHandedOff) releaseSubmit(drainKey)
       drainInFlightRef.current = false
+      drainKeyRef.current = null
     }
   }, [actorRef, postRun, refreshThreads, acquireSubmit, releaseSubmit])
 
@@ -2528,10 +2589,16 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         return
       }
       if (parentId !== null && parentId !== lastUser.id) {
-        console.error(
-          `[pi] reload：只支持重新生成最后一条回复（parentId=${parentId}，最后 user 消息=${lastUser.id}）——历史 turn 重刷未支持`,
-        )
-        return
+        // **2026-11-28**：调用方（错误卡重试/开始运行）传的 parentId 可能来自
+        // **assistant-ui 的持久化行 id**（`msg-<entryId>-user`），而 actor 投影
+        // 里同一行是乐观/水合 id——先归一化再比对，别把合法重发拒掉。
+        const norm = (v: string): string => /^msg-(.+)-user$/.exec(v)?.[1] ?? v
+        if (norm(parentId) !== norm(lastUser.id)) {
+          console.error(
+            `[pi] reload：只支持重新生成最后一条回复（parentId=${parentId}，最后 user 消息=${lastUser.id}）——历史 turn 重刷未支持`,
+          )
+          return
+        }
       }
       const modelOverride =
         config.modelOverride ??
@@ -2640,8 +2707,12 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // **内容加载防抖**（2026-11-21 用户实测：快速连点会话卡顿）：
       // 乐观 UI 零成本即时；peek+open+hydrate 的 React 提交 ~300-500ms/次，
       // 连点会堆叠。取消上一次的 pending 加载，只执行最后一次点击的加载。
+      // **2026-11-28 审查 P1**：旧实现 `setTimeout(fn)` 缺省延迟 = 0ms——只是
+      // 换了一个宏任务，根本没有"等下一次点击"的窗口（连点两次仍会各跑一遍
+      // open+hydrate）。这里给真实延迟。
       if (switchDebounceRef.current) clearTimeout(switchDebounceRef.current)
       switchDebounceRef.current = setTimeout(async () => {
+        switchDebounceRef.current = null
         try {
           if (warm) {
             // **热会话**：投影已消费该会话全部流事件（比文件新，在跑 run 的
@@ -2798,7 +2869,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           // 会在水合完成后才继续，不再撞"文件水合覆盖乐观消息"的窗口。
           settleDone()
         }
-        })
+        }, SWITCH_DEBOUNCE_MS)
     },
     [hydrateTranscriptTail, pruneEmptyCurrentSession, refreshThreads, resetSessionScopedBridges],
   )
@@ -3111,12 +3182,22 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         console.error('[pi] lane_busy 查询失败——按 actor 状态判断', e)
       }
       const streaming = actorRef.getSnapshot().matches('streaming')
-      // **drain 在飞 / 本会话已有 POST 在飞也算忙**（2026-11-28）：hermes
-      // `acquireSubmitInFlight` 的对偶——drainQueue 或用户 Enter 之一发出后，
-      // 另一个必须排队；两侧都看到"空闲"各发一次时引擎 lane 只收一个，另一
-      // 个失败留下空 assistant 段（用户实报"回复了三段，是错误的"）。
-      const draining = drainInFlightRef.current || isSubmitInFlight(sessionThreadKey(currentThreadIdRef.current))
-      if (laneBusy || streaming || draining) {
+      /** drain 在飞 / 本会话已有 POST 在飞也算忙**（2026-11-28）：hermes
+       * `acquireSubmitInFlight` 的对偶——drainQueue 或用户 Enter 之一发出后，
+       * 另一个必须排队；两侧都看到"空闲"各发一次时引擎 lane 只收一个，另一
+       * 个失败留下空 assistant 段（用户实报"回复了三段，是错误的"）。
+       * **2026-11-28 审查 P1**：`draining` 必须按会话——库里那条 guard 记的是
+       * 在飞 drain 的会话键，别的会话在 drain 不能把本会话（尤其 New Chat
+       * 哨兵）的提交判成忙。 */
+      const activeSendKey = sessionThreadKey(currentThreadIdRef.current)
+      const draining =
+        (drainKeyRef.current !== null && drainKeyRef.current === activeSendKey) ||
+        isSubmitInFlight(activeSendKey)
+      // **哨兵键绝不入队**（2026-11-28 审查 P1）：`main:__new__` 没有引擎句柄，
+      // 入队的消息永远 drain 不出去（用户只看到一条排队项，点了发送也没反应）。
+      // New Chat 首发在这条之前就会走 ensureDraftSession 建真会话。
+      const canQueue = currentThreadIdRef.current !== null
+      if (canQueue && (laneBusy || streaming || draining)) {
         // **运行中提交一律先入队**（2026-11-28 用户："应该在输入框上面显示
         // 排队的话啊"）：队列 = 唯一的可见面，每条都能 立即发送 / 引导 /
         // 退回修改 / 移除（queued-messages 面板）。此前的「行为=guide 时静默
@@ -3125,7 +3206,6 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         // 交互行为 = guide 时，入队后**再对刚入队这条执行引导**（与面板的
         // 引导按钮同一条路径 steerQueuedNow：不中断当前 run，条目出队 +
         // 乐观用户消息）——条目仍先出现在队列里，不是不可见直投。
-        const activeSendKey = sessionThreadKey(currentThreadIdRef.current)
         const queuedId = `queued-${++queuedSeq}`
         sessionQueue.getState().enqueue(activeSendKey, {
           id: queuedId,
@@ -3136,6 +3216,9 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
             : {}),
           ...(plan.files.length > 0 ? { files: plan.files } : {}),
         })
+        // 草稿**同步**清掉（2026-11-28 审查 P1-4）：只靠 composer 的 400ms
+        // 去抖会在关窗/崩溃时留下已发送文本 → 下次打开"消息又回到输入框"。
+        clearComposerDraft(currentThreadIdRef.current)
         const guide = conversationDisplayStore.getState().interactionBehavior === 'guide'
         if (guide && streaming && laneBusy) {
           try {
@@ -3182,6 +3265,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         submission,
         createdAt: Date.now(),
       })
+      clearComposerDraft(sendSessionId)
       getOrCreateActor(sendKey, sendKey).send({
         type: 'USER_SUBMIT',
         text,

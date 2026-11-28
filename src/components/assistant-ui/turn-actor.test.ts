@@ -767,6 +767,55 @@ describe('HYDRATE 保留在途乐观消息（2026-11-28 竞态回归锁）', () 
     actor.send({ type: 'HYDRATE', messages: [hist('a')] })
     expect(actor.getSnapshot().context.messages.map((m) => m.id)).toEqual(['a', 'queued-7'])
   })
+
+  it('文件页已带上同一 user 消息（msg-<entryId>-user）= 乐观行去重，不出现两遍（2026-11-28 审查 P0）', () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    actor.send({ type: 'USER_SUBMIT', text: '刚发的', messageId: 'user-5' })
+    // 落盘后的水合：文件行 id 与乐观行 id 永不相等，只能按文本对账
+    actor.send({
+      type: 'HYDRATE',
+      messages: [
+        { id: 'msg-e1-user', role: 'user', content: '刚发的', createdAt: new Date() },
+      ],
+    })
+    expect(actor.getSnapshot().context.messages.map((m) => m.id)).toEqual(['msg-e1-user'])
+  })
+
+  it('时间窗外的同文本旧消息不误吞新提交', () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    actor.send({ type: 'USER_SUBMIT', text: '继续', messageId: 'user-6' })
+    // 文件页里的"继续"是十分钟前的旧消息：不判重，乐观行保留
+    actor.send({
+      type: 'HYDRATE',
+      messages: [
+        { id: 'msg-old-user', role: 'user', content: '继续', createdAt: new Date(Date.now() - 10 * 60_000) },
+      ],
+    })
+    expect(actor.getSnapshot().context.messages.map((m) => m.id)).toEqual(['msg-old-user', 'user-6'])
+  })
+
+  it('存活乐观行按 createdAt 归位（不是一律追加到末尾）', () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    actor.send({ type: 'USER_SUBMIT', text: '我的新问题', messageId: 'user-7' })
+    // 文件页有更晚的行（别的路径刷进来的 assistant）——乐观行应排到它前面
+    actor.send({
+      type: 'HYDRATE',
+      messages: [
+        { id: 'msg-x-user', role: 'user', content: '更早的问题', createdAt: new Date(Date.now() - 60_000) },
+        { id: 'msg-x-assistant', role: 'assistant', content: '更早的回答', createdAt: new Date(Date.now() - 59_000) },
+        { id: 'later-assistant', role: 'assistant', content: '更晚的回答', createdAt: new Date(Date.now() + 60_000) },
+      ],
+    })
+    expect(actor.getSnapshot().context.messages.map((m) => m.id)).toEqual([
+      'msg-x-user',
+      'msg-x-assistant',
+      'user-7',
+      'later-assistant',
+    ])
+  })
 })
 
 describe('HYDRATE 与在途 run（长会话慢开竞态）', () => {

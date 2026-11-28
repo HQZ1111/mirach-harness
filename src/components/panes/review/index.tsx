@@ -31,6 +31,7 @@ import { Codicon } from '@/components/ui/codicon'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DiffCount } from '@/components/ui/diff-count'
 import { Tip } from '@/components/ui/tip'
+import { fsOpenPath, fsRevealPath } from '@/lib/fs'
 
 import { ReviewFileTree } from './file-tree'
 import { ReviewScopeRow } from './scope-row'
@@ -68,6 +69,7 @@ export function ReviewPane({ onClose }: { onClose?: () => void }) {
   const confirmRevert = useReview((s) => s.confirmRevert)
   const clearSelection = useReview((s) => s.clearSelection)
   const refresh = useReview((s) => s.refresh)
+  const repoCwd = useReview((s) => s.repoCwd)
 
   // Stage / unstage / revert 与提交条都作用于工作树，只对未提交 scope 有效；
   // branch / lastTurn 是只读视图。
@@ -75,6 +77,12 @@ export function ReviewPane({ onClose }: { onClose?: () => void }) {
 
   const selectedFile = files.find((file) => file.path === selectedPath)
   const hasFiles = files.length > 0
+  // 选中文件的绝对路径（2026-11-28 用户："面板栏中不显示 diff 的地方，也没有
+  // 从文件管理器或者其他方式打开的入口"）：变更列表里的是**仓库相对路径**，
+  // 外开/定位需要绝对路径 = repoCwd + 相对路径。
+  const selectedAbsPath = selectedFile
+    ? `${repoCwd.replace(/[\\/]+$/, '')}/${selectedFile.path.replace(/\\/g, '/')}`
+    : null
   // A repo (or a load that may reveal one) gets the header + scope chrome.
   const showChrome = loading || isRepo
   // `{ path: null }` → revert all; `{ path: '…' }` → revert one file.
@@ -180,6 +188,42 @@ export function ReviewPane({ onClose }: { onClose?: () => void }) {
               {selectedFile.path}
             </span>
             <DiffCount added={selectedFile.added} className='text-[0.64rem] leading-4' removed={selectedFile.removed} />
+            {/* 无 diff 的文件（二进制/改名/子模块/纯模式变更）在面板里没有
+                任何可看的正文——这两个入口是它唯一的出口（2026-11-28 用户）。 */}
+            <Tip label='用默认程序打开'>
+              <Button
+                aria-label='用默认程序打开'
+                className={ACTION_BTN}
+                disabled={selectedAbsPath === null}
+                onClick={() => {
+                  if (selectedAbsPath === null) return
+                  void fsOpenPath(selectedAbsPath).catch((err) =>
+                    console.error('[review] 用默认程序打开失败', selectedAbsPath, err),
+                  )
+                }}
+                size='icon-xs'
+                variant='ghost'
+              >
+                <Codicon name='link-external' size='0.8rem' />
+              </Button>
+            </Tip>
+            <Tip label='在文件管理器中显示'>
+              <Button
+                aria-label='在文件管理器中显示'
+                className={ACTION_BTN}
+                disabled={selectedAbsPath === null}
+                onClick={() => {
+                  if (selectedAbsPath === null) return
+                  void fsRevealPath(selectedAbsPath).catch((err) =>
+                    console.error('[review] 在文件管理器中定位失败', selectedAbsPath, err),
+                  )
+                }}
+                size='icon-xs'
+                variant='ghost'
+              >
+                <Codicon name='folder-opened' size='0.8rem' />
+              </Button>
+            </Tip>
             {isUncommitted && (
               <Tip label={selectedFile.staged ? '取消暂存' : '暂存'}>
                 <Button
@@ -209,7 +253,12 @@ export function ReviewPane({ onClose }: { onClose?: () => void }) {
             ) : diff ? (
               <FileDiffPanel className='mx-0 mb-0 h-full max-h-none' diff={diff} path={selectedFile.path} virtualized />
             ) : (
-              <div className='py-6 text-center text-[0.66rem] text-muted-foreground/60'>没有可显示的差异</div>
+              <div className='flex flex-col items-center gap-1 py-6 text-center text-[0.66rem] text-muted-foreground/60'>
+                <span>没有可显示的差异</span>
+                <span className='text-muted-foreground/50'>
+                  （二进制/改名/子模块等无行级差异）——可用上方「用默认程序打开」或「在文件管理器中显示」
+                </span>
+              </div>
             )}
           </div>
         </div>

@@ -32,3 +32,13 @@ export function fsReadDataUrl(path: string): Promise<string> {
 export function fsGitRoot(path: string): Promise<string | null> {
   return invoke<string | null>('fs_git_root', { path })
 }
+
+/** 用系统默认程序打开本地文件/目录（2026-11-28：预览面板"打开"入口） */
+export function fsOpenPath(path: string): Promise<void> {
+  return invoke<void>('fs_open_path', { path })
+}
+
+/** 在资源管理器中定位该路径（explorer /select） */
+export function fsRevealPath(path: string): Promise<void> {
+  return invoke<void>('fs_reveal_path', { path })
+}

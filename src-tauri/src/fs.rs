@@ -1132,6 +1132,50 @@ pub fn fs_open_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 用系统默认程序打开一个**本地文件/目录**（2026-11-28 用户："面板栏中不
+/// 显示 diff 的地方，也没有从文件管理器或者其他方式打开的入口"）。
+///
+/// 走 `explorer <path>`（Windows 对文件 = 默认关联程序，对目录 = 资源管理器），
+/// spawn 不等退出——explorer 的退出码恒为 1，等它没有意义。路径必须存在且
+/// 绝对（相对路径在进程 cwd 下解析是运气，直接拒绝）。
+#[tauri::command(rename_all = "camelCase", async)]
+pub fn fs_open_path(path: String) -> Result<(), String> {
+    let p = PathBuf::from(path.trim());
+    if !p.is_absolute() {
+        return Err(format!("需要绝对路径：{}", p.display()));
+    }
+    if !p.exists() {
+        return Err(format!("路径不存在：{}", p.display()));
+    }
+    std::process::Command::new("explorer")
+        .arg(&p)
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .map_err(|e| format!("用默认程序打开失败 {}: {e}", p.display()))?;
+    Ok(())
+}
+
+/// 在文件管理器中**定位**该路径（explorer `/select,`）。
+///
+/// `/select,` 与路径必须是**同一 argv 元素**且路径带引号（explorer 的私有
+/// 解析规则；分开传会把含空格的路径截断），所以走 `raw_arg` 手工拼。
+#[tauri::command(rename_all = "camelCase", async)]
+pub fn fs_reveal_path(path: String) -> Result<(), String> {
+    let p = PathBuf::from(path.trim());
+    if !p.is_absolute() {
+        return Err(format!("需要绝对路径：{}", p.display()));
+    }
+    if !p.exists() {
+        return Err(format!("路径不存在：{}", p.display()));
+    }
+    std::process::Command::new("explorer")
+        .raw_arg(format!("/select,\"{}\"", p.display()))
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .map_err(|e| format!("在文件管理器中定位失败 {}: {e}", p.display()))?;
+    Ok(())
+}
+
 /// 为当前分支创建 PR（先推送让 gh 有远端 ref），返回新 PR 的 url。
 /// 上游 `reviewCreatePr` 同语义：`gh pr create --fill`（标题/正文由提交
 /// 自动填充）。gh 失败时把 **gh 自己的 stderr** 抛出去——通用的兜底文案

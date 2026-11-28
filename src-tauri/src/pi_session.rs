@@ -521,7 +521,17 @@ pub(crate) fn peek_session_tail(path: &str, limit: usize) -> Result<serde_json::
     let mut chain: Vec<&serde_json::Value> = Vec::new();
     let mut cur = leaf_id.clone();
     let mut chain_broken = false;
+    // **环保护**（2026-11-28 审查 P0-3）：损坏文件里 parentId 指向自身/成环时，
+    // 旧循环永不终止（chain 无限增长 → OOM，命令线程挂死）。访问集 + 步数上限。
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut steps = 0usize;
     while let Some(id) = cur {
+        if !seen.insert(id.clone()) || steps >= 1_000_000 {
+            chain_broken = true;
+            eprintln!("[pi] 会话父链成环/超长（{id}）——按损坏文件处理，截断于此");
+            break;
+        }
+        steps += 1;
         match by_id.get(id.as_str()) {
             Some(&i) => {
                 let e = &entries[i];
@@ -1366,6 +1376,12 @@ impl PiEngine {
                     .map_err(|_| "主会话表序锁中毒".to_string())?;
                 order
                     .iter()
+                    // **排除正在入表的这个 id**（2026-11-28 审查 P0-1）：focus_handle
+                    // 先 live.replace 再 park_main，而 focused_main 还指着**上一个**
+                    // 会话——此刻新 id 是"非焦点且空闲"的合法候选：12 个旧句柄全忙时
+                    // 它会被选中驱逐，当场把刚装上 live 的写者租约撤销（pi_open_session
+                    // 返回 Ok，之后每次发送都 "主句柄不在场"/"writer lease released"）。
+                    .filter(|k| k.as_str() != id)
                     .filter(|k| Some(k.as_str()) != focused.as_deref())
                     .filter_map(|k| mains.get(k).map(|h| (k.clone(), Arc::clone(h))))
                     .collect()
@@ -1726,13 +1742,21 @@ impl PiEngine {
         let verifier = Arc::clone(&self.verifier);
         let watcher_shared = Arc::clone(&shared);
         let watcher_verifier = Arc::clone(&verifier);
+        // **持 Weak，不持强 Arc**（2026-11-28 审查 P1-2/P0-2）：强引用循环——
+        // 任务持有 live → live 持有 broadcast Sender → Sender 永远不 drop →
+        // 广播永不 Closed → 任务永不死。结果：被驱逐/释放的会话句柄仍被任务
+        // 钉在内存里（容量上限形同虚设），install_live 失败时它的写者租约也
+        // 永远拿不回来（该 path 直到重启都打不开）。每轮 upgrade，失败即退出。
+        let weak_live = Arc::downgrade(&live);
+        drop(live);
         shared.rt.spawn(async move {
             loop {
                 match rx.recv().await {
                     Ok(AgentEvent::AgentEnd { .. }) => {
+                        let Some(live) = weak_live.upgrade() else { break };
                         spawn_goal_verification(
                             Arc::clone(&watcher_shared),
-                            Arc::clone(&live),
+                            live,
                             Arc::clone(&watcher_verifier),
                         );
                     }
@@ -5404,7 +5428,13 @@ fn sibling_branches_json(entries: &[Entry], leaf: Option<&str>) -> serde_json::V
     // 当前叶 → 根（叶不在条目集 = 视图与树不一致，如实无分支）
     let mut current_path: Vec<String> = Vec::new();
     let mut cursor = Some(leaf.to_string());
+    // 环保护（同 peek 的审查 P0-3）：成环的 sibling 树不能把命令线程拖死。
+    let mut seen_path: std::collections::HashSet<String> = std::collections::HashSet::new();
     while let Some(id) = cursor {
+        if !seen_path.insert(id.clone()) {
+            eprintln!("[pi] sibling 分支父链成环（{id}）——按损坏文件处理，丢弃该视图");
+            return serde_json::Value::Null;
+        }
         let Some(node) = nodes.get(&id) else {
             return serde_json::Value::Null;
         };

@@ -88,15 +88,20 @@ export function setComposerDraft(sessionId: string | null, text: string): void {
     }
     return
   }
-  // 超限淘汰最旧（updatedAt 升序队首）
-  const keys = Object.keys(drafts)
-  while (keys.length >= MAX_DRAFTS) {
-    let oldest = keys[0] ?? null
-    for (const k of keys) {
-      if (!oldest || (drafts[k]?.updatedAt ?? 0) < (drafts[oldest]?.updatedAt ?? 0)) oldest = k
+  // 超限淘汰最旧（updatedAt 升序）。**2026-11-28 审查实锤 P0**：旧实现
+  // `while (keys.length >= MAX_DRAFTS)` 里 keys 是循环前快照、永不缩短 →
+  // 存满 50 条草稿后 setComposerDraft 在渲染线程**死循环**（输入框冻结、本次
+  // 草稿也写不进去）。现在：候选 = 除本次 key 外的现存活键，按 updatedAt 升序
+  // 删到只剩 MAX_DRAFTS-1（给本次写入留位）；绝不删正在写的 key。
+  const liveKeys = Object.keys(drafts).filter((k) => k !== key)
+  if (liveKeys.length >= MAX_DRAFTS) {
+    liveKeys.sort((a, b) => (drafts[a]?.updatedAt ?? 0) - (drafts[b]?.updatedAt ?? 0))
+    let excess = liveKeys.length - (MAX_DRAFTS - 1)
+    for (const victim of liveKeys) {
+      if (excess <= 0) break
+      delete drafts[victim]
+      excess -= 1
     }
-    if (!oldest) break
-    delete drafts[oldest]
   }
   drafts[key] = { text, updatedAt: Date.now() }
   persistAll(drafts)

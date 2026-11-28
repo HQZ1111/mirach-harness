@@ -440,6 +440,46 @@ export function ComposerWired() {
     return () => window.clearTimeout(timer)
   }, [threadId, value, setText])
 
+  /**
+   * 草稿**同步落盘**闸（2026-11-28 审查 P1-4）：上面的 400ms 去抖在切会话/
+   * 卸载时会被 cleanup 取消——切走前 <400ms 打的字永远丢（切回恢复旧草稿）。
+   * 这里记最新 (key,text)，在切键、卸载、pagehide/visibilitychange 时**同步**
+   * flush；flush 后清空待写值，避免重复写。
+   */
+  const pendingDraftRef = useRef<{ key: string; text: string } | null>(null)
+  useEffect(() => {
+    pendingDraftRef.current = { key: sessionThreadKey(threadId), text: value }
+  }, [threadId, value])
+  const flushDraft = useCallback(() => {
+    const pending = pendingDraftRef.current
+    if (!pending) return
+    pendingDraftRef.current = null
+    setComposerDraft(pending.key, pending.text)
+  }, [])
+  useEffect(() => {
+    const onHide = () => flushDraft()
+    window.addEventListener('pagehide', onHide)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onHide)
+      flushDraft()
+    }
+  }, [flushDraft])
+  // 切键前 flush 旧键（threadId 变化时 pendingDraftRef 还指向旧值的那一帧）
+  const draftKeyRef = useRef<string>('')
+  useEffect(() => {
+    const nextKey = sessionThreadKey(threadId)
+    if (draftKeyRef.current !== '' && draftKeyRef.current !== nextKey) {
+      const pending = pendingDraftRef.current
+      if (pending && pending.key === draftKeyRef.current) {
+        pendingDraftRef.current = null
+        setComposerDraft(pending.key, pending.text)
+      }
+    }
+    draftKeyRef.current = nextKey
+  }, [threadId])
+
   const slash = useSlashMatches(value, COMMANDS)
   // @ 补全：静态行（宿主自带占位人员）+ `composer.atCompletions` 贡献行
   // （hermes-bots 的机器人 handle）。上游语义：贡献行排在宿主行**之前**，

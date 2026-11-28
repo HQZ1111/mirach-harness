@@ -23,6 +23,7 @@ import {
 import { getWorkspaceFileTreeHierarchyGuideStyle } from "@/components/panes/workspace-file-tree/hierarchyGuides";
 import { WorkspaceFileTreeRowName } from "@/components/panes/workspace-file-tree/WorkspaceFileTreeRowName";
 import { FileTypeBadge } from "@/components/panes/workspace-file-tree/FileTypeBadge";
+import { fsOpenPath, fsRevealPath } from "@/lib/fs";
 
 export function WorkspaceFileTreeRowView({
   layout = "absolute",
@@ -93,6 +94,16 @@ export function WorkspaceFileTreeRowView({
         error: error instanceof Error ? error.message : String(error),
       });
     }
+  };
+  const handleOpenWithSystem = () => {
+    void fsOpenPath(row.path).catch((error) =>
+      console.error("[WorkspaceFileTree] 用默认程序打开失败", row.path, error),
+    );
+  };
+  const handleRevealInExplorer = () => {
+    void fsRevealPath(row.path).catch((error) =>
+      console.error("[WorkspaceFileTree] 在文件管理器中显示失败", row.path, error),
+    );
   };
   const rowElement = (
     <div
@@ -173,6 +184,10 @@ export function WorkspaceFileTreeRowView({
         <ContextMenuAnchor>{rowElement}</ContextMenuAnchor>
         <ContextMenuContent ariaLabel="文件操作" className="w-52">
           <ContextMenuItem onSelect={handleOpenPrimary}>打开</ContextMenuItem>
+          {isDirectory ? null : (
+            <ContextMenuItem onSelect={handleOpenWithSystem}>用默认程序打开</ContextMenuItem>
+          )}
+          <ContextMenuItem onSelect={handleRevealInExplorer}>在文件管理器中显示</ContextMenuItem>
           <ContextMenuItem onSelect={() => void handleCopyAbsolutePath()}>
             复制绝对路径
           </ContextMenuItem>

@@ -93,7 +93,17 @@ function PlainCodeChunk({ code }: { code: string }) {
   )
 }
 
-export function CodePreview({ language, text }: { language: string; text: string }) {
+/** `bare` = 面板内嵌形态（2026-11-28 预览面板 DSH 移植）：去掉 `.cp-card`
+ *  的底色/外边距/圆角——面板自己就是唯一的容器，不再套一层"背景卡"。 */
+export function CodePreview({
+  language,
+  text,
+  bare = false,
+}: {
+  language: string
+  text: string
+  bare?: boolean
+}) {
   const overBudget = useMemo(() => exceedsHighlightBudget(text), [text])
   const chunks = useMemo(() => chunkTextLines(text, CHUNK_LINES), [text])
   const lastChunk = chunks[chunks.length - 1]
@@ -113,7 +123,7 @@ export function CodePreview({ language, text }: { language: string; text: string
       {overBudget && (
         <div className="cp-budget-note">文件较大（超过 512KB 或 3000 行），已按纯文本分块显示，未做语法高亮。</div>
       )}
-      <div className="cp-card group/cp">
+      <div className={bare ? "cp-card cp-bare group/cp" : "cp-card group/cp"}>
         <CopyCodeButton text={text} />
         <div className="cp-scroll" onScroll={onScroll} ref={scrollerRef}>
           <div className="cp-grid grid min-w-max grid-cols-[auto_minmax(0,1fr)] font-mono">

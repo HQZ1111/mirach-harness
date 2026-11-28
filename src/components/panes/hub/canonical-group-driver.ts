@@ -56,6 +56,12 @@ interface RoomState {
   }
 }
 
+/** groups.list 的分页页（具名类型：内联泛型在这个位置会触 TS7022）。 */
+interface RoomListPage {
+  rooms?: { room_id?: string; disbanded_at?: unknown }[]
+  next_offset?: number | null
+}
+
 interface PlannedTask {
   task_id: string
   turn_id: string
@@ -154,16 +160,28 @@ async function pendingDeferredGeneration(
   taskId: string,
   sinceSeq = 0,
 ): Promise<null | number> {
-  const res = await invoke<{
-    events?: { kind?: string; payload?: Record<string, unknown> }[]
-  }>('groups_dispatch', {
-    method: 'groups.log',
-    // since_seq 用任务的 seen_through_seq：deferred 一定在该用户消息之后，
-    // 不会因为长房间的 500 条窗口截断而漏看（limit 上限 = 500）。
-    params: { room_id: roomId, since_seq: sinceSeq, limit: 500 },
-  })
+  // **分页读完**（2026-11-28 审查 P1-7）：单页上限 500，而"忙碌房间 + 长重试"
+  // 完全可能超过 500 条——只读第一页会漏掉尾部的 turn.deferred/终态，
+  // 驱动会把已挂起的成员**重跑一遍**或丢掉 Retry 卡。has_more 是服务端给的
+  // 权威信号，循环到尾部为止（硬上限 50 页 = 25000 条，防日志爆炸）。
+  const events: { kind?: string; payload?: Record<string, unknown> }[] = []
+  let cursor = sinceSeq
+  for (let page = 0; page < 50; page += 1) {
+    const res = await invoke<{
+      events?: { kind?: string; payload?: Record<string, unknown>; seq?: number }[]
+      has_more?: boolean
+    }>('groups_dispatch', {
+      method: 'groups.log',
+      params: { room_id: roomId, since_seq: cursor, limit: 500 },
+    })
+    const batch = res.events ?? []
+    events.push(...batch)
+    if (!res.has_more || batch.length === 0) break
+    cursor = Number(batch[batch.length - 1]?.seq ?? cursor)
+    if (!Number.isFinite(cursor)) break
+  }
   let generation: null | number = null
-  for (const event of res.events ?? []) {
+  for (const event of events) {
     const payload = event.payload
     if (!payload || payload.task_id !== taskId) continue
     if (event.kind === 'turn.deferred') {
@@ -609,9 +627,14 @@ async function routeCanonicalRoom(
   const members = room.members ?? []
   if (!members.length) return false
   try {
+    // **读尾部**（2026-11-28 审查 P1-8）：此前 since_seq:0 = 最早的 200 条——
+    // 房间一长，喂给路由器的"Recent messages"就是远古上下文（has_more 也被
+    // 忽略）。用 room.latest_seq 反推窗口起点。
+    const latestSeq = Number(room.latest_seq ?? 0)
+    const sinceSeq = Number.isFinite(latestSeq) && latestSeq > 200 ? latestSeq - 200 : 0
     const log = await invoke<{ events?: { kind?: string; payload?: Record<string, unknown> }[] }>(
       'groups_dispatch',
-      { method: 'groups.log', params: { room_id: run.roomId, since_seq: 0, limit: 200 } },
+      { method: 'groups.log', params: { room_id: run.roomId, since_seq: sinceSeq, limit: 200 } },
     )
     const membersById = new Set(members.map((m) => m.member_id))
     const lines: string[] = []
@@ -1016,11 +1039,23 @@ export async function discardCanonicalTask(
   booted = true
   driverDisabled = false
   try {
-    const list = await invoke<{ rooms?: { room_id?: string; disbanded_at?: unknown }[] }>('groups_dispatch', {
-      method: 'groups.list',
-      params: { limit: 50 },
-    })
-    for (const room of list?.rooms ?? []) {
+    // **分页扫全部房间**（2026-11-28 审查 P1-9）：groups.list 按 updated_at 降序，
+    // 只取前 50 会让"很久没动但仍有 deferred/failed 轮次"的房间掉出恢复范围，
+    // Retry 卡静默消失。按 next_offset 翻到 null 为止（硬上限 20 页 = 1000 房间）。
+    const rooms: { room_id?: string; disbanded_at?: unknown }[] = []
+    let offset: number | null = 0
+    for (let page = 0; page < 20 && offset !== null; page += 1) {
+      const pageResult: RoomListPage = await invoke<RoomListPage>('groups_dispatch', {
+        method: 'groups.list',
+        params: { limit: 50, offset },
+      })
+      const pageRooms: { room_id?: string; disbanded_at?: unknown }[] =
+        pageResult?.rooms ?? []
+      rooms.push(...pageRooms)
+      offset = typeof pageResult?.next_offset === 'number' ? pageResult.next_offset : null
+      if (pageRooms.length === 0) break
+    }
+    for (const room of rooms) {
       const roomId = room?.room_id
       if (!roomId || room.disbanded_at) continue
       // 逐房间隔离：历史/夹具房间可能没有宿主 profile（plan 报错）——

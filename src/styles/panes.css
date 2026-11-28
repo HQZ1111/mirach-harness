@@ -241,6 +241,14 @@
   position: relative;
 }
 
+/* 面板内嵌形态（预览面板）：无底色、无外边距、无圆角——避免面板里再套
+   一层"背景容器"（2026-11-28 用户："在面板栏中有背景容器"）。 */
+.cp-card.cp-bare {
+  background: transparent;
+  border-radius: 0;
+  margin: 0;
+}
+
 .cp-scroll {
   height: 100%;
   overflow: auto;

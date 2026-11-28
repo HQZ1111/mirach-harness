@@ -263,6 +263,41 @@ function hasVisibleTurnContent(content: string | TurnPart[]): boolean {
   })
 }
 
+/** 归一化 user 消息文本（乐观行 vs 文件行对账）：只留文本部件、压平空白。 */
+function normalizeUserText(content: string | TurnPart[]): string {
+  const text =
+    typeof content === 'string'
+      ? content
+      : content
+          .filter((p): p is Extract<TurnPart, { type: 'text' }> => p.type === 'text')
+          .map((p) => p.text)
+          .join('')
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+/** 水合对账时间窗：文件行与乐观行的 createdAt（同机时钟）差值上限。超过 =
+ *  不同提交，不判重（防"继续"这类重复文本的旧消息误吞新提交）。 */
+const HYDRATE_DEDUPE_WINDOW_MS = 5 * 60_000
+
+/** 文件页里是否已有这条乐观 user 消息（同文本 + 时间窗内）——是则文件行胜出，
+ *  乐观行丢弃。hermes reconciliation 的 waitForPersistedUser 对偶子集。 */
+function hydrateHasSameUserMessage(
+  optimistic: TurnMessage,
+  incoming: readonly TurnMessage[],
+): boolean {
+  const text = normalizeUserText(optimistic.content)
+  if (!text) return false
+  const mine = optimistic.createdAt instanceof Date ? optimistic.createdAt.getTime() : 0
+  return incoming.some((inc) => {
+    if (inc.role !== 'user') return false
+    if (normalizeUserText(inc.content) !== text) return false
+    if (mine <= 0) return true
+    const at = inc.createdAt instanceof Date ? inc.createdAt.getTime() : 0
+    if (at <= 0) return true
+    return Math.abs(at - mine) <= HYDRATE_DEDUPE_WINDOW_MS
+  })
+}
+
 /** 归约单条 AG-UI 事件 → 上下文（纯函数，可单测）。 */
 export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): TurnContext {
   // ── 游标去重（根因修复，2026-11-15）────────────────────────────────────
@@ -494,6 +529,10 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
           : next.usage,
         // run 结束（无论成败）都不再有“重试中”——清掉，避免下一 run 残留。
         providerRetry: null,
+        // 压缩横幅同样只描述**本 run**（2026-11-28 审查 P1）：启动压缩后
+        // run 转红/收尾时不清，横幅会永远停在"压缩中"（下一个 RUN_STARTED
+        // 才清）。run 结束即收。
+        compaction: null,
       }
     }
     case 'RUN_ERROR': {
@@ -514,6 +553,7 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
         currentRunId: null,
         error: String(ev.message ?? 'run error'),
         providerRetry: null,
+        compaction: null,
       }
     }
     default:
@@ -625,8 +665,16 @@ export const turnMachine = setup({
         if (incomingIds.has(m.id)) return false
         // 'user-' = composer 乐观提交；'queued-' = 队列 drain 的乐观提交
         // （2026-11-28 修：此前只认 'user-' 前缀——排队发出的消息在水合
-        // 撞上时被抹掉，用户报"排队消息发出去不显示、切换会话又出来"）
-        if (m.id.startsWith('user-') || m.id.startsWith('queued-')) return true
+        // 撞上时被抹掉，用户报"排队消息发出去不显示、切换会话又出来"）。
+        // **2026-11-28 审查 P0**：乐观行的 id（`user-<ts>`）与文件行
+        // （`msg-<entryId>-user`）永不相等 → incomingIds 判据挡不住重复；
+        // 文件页一旦已带上同一条消息，旧实现仍把乐观行留在列表里（还追加
+        // 在末尾）= 同一条用户消息出现两遍、位置也不对。现在按**归一化
+        // 文本 + 时间窗**对账：文件页已有同文本且时间对得上 → 文件行胜出
+        // （drop 乐观行）；时间对不上的旧同文本消息不会误吞新提交。
+        if (m.id.startsWith('user-') || m.id.startsWith('queued-')) {
+          return !hydrateHasSameUserMessage(m, event.messages)
+        }
         if (context.currentRunId !== null) return true
         const t = m.createdAt instanceof Date ? m.createdAt.getTime() : 0
         return lastIncomingAt > 0 && t > lastIncomingAt
@@ -638,10 +686,42 @@ export const turnMachine = setup({
         context.currentRunId !== null &&
         (pending.some((m) => m.id === context.currentRunId) ||
           event.messages.some((m) => m.id === context.currentRunId))
+      // 存活 pending 的落位：文件行全有时间戳时按 createdAt 插入（乐观 user 行
+      // 可能比文件页尾更早——直接 append 会把它排到文件里更晚的行之后，用户
+      // 看到"我的消息跑到了回复下面"）；任一 incoming 缺时间戳 = 无法定位，
+      // 保持旧语义 append（顺序未知时不动别人的相对次序）。
+      const allIncomingDated = event.messages.every(
+        (m) => m.createdAt instanceof Date && !Number.isNaN(m.createdAt.getTime()),
+      )
+      let merged: TurnMessage[] = event.messages
+      if (pending.length > 0) {
+        if (!allIncomingDated) {
+          merged = [...event.messages, ...pending]
+        } else {
+          merged = [...event.messages]
+          for (const m of pending) {
+            const mine =
+              m.createdAt instanceof Date ? m.createdAt.getTime() : Number.POSITIVE_INFINITY
+            let at = merged.length
+            for (let i = 0; i < merged.length; i++) {
+              const row = merged[i]!
+              const t =
+                row.createdAt instanceof Date
+                  ? row.createdAt.getTime()
+                  : Number.POSITIVE_INFINITY
+              if (t > mine) {
+                at = i
+                break
+              }
+            }
+            merged.splice(at, 0, m)
+          }
+        }
+      }
       // 历史会话的用量 = pi 最后一条 assistant 的 usage（runtime 用
       // usageFromPiMessages 提取；provider 未回传时为 null）。
       return {
-        messages: pending.length > 0 ? [...event.messages, ...pending] : event.messages,
+        messages: merged,
         currentRunId: keptRun ? context.currentRunId : null,
         error: null,
         usage: event.usage ?? null,

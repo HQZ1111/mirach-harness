@@ -42,6 +42,7 @@ import {
   summarizeFileChangeTotals,
   summarizeTurnFileChanges,
 } from "@/components/assistant-ui/turn-file-changes";
+import { openFileFromToolPath } from "@/components/assistant-ui/open-file";
 
 export const TurnFileSummary: FC = () => {
   const aui = useAui();
@@ -144,11 +145,17 @@ export const TurnFileSummary: FC = () => {
       >
         <div className="border-border/70 grid w-full border-t">
           {changes.map((c) => (
-            <div
+            // 行可点开（2026-11-28 用户："对话区最后的文件已更改里面的文件
+            // 也要能打开啊"）：路径解析 + 预览页签复用工具 chip 的同一条链
+            // （`openFileFromToolPath`：相对路径按会话 cwd 拼绝对）。
+            <button
+              type="button"
               key={c.path}
               data-slot="aui_turn-file-summary-row"
               data-path={c.path}
-              className="bg-muted/20 flex w-full items-center gap-2 px-2.5 py-1.5 text-xs"
+              title={`打开 ${c.path}`}
+              onClick={() => openFileFromToolPath(c.path)}
+              className="bg-muted/20 hover:bg-(--hover-wash) flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs transition-colors"
             >
               <span className="text-foreground min-w-0 truncate font-mono" title={c.path}>
                 {c.path}
@@ -165,7 +172,7 @@ export const TurnFileSummary: FC = () => {
                   <span className="text-rose-600 dark:text-rose-400">-{c.deletions}</span>
                 )}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </CollapsibleContent>

@@ -483,8 +483,10 @@ fn dispatch_group(method: &str, params: &serde_json::Map<String, Value>) -> Resu
             .map_err(|e| e.to_string())?;
             // `driver_status.peer_routes`：Desktop 的 peer 成员状态投影（上游
             // `peerMemberStates` 读它判"未加入 / ready / 需重授权"）。
+            // **不 fail-open**（2026-11-28 审查 P1-6）：坏链接文件被静默当成空表时，
+            // 所有 peer 成员都会被报成 missing（看起来"没注册"），真实失败不可见。
             let peer_routes: Vec<Value> = read_room_links()
-                .unwrap_or_default()
+                .map_err(|e| format!("groups.state: room-links 读取失败: {e}"))?
                 .into_iter()
                 .filter(|row| {
                     row.get("room_id").and_then(Value::as_str) == Some(room.room_id.as_str())
@@ -870,12 +872,20 @@ fn dispatch_group(method: &str, params: &serde_json::Map<String, Value>) -> Resu
                 &format!("turn-{task_id}"),
             )
             .map_err(|e| e.to_string())?;
+            // **cancel_generation 取任务行真值**（2026-11-28 审查 P1-5）：此前
+            // retry 硬编码 0、discard 硬编码 1，代际栅栏要求两个 generation 都
+            // 与存储行相等——必然有一个按钮对每个任务都失败。
+            let cancel_gen =
+                crate::hosted_rooms::driver::read_task(&conn, room_id, task_id)
+                    .map_err(|e| e.to_string())?
+                    .map(|t| t.cancel_generation)
+                    .unwrap_or(0);
             let task = crate::hosted_rooms::driver_ops::requeue_indeterminate_task(
                 &mut conn,
                 &identity,
                 &lease,
                 exec_gen,
-                0,
+                cancel_gen,
                 now(),
             )
             .map_err(|e| e.to_string())?;
@@ -898,13 +908,20 @@ fn dispatch_group(method: &str, params: &serde_json::Map<String, Value>) -> Resu
                 &format!("turn-{task_id}"),
             )
             .map_err(|e| e.to_string())?;
-            // discard = 把不确定的执行 defer 掉（不是取消，上游语义）
+            // discard = 把不确定的执行 defer 掉（**非终态**，上游语义；与"取消"
+            // 不是同义词——UI 侧 discard 另写 turn.cancelled 日志事件）。
+            // cancel_generation 同 retry：取任务行真值（审查 P1-5）。
+            let cancel_gen =
+                crate::hosted_rooms::driver::read_task(&conn, room_id, task_id)
+                    .map_err(|e| e.to_string())?
+                    .map(|t| t.cancel_generation)
+                    .unwrap_or(0);
             let task = crate::hosted_rooms::driver_ops::defer_indeterminate_task(
                 &mut conn,
                 &identity,
                 &lease,
                 exec_gen,
-                1,
+                cancel_gen,
                 "discarded",
                 now(),
             )
@@ -924,15 +941,37 @@ fn dispatch_group(method: &str, params: &serde_json::Map<String, Value>) -> Resu
 
         "groups.attachment.download" => {
             let room_id = params.get("room_id").and_then(Value::as_str).unwrap_or("");
+            if room_id.is_empty() {
+                return Err("groups.attachment.download 缺少 room_id".into());
+            }
             let attachment_id = params
                 .get("attachment_id")
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let path = attachment_root()?.join(format!("{attachment_id}.bin"));
+            // **路径穿越防护**（2026-11-28 审查 P0）：attachment_id 此前直接进
+            // `Path::join`——相对 `..\..\x` 或绝对路径都能把任意 `*.bin` 读出来
+            // （peer WS 路径同样可达）。只接受"纯标识符"形状（十六进制/uuid/
+            // 连字符/下划线），并再断言解析后的父目录仍是附件根（双保险）。
+            if attachment_id.is_empty()
+                || attachment_id.len() > 128
+                || !attachment_id
+                    .chars()
+                    .all(|c| c.is_ascii_hexdigit() || c == '-' || c == '_')
+            {
+                return Err(format!(
+                    "attachment_id 形状非法（只接受标识符字符）：{attachment_id:?}"
+                ));
+            }
+            let root = attachment_root()?;
+            let path = root.join(format!("{attachment_id}.bin"));
+            if path.parent() != Some(root.as_path()) {
+                return Err("attachment 路径越界（拒绝）".into());
+            }
             let data = std::fs::read(&path)
                 .map_err(|e| format!("attachment {attachment_id} unreadable: {e}"))?;
             Ok(json!({
                 "attachment_id": attachment_id,
+                "room_id": room_id,
                 "size": data.len(),
                 "data_base64": crate::hosted_rooms::attachments::encode_content_base64(&data),
             }))

@@ -1041,7 +1041,15 @@ fn pi_get_session_messages(path: String) -> Result<serde_json::Value, String> {
     }
     let mut chain: Vec<&serde_json::Value> = Vec::new();
     let mut cur = leaf_id;
+    // 环保护（2026-11-28 审查 P0-3）：损坏 session 文件的 parentId 成环时不能死循环。
+    let mut seen_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut walk_steps = 0usize;
     while let Some(id) = cur {
+        if !seen_ids.insert(id.clone()) || walk_steps >= 1_000_000 {
+            eprintln!("[pi] 会话父链成环/超长（{id}）——按损坏文件处理，截断于此");
+            break;
+        }
+        walk_steps += 1;
         match by_id.get(id.as_str()) {
             Some(&i) => {
                 let e = &entries[i];
@@ -1180,9 +1188,20 @@ fn pi_steer(
     thread: Option<String>,
 ) -> Result<(), String> {
     let thread = thread.as_deref().unwrap_or("main");
-    state
-        .engine
-        .steer_for_thread(thread, &text, images.as_deref().unwrap_or(&[]))
+    // **路由与 pi_interrupt 同规**（2026-11-28 审查 P0-4）：此前任何非 main: 键
+    // 都会落到 steer_for_thread → handle_for_thread 的"未知键回落焦点"分支，
+    // 把用户文本注入**焦点会话**的 run（并列窗格/插件传错键 = 静默错会话写入）。
+    if thread == "main" || thread.starts_with("main:") {
+        state
+            .engine
+            .steer_for_thread(thread, &text, images.as_deref().unwrap_or(&[]))
+    } else {
+        // 并列窗格**没有 steer 面**（引擎只在主会话 lane 上实现 steer）——
+        // 显式拒绝，绝不回落焦点（回落 = 把这段文本注入另一个会话的 run）。
+        Err(format!(
+            "pi_steer: 线程 {thread} 不支持引导（只有主会话可引导）"
+        ))
+    }
 }
 
 #[tauri::command(async)]
@@ -2573,6 +2592,8 @@ fn main() {
             fs::attachment_stage,
             fs::fs_write_text_file,
             fs::fs_open_url,
+            fs::fs_open_path,
+            fs::fs_reveal_path,
             fs::fs_paths_exist,
             terminal::terminal_spawn,
             terminal::terminal_reap,
