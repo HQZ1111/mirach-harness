@@ -19,7 +19,7 @@
   transition: opacity 300ms ease-out;
 }
 
-.launch-overlay--overlay-out .launch-overlay__bg {
+.launch-overlay--handoff .launch-overlay__bg {
   opacity: 0;
 }
 
@@ -78,7 +78,13 @@
   opacity: 0;
 }
 
+.launch-overlay--handoff .launch-overlay__logo-particles {
+  opacity: 0;
+}
 
+.launch-overlay--handoff .launch-overlay__brand-img {
+  opacity: 1;
+}
 
 /* 旧位图 logo 规则保留给降级路径（无 canvas 环境/首帧前）：不再放大，
    粒子层盖在其上（.launch-overlay__logo-particles）。 */
@@ -124,7 +130,13 @@
   transition: opacity 200ms ease-out;
 }
 
+.launch-overlay--handoff .launch-overlay__particles {
+  opacity: 0;
+}
 
+.launch-overlay--handoff .launch-overlay__word {
+  opacity: 1;
+}
 
 .launch-overlay__status {
   align-items: center;
@@ -135,6 +147,10 @@
   transition: opacity 220ms ease-out;
 }
 
+.launch-overlay--handoff .launch-overlay__status,
+.launch-overlay--handoff .launch-overlay__card {
+  opacity: 0;
+}
 
 .launch-overlay__status::before {
   animation: launch-pulse 1.2s ease-in-out infinite;
@@ -169,6 +185,51 @@
   font-size: var(--font-caption);
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+/* ── 主壳落位（LaunchOverlay 在接力开始时给 <html> 挂属性）─────────────
+   隐藏 → 下一帧 active 触发动画；动画结束属性移除，元素回归常态。 */
+html[data-launch-reveal] .dv-groupview,
+html[data-launch-reveal] .app-titlebar {
+  opacity: 0;
+}
+
+html[data-launch-handoff] .rail-logo-mark,
+html[data-launch-handoff] .rail-logo-word {
+  opacity: 0 !important;
+}
+
+html[data-launch-reveal-active] .dv-groupview {
+  animation: launch-enter-group 680ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation-delay: var(--launch-enter-delay, 0ms);
+}
+
+html[data-launch-reveal-active] .app-titlebar {
+  animation: launch-enter-titlebar 520ms ease-out both;
+}
+
+@keyframes launch-enter-group {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--launch-enter-x, 0), var(--launch-enter-y, 0), 0) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes launch-enter-titlebar {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* 空对话开场标识（2026-11-25 用户："开场标识也用启动页的那个组件"）：
@@ -216,32 +277,5 @@
   .launch-overlay__logo,
   .launch-overlay__word {
     transform: none;
-  }
-}
-
-/* ── 退出编排（hermes GatewayConnectingOverlay 同序）─────────────────────
-   open → 品牌/文字下沉淡出 360ms（--leaving）→ 停 300ms → 整层淡出 520ms
-   （--overlay-out）→ 卸载。此前宿主的"品牌接力 FLIP 到左栏"流程已按用户
-   口径撤除（2026-11-28："启动页对齐 hermes 流程"）。 */
-.launch-overlay__stack {
-  transition: opacity 360ms ease-out, transform 360ms ease-out, filter 360ms ease-out;
-}
-
-.launch-overlay--leaving .launch-overlay__stack {
-  filter: saturate(0);
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.launch-overlay--overlay-out {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 520ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .launch-overlay__stack,
-  .launch-overlay--overlay-out {
-    transition: none;
   }
 }

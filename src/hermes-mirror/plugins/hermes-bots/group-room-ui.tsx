@@ -338,7 +338,7 @@ export function RoomComposer({ above, aboveSurface, attach, canSend, children, o
    *  它放在 surface 的 reply 行，宿主按用户口径移到卡外（与轮次状态同层）。 */
   aboveSurface?: ReactNode
 } & Omit<ComponentProps<'form'>, 'onSubmit'>) {
-  return <form {...form} className={cn('pb-0 pt-0', form.className)} onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit() }}>
+  return <form {...form} className={cn('pb-4 pt-1 md:pb-6', form.className)} onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit() }}>
     {/* 轮次状态（已结束/进行中）在输入卡**上面**——用户 2026-11-23：
         "群聊的输入框里面有个已结束，这个提示应该在输入框的上面"。 */}
     {status}

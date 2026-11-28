@@ -273,10 +273,23 @@ async function memberUnavailableReason(member: RoomMember): Promise<null | strin
   const remote = await memberRoute(member.profile)
   if (remote) return null
 
-  const { botsStore } = await import('@/components/panes/hub/bots-store')
-  if (!botsStore.getState().bots.length) botsStore.getState().load()
-  if (!botsStore.getState().bots.some((bot) => bot.name === member.profile)) {
-    return `机器人「${member.profile}」已不在机器人名册（profile 已删除）`
+  // **判据 = 环境 home 是否存在**（Rust 侧 profile_info，文件系统真相）。
+  // hermes 的成员可用性来自网关名册；宿主对偶面里，本地成员就是一个
+  // profile home。此前用 localStorage 花名册（botsStore）判：花名册没加载
+  // 完 / 尚未由 bots 页读入时列表为空 → 把**存在的**成员判成
+  // member_unavailable → 房间写 turn.deferred 停住，界面什么都不显示
+  // （2026-11-28 实锤：同一成员上一轮刚回复、下一轮就 deferred）。
+  // 名册/展示仍归 botsStore；可用性只认文件系统。
+  try {
+    const info = await invoke<{ exists?: boolean }>('pi_profile_info', { name: member.profile })
+    if (info && info.exists === false) {
+      return `机器人「${member.profile}」的环境已删除（profile 不存在）`
+    }
+  } catch (e) {
+    // 查询失败 = 状态未知：不假装不可用（deferred 会把房间停住）也不假装
+    // 可用——按 hermes"成员状态缺失"语义给出可重试的 defer 原因，错误可见。
+    console.error('[canonical-driver] pi_profile_info 查询失败', member.profile, e)
+    return `成员「${member.profile}」的环境状态未知：${e instanceof Error ? e.message : String(e)}`
   }
 
   return null
@@ -388,6 +401,9 @@ async function ensureMemberSession(roomId: string, profile: string): Promise<str
 
 async function resumeSnapshot(sessionId: string, profile: string): Promise<{
   running?: boolean
+  /** 本轮流开始时间（Unix 秒；host-rpc session.resume 的 turn_started_at）——
+   *  卡死判据用。 */
+  turn_started_at?: number | null
   messages?: ResumeMessage[]
   pending_approval?: unknown
   task?: { task_id?: string; execution_generation?: number } | null
@@ -424,6 +440,48 @@ async function runMemberTurn(
 
   const sessionId = await ensureMemberSession(run.roomId, member.profile)
   run.sessionId = sessionId
+
+  // **忙时排队 + 卡死恢复**（hermes `_handle_busy_submit` 的宿主对偶，
+  // 2026-11-28 实锤）：成员泳道可能因上一轮还在跑（或 provider 调用挂死）而
+  // busy——此前直接 `prompt.submit` 会被宿主拒绝
+  // （"bot 会话 … 正在运行"），驱动整轮抛错、房间停在"什么都不显示"。
+  // 这里等它空闲；超过 3 分钟仍 running = 判卡死：带租约 fencing 中断
+  // （pi_bot_interrupt_task，和 Retry 卡同一条面），再等空闲后提交。
+  {
+    const deadline = Date.now() + 180_000
+    let interrupted = false
+    for (;;) {
+      const snap = await resumeSnapshot(sessionId, member.profile).catch((e) => {
+        console.error('[canonical-driver] 成员泳道状态读取失败', e)
+        return null
+      })
+      if (!snap || snap.running !== true) break
+      const startedSeconds =
+        typeof snap.turn_started_at === 'number' ? snap.turn_started_at : null
+      const ageMs = startedSeconds !== null ? Date.now() - startedSeconds * 1000 : 0
+      if (!interrupted && ageMs > 180_000) {
+        const taskRef = (snap.task ?? null) as
+          | { task_id?: string; execution_generation?: number }
+          | null
+        if (taskRef?.task_id && typeof taskRef.execution_generation === 'number') {
+          interrupted = true
+          console.error(
+            `[canonical-driver] 成员「${member.profile}」上一轮已跑 ${Math.round(ageMs / 1000)}s 仍在 running——按卡死中断（task ${taskRef.task_id}）`,
+          )
+          await invoke('pi_bot_interrupt_task', {
+            sessionId,
+            taskId: taskRef.task_id,
+            executionGeneration: taskRef.execution_generation,
+          }).catch((e) => console.error('[canonical-driver] 卡死成员轮次中断失败', e))
+          // 中断后给引擎一拍收尾；下一圈再查 running。
+        }
+      }
+      if (Date.now() > deadline) {
+        return { kind: 'failed', error: `成员「${member.profile}」会话持续忙（等待 3 分钟超时）` }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    }
+  }
 
   const before = await resumeSnapshot(sessionId, member.profile)
   const baseline = Array.isArray(before.messages) ? before.messages.length : 0
@@ -811,7 +869,25 @@ async function driveRoom(roomId: string): Promise<void> {
       // 暂停等 Retry/Discard，不重复跑成员、不重复写 defer（hermes deferred
       // 不是终态；代际只能在新 retry 后递增）。
       const pendingDeferral = await pendingDeferredGeneration(roomId, task.task_id, task.seen_through_seq)
-      if (pendingDeferral !== null) break
+      if (pendingDeferral !== null) {
+        // **从日志重建待处理 defer**（2026-11-28 实锤）：此前只在
+        // startCanonicalGroupDriver 的启动扫描里重建；页面重载/驱动被踢时
+        // 直接 break —— 房间停在 deferred 但内存表为空，界面**什么都不
+        // 显示**（用户："群聊还是失败，什么都不显示的失败"）。hermes 的
+        // deferred 是持久任务，重试卡必须随时可见。
+        if (!deferredTasks.has(task.task_id)) {
+          deferredTasks.set(task.task_id, {
+            roomId,
+            task,
+            member,
+            discussionId,
+            error: '该成员的上一轮被挂起（成员不可用），可重试或丢弃',
+            generation: pendingDeferral,
+          })
+          notify()
+        }
+        break
+      }
 
       const result = await executeMemberTask(run, room, task, discussionId, member)
       if (result === 'cancelled' || result === 'deferred') break
