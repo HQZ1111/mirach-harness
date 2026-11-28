@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils'
 const HANDOFF_MS = 700
 const MIN_SHOW_MS = 1200
 
-type Phase = 'live' | 'handoff' | 'gone'
+type Phase = 'live' | 'handoff' | 'fade' | 'gone'
 
 function prefersReducedMotion(): boolean {
   try {
@@ -53,6 +53,13 @@ function clearRevealAttrs(): void {
   delete document.documentElement.dataset.launchReveal
   delete document.documentElement.dataset.launchRevealActive
   delete document.documentElement.dataset.launchHandoff
+  // 落位动画的方向矢量挂在 dockview 组元素上（**2026-11-28 审查**：此前只清
+  // dataset，HMR 重挂/布局重建会留下 --launch-enter-*——下一轮落位被延迟/位移）。
+  for (const group of document.querySelectorAll<HTMLElement>('.dv-groupview')) {
+    group.style.removeProperty('--launch-enter-x')
+    group.style.removeProperty('--launch-enter-y')
+    group.style.removeProperty('--launch-enter-delay')
+  }
 }
 
 /** 左栏（主页）的 logo : 文字墨迹高比例。实测基线 = --logo-size 45px :
@@ -83,7 +90,7 @@ export function LaunchOverlay() {
   const bootPhase = useStore(bootBridge, (s) => s.phase)
   const bootError = useStore(bootBridge, (s) => s.error)
   const connectionPhase = useConnectionPhase()
-  const [preview] = useState(forcedPreview)
+  const [preview] = useState(() => forcedPreview())
   const [phase, setPhase] = useState<Phase>(() =>
     !preview && connectionBridge.getState().connected === true ? 'gone' : 'live',
   )
@@ -91,7 +98,7 @@ export function LaunchOverlay() {
   // 文字先画完，再接力去左上角（用户 2026-11-26："启动页文字显示完再移动
   // 到左上角进入主页"）。粒子聚合约 1.5s + stagger；onComplete 是准信，
   // 2.6s 兜底防 reduce/异常不回调。
-  const [textComplete, setTextComplete] = useState(prefersReducedMotion())
+  const [textComplete, setTextComplete] = useState(() => prefersReducedMotion())
   /** 字标**墨迹高度**（像素）：即 MIRACH 文字的可见高度（量测所得）。 */
   const [wordInkHeight, setWordInkHeight] = useState<number | null>(null)
   /** logo 盒边长：**主页（左栏）logo : 文字墨迹高的比例** × 字标墨迹高。
@@ -104,7 +111,8 @@ export function LaunchOverlay() {
   const [logoOffsetY, setLogoOffsetY] = useState(0)
   /** 定尺完成后的短暂停留：接力前让"logo + 字标"的完整画面被看见一眼
    *  （logo 不再有粒子层，见用户 2026-11-28："logo 不要粒子效果了"）。 */
-  const [logoDwell, setLogoDwell] = useState(prefersReducedMotion())
+  const [logoDwell, setLogoDwell] = useState(() => prefersReducedMotion())
+  const handleTextComplete = useCallback(() => setTextComplete(true), [])
   const logoRef = useRef<HTMLDivElement | null>(null)
   const wordRef = useRef<HTMLSpanElement | null>(null)
   const handoffTimerRef = useRef<number | null>(null)
@@ -258,7 +266,20 @@ export function LaunchOverlay() {
 
   /**
    * 品牌接力：量测启动页元素与左栏真实品牌，算 FLIP transform；同时给每个
-   * 栏设置方向矢量并触发落位动画。目标缺失（老布局/窄屏）则退回纯淡出。
+   * 栏设置方向矢量并触发落位动画。
+   *
+   * **量测必须在 `launch-reveal-active` 之前**（2026-11-28 用户："启动页的
+   * logo 最后会跳动一下"）：落位动画是 `animation: … both` + `animation-delay`，
+   * `both` 填充意味着**延迟期间就套用 from 关键帧**（translate + scale 0.97）。
+   * 旧代码先加 active 再量 `railMark.getBoundingClientRect()`——量到的是组还在
+   * 位移中的矩形，FLIP 落点因此偏几十像素，遮罩卸载后真实 logo 出现在终位 →
+   * 看见"跳一下"。现在量测紧跟在冻结那一帧之后（此时组无 transform，rect 即
+   * 终位），再设方向矢量、再起动画。
+   *
+   * 目标缺失（老布局/窄屏）→ 走 `fade` 一次性淡出（不再硬卸载：卸载不会播完
+   * 任何过渡）。`prefers-reduced-motion` → 直接 gone（reduce 语义就是无动画）。
+   * 本函数只依赖 logoOffsetY；textComplete / minElapsed / logoDwell 由调用方
+   * 的 effect 负责校验。
    */
   const runHandoff = useCallback(() => {
     const logoEl = logoRef.current
@@ -266,7 +287,8 @@ export function LaunchOverlay() {
     const railMark = document.querySelector<HTMLElement>('.rail-logo-mark')
     const railWord = document.querySelector<HTMLElement>('.rail-logo-word')
     if (!logoEl || !wordEl || !railMark || !railWord) {
-      setPhase('gone')
+      // 降级：目标不在场也要有过渡（用户可见的是"淡出"而不是"啪一下没了"）
+      setPhase('fade')
       return
     }
 
@@ -274,13 +296,31 @@ export function LaunchOverlay() {
       setPhase('gone')
       return
     }
+    // 防御：理论上 handoff 只进入一次，但 timer 泄漏比多一次 clear 贵得多。
+    if (handoffTimerRef.current !== null) {
+      window.clearTimeout(handoffTimerRef.current)
+      handoffTimerRef.current = null
+    }
     const html = document.documentElement
 
-    // 1) 隐藏真实品牌 + 冻结壳内容（落位动画起点）。
+    // 1) 隐藏真实品牌 + 冻结壳内容（落位动画起点；此刻组还没有 transform）。
     html.dataset.launchHandoff = ''
     html.dataset.launchReveal = ''
 
-    // 2) 每栏方向矢量：按 x 排序 → 左/上/下/右四向。
+    // 2) **先量测**（组尚未套用落位动画 → rect = 终位）。
+    const fromLogo = logoEl.getBoundingClientRect()
+    const fromWord = wordEl.getBoundingClientRect()
+    const toLogo = railMark.getBoundingClientRect()
+    const toWord = railWord.getBoundingClientRect()
+    const logoBaseW = logoEl.offsetWidth || 1
+    const wordBaseW = wordEl.offsetWidth || 1
+    // 目标尺寸用 offsetWidth（不受 transform 影响；rail 元素将来加 scale 也
+    // 不会算错比例）。rail 的终位矩形在无 transform 时 = getBoundingClientRect。
+    const toLogoBaseW = railMark.offsetWidth || toLogo.width
+    const toLogoBaseH = railMark.offsetHeight || toLogo.height
+    const toWordBaseW = railWord.offsetWidth || toWord.width
+
+    // 3) 每栏方向矢量：按 x 排序 → 左/上/下/右四向。
     const groups = [...document.querySelectorAll<HTMLElement>('.dv-groupview')].sort(
       (a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left,
     )
@@ -290,11 +330,13 @@ export function LaunchOverlay() {
       [0, 1],
       [1, 0],
     ]
+    let maxGroupDelay = 0
     groups.forEach((group, index) => {
       const [dx, dy] = dirs[index % dirs.length]!
       group.style.setProperty('--launch-enter-x', `${dx * 64}px`)
       group.style.setProperty('--launch-enter-y', `${dy * 48}px`)
       group.style.setProperty('--launch-enter-delay', `${index * 70}ms`)
+      maxGroupDelay = index * 70
     })
     // 双 rAF：先让"隐藏"这一帧落地，再加 active 触发动画（避免浏览器合并
     // 两次样式变更导致动画不跑）。
@@ -304,21 +346,14 @@ export function LaunchOverlay() {
       })
     })
 
-    // 3) FLIP：末态 transform 用"未变换基座"计算——scale 以中心为原点，
+    // 4) FLIP 变换：末态 transform 用"未变换基座"计算——scale 以中心为原点，
     //    所以当前 rect 中心就是基座中心；offsetWidth/Height 不受 transform 影响。
-    const fromLogo = logoEl.getBoundingClientRect()
-    const fromWord = wordEl.getBoundingClientRect()
-    const toLogo = railMark.getBoundingClientRect()
-    const toWord = railWord.getBoundingClientRect()
-    const logoBaseW = logoEl.offsetWidth || 1
-    const wordBaseW = wordEl.offsetWidth || 1
     // 品牌盒带内联 translateY(logoOffsetY)（把 logo 盒中心对到文字墨迹中线）。
     // FLIP 的末态 transform 会**整体替换**它——不补偿的话落点会差
     // logoOffsetY。2026-11-28 实锤：量得 25px（ParticleText 的 min-height
-    // 240px 让粒子墨迹画在盒中线下方 25px，旧实现靠 translateY 追），接力后
-    // logo 落在左栏 logo 上方 25px——用户："粒子位置和落点位置对不上"。
-    // 用**未变换基座**中心（rect 中心 − 该位移）。word 的 scale(3) 不影响
-    // 中心（scale 以中心为原点），无需处理。
+    // 240px 让粒子墨迹画在盒中线下方 25px，旧实现靠 translateY 追）。用
+    // **未变换基座**中心（rect 中心 − 该位移）。word 的 scale(3) 不影响中心
+    // （scale 以中心为原点）；预期 toWord 宽度 < 布局宽 × 3（动画方向朝缩小）。
     const logoBaseCenter = {
       x: fromLogo.left + fromLogo.width / 2,
       y: fromLogo.top + fromLogo.height / 2 - logoOffsetY,
@@ -327,24 +362,31 @@ export function LaunchOverlay() {
       x: fromWord.left + fromWord.width / 2,
       y: fromWord.top + fromWord.height / 2,
     }
-    const logoScale = toLogo.width / logoBaseW
-    const wordScale = toWord.width / wordBaseW
+    const logoScale = toLogoBaseW / logoBaseW
+    const wordScale = toWordBaseW / wordBaseW
+    const logoCenterX = toLogo.left + toLogoBaseW / 2
+    const logoCenterY = toLogo.top + toLogoBaseH / 2
+    const wordCenterX = toWord.left + toWordBaseW / 2
+    const wordCenterY = toWord.top + toWord.height / 2
     const ease = 'cubic-bezier(0.22, 1, 0.36, 1)'
     logoEl.style.transition = `transform ${HANDOFF_MS}ms ${ease}`
     wordEl.style.transition = `transform ${HANDOFF_MS}ms ${ease}`
-    logoEl.style.transform = `translate(${toLogo.left + toLogo.width / 2 - logoBaseCenter.x}px, ${
-      toLogo.top + toLogo.height / 2 - logoBaseCenter.y
+    logoEl.style.transform = `translate(${logoCenterX - logoBaseCenter.x}px, ${
+      logoCenterY - logoBaseCenter.y
     }px) scale(${logoScale})`
-    wordEl.style.transform = `translate(${toWord.left + toWord.width / 2 - wordCenter.x}px, ${
-      toWord.top + toWord.height / 2 - wordCenter.y
+    wordEl.style.transform = `translate(${wordCenterX - wordCenter.x}px, ${
+      wordCenterY - wordCenter.y
     }px) scale(${wordScale})`
 
     setPhase('handoff')
+    // 卸载晚于**最后一栏落位动画结束**（delay + 680ms）：否则遮罩撤得太早，
+    // 真实品牌在组还在位移时出现，同样读作"跳"。
+    const unmountDelay = Math.max(HANDOFF_MS, maxGroupDelay + 680) + 60
     handoffTimerRef.current = window.setTimeout(() => {
       handoffTimerRef.current = null
       setPhase('gone')
       clearRevealAttrs()
-    }, HANDOFF_MS + 60)
+    }, unmountDelay)
   }, [logoOffsetY])
 
   // 就绪 → 等文字画完 → 接力（dev 预览下不退出）。
@@ -363,6 +405,17 @@ export function LaunchOverlay() {
     runHandoff()
   }, [bootPhase, minElapsed, phase, preview, runHandoff, textComplete, wordInkHeight, logoDwell])
 
+  // 目标缺失的降级：淡出（opacity 过渡）播完再卸载——硬卸载不会播任何过渡
+  // （2026-11-28 审查 #1：注释写"纯淡出"、代码却是直接 gone）。
+  useEffect(() => {
+    if (phase !== 'fade') return
+    const id = window.setTimeout(() => {
+      setPhase('gone')
+      clearRevealAttrs()
+    }, 200)
+    return () => window.clearTimeout(id)
+  }, [phase])
+
   if (phase === 'gone') return null
 
   const failed = bootPhase === 'failed'
@@ -375,6 +428,7 @@ export function LaunchOverlay() {
       className={cn(
         'launch-overlay fixed inset-0 z-(--z-connecting) grid place-items-center',
         handoff && 'launch-overlay--handoff',
+        phase === 'fade' && 'launch-overlay--fade',
       )}
       role={failed ? 'alert' : 'status'}
     >
@@ -388,58 +442,58 @@ export function LaunchOverlay() {
               现在 logo 是常显位图，盒子边长 = 字标墨迹高 × 左栏 logo:文字
               比例（量测值；量到前用 CSS 兜底）。 */}
           <div className="launch-overlay__brand-row">
-          <div
-            className="launch-overlay__brand"
-            ref={logoRef}
-            style={
-              logoBoxSize !== null && logoBoxSize > 0
-                ? {
-                    height: logoBoxSize,
-                    width: logoBoxSize,
-                    transform: `translateY(${logoOffsetY}px)`,
-                  }
-                : undefined
-            }
-          >
-            <img
-              alt=""
-              aria-hidden
-              className="launch-overlay__brand-img"
-              draggable={false}
-              src="/brand/logo.png"
-            />
-          </div>
+            <div
+              className="launch-overlay__brand"
+              ref={logoRef}
+              style={
+                logoBoxSize !== null && logoBoxSize > 0
+                  ? {
+                      height: logoBoxSize,
+                      width: logoBoxSize,
+                      transform: `translateY(${logoOffsetY}px)`,
+                    }
+                  : undefined
+              }
+            >
+              <img
+                alt=""
+                aria-hidden
+                className="launch-overlay__brand-img"
+                draggable={false}
+                src="/brand/logo.png"
+              />
+            </div>
 
-          <div className="launch-overlay__word-box">
-          <div className="launch-overlay__particles">
-            <ParticleText
-              clickBurst={false}
-              // 不传 color：ParticleText 默认 currentColor，会读容器的
-              // getComputedStyle().color（var(--brand) 在这里已被浏览器解析）。
-              // 传 "var(--brand)" 字符串给 canvas fillStyle 是**无效值**，粒子
-              // 会静默落回黑色（实测）。
-              density={5}
-              fontSize="clamp(3.5rem, 14vw, 9rem)"
-              fontWeight={800}
-              gatherDuration={1500}
-              glow
-              highlightColor="#5aa2ff"
-              idleDrift={0.5}
-              intro="gather"
-              onComplete={() => setTextComplete(true)}
-              particleSize={2.2}
-              pointerRepel={24}
-              repelRadius={110}
-              stagger={380}
-              text="MIRACH"
-            />
-          </div>
-          {/* 接力用的真实文字：基座样式 = 左栏 `.rail-logo-word`（同字号/
-              字重/字距/颜色），初始放大 3×，FLIP 后与左栏文字完全重合。 */}
-          <span className="launch-overlay__word" ref={wordRef}>
-            Mirach
-          </span>
-          </div>
+            <div className="launch-overlay__word-box">
+            <div className="launch-overlay__particles">
+              <ParticleText
+                clickBurst={false}
+                // 不传 color：ParticleText 默认 currentColor，会读容器的
+                // getComputedStyle().color（var(--brand) 在这里已被浏览器解析）。
+                // 传 "var(--brand)" 字符串给 canvas fillStyle 是**无效值**，粒子
+                // 会静默落回黑色（实测）。
+                density={5}
+                fontSize="clamp(3.5rem, 14vw, 9rem)"
+                fontWeight={800}
+                gatherDuration={1500}
+                glow
+                highlightColor="#5aa2ff"
+                idleDrift={0.5}
+                intro="gather"
+                onComplete={handleTextComplete}
+                particleSize={2.2}
+                pointerRepel={24}
+                repelRadius={110}
+                stagger={380}
+                text="MIRACH"
+              />
+            </div>
+            {/* 接力用的真实文字：基座样式 = 左栏 `.rail-logo-word`（同字号/
+                字重/字距/颜色），初始放大 3×，FLIP 后与左栏文字完全重合。 */}
+            <span className="launch-overlay__word" ref={wordRef}>
+              Mirach
+            </span>
+            </div>
         </div>
 
         {failed ? (

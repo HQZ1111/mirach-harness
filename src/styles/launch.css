@@ -252,3 +252,11 @@ html[data-launch-reveal-active] .app-titlebar {
     transform: none;
   }
 }
+
+/* 目标缺失的降级淡出（2026-11-28 审查 #1）：遮罩整体 opacity 过渡到 0 再卸载，
+   不再是"啪一下没了"。reduce 语义下不走这里（直接 gone）。 */
+.launch-overlay--fade {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out;
+}

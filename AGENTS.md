@@ -5993,3 +5993,28 @@ ellipsis），已被本节的逐段移植替换。
 - 还差的结构性对齐（下一轮）：assistant 气泡懒创建（hermes `message.start` 只置忙）、
   会话打开失败不回滚选中、`pi_get_fork_points` 改 entry 清单（服务端校验顺序）、
   Stop 后队列暂停 + 继续。
+
+### 2026-11-28（二十八·再补）接力跳动的真因（量测顺序）/ 队列回原生元素 / 高亮 20%
+
+- **启动页 logo 最后跳一下（已修，实机 JUMP dx=dy=dw=0.0）**：落位动画是
+  `animation: launch-enter-group 680ms … both` + `animation-delay: var(--launch-enter-delay)`——
+  `both` 填充让**延迟期间就套用 from 关键帧**（translate ±64/48 + scale .97）。
+  旧 `runHandoff` 先加 `launch-reveal-active` 再量 `railMark.getBoundingClientRect()`，
+  量到的是组还在位移中的矩形 → FLIP 落点偏几十像素，遮罩卸下后真实 logo 在终位
+  → "跳一下"。修：**量测移到加 active 之前**（此刻组无 transform，rect 即终位）；
+  目标尺寸改用 `offsetWidth/offsetHeight`（不受 transform 影响）；卸载延迟改为
+  `max(HANDOFF_MS, 末栏 delay+680)+60`（否则真实品牌在组还在位移时就出现）。
+  审查报告其余采纳项：`onComplete` 改 `useCallback`（怕粒子重启）、`useState` 惰性
+  初值、`clearRevealAttrs` 一并清组上的 `--launch-enter-*`、`runHandoff` 开头防御性
+  clear 旧 timer、目标缺失走新的 **`fade` 阶段**（opacity 过渡 180ms 后再卸载，
+  不再是"注释说淡出、代码硬卸载"）。
+- **队列回 assistant-ui 原生元素**（用户："队列的横幅不用，有原生的 ui 就用 ass
+  原生的"）：`elements/message-queue.tsx` 加最小放宽——`running: string | null`
+  （null = 不画运行中胶囊，用户不要那条横幅）、`labels`（zh 文案）、
+  `onSendNow`/`onEdit`（宿主两个行内动作，布局沿用同一 ghostButton）。
+  `queued-messages.tsx` 变薄壳：数据 + 桥接 + 中文 labels，UI 全是上游的。
+  实机：`[data-slot=message-queue]` 原生元素、无 animate-ping 横幅、
+  行内 [立即发送（中断当前回合）][退回来修改][移除排队消息]、头部 "1 条排队 / 当前回合结束后自动发送"。
+- **高亮 20% 透明度**（用户："悬停高亮和选中高亮都改成 20% 透明度"）：
+  `--hover-wash: rgba(241,244,248,.2)`、`--select-wash: rgba(227,234,242,.2)`
+  （暗色档都 raff 0.2）。实机 computed 一致。
