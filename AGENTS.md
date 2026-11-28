@@ -5970,3 +5970,26 @@ ellipsis），已被本节的逐段移植替换。
 `npx tsc --noEmit` 改动文件 0 新增错误；`npm test` / `cargo test`（747）见提交说明。
 新增回归用例：`turn-actor.test.ts`（失败 run 撤空段 ×2、`queued-*` 水合保留）、
 `session-projects.test.ts`（cwd 落项目根 ×2）。
+
+### 2026-11-28（二十八·补）用户四条：logo 去粒子 / 悬停 50% / 群聊/对话实机 / 宿主侧审查
+
+- **启动页 logo 不再有粒子**（用户："logo 不要粒子效果了，衔接不好"）：`.launch-overlay__brand`
+  里删掉 ParticleText 图片模式，只剩常显位图（`opacity: 1`）；`logoAssembled` 状态与
+  `.launch-overlay--logo-assembled` / `.launch-overlay__logo-particles` CSS 一并删除。
+  MIRACH 字标仍是粒子。接力闸门 = `textComplete && wordInkHeight !== null && logoDwell`
+  （定尺后停 450ms）。实机：logo 盒 159×159、img opacity 1、与字标中线一致（518）。
+- **悬停高亮 = 50% 透明度**（用户："软件里的悬停高亮是纯色，应该 50% 透明度"）：
+  `tokens.css` 的 `--hover-wash: #f1f4f8` → `rgba(241, 244, 248, 0.5)`（暗色档原本就是
+  rgba 0.12）。实机 computed = `rgba(241, 244, 248, 0.5)`。
+- **宿主审查新发现（已修）**：`pi_get_messages_page` 读的是引擎**当前 live 会话**的分页
+  （`messages_page` → `self.live()`），不是按 sessionId 读——双对话分栏 / 机器人面板 /
+  群聊驱动的 `pi_open_session` 在两次调用之间换掉 live 会话时，水合会把**别的会话的尾页**
+  写进本 actor（"切一次会话内容变了/串台"）。`hydrateTranscriptTail` 增加**身份校验**：
+  返回后 `pi_get_state().sessionId` 与期望不符 → 丢弃本次结果（行保持选中，再交互重水合）。
+  `hydratingFor` 的 seq 守卫只覆盖"又发起新水合"，覆盖不到外部切换。
+- **实机（本轮）**：普通对话连发 + 队列（3 条 → 退回修改回填输入框 → 立即发送 → 余项自动
+  drain，assistant 一轮一段）；群聊房间发「大家各自回一句「到」」→ 驱动第 1 轮按成员轮转
+  （风格和 工作中 → 二万人 工作中）、回复逐条落进房间、无失败提示。
+- 还差的结构性对齐（下一轮）：assistant 气泡懒创建（hermes `message.start` 只置忙）、
+  会话打开失败不回滚选中、`pi_get_fork_points` 改 entry 清单（服务端校验顺序）、
+  Stop 后队列暂停 + 继续。

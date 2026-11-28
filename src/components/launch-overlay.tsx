@@ -92,8 +92,6 @@ export function LaunchOverlay() {
   // 到左上角进入主页"）。粒子聚合约 1.5s + stagger；onComplete 是准信，
   // 2.6s 兜底防 reduce/异常不回调。
   const [textComplete, setTextComplete] = useState(prefersReducedMotion())
-  /** 粒子聚合完成 → 交叉淡入真 logo（用户："粒子最后变成 logo 不是点"）。 */
-  const [logoAssembled, setLogoAssembled] = useState(prefersReducedMotion())
   /** 字标**墨迹高度**（像素）：即 MIRACH 文字的可见高度（量测所得）。 */
   const [wordInkHeight, setWordInkHeight] = useState<number | null>(null)
   /** logo 盒边长：**主页（左栏）logo : 文字墨迹高的比例** × 字标墨迹高。
@@ -104,7 +102,8 @@ export function LaunchOverlay() {
   /** 墨迹中线相对字标盒子中线的位移：logo 要**中心对齐文字的中心**（文字
    *  的墨迹在盒子里偏下——descender 空间）。 */
   const [logoOffsetY, setLogoOffsetY] = useState(0)
-  /** 位图 logo 淡入完成后的短暂停留：接力前让粒子→logo这一帧被看见。 */
+  /** 定尺完成后的短暂停留：接力前让"logo + 字标"的完整画面被看见一眼
+   *  （logo 不再有粒子层，见用户 2026-11-28："logo 不要粒子效果了"）。 */
   const [logoDwell, setLogoDwell] = useState(prefersReducedMotion())
   const logoRef = useRef<HTMLDivElement | null>(null)
   const wordRef = useRef<HTMLSpanElement | null>(null)
@@ -116,19 +115,13 @@ export function LaunchOverlay() {
     return () => window.clearTimeout(id)
   }, [textComplete])
 
-  // 粒子聚合完成 + 盒子已按墨迹高度定尺后才交叉淡入位图 logo（粒子层
-  // 淡出）——最终画面就是 logo 本身；量测失败（-1）也放行（用兜底尺寸）。
+  // 字标量测完成（盒子定尺——logo 与文字同比例、同中线）后再停留 450ms
+  // 才接力：避免"刚画完就飞走"。量测失败（-1）也放行（用兜底尺寸）。
   useEffect(() => {
-    if (logoAssembled || wordInkHeight === null) return
-    const id = window.setTimeout(() => setLogoAssembled(true), 150)
-    return () => window.clearTimeout(id)
-  }, [logoAssembled, wordInkHeight])
-
-  useEffect(() => {
-    if (!logoAssembled || logoDwell) return
+    if (wordInkHeight === null || logoDwell) return
     const id = window.setTimeout(() => setLogoDwell(true), 450)
     return () => window.clearTimeout(id)
-  }, [logoAssembled, logoDwell])
+  }, [wordInkHeight, logoDwell])
 
   // 量测字标 canvas 的墨迹高度（logo 盒子的边长）。粒子画布与文字同盒——
   // 取 alpha>96 覆盖行的上下界；聚合后量一次即停（粒子在动，bbox 有 1-2px
@@ -381,7 +374,6 @@ export function LaunchOverlay() {
       aria-live="polite"
       className={cn(
         'launch-overlay fixed inset-0 z-(--z-connecting) grid place-items-center',
-        logoAssembled && 'launch-overlay--logo-assembled',
         handoff && 'launch-overlay--handoff',
       )}
       role={failed ? 'alert' : 'status'}
@@ -390,15 +382,12 @@ export function LaunchOverlay() {
       <div className="launch-overlay__bg" />
 
       <div className="relative flex w-[min(760px,86vw)] flex-col items-center gap-2">
-        {/* 品牌行：logo 在左、文字在右（用户 2026-11-27 定稿）。
-            两个 ref 仍是独立元素——接力 FLIP 逐个量测/平移，与并排布局无关。 */}
-        <div className="launch-overlay__brand-row">
-          {/* logo 也用粒子（2026-11-28 用户："logo 也没用粒子的特效"）：
-              ParticleText 图片模式从 logo 像素采样，与右侧字标同一套
-              gather/glow/repel。盒子边长 = **字标墨迹高度**（量测值；量到
-              前用 CSS 兜底）——上下与文字同高、中心对齐（brand-row 的
-              items-center 保证中线一致）。聚合完成后粒子淡出、位图 logo
-              淡入（".launch-overlay--logo-assembled"）。 */}
+          {/* 品牌行：logo 在左、文字在右（用户 2026-11-27 定稿）。
+              **logo 不再用粒子**（用户 2026-11-28："启动页的 logo 不要粒子效果
+              了，衔接不好"）：粒子成形再淡成位图的那一帧与字标节奏对不上。
+              现在 logo 是常显位图，盒子边长 = 字标墨迹高 × 左栏 logo:文字
+              比例（量测值；量到前用 CSS 兜底）。 */}
+          <div className="launch-overlay__brand-row">
           <div
             className="launch-overlay__brand"
             ref={logoRef}
@@ -412,21 +401,6 @@ export function LaunchOverlay() {
                 : undefined
             }
           >
-            <ParticleText
-              className="launch-overlay__logo-particles"
-              clickBurst={false}
-              density={5}
-              gatherDuration={1500}
-              glow
-              highlightColor="#5aa2ff"
-              idleDrift={0.5}
-              imageSrc="/brand/logo.png"
-              intro="gather"
-              particleSize={2.4}
-              pointerRepel={24}
-              repelRadius={110}
-              stagger={320}
-            />
             <img
               alt=""
               aria-hidden

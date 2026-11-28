@@ -137,6 +137,26 @@ export async function hydrateTranscriptTail(
   if (hydratingFor?.seq !== mySeq) {
     return false
   }
+  // **身份校验**（2026-11-28 宿主审查实锤）：`pi_get_messages_page` 读的是引擎
+  // **当前 live 会话**的分页（pi_session.rs `messages_page` → `self.live()`），
+  // 不是"按 sessionId 读"。若引擎的活动会话在两次调用之间被**别的调用方**换掉
+  // （双对话分栏 / 机器人面板 / 群聊驱动的 `pi_open_session`），这里拿到的就是
+  // 别的会话的尾页——写进本 actor 就是"内容串台/切一次会话内容变了"。上面的
+  // seq 守卫只覆盖"又发起了新的水合"，覆盖不到这类外部切换。比对引擎活动
+  // 会话 id；不符 = 丢弃本次结果（会话行保持选中，再次交互会重新水合）。
+  if (sessionId) {
+    try {
+      const st = await invoke<{ sessionId: string | null }>('pi_get_state')
+      if (st?.sessionId && st.sessionId !== sessionId) {
+        console.error(
+          `[transcript] 水合结果与引擎活动会话不符——丢弃（防串台）：want=${sessionId} got=${st.sessionId}`,
+        )
+        return false
+      }
+    } catch (e) {
+      console.error('[transcript] 水合身份校验失败（继续写入）', e)
+    }
+  }
   const wire = Array.isArray(page?.messages) ? page.messages : []
   const messages = hydratePiMessages(wire, page?.entryIds)
   actor.send({

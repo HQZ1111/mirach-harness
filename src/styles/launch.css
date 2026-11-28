@@ -48,52 +48,15 @@
   width: clamp(88px, 18vh, 176px);
 }
 
-.launch-overlay__logo-particles {
-  /* 粒子基色 = 品牌色（与 MIRACH 字标同一套 currentColor 读取）。 */
-  color: var(--brand);
-  height: 100%;
-  transition: opacity 420ms ease-out;
-  width: 100%;
-}
-
-/* 粒子聚合完成后**变成真 logo**（用户 2026-11-28："粒子最后变成 logo 不是
-   点"）：位图在粒子层上淡入（同盒、同 contain），粒子层淡出。 */
+/* logo **不用粒子**（用户 2026-11-28："启动页的 logo 不要粒子效果了，
+   衔接不好"）：常显位图，盒子边长 = 字标墨迹高 × 左栏 logo:文字比例（内联
+   覆盖），与字标同一中线（brand-row 的 items-center）。 */
 .launch-overlay__brand-img {
   border-radius: 50%;
   filter: hue-rotate(var(--logo-hue-rotate, 0deg)) saturate(var(--logo-saturate, 1));
   height: 100%;
-  inset: 0;
   object-fit: contain;
-  opacity: 0;
-  position: absolute;
-  transition: opacity 420ms ease-out;
   width: 100%;
-}
-
-.launch-overlay--logo-assembled .launch-overlay__brand-img {
-  opacity: 1;
-}
-
-.launch-overlay--logo-assembled .launch-overlay__logo-particles {
-  opacity: 0;
-}
-
-.launch-overlay--handoff .launch-overlay__logo-particles {
-  opacity: 0;
-}
-
-.launch-overlay--handoff .launch-overlay__brand-img {
-  opacity: 1;
-}
-
-/* 旧位图 logo 规则保留给降级路径（无 canvas 环境/首帧前）：不再放大，
-   粒子层盖在其上（.launch-overlay__logo-particles）。 */
-.launch-overlay__logo {
-  border-radius: 50%;
-  filter: hue-rotate(var(--logo-hue-rotate, 0deg)) saturate(var(--logo-saturate, 1));
-  height: var(--logo-size);
-  object-fit: cover;
-  width: var(--logo-size);
 }
 
 .launch-overlay__word-box {
@@ -117,15 +80,12 @@
   transition: opacity 180ms ease-out;
 }
 
-/* ParticleText 自带 `min-height: 240px`（组件 CSS 默认），而两处宿主容器都
-   比 240 矮（word-box ≤190、logo 盒 = 字标墨迹高 ~92）：不覆盖时画布比可见
-   盒高，粒子墨迹被画在盒中线**下方 25px**（2026-11-28 实机量得 inkCy 541 vs
-   boxCy 516——logo 盒子此前靠 translateY(25px) 去追，接力 FLIP 替换 transform
-   后落点又正好差这 25px，用户："粒子位置和落点位置对不上"）。与启动页开场
-   标识 `.aui-intro-particle` 同一处方：min-height: 0 让画布 = 可见盒。
-   注意 logo 那处 ParticleText 的 className 直接挂在根节点上（没有外层包裹），
-   所以用双类名选择器；word 那处有 `.launch-overlay__particles` 包裹层。 */
-.launch-overlay__logo-particles.particle-text,
+/* ParticleText 自带 `min-height: 240px`（组件 CSS 默认），而字标容器比 240
+   矮（word-box ≤190）：不覆盖时画布比可见盒高，粒子墨迹被画在盒中线**下方
+   25px**（2026-11-28 实机量得 inkCy 541 vs boxCy 516——当时 logo 盒靠
+   translateY(25px) 去追、接力 FLIP 替换 transform 后落点又差这 25px）。
+   与开场标识 `.aui-intro-particle` 同一处方：min-height: 0 让画布 = 可见盒。
+   （logo 已不用粒子，无此问题。） */
 .launch-overlay__particles > .particle-text {
   min-height: 0;
 }
