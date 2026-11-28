@@ -117,6 +117,19 @@
   transition: opacity 180ms ease-out;
 }
 
+/* ParticleText 自带 `min-height: 240px`（组件 CSS 默认），而两处宿主容器都
+   比 240 矮（word-box ≤190、logo 盒 = 字标墨迹高 ~92）：不覆盖时画布比可见
+   盒高，粒子墨迹被画在盒中线**下方 25px**（2026-11-28 实机量得 inkCy 541 vs
+   boxCy 516——logo 盒子此前靠 translateY(25px) 去追，接力 FLIP 替换 transform
+   后落点又正好差这 25px，用户："粒子位置和落点位置对不上"）。与启动页开场
+   标识 `.aui-intro-particle` 同一处方：min-height: 0 让画布 = 可见盒。
+   注意 logo 那处 ParticleText 的 className 直接挂在根节点上（没有外层包裹），
+   所以用双类名选择器；word 那处有 `.launch-overlay__particles` 包裹层。 */
+.launch-overlay__logo-particles.particle-text,
+.launch-overlay__particles > .particle-text {
+  min-height: 0;
+}
+
 .launch-overlay__word {
   color: var(--logo-text-color);
   font-size: var(--logo-text-size);

@@ -5797,3 +5797,95 @@ ellipsis），已被本节的逐段移植替换。
   限制也没有"的成因之一）。Tailwind 任意值写法 = 下划线代空格：
   `calc(100cqw_-_176px)`。同类值改完记得在 dist CSS 里 grep 一次确认规则
   真的产出。
+
+## 2026-11-28（二十七）writer lease 自伤 / 上下文中文化 / 统计条入栏底间距 / 面板内容跟随会话 / 工作区重复组 / 启动页粒子落点（当前有效）
+
+用户："为什么我发送消息就出错？输入框里上下文显示为什么是英文，有和 zcode 的
+对齐吗？输入框下面的第几轮组件不要占用间距，在输入框和栏底中间的间距里放就好。
+之前说的面板栏的事情也没解决，看 zcode 和 hermes 的做法，他们是切换会话的时候
+面板的内容也跟着换了" + "启动页头像的粒子位置和落点位置对不上。左侧栏为什么能
+显示两个一模一样的工作区？hermes 是怎么做的，这个一直没解决掉" + "不要自己编
+简单版的做法"。
+
+### 1. `JSONL storage writer lease has been released` = park_main 同句柄误释放
+
+- 根因：`EngineShared::park_main`（切会话时把旧焦点句柄放回 `mains`）只要槽位里
+  已有同 id 值就 `release_retired_harness(&old)`——而**切会话的常规路径放回去的
+  就是同一个 Arc**（`focus_handle` 从 mains 拿走、park 回来）。这一放把刚切走的
+  会话写权废掉 → 下次给它发消息：`JSONL storage writer lease has been released;
+  reopen the session`（用户截图实锤）。
+- 修：`Arc::ptr_eq(&old, &handle)` 判等——同句柄 = 重新入表（**绝不释放**），
+  只有同 id **不同**句柄（真重建）才释放。实机：连切两个会话再切回发消息，正常
+  回复无错误。
+
+### 2. 上下文明细 = 上游 Elements + 中文 labels（最小放宽）
+
+- `elements/context-breakdown.tsx` 加可选 `labels?: {title, headroom, usageSuffix}`；
+  不传 = 上游 en 原文（上游更新此文件 diff 不冲突）。
+- `context-display.tsx`：`getContextSegments` 改 `{key, label}`（key 稳定、label 中文
+  = 输入 / 缓存命中 / 输出 / 推理），`SEGMENT_TINTS` 按 key；弹层传
+  `{title:'上下文', headroom:'剩余空间'}`。实机弹层文本：
+  `上下文 | 395,646 / 1,000,000 | 输入 891 | 缓存命中 394,752 | 输出 3 | 剩余空间 604,354`。
+  旧 tooltip 的 `% full` / `Context usage` 同步中文化。
+
+### 3. 统计条（第 N 轮 · …）**不占布局**：绝对定位于输入卡下方的 pb 区
+
+- 从 `composer-wired.tsx` 摘除（**不要再挂回行内**——会重新撑出一条 ~20px 行高）；
+  改挂 `thread.aui.tsx` footer 的内容列内：`absolute inset-x-4 top-full mt-0.5`。
+  footer 是 `pb-6`（24px，窗口 minWidth 1280 > md 断点），20px 行高压在间距里。
+  实机：卡片底 1022 / 统计条 1025..1046 / footer 底 1046——与栏底齐平、不挤对话。
+
+### 4. 面板栏**内容**跟随会话（ZCode 侧栏 = 任务 workspace；hermes = 会话级布局）
+
+- 事实：`workspaceRootStore`（文件树/审查共用的单一真相）此前只跟随文件树里的
+  手动选目录，切会话不动 → 从别的项目切回来面板还停在旧目录。
+- `dockview-shell.tsx` 新增 `syncWorkspaceRootForSession`（订阅 sessionCatalog 的
+  activeId 变化）：目标根 = 会话所属**活跃项目**的第一个根 → 否则会话 `cwd`；
+  草稿态不动。与面板抽屉（`session-panel-layout`，换集合）正交：这个换内容。
+- `hermes-file-tree-pane.tsx` 补 `workspaceRootStore.subscribe`（此前只在挂载时读
+  一次 store；`resolveRoot` 会回写解析后的根，用 cwd 判等防自触发）。审查面板
+  本来就订阅 workspaceRootStore，自动跟随。实机：点 Administrator 组里的会话 →
+  localStorage root `G:\mirach-harness` → `C:\Users\Administrator`；切回 → 回去。
+
+### 5. 左侧栏两个同名工作区 = 项目桶 + cwd 兜底桶（hermes 只有项目桶）
+
+- hermes 真相（`app/chat/sidebar/projects/workspace-groups.ts`）：**每一行都归一个
+  项目桶**——backend `owners` 命中 → 否则 cwd/repo_root 按 `project.folders` 做
+  **最长前缀**匹配（`liveSessionProjectId`）→ 都没有才是 `NO_PROJECT_ID`（Home）。
+  没有独立的 "cwd 分组" 维度。
+- 宿主此前：有 projectId → `pj:` 桶；没有 → `w:<cwd>` 桶（标签 = 末段）。索引在
+  项目登记前建的旧行没有 projectId → 同一个文件夹出现「Administrator」（项目名）
+  + 「Administrator」（cwd 末段）两个组（用户实报，一直没解决）。
+- 修：`ProjectGroupRef` 加 `roots`（PiProject 结构性满足）；`groupEntriesByProject`
+  对无 projectId 的行做 `projectIdForCwd`（Windows 大小写/斜杠归一 + 最长前缀，
+  **软删项目不吸行**）→ 落回 `pj:<id>`。`w:` 桶只留给 cwd 不落任何项目根的行。
+  实机（用户同一份数据）：只剩一个 Administrator 组头（48 行）+ mirach-harness（3 行）。
+
+### 6. 启动页粒子 logo 落点差 25px = ParticleText `min-height:240px` + FLIP 覆盖 translateY
+
+- 实测量测（`?connecting=1` 预览 + CDP，1800×1056）：`.particle-text` 自带
+  `min-height: 240px`，而两处宿主容器都比 240 矮（word-box 190 / logo 盒 92）：
+  word 画布 240 高（绝对定位、从盒顶开始）→ **墨迹画在盒中线下方 25px**；
+  logo 画布 240 高但被 flex 居中 → 墨迹居中。旧实现用 `translateY(25px)` 把
+  logo 盒追到文字墨迹中线——而接力 FLIP 的末态 transform **整体替换**它 →
+  落点 = base 中心 + dy = rail 中心 − 25px（**logo 落在左栏 logo 上方 25px**，
+  用户："粒子位置和落点位置对不上"）。
+- 修三层（全部实测）：
+  1. `launch.css`：`.launch-overlay__logo-particles.particle-text`（className 挂在
+     ParticleText 根上，不能写后代选择器）与 `.launch-overlay__particles > .particle-text`
+     加 `min-height: 0`——与开场标识 `.aui-intro-particle` 同一处方。量测后
+     word ink 中线 = 盒中线 = 516，`logoOffsetY` 自然归 0。
+  2. `ParticleText` 图片模式采样方 = `min(w,h)` **满格**（原 ×0.94）：粒子 logo
+     与同盒位图 logo 同尺寸（原 88/95 = 6% 小，交叉淡入会"长大"）。
+  3. `launch-overlay.tsx`：FLIP 用**未变换基座中心**（rect 中心 − `logoOffsetY`）
+     算位移（`runHandoff` deps 加 `logoOffsetY`）——以后任何墨迹偏移都不会再让
+     落点漂。
+- 验收：预览页复刻 runHandoff 公式平移后 `errLogo = {dx:0, dy:0, dw:0}`、
+  `errWord.dx=0, dy=0`；真冷启动截图：品牌行 logo 与 MIRACH 同高同中线、飞行帧
+  两者一起飞向左上、结束无跳变。
+
+### 门禁（本轮）
+`npx tsc --noEmit` 改动文件 0 新增错误 / `npm test` **1181 过（102 文件）** /
+`cargo test` **747 过 1 ignored** / `cargo check` 0 错。新增回归用例：
+`session-projects.test.ts` 的「无 projectId 的行按 cwd 落进活跃项目根」与
+「软删项目不吸无归属行」。

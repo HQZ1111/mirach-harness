@@ -288,9 +288,16 @@ export function LaunchOverlay() {
     const toWord = railWord.getBoundingClientRect()
     const logoBaseW = logoEl.offsetWidth || 1
     const wordBaseW = wordEl.offsetWidth || 1
-    const logoCenter = {
+    // 品牌盒带内联 translateY(logoOffsetY)（把 logo 盒中心对到文字墨迹中线）。
+    // FLIP 的末态 transform 会**整体替换**它——不补偿的话落点会差
+    // logoOffsetY。2026-11-28 实锤：量得 25px（ParticleText 的 min-height
+    // 240px 让粒子墨迹画在盒中线下方 25px，旧实现靠 translateY 追），接力后
+    // logo 落在左栏 logo 上方 25px——用户："粒子位置和落点位置对不上"。
+    // 用**未变换基座**中心（rect 中心 − 该位移）。word 的 scale(3) 不影响
+    // 中心（scale 以中心为原点），无需处理。
+    const logoBaseCenter = {
       x: fromLogo.left + fromLogo.width / 2,
-      y: fromLogo.top + fromLogo.height / 2,
+      y: fromLogo.top + fromLogo.height / 2 - logoOffsetY,
     }
     const wordCenter = {
       x: fromWord.left + fromWord.width / 2,
@@ -301,8 +308,8 @@ export function LaunchOverlay() {
     const ease = 'cubic-bezier(0.22, 1, 0.36, 1)'
     logoEl.style.transition = `transform ${HANDOFF_MS}ms ${ease}`
     wordEl.style.transition = `transform ${HANDOFF_MS}ms ${ease}`
-    logoEl.style.transform = `translate(${toLogo.left + toLogo.width / 2 - logoCenter.x}px, ${
-      toLogo.top + toLogo.height / 2 - logoCenter.y
+    logoEl.style.transform = `translate(${toLogo.left + toLogo.width / 2 - logoBaseCenter.x}px, ${
+      toLogo.top + toLogo.height / 2 - logoBaseCenter.y
     }px) scale(${logoScale})`
     wordEl.style.transform = `translate(${toWord.left + toWord.width / 2 - wordCenter.x}px, ${
       toWord.top + toWord.height / 2 - wordCenter.y
@@ -314,7 +321,7 @@ export function LaunchOverlay() {
       setPhase('gone')
       clearRevealAttrs()
     }, HANDOFF_MS + 60)
-  }, [])
+  }, [logoOffsetY])
 
   // 就绪 → 等文字画完 → 接力（dev 预览下不退出）。
   useEffect(() => {

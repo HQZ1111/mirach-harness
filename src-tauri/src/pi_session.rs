@@ -1317,10 +1317,16 @@ impl PiEngine {
                 .mains
                 .lock()
                 .map_err(|_| "主会话表锁中毒".to_string())?;
-            if let Some(old) = mains.insert(id.to_string(), handle) {
-                // 同 id 替换（理论上不该发生：一个 id 一棵 harness）——
-                // 旧句柄显式释放租约。
-                release_retired_harness(&old);
+            // **同一个 Arc = 重新入表（切换会话的常规路径），绝不释放**：
+            // 拎出旧值再判 ptr_eq——2026-11-28 实锤：无差别释放会把"刚切走
+            // 的那个会话"的 writer lease 当场废掉，下次给它发消息就是
+            // `JSONL storage writer lease has been released; reopen the
+            // session`（用户实报）。只有**真·换不同句柄**（同 id 重建）才释放。
+            let previous = mains.insert(id.to_string(), Arc::clone(&handle));
+            if let Some(old) = previous {
+                if !Arc::ptr_eq(&old, &handle) {
+                    release_retired_harness(&old);
+                }
             }
             let mut order = self
                 .shared

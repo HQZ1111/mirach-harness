@@ -668,7 +668,12 @@ const ParticleText = ({
           return;
         }
         if (currentBuild !== buildId || !alive) return;
-        const side = Math.max(1, Math.floor(Math.min(nextWidth, nextHeight) * 0.94));
+        // 采样方 = 容器短边（**满格**）：粒子成形的 logo 与宿主叠在同一盒里的
+        // 位图 logo（contain，100%）同尺寸。此前乘 0.94 留 glow 余量——粒子
+        // logo 比落点 logo 小 6%，交叉淡入时可见"长大"（用户 2026-11-28：
+        // "粒子位置和落点位置对不上"）。glow 在圆徽切点处会被画布裁掉一点，
+        // 比尺寸对不上更可接受。
+        const side = Math.max(1, Math.floor(Math.min(nextWidth, nextHeight)));
         offscreen.width = side;
         offscreen.height = side;
         offCtx.clearRect(0, 0, side, side);

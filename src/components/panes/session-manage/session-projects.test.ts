@@ -190,6 +190,52 @@ describe('groupEntriesByProject（侧栏 project 分组 = projectId）', () => {
       variant: 'project',
     })
   })
+
+  it('无 projectId 的行按 cwd 落进活跃项目根（同一文件夹不再出两个同名组）', () => {
+    // 用户 2026-11-28 实报："左侧栏能显示两个一模一样的工作区"——索引在项目
+    // 登记前建的旧行没有 projectId，此前另起一个 cwd 桶（标签 = 末段），与
+    // 同目录新行的项目桶（标签 = 项目名）同名。hermes `liveSessionProjectId`
+    // 规则：cwd 落在哪个活跃项目根内就并进那个项目（最长前缀胜）。
+    const withRoots: ProjectGroupRef[] = [
+      { id: 'proj-home', name: 'Administrator', order: 0, roots: ['C:\\Users\\Administrator'] },
+      { id: 'proj-repo', name: 'mirach-harness', order: 1, roots: ['G:\\mirach-harness'] },
+      { id: 'proj-dead', name: 'Gone', order: 2, deletedAt: 1, roots: ['C:\\Users\\Administrator\\old'] },
+    ]
+    const rows = groupEntriesByProject(
+      [
+        { id: 'new', projectId: 'proj-home', cwd: 'C:\\Users\\Administrator' },
+        { id: 'stale', cwd: 'c:/users/administrator/' }, // 旧行：无归属 + 大小写/斜杠变体
+        { id: 'deep', cwd: 'G:\\mirach-harness\\src\\app' }, // 项目根的子目录
+      ],
+      withRoots,
+    )
+    expect(rows).toEqual([
+      { key: 'pj:proj-home', kind: 'divider', label: 'Administrator', variant: 'project' },
+      { id: 'new', kind: 'session' },
+      { id: 'stale', kind: 'session' },
+      { key: 'pj:proj-repo', kind: 'divider', label: 'mirach-harness', variant: 'project' },
+      { id: 'deep', kind: 'session' },
+    ])
+  })
+
+  it('cwd 不落任何项目根 → 仍走 cwd 兼容桶；软删项目不吸无归属行', () => {
+    const withRoots: ProjectGroupRef[] = [
+      { id: 'proj-dead', name: 'Gone', order: 0, deletedAt: 1, roots: ['C:\\Users\\Administrator\\old'] },
+    ]
+    const rows = groupEntriesByProject(
+      [
+        { id: 'x', cwd: 'C:\\Users\\Administrator\\old\\sub' },
+        { id: 'y', cwd: 'D:\\elsewhere' },
+      ],
+      withRoots,
+    )
+    expect(rows).toEqual([
+      { key: 'w:C:\\Users\\Administrator\\old\\sub', kind: 'divider', label: 'sub', variant: 'project' },
+      { id: 'x', kind: 'session' },
+      { key: 'w:D:\\elsewhere', kind: 'divider', label: 'elsewhere', variant: 'project' },
+      { id: 'y', kind: 'session' },
+    ])
+  })
 })
 
 describe('projectGroupLabel', () => {

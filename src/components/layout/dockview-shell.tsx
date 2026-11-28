@@ -67,6 +67,7 @@ import { TerminalPane } from '@/components/panes/terminal-pane'
 import { isTerminalPanelId } from '@/components/panes/terminal/terminal-tabs'
 import { OpenPage, type OpenPageKind } from '@/components/panes/open-page'
 import { sessionCatalog, sessionDisplayName } from '@/components/panes/session-manage/session-catalog'
+import { setWorkspaceRoot, workspaceRootStore } from '@/lib/workspace-root'
 import {
   setSessionColumnOpener,
   setSessionTabOpener,
@@ -371,6 +372,31 @@ export function DockviewShell() {
   const syncPanelDrawerRef = useRef(syncPanelDrawer)
   syncPanelDrawerRef.current = syncPanelDrawer
 
+  // ── 切会话 = 面板栏**内容**跟着换（2026-11-28）────────────────────────
+  // 用户："看 zcode 和 hermes 的做法，他们是切换会话的时候面板的内容也跟着
+  // 换了"。ZCode 的侧栏面板跟任务的 workspace（项目根）；hermes 切 bot 聊天
+  // 时整个 workspace 布局随会话走。宿主对偶 = 文件树/审查共用的
+  // workspaceRootStore——此前只跟随文件树里的手动选目录，切会话不动，
+  // 从别的项目切回来面板还停在旧目录（用户实报"面板栏的事情也没解决"）。
+  // 目标根 = 会话所属**活跃项目**的第一个根（项目根优先，ZCode 语义）→
+  // 否则会话自己的 cwd；草稿态（无 activeId）不动。与面板抽屉
+  // （session-panel-layout，换集合）正交：这个换内容。
+  const syncWorkspaceRootForSession = useCallback(
+    (state: ReturnType<typeof sessionCatalog.getState>) => {
+      const entry = state.activeId ? state.entries[state.activeId] : undefined
+      if (!entry) return
+      const project = entry.projectId
+        ? state.projects.find((p) => p.id === entry.projectId)
+        : undefined
+      const target =
+        (project && project.deletedAt === undefined ? project.roots[0] : undefined) ??
+        entry.cwd
+      if (!target || workspaceRootStore.getState().root === target) return
+      setWorkspaceRoot(target)
+    },
+    [],
+  )
+
   useEffect(() => {
     const unsubscribe = sessionCatalog.subscribe((state) => {
       const next = state.activeId
@@ -378,9 +404,10 @@ export function DockviewShell() {
       if (next === prev) return
       lastPanelSessionRef.current = next
       syncPanelDrawerRef.current(prev, next)
+      syncWorkspaceRootForSession(state)
     })
     return unsubscribe
-  }, [])
+  }, [syncWorkspaceRootForSession])
 
   // bots 插件关闭 = 机器人栏/例程栏一并移除（用户 2026-11-26："机器人页和
   // 配置档案栏一起消失"）。不能只靠 bundled 插件的 deactivateExtras：

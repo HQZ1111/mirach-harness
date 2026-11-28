@@ -50,6 +50,21 @@ export function HermesFileTreePane() {
     void resolveRoot(initial)
   }, [inTauri, resolveRoot])
 
+  // 工作区根**外部**变化 = 切会话/切项目（dockview-shell 的
+  // syncWorkspaceRootForSession：目标根 = 会话所属项目根 → 会话 cwd）。
+  // 此前本窗格只在挂载时读一次 store → 切到别的项目的会话，文件树/审查
+  // 仍停在旧目录（用户 2026-11-28："切换会话的时候面板的内容也跟着换"）。
+  // resolveRoot 会回写解析后的根（fs_git_root 优先），用 cwd 判等避免自触发。
+  useEffect(() => {
+    return workspaceRootStore.subscribe(() => {
+      const next = workspaceRootStore.getState().root
+      if (!next || next === cwd) return
+      setCwd(next)
+      setRoot(null)
+      void resolveRoot(next)
+    })
+  }, [cwd, resolveRoot])
+
   const pickFolder = useCallback(async () => {
     const dir = await open({ directory: true })
     if (typeof dir === 'string' && dir) {

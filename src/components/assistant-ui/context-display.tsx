@@ -198,6 +198,8 @@ function ContextDisplayTrigger({
 }
 
 type ContextSegment = {
+  /** 稳定键（tint 表用）；label 是展示文案（ZCode 中文口径）。 */
+  key: "input" | "cached" | "output" | "reasoning";
   label: string;
   tokens: number;
 };
@@ -213,12 +215,15 @@ const getContextSegments = (
   usage: TokenUsage | undefined,
 ): ContextSegment[] => {
   if (!usage) return [];
-  return [
-    { label: "Input", tokens: usage.inputTokens ?? 0 },
-    { label: "Cached input", tokens: usage.cachedInputTokens ?? 0 },
-    { label: "Output", tokens: usage.outputTokens ?? 0 },
-    { label: "Reasoning", tokens: usage.reasoningTokens ?? 0 },
-  ].filter((segment) => segment.tokens > 0);
+  // 显式标注：字面量的 key 会被推断成 string，与 ContextSegment["key"] 的
+  // 字面量联合不兼容（tsc 2322）。
+  const all: ContextSegment[] = [
+    { key: "input", label: "输入", tokens: usage.inputTokens ?? 0 },
+    { key: "cached", label: "缓存命中", tokens: usage.cachedInputTokens ?? 0 },
+    { key: "output", label: "输出", tokens: usage.outputTokens ?? 0 },
+    { key: "reasoning", label: "推理", tokens: usage.reasoningTokens ?? 0 },
+  ];
+  return all.filter((segment) => segment.tokens > 0);
 };
 
 function ContextDisplayContent({
@@ -246,7 +251,7 @@ function ContextDisplayContent({
       <div className="text-xs">
         <div className="flex items-baseline justify-between gap-6 whitespace-nowrap">
           <span className={getPercentColor(percent)}>
-            {Math.round(percent)}% full
+            已用 {Math.round(percent)}%
           </span>
           <span className="font-mono tabular-nums">
             {formatTokenCount(Math.min(totalTokens, modelContextWindow))} /{" "}
@@ -267,7 +272,7 @@ function ContextDisplayContent({
           <div className="mt-3 grid gap-1.5">
             {segments.map((segment) => (
               <div
-                key={segment.label}
+                key={segment.key}
                 className="flex items-baseline justify-between gap-6"
               >
                 <span className="text-muted-foreground">{segment.label}</span>
@@ -375,7 +380,7 @@ const ContextDisplayRing: FC<PresetProps> = ({
         "text-muted-foreground hover:text-foreground gap-1.5 px-1.5 py-1 text-xs",
         className,
       )}
-      aria-label="Context usage"
+      aria-label="上下文用量"
     >
       <RingVisual />
       <RingPercentLabel />
@@ -419,7 +424,7 @@ const ContextDisplayBar: FC<PresetProps> = ({
   >
     <ContextDisplayTrigger
       className={cn("px-2 py-1", className)}
-      aria-label="Context usage"
+      aria-label="上下文用量"
     >
       <BarVisual />
     </ContextDisplayTrigger>
@@ -450,7 +455,7 @@ const ContextDisplayText: FC<PresetProps> = ({
     resetKey={resetKey}
   >
     <ContextDisplayTrigger
-      aria-label="Context usage"
+      aria-label="上下文用量"
       className={cn(
         "text-muted-foreground hover:bg-accent hover:text-accent-foreground px-2 py-1 font-mono text-xs tabular-nums",
         className,
@@ -472,11 +477,11 @@ const ContextDisplayText: FC<PresetProps> = ({
  * 列表。宿主扩展只保留两件上游没有的：窗口未知时的就地设置入口（写
  * models.json 的 contextWindow）与"暂无用量"诚实空态。
  */
-const SEGMENT_TINTS: Record<string, string> = {
-  Input: "bg-foreground/30",
-  "Cached input": "bg-sky-500/70",
-  Output: "bg-blue-500/70",
-  Reasoning: "bg-violet-500/70",
+const SEGMENT_TINTS: Record<ContextSegment["key"], string> = {
+  input: "bg-foreground/30",
+  cached: "bg-sky-500/70",
+  output: "bg-blue-500/70",
+  reasoning: "bg-violet-500/70",
 };
 
 const ContextDisplayBreakdownButton: FC<PresetProps> = ({
@@ -545,11 +550,12 @@ const ContextDisplayBreakdownButton: FC<PresetProps> = ({
           // 就是那张卡，不再"卡里套卡"。
           <ContextBreakdown
             className="bg-transparent! w-[17rem] max-w-none! rounded-none! p-3 shadow-none! dark:bg-transparent!"
+            labels={{ title: "上下文", headroom: "剩余空间", usageSuffix: "上下文用量" }}
             limit={modelContextWindow}
             segments={segments.map((segment) => ({
               label: segment.label,
               tokens: segment.tokens,
-              tint: SEGMENT_TINTS[segment.label] ?? "bg-foreground/20",
+              tint: SEGMENT_TINTS[segment.key] ?? "bg-foreground/20",
             }))}
           />
         ) : hasUsage ? (

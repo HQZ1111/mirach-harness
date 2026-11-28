@@ -190,6 +190,44 @@ export interface ProjectGroupRef {
   readonly order?: number
   /** 软删条目仍可命中（显式归属保留）——标签追加「（已删除）」。 */
   readonly deletedAt?: number
+  /** 项目根（hermes `ProjectInfo.folders[].path` 的对偶）。**没有显式
+   *  projectId 的行按它归组**：cwd 落在哪个**活跃**项目根内就并进那个项目
+   *  （最长前缀胜）——hermes `liveSessionProjectId` 的同一规则。否则同一个
+   *  文件夹会出两个同名组：索引里已打 projectId 的行（pj 桶，标签 = 项目
+   *  名）＋索引打 projectId 前建的旧行（w 桶，标签 = cwd 末段），两个都叫
+   *  「Administrator」（用户 2026-11-28 实报"左侧栏显示两个一模一样的工作
+   *  区"，一直没解决）。 */
+  readonly roots?: readonly string[]
+}
+
+/** cwd 是否在 root 内（Windows 大小写/斜杠/尾分隔符归一后比较）。 */
+function isCwdUnderRoot(cwd: string, root: string): boolean {
+  const child = workspaceCwdIdentity(cwd)
+  const parent = workspaceCwdIdentity(root)
+  if (!child || !parent) return false
+  return child === parent || child.startsWith(`${parent}/`)
+}
+
+/** 没有显式 projectId 的行 → 按 cwd 落点归项目（hermes
+ *  `liveSessionProjectId` 的 folders 循环：最长前缀胜、软删项目不吸行）。 */
+function projectIdForCwd(
+  cwd: string,
+  registered: readonly ProjectGroupRef[],
+): string | undefined {
+  let best: string | undefined
+  let bestLen = -1
+  for (const project of registered) {
+    if (project.deletedAt !== undefined) continue
+    for (const root of project.roots ?? []) {
+      if (!isCwdUnderRoot(cwd, root)) continue
+      const len = workspaceCwdIdentity(root).length
+      if (len > bestLen) {
+        bestLen = len
+        best = project.id
+      }
+    }
+  }
+  return best
 }
 
 /** 项目分组标签：注册表名 ?? 未知 id 直示 ?? 主页（无归属）。
@@ -220,14 +258,23 @@ export function projectsForDisplay<T extends ProjectGroupRef>(projects: readonly
 }
 
 /**
- * 按项目分组（settings/会话管理 P0 定稿：**组 = projectId**，cwd 桶只
- * 兼容旧数据/未归属行）。
+ * 按项目分组（settings/会话管理 P0 定稿：**组 = projectId**，cwd 只兼容
+ * 完全没有项目归属的行）。
+ *
+ * 行 → 桶（hermes `sessionBucketId`/`liveSessionProjectId` 的同一规则）：
+ * 1. 显式 projectId 命中注册表（含软删，显示「已删除」）；
+ * 2. 显式 projectId 但注册表未知（幽灵/软删前映射）：首现序，标签直示 id；
+ * 3. 没有 projectId 但有 cwd：**cwd 落在哪个活跃项目根内就并进那个项目**
+ *    （最长前缀胜）——索引在项目登记前建的旧行因此与同目录新行同组，不再
+ *    出现两个同名组；
+ * 4. 有 cwd 但不落任何项目根：cwd 桶（旧数据兜底，标签 = 末段）；
+ * 5. 既无 projectId 也无 cwd：主页桶（恒殿后）。
  *
  * 组序：
  * 1. 注册表里的项目（置顶优先、再按 order）——即使组内为空也不出组头；
- * 2. 索引给了未知 projectId 的行（幽灵/软删前映射）：首现序，标签直示 id；
- * 3. 没有 projectId 但有 cwd 的行：按 cwd 桶（旧数据兼容）；
- * 4. 既无 projectId 也无 cwd：主页桶（恒殿后）。
+ * 2. 索引给了未知 projectId 的行：首现序；
+ * 3. cwd 桶（首现序）；
+ * 4. 主页桶。
  *
  * 组内保持传入序（排序键已由 buildSessionDisplay 应用）。分隔线 key =
  * `pj:<id>` / `w:<cwd>`，折叠语义与日期桶一致（折叠表不复用旧键名，
@@ -260,6 +307,14 @@ export function groupEntriesByProject(
     let rank: readonly [number, number]
     const registeredRank =
       entry.projectId === undefined ? undefined : projectRank.get(entry.projectId)
+    // 无显式归属的行按 cwd 落到项目根（hermes `liveSessionProjectId`）：索引
+    // 在项目登记前建的旧行没有 projectId，不能因此另起一个 cwd 桶——否则
+    // 同一文件夹 = 两个同名组（用户 2026-11-28 实报）。此归一不写入
+    // cwdKeyByIdentity：它归的是 pj 桶，不是 w 桶。
+    const resolvedId =
+      entry.projectId === undefined && entry.cwd !== undefined && entry.cwd !== ''
+        ? projectIdForCwd(entry.cwd, registered)
+        : undefined
     if (registeredRank !== undefined) {
       key = `pj:${entry.projectId}`
       label = projectGroupLabel(entry.projectId, registered)
@@ -268,6 +323,10 @@ export function groupEntriesByProject(
       key = `pj:${entry.projectId}`
       label = projectGroupLabel(entry.projectId, registered)
       rank = [1, unknownSeq]
+    } else if (resolvedId !== undefined) {
+      key = `pj:${resolvedId}`
+      label = projectGroupLabel(resolvedId, registered)
+      rank = [0, projectRank.get(resolvedId) ?? 0]
     } else if (entry.cwd !== undefined && entry.cwd !== '') {
       const identity = workspaceCwdIdentity(entry.cwd)
       const existing = cwdKeyByIdentity.get(identity)
@@ -288,6 +347,7 @@ export function groupEntriesByProject(
       else if (rank[0] === 2) cwdSeq += 1
       if (
         entry.projectId === undefined &&
+        rank[0] === 2 &&
         entry.cwd !== undefined &&
         entry.cwd !== ''
       ) {

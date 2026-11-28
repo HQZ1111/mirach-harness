@@ -66,7 +66,6 @@ import {
   toModelOptions,
 } from '@/components/assistant-ui/model-catalog-store'
 import { useUsageBridge } from '@/components/assistant-ui/usage-bridge'
-import { ComposerStatsLine } from '@/components/assistant-ui/composer-stats-line'
 import { pickAttachmentFiles } from '@/components/assistant-ui/attachments'
 
 const COMMANDS = [
@@ -955,14 +954,10 @@ export function ComposerWired() {
             )}
           </ComposerBar>
         </ComposerPrimitive.AttachmentDropzone>
-        {/* 会话统计条（DSH StatsPills 的宿主形态，2026-11-27）：挂在输入卡
-            下方（用户：「dsh 的输入框下面的第几轮对话、首吐多久、缓存命中
-            的那个组件能完整移植过来使用吗」）。无数据时组件自己返回 null。
-            **必须在 Dropzone 之外**：Dropzone 是 `asChild`（Radix Slot）——
-            只接受单子元素，塞第二个子节点会让整壳抛 "Slot failed to slot
-            onto its children"（2026-11-28 启动崩溃实锤，它曾放在
-            </ComposerBar> 之后、Dropzone 之内）。 */}
-        <ComposerStatsLine className="mt-1.5" />
+        {/* 会话统计条已迁出（2026-11-28）：用户「第几轮组件不要占用间距，
+            在输入框和栏底中间的间距里放就好」——现在由 thread.aui.tsx 的
+            footer 以绝对定位放进输入卡下方的 pb 区（不占布局高度）。
+            不要再在这里挂行内节点（会重新撑出一条 ~20px 行高）。 */}
       </Composer>
     </ComposerPrimitive.Root>
   )

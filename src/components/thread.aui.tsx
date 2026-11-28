@@ -1,6 +1,7 @@
 "use client";
 
 import { ComposerWired } from '@/components/panes/hermes-sidebar/composer-wired';
+import { ComposerStatsLine } from '@/components/assistant-ui/composer-stats-line';
 import { WorkspaceComposerMenu } from '@/components/panes/hermes-sidebar/workspace-composer-menu';
 import {
   resolveStatusPanelShift,
@@ -1593,6 +1594,13 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
               </>
             )}
             <ComposerWired />
+            {/* 会话统计条（DSH StatsPills 的宿主形态，2026-11-27；2026-11-28
+                迁到此处）：用户「第几轮组件不要占用间距，在输入框和栏底中间
+                的间距里放就好」——绝对定位到输入卡下方的 pb 区（footer 的
+                pb-6 = 24px，行高 ~22px），**不进文档流**，对话区高度/输入卡
+                位置都不再被它顶动。inset-x-4 与卡片内缩对齐；无数据时组件
+                自身返回 null。 */}
+            <ComposerStatsLine className="absolute inset-x-4 top-full mt-0.5" />
             <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
               <ThreadSuggestions />
             </AuiIf>
