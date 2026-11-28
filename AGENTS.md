@@ -6018,3 +6018,34 @@ ellipsis），已被本节的逐段移植替换。
 - **高亮 20% 透明度**（用户："悬停高亮和选中高亮都改成 20% 透明度"）：
   `--hover-wash: rgba(241,244,248,.2)`、`--select-wash: rgba(227,234,242,.2)`
   （暗色档都 raff 0.2）。实机 computed 一致。
+
+### 2026-11-28（二十九）runtime 审查报告逐条核对（采纳项已修）
+
+对上一份 runtime 审查报告逐条验证（报告基于截断文件，若干条是假阳性）。**采纳并已修**：
+- **P0-2 drain 先出队后查闸会丢消息**：`drainQueue` 改为**先 `acquireSubmit` 再 `takeFirst`**，
+  拿不到闸 = 焦点侧有 POST 在飞 → 队列保持原样、500ms 重试；`postRun` 加 `gateHeldByCaller`
+  参数（调用方持闸时不再 acquire，释放仍由 postRun 的 finally 统一做）。
+- **P0-3 驱逐/丢弃 actor 不关流**：流注册表从实例 `useRef` 提到**模块级 `streamRegistry`**
+  （与 actorRegistry 同生命周期），`getOrCreateActor` 驱逐与 `dropActor` 都 `closeStreamFor(k)`；
+  不关的后果 = 旧流喂已 stop 的 actor + 该 key 再打开时 `openStream` 见"已有流"直接 return
+  （新 actor 永远收不到事件 = 切回来空白）。HMR 重挂载不再双开流。
+- **P1-4 自动命名可能改名到别的会话**：`maybeAutoNameSession(expectedSessionId)`，
+  `postRun` 传 `sessionIdAtSend`，活动会话不符即跳过（错误可见）。
+- **P1-6 messageCount 回填错会话**：`pi_get_state` 返回后校验 `sessionId === activeId`，
+  不符只跳过本次回填（**不能 return**——后面还有登记表合并/项目补登记）。
+- **P1-5 bot owner 首帧恒 null**：新增 `botsStore.subscribe` 重算 `$hostFocusedSessionOwner`
+  （此前只在 currentThreadId 变化时算，启动恢复的 bot 会话要等用户切一次才有 owner）。
+- **P1-7/P1-8 switchProfile 焦点 actor 不停 + 闭包旧键**：不再跳过焦点键、去掉闭包里的
+  `focusedThreadKey` 判断，所有 actor 一律停 + 关流（随后 `teardownToNewChat` 重建哨兵）。
+- **P1-9 普通 New Chat 缺桥重置**：`ensureDraftSession` 的普通路径补
+  `resetSessionScopedBridges(id)` + `branchBridge.requestRefresh()`。
+- **P1-10 后台 drain 是 postRun 的精简复制**：改为**共用 `postRun`**（`postRunRef` 转发，
+  因为该 effect 定义在 postRun 之前）；`postRun` 的 `sessionIdAtSend` 改为**从键解**
+  （`main:<id>` → id），后台键也能取对自己的 sessionPath；闸顺序同 P0-2。
+- **P1-11 POST 无超时 → 闸 TTL 过期后并发**：加**心跳续期**（POST 在飞每 5s 刷新闸时间戳，
+  上限 60 分钟）。**没有**加 60s abort——agui POST 直到 run 结束才返回，短超时会杀长 run。
+- **P2**：`sweepEmptyBotChats` 的 `catch{}` 改为 error 可见；`workspaceRequest` effect 去掉
+  body 未用的依赖；驱逐排序键 `lastEventId` → `actorLastUsed`（跨会话不可比）。
+- **假阳性**（报告基于截断副本）：`switchSettledRef` 从未赋值 / `waitForSwitchSettled` 从未被调
+  —— 实际都已接线（本次再把 `postRun` 也接上，覆盖 drain/onReload/onEdit 三个入口）；
+  `hydratedKeys` 只写不读（2507 行在读）；`profileForSession`/`lastUserMessage` 未调用（都在用）。

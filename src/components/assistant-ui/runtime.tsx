@@ -167,6 +167,26 @@ const freshTurnContext = (): TurnContext => ({
 type TurnActor = Actor<typeof turnMachine>
 
 const actorRegistry = new Map<string, TurnActor>()
+/** actor 最近使用时刻（驱逐排序键）。**
+ *  2026-11-28 审查 P2：旧键 `context.lastEventId` 在不同会话间不可比（每条流
+ *  的 event id 空间独立，"很旧但 id 大"会排到"刚用但 id 小"后面）。 */
+const actorLastUsed = new Map<string, number>()
+/** 每会话 SSE 流（**模块级**：与 actorRegistry 同生命周期）。
+ *  2026-11-28 审查 P0-3/P1-12：流此前放组件 `useRef`，驱逐/丢弃 actor 时关不掉
+ *  → ① 旧流继续往已 stop 的 actor `send()`（xstate 静默丢弃，连接与缓冲泄漏）；
+ *  ② 该 key 再打开时 `openStream` 见"已有流"直接 return，**新 actor 永远收不到
+ *  事件**（用户可见 = 会话切回来空白/卡死）；③ HMR 重挂载时实例级 ref 清空、
+ *  同一 key 再开一条流与旧流并存（重复投递）。 */
+const streamRegistry = new Map<string, EventSource>()
+
+/** 关掉某会话的流（模块级；驱逐/丢弃 actor、会话删除都用它）。 */
+function closeStreamFor(key: string): void {
+  const es = streamRegistry.get(key)
+  if (es) {
+    es.close()
+    streamRegistry.delete(key)
+  }
+}
 /** 已经做过"文件水合"的会话键（切换路径据此区分冷/热：热 = 投影消费过
  *  全部流事件，只需引擎切 live + SSE 续放；冷 = 走 peek/open/水合全链）。 */
 const hydratedKeys = new Set<string>()
@@ -182,6 +202,7 @@ function getOrCreateActor(key: string, focusKey: string): TurnActor {
     actor = createActor(turnMachine, { input: freshTurnContext() })
     actorRegistry.set(key, actor)
   }
+  actorLastUsed.set(key, Date.now())
   // **必须无条件 start()**（xstate v5 的 start() 幂等：已在 Running 直接返回）。
   // 旧判据 getSnapshot().status !== "active" 是错的——未启动 actor 的公开
   // status 也是 "active"（内部 _processingStatus 才是 NotStarted），新建 actor
@@ -194,12 +215,15 @@ function getOrCreateActor(key: string, focusKey: string): TurnActor {
         ([k, a]) =>
           k !== focusKey && !a.getSnapshot().matches('streaming') && !isSessionBusy(k),
       )
-      .sort((a, b) => a[1].getSnapshot().context.lastEventId - b[1].getSnapshot().context.lastEventId)
+      .sort((a, b) => (actorLastUsed.get(a[0]) ?? 0) - (actorLastUsed.get(b[0]) ?? 0))
     for (const [k, a] of candidates) {
       if (actorRegistry.size <= ACTOR_CAP) break
       a.stop()
       actorRegistry.delete(k)
+      actorLastUsed.delete(k)
       hydratedKeys.delete(k)
+      // 关闭它的流（P0-3）：不关 = 旧流喂已 stop 的 actor + 该 key 再也开不了流
+      closeStreamFor(k)
     }
   }
   return actor
@@ -212,7 +236,10 @@ function dropActor(key: string): void {
     actor.stop()
     actorRegistry.delete(key)
   }
+  actorLastUsed.delete(key)
   hydratedKeys.delete(key)
+  // 与驱逐同规：actor 没了，流也必须关（否则该 key 重开时流被"已存在"挡住）
+  closeStreamFor(key)
 }
 
 /**
@@ -401,6 +428,8 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
    *  30s（POST 挂死不能永久锁死会话）。 */
   const submitInFlightRef = useRef(new Map<string, number>())
   const SUBMIT_IN_FLIGHT_TTL_MS = 30_000
+  /** POST 在飞的心跳计数（闸续期用；见 postRun 的 gateHeartbeat）。 */
+  const submitHeartbeats = useRef(new Map<string, number>())
   const acquireSubmit = useCallback((key: string): boolean => {
     const map = submitInFlightRef.current
     const at = map.get(key)
@@ -550,6 +579,21 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     $hostFocusedSessionProfile.set(owner?.profile ?? 'local')
   }, [currentThreadId])
 
+  // 花名册加载完成后**重算一次 owner**（2026-11-28 审查 P1-5）：首次
+  // botOwnerForSession 调用时 bots 还是空数组，owner 恒为 null；而上面那个
+  // effect 只在 currentThreadId 变化时跑——启动时恢复的 bot 会话会一直报
+  // null（例程窗格据此退回名册 scope，看起来"这个机器人需要先出现在名单中"）
+  // 直到用户手动切一次会话。订阅 botsStore：行一出现就纠正。
+  useEffect(() => {
+    const apply = (): void => {
+      const owner = botOwnerForSession(currentThreadIdRef.current)
+      $hostFocusedSessionOwner.set(owner)
+      $hostFocusedSessionProfile.set(owner?.profile ?? 'local')
+    }
+    apply()
+    return botsStore.subscribe(apply)
+  }, [])
+
   // 插件 host.state.busy：轮次机 streaming 态就是"在跑"（turn 机只有
   // idle/streaming 两态，工具执行发生在 streaming 内，不是独立状态）。
   useEffect(() => {
@@ -683,8 +727,17 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     const activeId = currentThreadIdRef.current
     if (activeId && workspaceSessionIndex.getState().entries[activeId]) {
       try {
-        const st = await invoke<{ messageCount?: unknown }>('pi_get_state')
-        if (typeof st?.messageCount === 'number' && Number.isFinite(st.messageCount)) {
+        // 返回后校验会话（2026-11-28 审查 P1-6）：await 期间用户可能已切走，
+        // pi_get_state 给的是**新会话**的计数——不能写进旧会话的 stats。
+        const st = await invoke<{ sessionId?: string | null; messageCount?: unknown }>(
+          'pi_get_state',
+        )
+        if (st?.sessionId && st.sessionId !== activeId) {
+          // 切走了：跳过本次回填（**不能 return**——后面还有登记表合并/项目补登记）
+          console.error(
+            `[pi] 会话状态回填跳过（活动会话已换）：want=${activeId} got=${st.sessionId}`,
+          )
+        } else if (typeof st?.messageCount === 'number' && Number.isFinite(st.messageCount)) {
           workspaceSessionIndex
             .getState()
             .updateStats(activeId, st.messageCount, Date.now())
@@ -746,8 +799,12 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       let liveId: string | null = null
       try {
         liveId = (await invoke<{ sessionId?: null | string }>('pi_get_state')).sessionId ?? null
-      } catch {
-        /* 无 live 会话 */
+      } catch (e) {
+        // **失败 ≠ 无 live 会话**（2026-11-28 审查 P2）：吞掉真错误时，若实际
+        // 有 live 且恰为 0 消息的 Bot Chat，会被误当"可清"删掉。现在真错误
+        // 可见（无 live 会话时 pi_get_state 正常返回 {sessionId:null}，不会进
+        // 这里）。cleanup 仍继续：失败只影响"哪个不能删"的保护强度。
+        console.error('[pi] Bot Chat 清理：活动会话查询失败（保护集可能不全）', e)
       }
       const victims = (index.sessions ?? []).filter(
         (s) =>
@@ -1015,7 +1072,8 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   //   更新，侧栏"谁在跑"有数据面），run 收尾后队列 drain 正常触发；
   // - 空闲且非焦点：流关掉（省连接——空闲会话没有增量可收）。
   // 连接数量上限 = actorRegistry.size ≤ ACTOR_CAP(12)。
-  const streamsRef = useRef(new Map<string, EventSource>())
+  // 流注册表是**模块级**（streamRegistry）——与 actorRegistry 同生命周期，
+  // 见 closeStreamFor 头注（2026-11-28 审查 P0-3/P1-12）。
   /** lane_busy 查询失败过的键（每键只 console 一次，避免 2s 轮询刷屏）。 */
   const busyWarnedRef = useRef(new Set<string>())
   const endpointRefForStreams = useRef(endpoint)
@@ -1023,7 +1081,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
 
   const openStream = useCallback(
     (key: string, actor: TurnActor): void => {
-      if (streamsRef.current.has(key)) return
+      if (streamRegistry.has(key)) return
       const ep = endpointRefForStreams.current
       if (!ep) return
       const cursor = actor.getSnapshot().context.lastEventId
@@ -1050,6 +1108,8 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           if (parsed?.type === 'CUSTOM' && parsed?.name === 'tool_execution') {
             dispatchToolDetails(parsed.name, parsed.value)
           }
+          // 事件到达 = 该 actor 刚被使用（驱逐排序键；见 actorLastUsed）
+          actorLastUsed.set(key, Date.now())
           // 事件喂本流所属会话的 actor（键在闭包里——后台流的增量落后台
           // 会话的投影，不串台）。
           actor.send({
@@ -1070,21 +1130,17 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         const source = e.target as EventSource
         if (source.readyState === EventSource.CLOSED) {
           // 放弃：移除映射（下次 reconcile 重新开）
-          streamsRef.current.delete(key)
+          streamRegistry.delete(key)
           connectionBridge.getState().setDisconnected(true)
         }
       }
-      streamsRef.current.set(key, es)
+      streamRegistry.set(key, es)
     },
     [],
   )
 
   const closeStream = useCallback((key: string): void => {
-    const es = streamsRef.current.get(key)
-    if (es) {
-      es.close()
-      streamsRef.current.delete(key)
-    }
+    closeStreamFor(key)
   }, [])
 
   // 流对账（focus 变化 + 周期兜底）：焦点会话始终有流；后台 streaming
@@ -1102,7 +1158,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     for (const [key, actor] of actorRegistry.entries()) {
       const streaming = actor.getSnapshot().matches('streaming')
       sessionWork.getState().setActorStreaming(key, streaming)
-      const has = streamsRef.current.has(key)
+      const has = streamRegistry.has(key)
       if (key === focusedThreadKeyForStream) continue // 焦点流已开
       const busy = streaming || isSessionBusy(key)
       if (busy && !has) openStream(key, actor)
@@ -1110,6 +1166,19 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       if (streaming) noteStallIfAny(key)
     }
   }, [focusedThreadKeyForStream, openStream, closeStream])
+
+  /** postRun 的 ref 转发（后台 drain 的定时器 effect 定义在 postRun 之前；
+   *  2026-11-28 审查 P1-10：两条 drain 共用同一实现，避免精简复制漂移）。 */
+  const postRunRef = useRef<
+    | null
+    | ((
+    message: string,
+    images?: PiImagePayload[],
+    submissionId?: string,
+    keyAtSend?: string,
+    gateHeldByCaller?: boolean,
+  ) => void)
+  >(null)
 
   // 焦点变化 → 立即对账（保证焦点流立刻开）
   useEffect(() => {
@@ -1143,7 +1212,8 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
             sessionWork.getState().setLaneBusy(key, false)
           })
       }
-      // 后台 drain：所有空闲且有排队消息的会话都续发（hermes background
+
+  // 后台 drain：所有空闲且有排队消息的会话都续发（hermes background
       // drain 同语义——"drains even when no composer is mounted"）。
       const state = sessionQueue.getState()
       for (const [key, items] of Object.entries(state.bySession)) {
@@ -1152,9 +1222,17 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         if (key === state.activeKey) continue // 焦点 drain 由收尾边沿触发
         const actor = actorRegistry.get(key)
         if (!actor || actor.getSnapshot().matches('streaming')) continue
-        // 空闲 + 有排队 → 逐条发出（出队 = USER_SUBMIT + postRun）
+        // 空闲 + 有排队 → 逐条发出（**走 postRun 同一条路**，2026-11-28
+        // 审查 P1-10：此前这里是 postRun 的"精简复制"——缺提交闸、缺自动
+        // 命名、缺 413 文案、失败只有 console（用户完全不可见），与焦点路径
+        // 漂移是必然的）。先拿提交闸再出队（同 drainQueue 的 P0-2 修复）。
+        if (isSubmitInFlight(key)) continue
+        if (!acquireSubmit(key)) continue
         const next = sessionQueue.getState().takeFirst(key)
-        if (!next) continue
+        if (!next) {
+          releaseSubmit(key)
+          continue
+        }
         actor.send({
           type: 'USER_SUBMIT',
           text: next.text,
@@ -1165,41 +1243,19 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
             : {}),
           ...(next.files && next.files.length > 0 ? { files: next.files } : {}),
         })
-        // 发件箱：出队即落盘，POST 成功才 retire（发送丢词可恢复，hermes
-        // composer-outbox 对偶）
         sendOutbox.getState().journalSend(key, {
           id: next.id,
           text: next.text,
           submission: next.submission ?? next.text,
           createdAt: Date.now(),
         })
-        // postRun 的 sessionPath 需要按该会话的 catalog path 取——postRun
-        // 用 currentThreadIdRef（焦点），后台 drain 需要按 key 发。这里
-        // 直接 POST（复用 postRun 的路由逻辑但不切焦点）。
-        const ep = endpointRefForStreams.current
-        if (!ep) continue
-        const path = sessionCatalog.getState().entries[key.replace(/^main:/, '')]?.path
-        void fetch(`http://127.0.0.1:${ep.port}/ag-ui?token=${encodeURIComponent(ep.token)}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            threadId: key,
-            message: next.submission ?? next.text,
-            ...(path ? { sessionPath: path } : {}),
-            ...(next.images && next.images.length > 0 ? { images: next.images } : {}),
-          }),
-        })
-          .then((res) => {
-            if (!res.ok) throw new Error(`POST /ag-ui 失败: ${res.status}`)
-            sendOutbox.getState().retireSend(key, next.id)
-            sessionQueue.getState().resetDrainFailures(key)
-          })
-          .catch((e) => sessionQueue.getState().noteDrainFailure(key, e))
-        void refreshThreads()
+        // 键即会话身份：postRun 从 keyAtSend 解出 sessionId 取 sessionPath，
+        // 焦点与后台共用同一实现。闸所有权移交 postRun（它 finally 释放）。
+        postRunRef.current?.(next.submission ?? next.text, next.images, next.id, key, true)
       }
     }, 2000)
     return () => window.clearInterval(timer)
-  }, [endpoint, reconcileStreams, refreshThreads])
+  }, [endpoint, reconcileStreams, refreshThreads, acquireSubmit, releaseSubmit, isSubmitInFlight])
 
   /** 自动会话命名（规则段，hermes title_generator 两段式的即时段）：
    * POST 成功后对「默认态名」（pi SessionIndex 的 name 为 null/空 = 用户
@@ -1210,7 +1266,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
    * 一次（autoNamedSessions 内存 Set，含失败——失败可见不重试）；LLM
    * 总结升级段不做（无凭据面）。全程独立 try/catch：命名失败不影响
    * 消息发送/run 流。 */
-  const maybeAutoNameSession = useCallback(async () => {
+  const maybeAutoNameSession = useCallback(async (expectedSessionId?: string | null) => {
     let sessionId: string | null
     try {
       sessionId = (await invoke<{ sessionId: string | null }>('pi_get_state')).sessionId
@@ -1220,6 +1276,15 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     }
     if (!sessionId) {
       console.error('[pi] 自动命名：POST 成功但无活动会话（域异常）——跳过')
+      return
+    }
+    // 只命名"发出这条 POST 的会话"（2026-11-28 审查 P1-4）：POST 完成后用户
+    // 可能已切走，pi_get_state 返回的是**别的会话**——直接改名会把标题写到错
+    // 的会话上（多会话并存下这是真能发生的一类串台）。
+    if (expectedSessionId && sessionId !== expectedSessionId) {
+      console.error(
+        `[pi] 自动命名：活动会话与发送会话不符——跳过（want=${expectedSessionId} got=${sessionId}）`,
+      )
       return
     }
     if (autoNamedSessions.has(sessionId)) return
@@ -1272,7 +1337,15 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   }, [actorRef, refreshThreads])
 
   const postRun = useCallback(
-    (message: string, images?: PiImagePayload[], submissionId?: string, keyAtSend?: string) => {
+    (
+      message: string,
+      images?: PiImagePayload[],
+      submissionId?: string,
+      keyAtSend?: string,
+      /** 调用方（drainQueue）已持有提交闸并把所有权交给这里——不再 acquire，
+       *  但 finally 里统一 release（2026-11-28 审查 P0-2）。 */
+      gateHeldByCaller = false,
+    ) => {
     const ep = endpointRef.current
     if (!ep) return
     // **发送落点的会话键在发起点同步捕获**（2026-11-28 实锤）：此前
@@ -1280,14 +1353,34 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     // 之后求值——POST/POST 成功后的发件箱退场/drain 预算归零会落到**切换后的
     // 另一个会话**上（用户实报"消息不知道去哪了、这个会话里什么都不显示"）。
     const sendKey = keyAtSend ?? sessionThreadKey(currentThreadIdRef.current)
-    const sessionIdAtSend = currentThreadIdRef.current
+    // 会话 id 从**键**取（键本身就是 `main:<id>`）——后台 drain 给的是非焦点键，
+    // 用 currentThreadIdRef 会取到焦点会话的 sessionPath（审查 P1-10 的漂移）。
+    const sessionIdAtSend = sendKey.startsWith('main:') ? sendKey.slice(5) : currentThreadIdRef.current
     // 提交闸：本会话已有 POST 在飞时**不重复发**（调用方已经按"忙"入队；
     // 这里再兜一层，防别处直接调 postRun 造成两个 run）。
-    if (!acquireSubmit(sendKey)) {
+    // 调用方已持有（drainQueue 先 acquire 再 takeFirst，防"出队后又被挡"丢
+    // 消息，审查 P0-2）时跳过 acquire，release 仍由下面 finally 统一做。
+    if (!gateHeldByCaller && !acquireSubmit(sendKey)) {
       console.error(`[agui] ${sendKey} 已有提交在飞——本次 POST 取消（应已入队）`)
       return
     }
+    /** 提交闸心跳：POST 在飞期间每 5s 续期（引擎的 run 可以跑几十分钟，
+     *  agui POST 直到 run 结束才返回——不能按固定 TTL 判"挂死"，否则长 run
+     *  跑到 30s 后闸失效、同会话可再发一条（审查 P1-11）。上限 60 分钟。 */
+    const gateHeartbeat = window.setInterval(() => {
+      const beats = (submitHeartbeats.current.get(sendKey) ?? 0) + 1
+      if (beats > 720) {
+        console.error(`[agui] ${sendKey} 提交在飞超过 60 分钟——停止续期（闸按 TTL 失效）`)
+        window.clearInterval(gateHeartbeat)
+        return
+      }
+      submitHeartbeats.current.set(sendKey, beats)
+      submitInFlightRef.current.set(sendKey, Date.now())
+    }, 5_000)
     void (async () => {
+      // **等切换落定**（所有调用方共用；onNew 在决策前已等过一次，这里是
+      // 其余入口——drain/onReload/onEdit——的兜底，审查 P0-1 的完整接线）。
+      await waitForSwitchSettled(20_000)
       // peek-first 打开期间发送：先等引擎打开完成（打开失败在切换路径
       // 已可见；这里照常走 POST，让错误收敛到同一条可见路径）。
       if (pendingOpenRef.current) {
@@ -1348,7 +1441,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // 不向外抛——外层 catch 仍只服务 POST 本身的失败）。同时清掉上一次
       // 发送失败的本地错误（新 run 已上路，旧错误条不该继续挂着）。
       errorBridge.getState().setError(null)
-      await maybeAutoNameSession()
+      await maybeAutoNameSession(sessionIdAtSend)
     })().catch((e) => {
       console.error('[agui] POST 失败', e)
       // drain 失败预算（hermes 同款）：连续失败达上限则该会话停放自动重试
@@ -1362,10 +1455,14 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           )
         }
       }).finally(() => {
-        // 提交闸释放：POST 落定（成功/失败）后本会话可再发下一条
+        // 提交闸释放：POST 落定（成功/失败）后本会话可再发下一条。
+        // 持闸来源不论（自己 acquire 或调用方移交）都在这里统一释放。
+        window.clearInterval(gateHeartbeat)
+        submitHeartbeats.current.delete(sendKey)
         releaseSubmit(sendKey)
       })
   }, [maybeAutoNameSession, acquireSubmit, releaseSubmit])
+  postRunRef.current = postRun
 
   /** 最后一条 user 消息（TurnMessage 形）——onReload 重发文本的来源 */
   const lastUserMessage = useCallback((): TurnMessage | null => {
@@ -1546,6 +1643,12 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         setCurrentThreadId(ensured.id)
         sessionCatalog.getState().setActive(ensured.id)
         await refreshThreads()
+        // 会话级桥重置 + 分支刷新（2026-11-28 审查 P1-9）：pendingBot /
+        // pendingCwd 两条路径末尾都有，普通 New Chat 这条此前漏了——新会话的
+        // checkpoint / cost / timeline 投影会带着上一个会话的数据（costBridge
+        // 的累计尤其明显）。
+        resetSessionScopedBridges(ensured.id)
+        branchBridge.getState().requestRefresh()
         return ensured.id
       } catch (e) {
         throw new MessageNotSentError(
@@ -1669,13 +1772,16 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // 的对偶）。复位放这里，任何切换入口（设置页/菜单/插件）都走同一条。
       sidebarViewStore.getState().setShowAllProfiles(false)
       // 环境切换 = 旧环境的会话投影/流/工作态整体作废（hermes
-      // wipeSessionListsForGatewaySwitch 的最小对偶）：非焦点 actor 停掉并
-      // 从注册表删除（键是旧 home 的会话 id，新环境里不会再出现）；工作态
-      // 与 resume latch 清空；后台流由 2s 对账收敛（actor 没了自然关流）。
+      // wipeSessionListsForGatewaySwitch 的最小对偶）：**所有** actor 停掉并
+      // 从注册表删除（键是旧 home 的会话 id，新环境里不会再出现）——包括焦点
+      // actor（2026-11-28 审查 P1-7/P1-8：此前 `key === focusedThreadKey` 直接
+      // continue，焦点 actor 从不停 → 变成纯占位泄漏，且键取自闭包里的旧值，
+      // 用户在切会话后再切环境时该跳过的被停、该停的被留）。焦点键改用 ref
+      // 现取，且不再跳过任何键；停 actor 的同时关掉它的流（模块级注册表）。
       for (const [key, actor] of [...actorRegistry.entries()]) {
-        if (key === focusedThreadKey) continue
         actor.stop()
         actorRegistry.delete(key)
+        actorLastUsed.delete(key)
         hydratedKeys.delete(key)
         sessionWork.getState().clearKey(key)
         closeStream(key)
@@ -1687,7 +1793,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       await teardownToNewChat()
       return true
     },
-    [teardownToNewChat],
+    [teardownToNewChat, closeStream],
   )
 
   /** host.newChat 的 bot 草稿入口：丢当前会话但不改活动环境。 */
@@ -2120,11 +2226,11 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     })
   }, [
     workspaceRequest,
-    interruptIfRunning,
+    // 2026-11-28 审查 P2：body 里不用 interruptIfRunning / actorRef（多会话并存
+    // 后切草稿不再中断在跑 run）——留在依赖里只会让 effect 无谓重建。
     pruneEmptyCurrentSession,
     refreshThreads,
     resetSessionScopedBridges,
-    actorRef,
   ])
 
   // ── run 收尾（streaming → idle 迁移，RUN_FINISHED 与 RUN_ERROR 都走
@@ -2156,18 +2262,35 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   const drainQueue = useCallback(async () => {
     if (drainInFlightRef.current) return
     drainInFlightRef.current = true
+    let drainKey = sessionThreadKey(currentThreadIdRef.current)
+    /** 闸是否已移交 postRun（见下）；finally 据此决定要不要自己释放。 */
+    let gateHandedOff = false
     try {
       if (!endpointRef.current) {
         console.error('[queue] endpoint 未就绪——排队消息保留，待下次 run 收尾再发')
         return
       }
       // 排队消息按**焦点会话**分桶（多会话并存）：drain 只发焦点会话的
-      // 队列（后台会话的队列在切回焦点且空闲时续发）。
-      const drainKey = sessionThreadKey(currentThreadIdRef.current)
+      // 队列（后台会话的队列在切回焦点且空闲时续发）。drainKey 在函数顶部
+      // 求值（finally 也要用它释放提交闸）。
       if ((sessionQueue.getState().bySession[drainKey] ?? []).length === 0) return
       if (isQueueParked(drainKey)) {
         // 失败预算耗尽：停放（不自动重试）；用户新发一条成功即重新武装。
         console.error(`[queue] ${drainKey} 已停放（drain 连续失败达上限）——发一条新消息或删除该会话`)
+        return
+      }
+      // **提交闸先拿，再出队**（2026-11-28 审查 P0-2）：旧顺序是 takeFirst →
+      // USER_SUBMIT/journalSend → postRun，而 postRun 的 acquireSubmit 被挡时
+      // 直接 return——消息已出队、已乐观进投影、已落发件箱，但 POST 没发
+      // （"看起来发出去了，实际没跑"）。拿不到闸 = 焦点侧正有 POST 在飞：
+      // 队列保持原样，500ms 后再试（不丢、不并发）。
+      if (!acquireSubmit(drainKey)) {
+        if (drainRetryRef.current === null) {
+          drainRetryRef.current = window.setTimeout(() => {
+            drainRetryRef.current = null
+            void drainQueue()
+          }, 500)
+        }
         return
       }
       let busy = true
@@ -2213,12 +2336,14 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         submission: next.submission ?? next.text,
         createdAt: Date.now(),
       })
-      postRun(next.submission ?? next.text, next.images, next.id, drainKey)
+      postRun(next.submission ?? next.text, next.images, next.id, drainKey, true)
+      gateHandedOff = true
       void refreshThreads()
     } finally {
+      if (!gateHandedOff) releaseSubmit(drainKey)
       drainInFlightRef.current = false
     }
-  }, [actorRef, postRun, refreshThreads])
+  }, [actorRef, postRun, refreshThreads, acquireSubmit, releaseSubmit])
 
   /** 成本入账：失败 console.error 可见，本 run 不入账（不估算） */
   const recordRunCost = useCallback(() => {
