@@ -57,13 +57,11 @@
   filter: hue-rotate(var(--logo-hue-rotate, 0deg)) saturate(var(--logo-saturate, 1));
   height: 100%;
   object-fit: contain;
-  /* logo 常显（2026-11-29 用户："logo 改成一直显示就行，不用跟着粒子一起
-     出现"）：第一帧按 CSS 兜底尺寸画；字标量测落地后 img 拿到内联 px 尺寸，
-     宽高变化由这两条过渡吃掉 —— 旧实现是"量测完成才淡入"，观感就是 logo
-     跟着粒子出现。 */
-  transition:
-    height 200ms ease-out,
-    width 200ms ease-out;
+  /* **不做尺寸过渡**（2026-11-29 用户："等粒子落位完的一瞬间，logo 还是会有一点
+     跳动"）：尺寸在首帧预算里就定死（`estimateWordInkPx`，含 ParticleText 的
+     0.92 宽度 fit），commit 与首帧之间最多差一帧、几像素。此前挂 200ms 的
+     width/height 过渡，把这一帧差异演成一段可见的"缩一下"——去掉后就是无感
+     的单帧对齐。**不要再加回 width/height 过渡。** */
   width: 100%;
 }
 
