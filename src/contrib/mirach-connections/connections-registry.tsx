@@ -5,8 +5,9 @@
  * 复合）/ launchMode 开关。
  *
  * 真假分界：local = 真面（test 走引擎在场检查）；remote/cloud = 真面
- * （test 用注册表 URL + keyring token 真连网关等 gateway.ready）；ssh =
- * 无隧道实现，test 返回 stub:true 红显（不装作连通）。
+ * （test 用注册表 URL + keyring token 真连网关等 gateway.ready）；ssh = 真面
+ * （test 先起 `ssh -N -L` 隧道再走同一条 probe）。`stub` 分支只作为旧后端
+ * 的兼容显示保留——现行 `pi_connections_test` 不再返回它。
  */
 import { useEffect, useMemo, useRef, useState, type FC } from 'react'
 import { CloudIcon, MonitorIcon, GlobeIcon, TerminalIcon, PencilIcon, TrashIcon, PlusIcon, PlugZapIcon, CheckIcon, Loader2Icon } from 'lucide-react'

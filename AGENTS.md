@@ -6128,3 +6128,76 @@ ellipsis），已被本节的逐段移植替换。
 - **`.sig` 的形态**：Tauri 当前产物是**base64 编码的 minisign 文本**（解码后以
   `untrusted comment: signature from tauri secret key` 开头）；`latest.json` 的
   `signature` 字段就填**文件原文**（别再按明文 minisign 校验——0.1.13 首次脚本因此误报）。
+
+## 2026-11-29（二十六）远程连接 / 群聊远程 bot / 安装器：真源事实基线（开工前必读）
+
+用户口径（本轮）：「先在做远程连接的部分，hermes 除了本地还有另外三种连接方式；安装器
+移植的不完整、安装流程不一样、还是原生的安装窗口；群聊怎么加远程的 bot」。用户决策：
+**安装器真移植 MSIX**；远程连接范围 = 群聊远程 bot 全链路 + 连接管理三种模式补齐 +
+主窗口跑远端网关 + 远程 bot 的聊天/消息（四项全做）。
+
+### hermes 真源事实（两份子代理报告，行号可复查）
+
+**连接**（`apps/desktop/src/global.d.ts`）：
+- `DesktopConnectionKind = 'cloud' | 'local' | 'remote' | 'ssh'`（:1301）——除本地恰好三种。
+  运行态只分 local/remote：cloud 收敛成 remote（`remoteKind: 'cloud'|'ssh'|'url'`，:1141-1149）。
+- 注册表条目字段：`{id, kind, label, url?, authMode?'oauth'|'token', org?, host?, user?, port?,
+  keyPath?, remoteHermesPath?, remoteProfile?, tokenSet, tokenPreview, headerNames?, installId?}`
+  （:1305-1330）；写入载荷另有 `token? / allowPlainTextToken? / headers?`（:1348-1370）。
+  **hermes 的 `host` 是复合串 `user@host:port`**（归一化 `normalizeSshConfig`：
+  `electron/connection-config.ts:445-492`），宿主现在是 user/host/port 三个独立字段。
+- 宿主**已有**对应物：`src-tauri/src/pi_connections.rs`（v2 注册表 + keyring token +
+  local/remote/cloud/ssh 四类 + 真测试）、`src/contrib/mirach-connections/connections-registry.tsx`
+  （列表/内联编辑器/测试/设主）、`gateway-settings.tsx` 内嵌该注册表、`startup-connection-gate.tsx`
+  首启选择。**缺的字段**：`remoteHermesPath / headerNames(headers) / installId`；
+  缺的流程：URL 探测自动判定 authMode（hermes `use-remote-probe.ts:60-78` 500ms 防抖 + OAuth）、
+  `~/.ssh/config` 主机解析（`hermes:ssh-config:hosts|resolve`）。
+- **SSH 语义差异（重要）**：hermes SSH = 在远端**启动已有的** hermes
+  （`remote-lifecycle.ts:1142` `serve --isolated --host 127.0.0.1 --port 0`）+ 隧道；
+  **远端没装 = 报错并给手动安装命令，绝不代为安装**（`remote-lifecycle.ts:265-272` /
+  `windows-remote-lifecycle.ts:158`）。宿主现在是 `pi_ssh::ensure_tunnel` 起
+  `ssh -N -L` 到固定 `gatewayPort`（假定远端已在跑）。
+- 会话聚合：主进程把主后端 + 远程 profile + 各注册网关的行拼成一份，行上打
+  `connection_id`（`electron/profile-session-routing.ts:119-140`、`main.ts:15454-15520`），
+  侧栏按 `[connectionId, profile]` 分组（`gateway-group-model.ts:44-82`，菜单文案
+  「网关与配置」）。宿主对偶：`pi_sessions_index` 的 `profile` 标签 + `grouping='gateway'`
+  （已实现，见 AGENTS.md 第六节）。
+- 传输：**渲染层每个 `(connectionId, profile)` 一条 WS JSON-RPC**（`store/gateway.ts:606-707`，
+  OAuth 源每次 connect 前 mint 一次性 ticket）；REST 走主进程 `hermes:api` 转发。
+  **没有通用的 `host.rpc` 转发**。宿主对偶 = `pi_gateway_call`（WS）+ `pi_peer_call`（HTTP 面）。
+
+**群聊成员 / 跨网关群聊**：
+- 成员引用 = `(connectionId, targetProfile)`；房间内 key：本地 = 裸 profile 名，
+  远程 = `<connectionId>::<name>`（`group-membership.ts:52-58`）；成员描述符随房间记录落盘
+  （:409-475）。宿主房间成员已带 `target.{peer_id, installation_id}`（pi_groups store）。
+- 建群候选 = **全量并集名册**（活动网关 `profiles.list` × Desktop `host.agents()` 合并，
+  `data.ts:955-966/1041+`），过滤 `seatableGroupBots`（`canonical-group-capabilities.ts:339-359`）：
+  非当前连接的行只要 `peerReachable`（:197-207）就能选；当前连接的行必须在权威网关
+  `groups.capabilities.seatable_profiles` 里。
+- 运行期：Desktop 只把 `groups.send` 发给**房主网关**（`canonical-group-workspace.tsx:515`），
+  远程成员由**网关↔网关**跑回合；Desktop 只做 bootstrap：对成员自己的网关
+  `groups.peer.invite` 拿 grant → 回 home `groups.peer.register` 绑定
+  （`canonical-group-peers.ts:170-229`；grant 24h / horizon 30 天）。
+- 硬门槛：房主须 `driver===true && persistent_process===true && methods 含 groups.peer.register`
+  （`canonical-group-capabilities.ts:253-257`）；每个远程成员机器要过 `room_link` 自证
+  （协议 v2、`link_modes` 含 `direct`、`persistent_process===true`、**text-only**、
+  target_profile 匹配、installation_id/catalog 一致，`canonical-group-peers.ts:37-73`）。
+  成员数 2–6；离线机器的成员不能增删（`group-chat-view-members.tsx:109-120`）。
+- **宿主现状**：`pi_peer.rs:2243+` 的 `groups.capabilities` 自报
+  `driver:false, persistent_process:false` —— 按上面的判据，mirach 机器**当不了被 pin 的
+  远程成员、也不满足当房主**（mirach↔mirach 自洽靠自家 canonical-group-driver + `pi_peer_runs.rs`）。
+  这是"群聊加远程 bot"要补的第一处。
+
+**安装器（用户已选：真移植 MSIX）**：
+- hermes 桌面端 Windows 目标**只有 MSIX**：`electron-builder.config.cjs:238` `target: ['msix']`
+  （store/out-of-store 两套 identity，`msixAppIdWithOrg` / `OUT_OF_STORE_PUBLISHER`，
+  `setBuildNumber:false`），更新走 `.appinstaller` 源（`update-feed.cjs`）。宿主现在是
+  Tauri NSIS 向导（`bundle.targets:['nsis']`）——**"还是原生的安装窗口"即此**。
+- 另有 `apps/bootstrap-installer`（Tauri 应用 `Hermes Setup`，`com.nousresearch.hermes.setup`，
+  welcome/progress/success/failure 四屏、`decorations:true` 880×620），装**本机引擎**：
+  解析下载 `install.ps1/install.sh`，跑 stage JSON 协议（`bootstrap-runner.ts:688-727,953-980`）；
+  桌面端把它当更新器调用（`hermes-setup.exe --update`，`main.ts:4322-4326`）。
+  首启另有主窗口内浮层二选一（连接已有 / 本机安装，`desktop-install-overlay.tsx:444-504`）。
+- 移植 MSIX 需要的现实条件：受信任的代码签名证书（商店外 MSIX 必须签名，否则用户要手动信任
+  自签证书）+ Windows SDK 的 `makeappx/signtool` + 一份 `AppxManifest.xml` + `.appinstaller`
+  更新源。**开工前先确认证书来源**（没有证书时只能自签并写明"需手动信任"）。

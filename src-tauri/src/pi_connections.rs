@@ -23,8 +23,12 @@
 //!
 //! - `local`：**真面**——宿主本机就是 pi 引擎宿主，test = 引擎在场检查；
 //! - `remote/cloud`：**真面**——test = 用注册表里的 URL + keyring token 真连
-//!   远端网关 WS 并等 `gateway.ready`；`ssh` 没有隧道实现，test 返回
-//!   `{ok:false, stub:true}` 红显（不装作连通，规矩 12）。
+//!   远端网关 WS 并等 `gateway.ready`；
+//! - `ssh`：**真面**——test 先起 `ssh -N -L` 隧道（`pi_ssh::ensure_tunnel`，
+//!   复用存活隧道），再用隧道本地 URL 走同一条网关 probe。
+//!
+//! （2026-11-29 更正：本节此前写"ssh 无隧道实现、返回 stub:true"——那是隧道
+//! 落地前的口径，代码已改，注释是旧的。**不要再按 stub 讲 SSH**。）
 
 use std::path::PathBuf;
 
@@ -398,7 +402,8 @@ pub fn pi_connections_set_primary(id: String) -> Result<serde_json::Value, Strin
 }
 
 /// 连接测试：local = 引擎在场真测；remote/cloud = 用注册表 URL + keyring
-/// token **真连远端网关**并等 `gateway.ready`；ssh = 无隧道实现，红显 stub。
+/// token **真连远端网关**并等 `gateway.ready`；ssh = 起 `ssh -N -L` 隧道后
+/// 走同一条 probe（没有"stub"分支了）。
 #[tauri::command(rename_all = "camelCase", async)]
 pub async fn pi_connections_test(
     state: tauri::State<'_, std::sync::Arc<crate::agui::AguiState>>,
