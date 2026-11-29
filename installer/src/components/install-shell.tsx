@@ -31,7 +31,7 @@ export function InstallShell({ children }: { children: ReactNode }) {
       {/* 左半：整张品牌图（`public/splash.png` = 未裁圆的方版；logo.png 是同一幅
           画裁成圆的那张，用户 2026-11-29 指定用整图）。整块可拖动窗口。 */}
       <aside
-        className="relative w-[38%] shrink-0 bg-cover bg-center"
+        className="relative w-1/3 shrink-0 bg-cover bg-center"
         data-tauri-drag-region
         style={{ backgroundImage: `url(${import.meta.env.BASE_URL}splash.png)` }}
       />
