@@ -1,5 +1,6 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { X } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 
 /**
@@ -36,22 +37,25 @@ export function InstallShell({ children }: { children: ReactNode }) {
       />
 
       {/* 右半：左上角只放版本（用户 2026-11-29：前面不要 "Mirach Harness" 文字）
-          + 当前屏。标题行是拖动带。 */}
+          + 当前屏。标题行是拖动带。用户："右侧的内容整体向上移动" —— 版本行
+          上方留白压到 16px，四屏的垂直居中由各自的容器改到偏上（见路由）。 */}
       <section className="relative flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-baseline px-10 pt-7" data-tauri-drag-region>
+        <header className="flex shrink-0 items-baseline px-10 pt-4" data-tauri-drag-region>
           {version && <span className="text-xs tabular-nums text-muted-foreground">版本 {version}</span>}
         </header>
         <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
       </section>
 
-      {/* 关闭（与主页圆点同规格；单独一颗） */}
+      {/* 关闭：✕ 号 + 圆形悬停底（用户 2026-11-29："不是红点，就是❌号，
+          悬停点击是圆形的框"）。命中盒 32px，图形 16px，与主页图标钮同一档。 */}
       <button
         aria-label="关闭"
-        className="absolute right-[42px] top-[15px] size-4 rounded-full transition-transform duration-[var(--ease-out,120ms)] hover:scale-[1.15] active:scale-[0.92]"
+        className="absolute right-[24px] top-[14px] flex size-8 items-center justify-center rounded-full text-(--ui-text-secondary) transition-colors duration-[var(--dur-hover,120ms)] hover:bg-(--hover-wash) hover:text-(--ui-text-primary) active:bg-(--select-wash)"
         onClick={() => void getCurrentWindow().close()}
-        style={{ backgroundColor: '#DC6E6E' }}
         type="button"
-      />
+      >
+        <X size={16} strokeWidth={1.75} />
+      </button>
     </div>
   )
 }
