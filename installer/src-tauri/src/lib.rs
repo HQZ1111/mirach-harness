@@ -12,6 +12,7 @@ mod bootstrap;
 mod events;
 mod install_script;
 mod marker;
+mod mirach_stages;
 mod powershell;
 mod paths;
 mod update;

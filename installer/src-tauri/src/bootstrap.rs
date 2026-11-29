@@ -559,6 +559,15 @@ async fn run_bootstrap(
         "bootstrap starting"
     );
 
+    // ── Mirach 原生 stage 提供者（2026-11-29）────────────────────────────────
+    // 宿主没有可下载的引擎安装脚本（rpi 编译进桌面包），stage 由
+    // `mirach_stages` 以纯 Rust 执行；**阶段列表 / 事件 / 四屏 UI 与 hermes
+    // 完全同契约**（`Manifest` + 每 stage 的 `StageResultPayload`）。
+    // `MIRACH_SETUP_SCRIPT_HOST=1` 保留 hermes 的 install.ps1 路径（对照/调试用）。
+    if std::env::var("MIRACH_SETUP_SCRIPT_HOST").ok().as_deref() != Some("1") {
+        return run_native_bootstrap(app, cancel_rx_holder).await;
+    }
+
     let app_for_log = app.clone();
     let emit_log = move |line: &str| {
         emit_event(
@@ -918,6 +927,111 @@ async fn run_bootstrap(
         },
     );
 
+    Ok(install_root.to_string_lossy().into_owned())
+}
+
+/// **Mirach 原生安装流程**（2026-11-29）：不解析/不下载任何安装脚本，stage 列表来自
+/// `mirach_stages::manifest()`，每步纯 Rust 执行。事件面与 hermes 的脚本路径**逐字段相同**
+/// （Manifest → 每 stage 的 Running/Succeeded/Failed → Complete/Failed），所以
+/// `src/store.ts` 与四屏路由不需要任何改动。
+async fn run_native_bootstrap(
+    app: AppHandle,
+    cancel_rx_holder: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
+) -> Result<String> {
+    let manifest = crate::mirach_stages::manifest();
+    emit_event(
+        &app,
+        BootstrapEvent::Manifest {
+            stages: manifest.stages.clone(),
+            protocol_version: manifest.protocol_version,
+        },
+    );
+
+    let log_app = app.clone();
+    let log = move |line: &str| {
+        emit_event(
+            &log_app,
+            BootstrapEvent::Log {
+                stage: None,
+                line: line.to_string(),
+                stream: LogStream::Stdout,
+            },
+        );
+    };
+
+    for stage in &manifest.stages {
+        if cancellation_signalled(&cancel_rx_holder).await {
+            let err = "bootstrap cancelled by user".to_string();
+            emit_event(
+                &app,
+                BootstrapEvent::Failed {
+                    stage: Some(stage.name.clone()),
+                    error: err.clone(),
+                },
+            );
+            return Err(anyhow!(err));
+        }
+        let started = Instant::now();
+        emit_event(
+            &app,
+            BootstrapEvent::Stage {
+                name: stage.name.clone(),
+                state: StageState::Running,
+                duration_ms: None,
+                result: None,
+                error: None,
+            },
+        );
+        let outcome = crate::mirach_stages::run_stage(&app, &stage.name, &log);
+        let duration_ms = started.elapsed().as_millis() as u64;
+        if outcome.ok {
+            emit_event(
+                &app,
+                BootstrapEvent::Stage {
+                    name: stage.name.clone(),
+                    state: StageState::Succeeded,
+                    duration_ms: Some(duration_ms),
+                    result: Some(outcome),
+                    error: None,
+                },
+            );
+            continue;
+        }
+        let reason = outcome
+            .reason
+            .clone()
+            .unwrap_or_else(|| format!("stage {} 失败（无原因）", stage.name));
+        emit_event(
+            &app,
+            BootstrapEvent::Stage {
+                name: stage.name.clone(),
+                state: StageState::Failed,
+                duration_ms: Some(duration_ms),
+                result: Some(outcome),
+                error: Some(reason.clone()),
+            },
+        );
+        emit_event(
+            &app,
+            BootstrapEvent::Failed {
+                stage: Some(stage.name.clone()),
+                error: reason.clone(),
+            },
+        );
+        return Err(anyhow!(reason));
+    }
+
+    let install_root = crate::mirach_stages::install_root();
+    let marker = std::fs::read_to_string(install_root.join(".mirach-setup.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok());
+    emit_event(
+        &app,
+        BootstrapEvent::Complete {
+            install_root: install_root.to_string_lossy().into_owned(),
+            marker,
+        },
+    );
     Ok(install_root.to_string_lossy().into_owned())
 }
 

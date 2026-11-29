@@ -2,6 +2,9 @@
 /src-tauri/target/
 /src-tauri/Cargo.lock
 
+# 随包 payload（make-payload.mjs 生成，~150MB，不进版本库）
+/src-tauri/payload/
+
 # Vite / build output
 /dist/
 /dist-ssr/

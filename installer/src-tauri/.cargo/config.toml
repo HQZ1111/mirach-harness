@@ -1,0 +1,7 @@
+# AGENTS.md 规矩 12（cargo 并行编译会 OOM）：16GB 机器上并行编译 Tauri 依赖会在
+# rustc 上炸出「only metadata stub found for rlib dependency core」/ OOM 类错误
+# （2026-11-29 实测：默认并行度编 `which v6.0.3` 即失败，`-j 1` 后通过）。
+# 主仓 src-tauri/.cargo/config.toml 同样是 jobs=4；这里更保守（安装器是独立
+# Tauri 2 crate，首次全量编依赖，串行更稳）。
+[build]
+jobs = 1

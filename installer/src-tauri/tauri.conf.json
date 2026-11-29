@@ -38,6 +38,7 @@
     "longDescription": "安装 Mirach Harness 桌面端（Windows x64）。安装器自证 asInvoker，只写用户目录。",
     "publisher": "Mirach",
     "copyright": "Copyright © 2026 Mirach",
+    "resources": ["payload/MirachHarness.zip"],
     "targets": [
       "app",
       "dmg",

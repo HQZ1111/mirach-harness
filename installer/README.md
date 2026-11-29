@@ -49,6 +49,24 @@ Tailwind 4），依赖都在公共 npm（`@nous-research/ui` / `tw-shimmer` / `@
    快捷方式 + 写 marker；② 复用 `pi_bundled::seed_home` 的种子语义）。
 3. 构建验证：`installer/` 下 `npm install`（依赖为公共包）+ `npm run tauri:build`。
 
+## 构建（本机实测记录，2026-11-29）
+
+```bash
+cd installer
+node scripts/make-payload.mjs     # 生成 src-tauri/payload/MirachHarness.zip（实测 121.0 MB）
+npm install                       # 依赖全在公共 npm
+npm run tauri:build               # 产物：src-tauri/target/release/Mirach-Setup.exe
+```
+
+**必须串行编译**：`src-tauri/.cargo/config.toml` 已固定 `jobs = 1`（AGENTS.md 规矩 12）。
+默认并行度在本机编 `which v6.0.3` 时炸出 `only metadata stub found for rlib dependency
+core` + `can't find crate for std`（rustc 被 OOM 杀掉后的半成品元数据），串行后通过。
+
+**payload 里是什么**：release 的 `mirach-harness.exe`（改名 `Mirach Harness.exe`）+
+`bundled/`（随包技能与原生扩展 zip）。zip 根 = 目标 `%LOCALAPPDATA%\MirachHarness\app`，
+因为主应用按 `<exe>/bundled/...` 找随包资源（见主仓 `pi_bundled.rs`）。`payload/` 已
+加入 `installer/.gitignore`（121 MB 不进版本库）。
+
 ## 已做的品牌/身份替换（2026-11-29 本轮）
 
 - `src-tauri/tauri.conf.json`：`productName = Mirach Harness Setup`、
@@ -68,7 +86,7 @@ Tailwind 4），依赖都在公共 npm（`@nous-research/ui` / `tw-shimmer` / `@
 hermes 原文；`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
 `public/nous-girl.png` 暂留（已不再被引用）。
 
-## stage 提供者替换（下一步的精确设计，2026-11-29 已核对 hermes 契约）
+## stage 提供者替换（2026-11-29 已实现 NativeHost）
 
 **hermes 的契约（照抄不动的那部分）**——`src-tauri/src/events.rs` + `bootstrap.rs`：
 
@@ -78,6 +96,23 @@ hermes 原文；`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 m
   `StageResultPayload { stage, ok, skipped, reason, data }`（`events.rs:31-42`）；
 - 事件面 `BootstrapEvent::{Manifest, Stage, Log, Complete, Failed, UnsupportedPlatform,
   SetupChoice}`，前端 `store.ts` 消费、四屏路由渲染——**这一层全部保留**。
+
+**已实现**：`src-tauri/src/mirach_stages.rs` + `bootstrap.rs::run_native_bootstrap`。
+
+- `run_bootstrap` 开头分流：默认走原生流程；`MIRACH_SETUP_SCRIPT_HOST=1` 时保留 hermes
+  的 `install.ps1` 路径（对照/调试用）。
+- 原生 stage 表（顺序执行，事件与 hermes 脚本路径逐字段相同）：
+  `payload`（把 `<resources>/payload/MirachHarness.zip` 用系统 `tar` 解到
+  `%LOCALAPPDATA%\MirachHarness\app`）→ `shortcuts`（开始菜单 + 桌面 `.lnk`，
+  WScript.Shell）→ `data-dir`（只建 `%APPDATA%\com.mirach.harness` 父目录，
+  **不覆盖**用户已有的 `data-dir.json`）→ `done`（写 `.mirach-setup.json` 标记）。
+- 诚实纪律：payload 缺失 / tar 失败 / 快捷方式失败 **一律 `ok:false` + 明确 reason**
+  （UI 四屏的 failed 页照常显示），不静默跳过。
+- **构建前提**：`payload/MirachHarness.zip` 必须打进 `bundle.resources`
+  （已加进 `tauri.conf.json` 的 `bundle.resources`；用 `node scripts/make-payload.mjs`
+  生成——内容 = release 的 `mirach-harness.exe`（改名 `Mirach Harness.exe`）+ `bundled/`
+  随包资源，zip 根布局即目标 `%LOCALAPPDATA%\MirachHarness\app`，因为主应用按
+  `<exe>/bundled/...` 找随包技能/扩展）。
 
 **要替换的只有"stage 从哪来、谁执行"**。mirach 没有可下载的引擎安装脚本（rpi 编译进
 桌面包），所以 `install_script::resolve()`（`install_script.rs:1-40` 的
