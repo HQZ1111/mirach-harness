@@ -352,6 +352,12 @@
   最终 rect（基座样式必须与左栏同令牌，否则落点跳变），同时
   `data-launch-reveal(-active)` 驱动 `.dv-groupview` 四向落位（方向矢量按
   x 排序分配）、标题栏从顶部落下；`reduced-motion` 全部跳过，就绪即卸载。
+- **启动页 logo（2026-11-29）**：logo **首帧常显**（不再等粒子落位才淡入）。
+  尺寸**只由 `estimateWordInkPx` 首帧预算定死**，运行中永不改：预算必须复刻
+  ParticleText 的宽度 fit（`maxTextWidth = 容器宽 × 0.92`，超过就缩字号）——
+  不复刻的话预算 182px、像素量测 159px，粒子落位时"缩一圈"（实机 2026-11-29
+  两次报障）。粒子落位后的像素量测只用于 `wordInkHeight`（接力闸门）与
+  `logoOffsetY`（中线对齐），**不得再 `setLogoBoxSize`**。
 - **首次启动的连接选择（2026-11-29）**：**没有**独立"启动连接页"——自造的
   `startup-connection-gate.tsx` 已删除。hermes 的 flow 是主进程
   `promptFirstRunSetupChoice` 推 `setup-choice` 事件、由安装浮层的 setup-choice
