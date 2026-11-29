@@ -58,6 +58,11 @@ npm install                       # 依赖全在公共 npm
 npm run tauri:build               # 产物：src-tauri/target/release/Mirach-Setup.exe
 ```
 
+**`package.json` 的两处必要改动**（hermes monorepo 专属，不适用本仓）：
+`name` 改为 `mirach-setup`；**删掉 `engines`**——hermes 用
+`"npm": "npm is refused here: run pnpm install --frozen-lockfile at the repository root"`
+硬拦 npm，本机没有那套 pnpm 约定，npm install 会直接 `EBADENGINE` 失败。
+
 **必须串行编译**：`src-tauri/.cargo/config.toml` 已固定 `jobs = 1`（AGENTS.md 规矩 12）。
 默认并行度在本机编 `which v6.0.3` 时炸出 `only metadata stub found for rlib dependency
 core` + `can't find crate for std`（rustc 被 OOM 杀掉后的半成品元数据），串行后通过。

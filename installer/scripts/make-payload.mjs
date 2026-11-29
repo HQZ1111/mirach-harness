@@ -48,3 +48,16 @@ const tarBin =
 execFileSync(tarBin, ['-a', '-c', '-f', zip, '-C', appDir, '.'], { stdio: 'inherit' })
 const size = fs.statSync(zip).size
 console.log(`payload 就绪：${zip}（${(size / 1024 / 1024).toFixed(1)} MB）`)
+
+// 另拷一份到 `src-tauri/target/release/payload/`：`tauri build --no-bundle` 不会
+// 把 bundle.resources 铺到 exe 旁，而运行时 `resource_dir()` 在 Windows 上就是
+// exe 所在目录——没有这份，`payload` stage 会如实报"安装包不完整"。
+const releaseDir = path.join(installer, 'src-tauri', 'target', 'release')
+if (fs.existsSync(releaseDir)) {
+  const dest = path.join(releaseDir, 'payload')
+  fs.mkdirSync(dest, { recursive: true })
+  fs.copyFileSync(zip, path.join(dest, 'MirachHarness.zip'))
+  console.log(`payload 已拷到 exe 旁：${dest}`)
+} else {
+  console.warn('target/release 还不存在（先跑一次 tauri build），跳过 exe 旁拷贝')
+}

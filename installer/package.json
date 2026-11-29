@@ -1,11 +1,8 @@
 {
-  "name": "@hermes/bootstrap-installer",
+  "name": "mirach-setup",
   "private": true,
-  "engines": {
-    "npm": "npm is refused here: run pnpm install --frozen-lockfile at the repository root"
-  },
   "version": "0.0.0",
-  "description": "Hermes Setup — signed installer that drives scripts/install.ps1 with a polished native UI.",
+  "description": "Mirach Harness Setup —— 桌面端安装器（hermes bootstrap-installer 移植）",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5175",
@@ -27,10 +24,10 @@
     "@tailwindcss/typography": "0.5.20",
     "@tailwindcss/vite": "4.3.3",
     "@tauri-apps/api": "2.12.2",
-    "@tauri-apps/plugin-dialog": "2.8.1",
-    "@tauri-apps/plugin-opener": "2.7.0",
-    "@tauri-apps/plugin-process": "2.4.0",
-    "@tauri-apps/plugin-shell": "2.4.1",
+    "@tauri-apps/plugin-dialog": "^2.8.4",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-shell": "^2.6.0",
     "@vscode/codicons": "0.0.45",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",

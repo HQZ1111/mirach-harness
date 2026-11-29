@@ -24,7 +24,11 @@
  * knobs + neutral chrome), so we supply the Nous *dark* seeds ourselves in the
  * :root.dark block at the end of this file.
  */
-@import '../../desktop/src/styles.css';
+/* 宿主适配（2026-11-29）：hermes 原件是 `@import '../../desktop/src/styles.css'`
+   （apps/bootstrap-installer → apps/desktop）。本仓没有 apps/ 布局，桌面的
+   styles.css 已逐字拷到本目录 `hermes-desktop-styles.css`（4269 行，含
+   tailwind/codicon/katex/tw-shimmer 的 @import 与全部设计令牌），这里只改路径。 */
+@import './hermes-desktop-styles.css';
 
 /* Installer-only additions: a fade-in animation and a warm radial glow
    for the welcome screen. Everything else inherits from the desktop. */

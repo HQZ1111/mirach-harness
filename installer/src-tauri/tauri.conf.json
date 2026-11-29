@@ -4,9 +4,9 @@
   "version": "0.1.13",
   "identifier": "com.mirach.harness.setup",
   "build": {
-    "beforeDevCommand": "pnpm run dev",
+    "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:5175",
-    "beforeBuildCommand": "pnpm run build",
+    "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
   },
   "app": {
