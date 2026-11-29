@@ -19,6 +19,14 @@
 /** Upstream's skin payload type (`apps/shared/src/skin.ts`), imported so
  *  `localSkin` keeps upstream's exact shape instead of an unknown-ish stand-in. */
 import type { HermesSkin } from '@/hermes-mirror/shared/skin'
+import type {
+  DesktopConnectionConfigInput,
+  DesktopConnectionProbeResult,
+  DesktopOauthLoginOptions,
+  DesktopOauthLoginResult,
+  DesktopOauthLogoutResult
+} from '@/types/hermes-connections'
+import type { DesktopBootstrapEvent, DesktopBootstrapState } from '@/types/hermes-bootstrap'
 
 /** One agent in the union roster: a profile on a registered source, with the
  *  pre-computed @name-device handle for duplicate profile names. */
@@ -103,6 +111,34 @@ export interface HermesApiRequest {
  *  every copied call site guards with `?.`. */
 export interface HermesDesktopBridge {
   api: <T>(request: HermesApiRequest) => Promise<T>
+  /**
+   * 首次安装（bootstrap）事件面 —— 应用内安装浮层（hermes
+   * `desktop-install-overlay` 逐字移植）读的成员。
+   *
+   * 宿主目前只有 dev 假桥实现它们（`lib/install-overlay-dev.ts`，`?install=`
+   * 时安装）；真实 IPC（读 `.mirach-setup.json` / 跑 seed_home stage）是下一步。
+   * 浮层对缺失成员是静默不渲染的（上游同样如此）。
+   */
+  getBootstrapState?: () => Promise<DesktopBootstrapState>
+  onBootstrapEvent?: (cb: (ev: DesktopBootstrapEvent) => void) => (() => void) | undefined
+  continueBootstrapLocal?: () => Promise<{ ok: boolean }>
+  cancelBootstrap?: () => Promise<{ ok: boolean; cancelled: boolean }>
+  resetBootstrap?: () => Promise<{ ok: boolean }>
+  repairBootstrap?: () => Promise<{ ok: boolean; bundled?: boolean; error?: string }>
+  /**
+   * 远程连接设置（hermes 同名桥成员）——安装浮层「连接已有 Mirach」表单与
+   * 设置页「网关连接」共用。宿主实现见 `bridge.ts`（probe/test →
+   * `pi_connections_probe`；apply → `pi_connections_save` + 设为主要；
+   * OAuth 如实抛错——pi 网关是 token 鉴权）。
+   */
+  probeConnectionConfig?: (url: string) => Promise<DesktopConnectionProbeResult>
+  testConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionProbeResult>
+  applyConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<{ ok: boolean; connectionId?: string }>
+  oauthLoginConnectionConfig?: (
+    url: string,
+    options?: DesktopOauthLoginOptions
+  ) => Promise<DesktopOauthLoginResult>
+  oauthLogoutConnectionConfig?: (url: string) => Promise<DesktopOauthLogoutResult>
   /**
    * 连接注册表（宿主对应 `pi_connections_*`）。
    *

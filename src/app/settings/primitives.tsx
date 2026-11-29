@@ -8,6 +8,7 @@
  */
 import type { ReactNode } from 'react'
 
+import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { triggerHaptic } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
@@ -98,5 +99,33 @@ export function ToggleRow({
       title={label}
       wide={wide}
     />
+  )
+}
+
+// ── Pill（hermes `primitives.tsx` 逐字复制，2026-11-29；安装浮层的远程连接表单用）──
+const PILL_VARIANT = {
+  muted: 'muted',
+  primary: 'default',
+  success: 'success',
+  warn: 'warn',
+  destructive: 'destructive'
+} as const
+
+// Rest props spread through to the Badge's DOM node — REQUIRED for Radix
+// `asChild` composition (wrapping a Pill in `Tip` clones it with the hover
+// handlers and ref as props; swallowing them left every tooltip on a Pill
+// silently dead).
+export function Pill({
+  tone = 'muted',
+  children,
+  ...props
+}: { tone?: keyof typeof PILL_VARIANT; children: ReactNode } & Omit<
+  React.ComponentProps<typeof Badge>,
+  'variant'
+>) {
+  return (
+    <Badge variant={PILL_VARIANT[tone]} {...props}>
+      {children}
+    </Badge>
   )
 }

@@ -39,6 +39,20 @@
      `hermes-update.lock`（update_lock.py 契约）；Rust 标识符仍叫 `hermes_home()` 等。
    - 四屏文案：welcome `MIRACH`、progress `Setting up Mirach`、success
      `Mirach is ready` + 开始菜单提示（删掉不存在的 `hermes desktop` 命令）。
+   - **壳（用户 2026-11-29 定稿）**：`components/install-shell.tsx` —— 无系统标题栏
+     （`decorations:false`）、1280×820 / min 1280×600（与主页同尺寸）、直角；
+     **左半**整张品牌图 `public/splash.png`（cover 铺满；`logo.png` 是同一幅裁成圆的，
+     用户指定用整图）；**右半**左上角只有「版本 0.1.13」（不显示 "Mirach Harness"
+     文字）+ 四屏；右上角一颗圆形关闭钮（照抄主页三圆点：16px / 右 42 / 上 15 /
+     #DC6E6E / 悬停 1.15、按下 0.92）。左半与右半标题行 = 拖动带。
+   - **大字号字标用宿主字体令牌**（用户："中间的字不用 hermes 的，用我的令牌中的文字"）：
+     welcome/success/failure 的 `font-['Collapse']` → `.install-display` →
+     `--font-family`（styles.css 照抄主仓 tokens.css 的字族）。
+   - **安装位置可选**（用户："安装位置在哪选？"——此前固定不可选）：
+     `StartBootstrapArgs.install_root` + `mirach_stages::resolve_install_root`
+     （绝对路径校验）；`run_stage(app, name, root, log)` 全链传 root；新命令
+     `get_default_install_root`；欢迎屏「安装位置 <path> [更改…] [恢复默认]」
+     （系统目录对话框，plugin-dialog），选择随 start_bootstrap 传入，只存本次会话。
 
 ## 本机模拟预览（不真装）
 
@@ -59,11 +73,14 @@ npx tauri dev --config E:\Temp\tauri-dev-fake.json
    LAUNCH 能拉起宿主、桌面/开始菜单快捷方式可用；然后再决定是否发布。
    ⚠ 会写真实桌面 `Mirach Harness.lnk`，**可能覆盖现有 NSIS 安装（G:\MirachHarnessTest）
    的同名快捷方式** —— 跑之前先跟用户确认。
-2. **应用内安装浮层**（用户 2026-11-29 指定）：hermes 的
-   `apps/desktop/src/components/desktop-install-overlay.tsx`（793 行）+ 本地卡片
-   + `remote-setup/*`，宿主目前没有。数据面（electron bridge
-   `getBootstrapState`/`onBootstrapEvent`/`setup-choice`）要换成宿主 IPC；
-   先做假数据预览看样式，再接真实 stage。
+2. **应用内安装浮层**（用户 2026-11-29 指定）：**已移植进宿主**——
+   `src/components/desktop-install-overlay.tsx`（hermes 逐字，793 行）+ 本地卡片 +
+   `install-overlay/remote-setup/*`（完整远程连接表单，非占位）；数据面 = 宿主桥
+   `window.hermesDesktop` 的 `getBootstrapState/onBootstrapEvent/continueBootstrapLocal/
+   cancelBootstrap/resetBootstrap` + 远程连接四件套（`pi_connections_probe` 新 IPC /
+   save+set_primary / OAuth 如实报错）。dev 预览 `?install=1|progress|failed`。
+   **还没做**：真实 bootstrap 数据面（目前只有 dev 假桥；宿主首次运行的真实 stage =
+   seed_home 那套，要接成 manifest/stage 事件）。
 3. **图标**：`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
    `public/nous-girl.png` 已不再被引用，可删。
 4. **macOS 启动捷径**：`handoff_before_appkit` 只在 macOS 生效（Windows 死代码），

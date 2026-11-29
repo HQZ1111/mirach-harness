@@ -18,6 +18,11 @@ const badgeVariants = cva(
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline",
+        // hermes 徽章多出的三档（2026-11-29 加：安装浮层的远程连接表单经
+        // `Pill` 用 muted/success/warn；取值照抄 hermes `components/ui/badge.tsx`）。
+        muted: "bg-muted text-muted-foreground",
+        success: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
+        warn: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
       },
     },
     defaultVariants: {

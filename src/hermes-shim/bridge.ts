@@ -26,6 +26,7 @@
 import { invoke } from '@tauri-apps/api/core'
 
 import { invokeOnce } from '@/lib/ipc'
+import type { DesktopConnectionConfigInput, DesktopConnectionProbeResult } from '@/types/hermes-connections'
 
 import { installBridge } from './routes'
 
@@ -298,6 +299,12 @@ function route(method: string, rawPath: string, body: unknown): Promise<unknown>
   return null
 }
 
+/** `pi_connections_save` / `pi_connections_list` 返回的注册表快照（宿主形状）。 */
+interface RegistryAfterSave {
+  connections: { id: string; kind: string; label: string; url?: string; host?: string; user?: string }[]
+  primary: string
+}
+
 export function installHostBridge(): void {
   installBridge({
     // The route handler returns `unknown` (each route knows its own shape); the
@@ -348,6 +355,126 @@ export function installHostBridge(): void {
       username: ''
     }),
 
+    // ── 远程连接设置（hermes `probeConnectionConfig` / `testConnectionConfig` /
+    //    `applyConnectionConfig` / `oauth*` 的宿主对偶）───────────────────────
+    // 安装浮层「连接已有 Mirach」表单与设置页的网关连接共用这几个成员：
+    //   · probe/test = `pi_connections_probe`（未保存 draft 直接探网关，等
+    //     gateway.ready；不写注册表、不碰 keyring）；
+    //   · apply = `pi_connections_save`（token 只写 keyring）+ 设为主要；
+    //   · OAuth 宿主没有（pi 网关是 token 鉴权）—— 如实抛错，不假装登录。
+    probeConnectionConfig: async (url: string) => probeConnection(url, null),
+    testConnectionConfig: async (payload: DesktopConnectionConfigInput) =>
+      probeConnection(payload.remoteUrl ?? '', payload.remoteToken ?? null),
+    applyConnectionConfig: async (payload: DesktopConnectionConfigInput) => {
+      const mode = payload.mode
+      if (mode === 'local') {
+        // 「本机」不需要写注册表（local 恒存在且是兜底）。
+        return { ok: true }
+      }
+
+      // SSH（用户 2026-11-29 追问："ssh连接呢？"）：hermes 的首次运行表单没有
+      // SSH 字段（SSH 在设置页注册表里），但 payload 类型里有 ssh* 字段，宿主
+      // 注册表也支持 kind='ssh'（`pi_ssh::ensure_tunnel` 起 `ssh -N -L`）。
+      // 这里按她的字段如实落表，别把 ssh 误存成 remote。
+      if (mode === 'ssh') {
+        const host = (payload.sshHost ?? '').trim()
+        if (!host) {
+          throw new Error('SSH 连接缺少主机地址')
+        }
+        const user = (payload.sshUser ?? '').trim()
+        const label = user ? `${user}@${host}` : host
+        const registry = await invoke<RegistryAfterSave>('pi_connections_save', {
+          connection: {
+            id: '',
+            kind: 'ssh',
+            label,
+            host,
+            user: user || undefined,
+            port: payload.sshPort ?? undefined,
+            keyPath: (payload.sshKeyPath ?? '').trim() || undefined,
+            remoteProfile: (payload.sshRemoteProfile ?? '').trim() || undefined
+          }
+        })
+        const saved = registry.connections.find(c => c.kind === 'ssh' && c.host === host && (c.user ?? '') === user)
+        if (!saved) {
+          throw new Error('保存后未在连接注册表里找到该 SSH 连接')
+        }
+        await invoke('pi_connections_set_primary', { id: saved.id })
+        return { ok: true, connectionId: saved.id }
+      }
+
+      const url = (payload.remoteUrl ?? '').trim()
+      if (!url) {
+        throw new Error('缺少 Gateway URL')
+      }
+      const kind = mode === 'cloud' ? 'cloud' : 'remote'
+      let label = url
+      try {
+        label = new URL(url).host || url
+      } catch {
+        // 非标准 URL 就用原文当 label（保存端还会做查重）
+      }
+      const registry = await invoke<RegistryAfterSave>('pi_connections_save', {
+        connection: {
+          id: '',
+          kind,
+          label,
+          url,
+          authMode: payload.remoteAuthMode ?? 'token',
+          token: payload.remoteToken ?? ''
+        }
+      })
+      const saved = registry.connections.find(c => c.kind === kind && c.url === url)
+      if (!saved) {
+        throw new Error('保存后未在连接注册表里找到该连接')
+      }
+      await invoke('pi_connections_set_primary', { id: saved.id })
+      return { ok: true, connectionId: saved.id }
+    },
+    oauthLoginConnectionConfig: async () => {
+      throw new Error('宿主暂不支持网关 OAuth 登录：请用会话令牌（token）方式连接')
+    },
+    oauthLogoutConnectionConfig: async () => ({
+      ok: false,
+      error: '宿主暂不支持网关 OAuth 登录'
+    }),
+
     logLine: line => console.log(line)
   })
+}
+
+/** 未保存 draft 的探测 → hermes `DesktopConnectionProbeResult` 形状。 */
+async function probeConnection(
+  url: string,
+  token: string | null
+): Promise<DesktopConnectionProbeResult> {
+  const trimmed = url.trim()
+  if (!trimmed) {
+    return {
+      baseUrl: '',
+      reachable: false,
+      authMode: 'unknown',
+      providers: [],
+      version: null,
+      error: '请先填写 Gateway 地址'
+    }
+  }
+  const result = await invoke<{ ok: boolean; baseUrl: string; detail?: unknown; error?: string }>(
+    'pi_connections_probe',
+    { url: trimmed, token }
+  )
+  const detail = result.detail
+  const version =
+    detail && typeof detail === 'object' && 'version' in detail && typeof detail.version === 'string'
+      ? detail.version
+      : null
+  return {
+    baseUrl: result.baseUrl || trimmed,
+    reachable: result.ok,
+    // pi 网关是 token 鉴权，没有 OAuth provider 目录 —— 如实报 unknown。
+    authMode: 'unknown',
+    providers: [],
+    version,
+    error: result.ok ? null : result.error ?? '探测失败'
+  }
 }

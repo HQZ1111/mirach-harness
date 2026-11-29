@@ -3771,7 +3771,10 @@ export const zhOverrides = {
     transcriptSaved: '完整记录已保存到',
     copiedOutput: '已复制！',
     copyOutput: '复制输出',
-    reloadRetry: '重新加载并重试'
+    reloadRetry: '重新加载并重试',
+    // 上游 zh 缺这个键（en 有），宿主安装浮层的失败页要用 → 按三件套补齐
+    // （2026-11-29；上游 zh 缺口，别在调用点写死中文）。
+    openLogs: '打开日志'
   },
 
   onboarding: zhOnboarding,

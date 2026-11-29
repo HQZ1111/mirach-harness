@@ -480,6 +480,37 @@ ConnectionKind::Ssh => {
     }
 }
 
+/// 未保存 draft 的连接探测（安装浮层「连接已有 Mirach」表单 / 设置页用）：
+/// 直接给 URL（+ 可选 token）走 `pi_gateway::probe`（等 `gateway.ready`），
+/// 不写注册表、不碰 keyring。hermes 对应 `probeConnectionConfig` /
+/// `testConnectionConfig` 两个桥成员。
+#[tauri::command(rename_all = "camelCase", async)]
+pub async fn pi_connections_probe(
+    url: String,
+    token: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let url = url.trim().to_string();
+    if url.is_empty() {
+        return Err("连接缺少 Gateway URL".into());
+    }
+    let token = token
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty());
+    match crate::pi_gateway::probe(&url, token, 8_000).await {
+        Ok(ready) => Ok(serde_json::json!({
+            "ok": true,
+            "baseUrl": url,
+            "detail": ready,
+        })),
+        Err(error) => Ok(serde_json::json!({
+            "ok": false,
+            "baseUrl": url,
+            "error": error,
+        })),
+    }
+}
+
 /// 读单条连接（SSH 隧道用）。不存在 → Err。
 pub fn read_registry_for_tunnel(connection_id: &str) -> Result<RegistryConnection, String> {
     let registry = read_registry();

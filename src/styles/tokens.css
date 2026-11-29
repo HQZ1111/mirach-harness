@@ -241,6 +241,18 @@
      "壳还没就绪"的窗口里，就绪即卸载（LaunchOverlay）。 */
   --z-connecting: 200;
 
+  /* ── 应用内安装浮层（hermes desktop-install-overlay 移植；2026-11-29） ──
+     hermes 用 --z-setup / --stroke-nous / --shadow-nous 三个令牌，宿主原先没有。
+     取值照抄 hermes apps/desktop/src/styles.css：z 在模态之上；描边是 3% 的
+     currentColor 发丝线；阴影是四层向下汇聚的柔影（接触层 → 环境层）。 */
+  --z-setup: 210;
+  --stroke-nous: color-mix(in srgb, currentColor 3%, transparent);
+  --shadow-nous:
+    0 0.125rem 0.25rem -0.125rem color-mix(in srgb, #000 7%, transparent),
+    0 0.5rem 0.75rem -0.375rem color-mix(in srgb, #000 6%, transparent),
+    0 1.25rem 1.75rem -0.875rem color-mix(in srgb, #000 6%, transparent),
+    0 2.25rem 3rem -1.75rem color-mix(in srgb, #000 0%, transparent);
+
   /* ── 文件树（workspace-file-tree，ZCode 移植；2026-10-01） ──
      行字号 = ZCode text-ui-base（--ui-font-size 14px）；其余语义色/悬停/
      描边引用既有令牌（--text* / --hover-wash / --stroke / --fl-accent），

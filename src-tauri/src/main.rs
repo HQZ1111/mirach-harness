@@ -2373,6 +2373,7 @@ fn main() {
             pi_connections::pi_connections_remove,
             pi_connections::pi_connections_set_primary,
             pi_connections::pi_connections_test,
+            pi_connections::pi_connections_probe,
             pi_sync::pi_sync_devices,
             pi_sync::pi_sync_manifest,
             pi_sync::pi_sync_device_save,
