@@ -42,7 +42,13 @@ import {
 } from 'lucide-react'
 
 import { inTauri } from '@/lib/tauri-window'
-import { ConnectionsRegistrySection } from '@/contrib/mirach-connections/connections-registry'
+import { ensureCapabilitiesWiring } from '@/components/panes/capabilities-pane'
+import { hostLocale } from '@/components/panes/plugin-pane'
+// 连接注册表 = hermes `app/settings/connections-registry.tsx` 的宿主移植
+// （2026-11-29，逐字拷进 mirror、import 改写；含 SSH 编辑器）。旧的宿主自造版
+// （`contrib/mirach-connections/connections-registry.tsx`）已被它替换。
+import { ConnectionsRegistrySection as PortedConnectionsRegistry } from '@/hermes-mirror/app/settings/connections-registry'
+import { I18nProvider } from '@/hermes-mirror/i18n'
 
 /** 连接模式（hermes 同名联合类型原样保留——宿主只可能停在 'local'）。 */
 export type GatewayMode = 'local' | 'remote' | 'cloud' | 'ssh'
@@ -241,6 +247,10 @@ function ModeCard({
 /**
  * 网关连接设置（本地单机形态）。宿主导航只有「核心连接」一项，无子页。
  */
+// 镜像连接注册表依赖宿主桥（`window.hermesDesktop.connections.*`）——先把桥装齐
+// （幂等；与 cron-pane 同一套 ensureCapabilitiesWiring）。
+ensureCapabilitiesWiring()
+
 export function GatewaySettings() {
   // 连接模式：主窗口引擎固定 local（远程连接是注册表条目，供跨网关/数据同步用）。
   const [mode, setMode] = useState<GatewayMode>('local')
@@ -249,12 +259,9 @@ export function GatewaySettings() {
   const scrollToRegistry = () => {
     registryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-  // 模式卡 → 连接注册表的添加表单（hermes 的"选模式即进入配置"）。
-  const [addKind, setAddKind] = useState<GatewayMode>('remote')
-  const [openEditorSignal, setOpenEditorSignal] = useState(0)
-  const openAdd = (kind: GatewayMode) => {
-    setAddKind(kind)
-    setOpenEditorSignal((n) => n + 1)
+  // 模式卡 → 滚动到连接注册表（hermes 是"选模式即进入该 kind 的配置"；宿主移植的
+  // hermes 注册表自带「添加连接」与 kind 选择，这里只负责滚过去，不再传初始 kind）。
+  const openAdd = (_kind: GatewayMode) => {
     scrollToRegistry()
   }
 
@@ -527,10 +534,9 @@ export function GatewaySettings() {
           真连网关等 `gateway.ready`，SSH 先起 `ssh -N -L` 隧道再探活。凭据写入
           OS 凭据管理器，界面只显示派生态。
         </p>
-        <ConnectionsRegistrySection
-          initialKind={addKind}
-          openEditorSignal={openEditorSignal}
-        />
+        <I18nProvider initialLocale={hostLocale()}>
+          <PortedConnectionsRegistry />
+        </I18nProvider>
       </div>
     </section>
   )

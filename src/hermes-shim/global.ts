@@ -163,14 +163,14 @@ export interface HermesDesktopBridge {
   connections?: {
     list: () => Promise<DesktopConnectionsRegistry>
     /** 保存（新增/编辑）→ 返回整份注册表。宿主实现：`pi_connections_save`。 */
-    save?: (payload: DesktopRegistryConnectionInput) => Promise<{ registry: DesktopConnectionsRegistry }>
-    remove?: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
-    setPrimary?: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
-    test?: (id: string) => Promise<DesktopConnectionTestResult>
+    save: (payload: DesktopRegistryConnectionInput) => Promise<{ registry: DesktopConnectionsRegistry }>
+    remove: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
+    setPrimary: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
+    test: (id: string) => Promise<DesktopConnectionTestResult>
     /** 启动模式 / 舰队更新：宿主无对应 IPC，不实现（上游调用点皆为可选）。 */
     setLaunchMode?: (mode: 'last-used' | 'primary') => Promise<{ registry: DesktopConnectionsRegistry }>
     updateAll?: () => Promise<{
-      results: { detail?: string; label: string; ok: boolean; reason?: string; skipped?: boolean }[]
+      results: { detail?: string; error?: string; label: string; ok: boolean; reason?: string; skipped?: boolean }[]
     }>
     onChanged?: (handler: (payload: { connectionId?: string; reason?: string }) => void) => () => void
   }
