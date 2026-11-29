@@ -267,7 +267,7 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
           icon={<GaugeIcon className="size-[14px] shrink-0" />}
           summary={
             <span data-slot="composer-stats-turns">
-              第 {turns} 轮 · {steps} 步{tps !== null ? ` · ${tps} tok/s` : ''}
+              {turns} 轮 · {steps} 步{tps !== null ? ` · ${tps} tok/s` : ''}
             </span>
           }
           title="时间与速度（点击看明细）"
@@ -336,7 +336,7 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
       {usage && (usage.totalTokens ?? 0) > 0 && (
         <span className="inline-flex items-center gap-1.5" data-slot="composer-stats-context">
           <ContextDisplay.Button
-            className="size-[18px] shrink-0 rounded-full"
+            className="size-[18px] shrink-0 rounded-full [&_svg]:size-[14px]"
             modelContextWindow={contextWindow}
             onSetContextWindow={catalog.setContextWindow}
             usage={{
