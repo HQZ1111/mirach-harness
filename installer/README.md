@@ -67,3 +67,35 @@ Tailwind 4），依赖都在公共 npm（`@nous-research/ui` / `tw-shimmer` / `@
 **未换的（下一轮）**：`src/routes/*.tsx` 与 `src/store.ts` 里的英文 stage 文案仍是
 hermes 原文；`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
 `public/nous-girl.png` 暂留（已不再被引用）。
+
+## stage 提供者替换（下一步的精确设计，2026-11-29 已核对 hermes 契约）
+
+**hermes 的契约（照抄不动的那部分）**——`src-tauri/src/events.rs` + `bootstrap.rs`：
+
+- 先跑 `install.ps1 --manifest`，stdout 最后一行 JSON = `Manifest { stages: Vec<StageInfo>,
+  protocol_version }`（`events.rs:25-29`）；
+- worker 逐 stage 调 `install.ps1 -Stage NAME -NonInteractive -Json`，每个 stage 回
+  `StageResultPayload { stage, ok, skipped, reason, data }`（`events.rs:31-42`）；
+- 事件面 `BootstrapEvent::{Manifest, Stage, Log, Complete, Failed, UnsupportedPlatform,
+  SetupChoice}`，前端 `store.ts` 消费、四屏路由渲染——**这一层全部保留**。
+
+**要替换的只有"stage 从哪来、谁执行"**。mirach 没有可下载的引擎安装脚本（rpi 编译进
+桌面包），所以 `install_script::resolve()`（`install_script.rs:1-40` 的
+`ScriptSource::{DevCheckout,Bundled,Downloaded}` + commit pin）在 mirach 形态下不适用。
+
+**建议的最小改法（下一轮实现）**：在 `bootstrap.rs` 的 worker 里把"执行一个 stage"抽成
+一个内部接口（两种实现），stage 列表与事件面不变：
+
+| 实现 | 何时用 | 做什么 |
+|---|---|---|
+| `ScriptHost`（hermes 原样） | 保留 | 调 `install.ps1 -Stage`（现有代码路径） |
+| `NativeHost`（新增） | mirach（默认） | 固定 stage 列表，纯 Rust 执行：`payload`（把桌面包铺到 `%LOCALAPPDATA%\MirachHarness`）→ `shortcuts`（开始菜单/桌面快捷方式 + AUMID）→ `data-dir`（写 `data-dir.json` / 复用主仓 `pi_bundled::seed_home` 的种子语义）→ `done`（写 marker） |
+
+payload 来源两选一（实现时定，path A 更贴近"per-user 安装器"语义）：
+A. **随安装器打包**：把 `Mirach Harness_<ver>_x64-setup.exe` 的产物目录（或 NSIS 解包结果）
+   作为 Tauri `bundle.resources` 带在 `Mirach-Setup.exe` 里；
+B. **下载**：从 GitHub Release 拉我们自己的资产（照 hermes 的 `Downloaded` 分支，含
+   版本 pin 与哈希校验）。
+
+`marker.rs` / `update.rs` / `paths.rs` / `powershell.rs` 的机制（幂等标记、`--update`
+交接、日志落盘）**继续沿用**，只把路径常量换成 Mirach 的目录。
