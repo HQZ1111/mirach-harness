@@ -74,6 +74,17 @@ function formatStageName(name: string): string {
     .join(' ')
 }
 
+/**
+ * 宿主适配（2026-11-29）：stage 标签优先用 manifest 给的 `title`
+ * （`mirach_stages::manifest` 给中文标题：安装应用文件 / 创建快捷方式 /
+ * 准备数据目录 / 完成），没有 title 才回落 hermes 的 `formatStageName`。
+ * hermes 原版只看 name —— 它的 stage 名本身就是英文短语；宿主的中文标题不能丢。
+ */
+function stageLabel(descriptor: DesktopBootstrapStageDescriptor): string {
+  const title = typeof descriptor.title === 'string' ? descriptor.title.trim() : ''
+  return title || formatStageName(descriptor.name)
+}
+
 function formatDuration(ms: number | null | undefined): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) {
     return ''
@@ -146,7 +157,7 @@ function StageRow({ descriptor, result, now }: StageRowProps) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className={cn('truncate text-sm', state === 'running' ? 'font-medium' : 'text-muted-foreground')}>
-            {formatStageName(descriptor.name)}
+            {stageLabel(descriptor)}
           </span>
           {state !== 'running' && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
         </div>
@@ -590,7 +601,7 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
   }
 
   const stages = state.manifest?.stages || []
-  const currentStage = stages.find(s => state.stages[s.name]?.state === 'running')?.name
+  const currentStage = stages.find(s => state.stages[s.name]?.state === 'running')
 
   const completedCount = stages.filter(
     s => state.stages[s.name]?.state === 'succeeded' || state.stages[s.name]?.state === 'skipped'
@@ -606,7 +617,7 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
   // stream (e.g. "0 of 2" pinned at 0% for the whole first stage).
   const progressUnits = completedCount + (!failed && currentStage ? 0.5 : 0)
   const progressPct = totalCount > 0 ? Math.round((progressUnits / totalCount) * 100) : 0
-  const currentStartedAt = currentStage ? state.stages[currentStage]?.startedAt : null
+  const currentStartedAt = currentStage ? state.stages[currentStage.name]?.startedAt : null
   const currentElapsed = typeof currentStartedAt === 'number' ? formatElapsed(now - currentStartedAt) : ''
 
   return (
@@ -630,7 +641,7 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
               <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
                 <span>
                   {copy.progress(completedCount, totalCount)}
-                  {currentStage && copy.currentStage(formatStageName(currentStage))}
+                  {currentStage && copy.currentStage(stageLabel(currentStage))}
                   {currentElapsed && ` (${currentElapsed})`}
                 </span>
                 <span className="tabular-nums">{progressPct}%</span>
