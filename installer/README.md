@@ -72,21 +72,52 @@ core` + `can't find crate for std`（rustc 被 OOM 杀掉后的半成品元数�
 因为主应用按 `<exe>/bundled/...` 找随包资源（见主仓 `pi_bundled.rs`）。`payload/` 已
 加入 `installer/.gitignore`（121 MB 不进版本库）。
 
-## 清单编码铁律（2026-11-29 实测）
+## 清单铁律（2026-11-29 实测，两条独立的"非法 XML"来源）
 
-`src-tauri/mirach-setup.manifest` **必须保持纯 ASCII**。清单是被按系统 ANSI 代码页
-写入 exe 资源的；一旦注释里出现中文（UTF-8 字节与 `encoding="UTF-8"` 声明不符），
-Windows 直接拒绝启动：
+`src-tauri/mirach-setup.manifest` 一旦不是合法 XML，Windows 直接拒绝启动：
 
 ```
 应用程序无法启动，因为应用程序的并行配置不正确
-（事件日志：激活上下文生成失败 … 第 1 行 … 无效的 Xml 语法）
+（事件日志 Provider=SideBySide：激活上下文生成失败 … 第 1 行 … 无效的 Xml 语法）
 ```
 
-现象是**双击没有任何反应 / 进程瞬间退出**，很容易被误判成代码问题（本轮就是这样，
-绕了一圈才靠 `Get-WinEvent … SideBySide` 定到真因）。中文说明一律写在本 README，
-不要写进 XML。另：原件里 `Microsoft.Windows.Common-Controls v6` 的硬 WinSxS 依赖
-已去掉（同一轮排查中确认它在本机也解析不了）。
+现象是**双击没有任何反应 / 进程瞬间退出**，很容易被误判成代码问题。本轮踩到两条：
+
+1. **纯 ASCII**：清单是被按系统 ANSI 代码页写入 exe 资源的；注释里出现中文
+   （UTF-8 字节与 `encoding="UTF-8"` 声明不符）即非法。中文说明一律写在本 README。
+2. **注释里不能出现 `--`**（XML 规范：`--` 只允许出现在 `<!--` / `-->` 定界符里）。
+   写"xxx -- 说明"这种破折号即非法。用 `;` `:` 或单破折号代替。
+
+**提交前自检**（两条都查）：
+
+```powershell
+[xml]$x = Get-Content -Raw -Encoding UTF8 src-tauri/mirach-setup.manifest   # 应无异常
+Select-String -Path src-tauri/mirach-setup.manifest -Pattern '--'          # 只应命中 <!-- / -->
+```
+
+### `Microsoft.Windows.Common-Controls v6` 依赖**不能删**（2026-11-29 真因）
+
+同一天曾以"它在本机也解析不了"为由把这条 WinSxS 依赖从清单里删掉——**那是误判**：
+当时所有激活上下文都因为上面的非法 XML 失败，任何依赖都"解析不了"，v6 本身在
+WinSxS 里（`amd64_microsoft.windows.common-controls_6595b64144ccf1df_6.0.26100.*`）。
+（旁证：本轮恢复 v6 依赖时又因注释里的 `--` 踩了同一个 SxS 报错，说明 v6 与 SxS
+失败从来没有因果关系。）删掉 v6 后的现象是：进程启动、存活、**永不建窗**，
+`paths::init_logging()` 连日志目录都没创建。真因：
+
+```
+（csrss.exe 所属的 #32770 对话框）
+Mirach-Setup.exe - 无法找到入口
+无法定位程序输入点 TaskDialogIndirect 于动态链接库 Mirach-Setup.exe 上。
+```
+
+依赖链里有个 crate 静态导入了 `TaskDialogIndirect`，**该入口点只存在于 comctl32 v6**；
+没有清单依赖时加载器解析到 v5.82 → 导入失败 → Windows 抛硬错误。**这个对话框的窗口
+属于 csrss.exe，不属于失败的进程**，所以按 pid 枚举窗口得到 0 个，看起来像"卡在
+Tauri 建窗之前"，其实一行应用代码都没执行。排查这类"进程活着没窗口"必须枚举
+**全桌面**的 `#32770` 对话框，不能只看自己的 pid。
+
+**教训**：清单可以去掉 `Common-Controls` 的*视觉主题*依赖，但这个 exe 的导入表决定了
+它必须声明 v6 依赖；删之前先查导入表（`dumpbin /imports` 或加载器报错）。
 
 ## 已做的品牌/身份替换（2026-11-29 本轮）
 
@@ -102,35 +133,42 @@ Windows 直接拒绝启动：
 - 品牌位：`src/components/brand-mark.tsx` 指向 `public/logo.png`
   （= 主仓 `public/brand/logo.png` 的拷贝）。
 - `index.html` 的 `<title>`。
+- **四屏文案换成 Mirach**（2026-11-29 四屏验收同日）：welcome 字标 `MIRACH` +
+  "takes less than a minute."；progress `Setting up Mirach` / `Updating Mirach` +
+  与真实 stage 一致的描述（解包/快捷方式/数据目录，不再说"下载依赖"）；
+  success `Mirach is ready` + "从开始菜单快捷方式启动"（原文的 `hermes desktop`
+  命令在宿主不存在，已删）。
+- **LAUNCH/已装判定按 Mirach 布局**：`bootstrap.rs::resolve_hermes_desktop_exe`
+  先认 `<install_root>/app/Mirach Harness.exe`（原生安装的落点），再回落 hermes
+  electron 布局（`MIRACH_SETUP_SCRIPT_HOST=1` 调试路径用）；`hermes_is_installed`
+  认 `.mirach-setup.json` **或** `.hermes-bootstrap-complete`；错误文案改为
+  "重跑安装器修复安装"（不再指 `hermes desktop` CLI）。
+- **`Cargo.toml version = 0.1.13`**（原 `0.0.0`）：`.mirach-setup.json` 的 `version`
+  字段来自 `env!("CARGO_PKG_VERSION")`，装完的 marker 之前写的是 `0.0.0`。
 
-## 已知未适配的一处（2026-11-29 四屏验收时发现，下一步做）
+## 启动捷径（macOS 专用；Windows 上是死代码）
 
-`src-tauri/src/lib.rs::run()` 开头有一段**启动捷径**：
+`src-tauri/src/lib.rs::run()` 开头有一段 hermes 的**启动捷径**（"已装 → 拉起桌面端 →
+安装器退出"）。2026-11-29 上一轮把它当成 Windows 无窗口的嫌疑并加了
+`FAST_PATH_ADAPTED=false`——**方向错了**：
 
-```rust
-if handoff_before_appkit(cfg!(target_os = "macos"), mode, force_setup) {
-    let install_root = paths::hermes_home().join("hermes-agent");
-    if bootstrap::hermes_is_installed(&install_root) {
-        bootstrap::spawn_installed_desktop(&install_root)?;   // 拉起桌面端
-        return;                                              // 安装器直接退出
-    }
-}
-```
+- 捷径的门是 `handoff_before_appkit(cfg!(target_os = "macos"), mode, force_setup)`，
+  非 macOS 恒 `false`——**Windows 上这段从来不执行**，不可能造成无窗口。真正的
+  无窗口根因见上面「`Common-Controls v6` 依赖不能删」。
+- `FAST_PATH_ADAPTED=false` 保留无害（Windows 恒等），但要在做 macOS 包时按宿主布局
+  改写：hermes 判定的是 `<hermes_home>/hermes-agent`，宿主落点是
+  `%LOCALAPPDATA%\MirachHarness\app`，macOS 对应要按 `.app` 包位置重写判定与拉起命令。
 
-它是**按 hermes 的目录布局写死的**（`<hermes_home>/hermes-agent` 里找桌面端）。
-宿主的安装落点是 `%LOCALAPPDATA%\MirachHarness\app`（见 `mirach_stages.rs::install_root`），
-所以这一段的判定与拉起命令都得换成宿主布局，否则在"已装过"的机器上会走捷径
-（要么直接退出、要么去拉一个不存在的 hermes 桌面端）。
+**上一轮"隔离环境没落任何文件"的解释**：进程在加载器解析导入时就失败了（硬错误），
+`main()` 从未执行，所以 `init_logging()` 的日志（`<hermes_home>/logs/bootstrap-installer.log`，
+此处 home 还是 hermes 常量，见下）当然不会出现。不是路径/权限问题。
 
-**隔离环境实测**：`Mirach-Setup.exe` 在 `LOCALAPPDATA/APPDATA/USERPROFILE` 指向
-`E:\Temp\setup-test` 时**进程启动后很快退出、没有窗口、也没有落任何文件**；
-`paths::init_logging()` 的日志（`<hermes_home>/logs/bootstrap-installer.log`）
-同样没出现在隔离目录里。下一步：先在**不改环境变量**的正常用户环境跑一次拿到日志，
-再按宿主布局改写上面这段捷径（`MirachHarness\app\Mirach Harness.exe`），然后重做四屏验收。
-
-**未换的（下一轮）**：`src/routes/*.tsx` 与 `src/store.ts` 里的英文 stage 文案仍是
-hermes 原文；`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
-`public/nous-girl.png` 暂留（已不再被引用）。
+**未换的（下一轮）**：`paths.rs` / `marker.rs` / `update.rs` 的 home 常量仍叫
+`hermes`（`%LOCALAPPDATA%\hermes`，日志与 staged 安装器落点），要换成
+`%LOCALAPPDATA%\MirachHarness`；`src-tauri/icons/*` 仍是 hermes 图标（含
+`icon.icon` 的 mac 变体）；`public/nous-girl.png` 暂留（已不再被引用）；
+`store.ts` 里 `FAKE_*_STAGES` 与 `~/.hermes` 默认串只服务浏览器 fake 预览（无 Tauri
+时），可留。
 
 ## stage 提供者替换（2026-11-29 已实现 NativeHost）
 

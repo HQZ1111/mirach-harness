@@ -6,6 +6,37 @@
 
 ## 当前状态
 
+**✅ 2026-11-29（二十六）：installer 四屏跑通（无窗口卡点 = 清单 v6 依赖）+ LAUNCH/文案/版本换宿主**
+
+- **`Mirach-Setup.exe` 四屏全链 PASS（隔离环境 `E:\Temp\setup-test`，UIA 真点击）**：
+  欢迎 `[ INSTALL ]` → 4 stage 全 Succeeded（payload 1.3s / shortcuts 3.1s /
+  data-dir / done）→ 成功屏 `MIRACH IS READY` → `[ LAUNCH ]` **真拉起**
+  `<iso>\LocalAppData\MirachHarness\app\Mirach Harness.exe`（进程实见，800ms 后
+  安装器自退）。落地物：app 树（140 MB exe + `bundled/{skills,rpi-extensions.zip}`）
+  + `.mirach-setup.json`（version **0.1.13**）+ `AppData\com.mirach.harness` +
+  桌面/开始菜单 .lnk（target 指向 app exe）。细节与复现脚本见 `installer/HANDOFF.md`。
+- **"进程活着但没窗口"真根因（上一轮结论作废）**：① 清单注释非 ASCII；
+  ② **注释里的 `--` 也是非法 XML**（本轮恢复依赖时又踩一次，确认与依赖无关）；
+  ③ 删掉 `Microsoft.Windows.Common-Controls v6` 依赖 → `TaskDialogIndirect` 静态
+  导入只在 v6 里存在 → 加载器硬错误 → **对话框属 csrss.exe、按 pid 枚举窗口恒 0**
+  （读起来像"卡在 Tauri 建窗前"）。恢复 v6 依赖即好；排查此类问题要枚举全桌面
+  `#32770`。上一轮"启动捷径按 hermes 布局写死"是误判——`handoff_before_appkit`
+  在 Windows 恒 false，那段是 macOS 专用死代码。
+- **宿主适配（只动地址/logo，其余照抄 hermes）**：LAUNCH 解析先认
+  `<root>/app/Mirach Harness.exe`（fallback hermes electron 布局）；
+  `hermes_is_installed` 认 `.mirach-setup.json` 或 `.hermes-bootstrap-complete`；
+  crate version `0.0.0`→`0.1.13`（marker 里写的版本）；四屏文案换 Mirach
+  （welcome `MIRACH`、progress `Setting up Mirach` + 与真实 stage 一致的描述、
+  success `Mirach is ready` + 开始菜单提示，删掉不存在的 `hermes desktop` 命令）。
+- **installer crate 首次可测**：`marker_tests.rs` 的 corpus fixture 原来指向
+  hermes 单仓 `<repo>/tests/fixtures/`，本仓路径无效 → 拷进
+  `installer/src-tauri/tests/fixtures/`（41 KB）并改 `include_str!`；
+  `cargo test` = **106 过 / 0 失败 / 2 ignored**（含新增 Mirach 布局解析测试）。
+- **仍未做**：`paths.rs` 的 home 常量（日志/staged 安装器/更新标记仍是
+  `%LOCALAPPDATA%\hermes`）；icons 仍是 hermes；**真机（不隔离）安装验收**
+  ——注意会在真实桌面写 `Mirach Harness.lnk`，可能覆盖现有 NSIS 安装的快捷方式，
+  跑之前先跟用户确认。
+
 **✅ 2026-11-29（二十五）：v0.1.13 文件预览按 DSH 重做 + 启动页 logo 突变 + 审查 P0/P1 批次**
 
 - **发布**：GitHub Release `v0.1.13`（https://github.com/HQZ1111/mirach-harness/releases/tag/v0.1.13）

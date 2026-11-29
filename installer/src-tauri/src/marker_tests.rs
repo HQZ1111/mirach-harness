@@ -1529,7 +1529,10 @@ fn marker_mutations_wait_for_the_mutex_another_process_holds() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-const CORPUS: &str = include_str!("../../../../tests/fixtures/update_marker_corpus.json");
+// hermes's monorepo kept this fixture at <repo>/tests/fixtures and reached it
+// with four `..`s. installer/ is not under apps/, so the corpus lives inside
+// this crate instead (installer/src-tauri/tests/fixtures, byte-identical copy).
+const CORPUS: &str = include_str!("../tests/fixtures/update_marker_corpus.json");
 
 fn corpus_world<'a>(
     corpus: &serde_json::Value,

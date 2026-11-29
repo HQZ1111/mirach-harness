@@ -1,49 +1,63 @@
-# installer 交接（四屏验收卡在哪、下一步怎么查）
+# installer 交接（四屏已跑通；下一步：真机安装 + paths 换血）
 
-## 已确认的事实（2026-11-29 实机，均在本机 Windows 11 实测）
+## 已确认的事实（2026-11-29 实机，Win11 26200）
 
-1. **构建成功**：`installer/src-tauri/target/release/Mirach-Setup.exe`（8.19 MB，release 2m41s 增量）。
-   `payload/MirachHarness.zip`（121.0 MB）已拷到 exe 旁（`tauri build --no-bundle` 不铺
-   `bundle.resources`，而 Windows 上 `resource_dir()` = exe 目录）。
-2. **进程能启动，但从不创建窗口**：
-   - `Start-Process` 后进程存活（`alive=True`），
-   - **Win32 `EnumWindows` 枚举该 pid 的顶层窗口 = 0 个**（不是"隐藏窗口"），
-   - UIA `RootElement` 下同样 0 个元素，30s 轮询无窗口出现。
-   - **改不改 `LOCALAPPDATA`/`APPDATA`/`USERPROFILE` 行为一致**（隔离环境与真实环境都无窗口），
-     所以不是环境变量覆盖导致的。
-3. **SxS 启动失败已修**（`3c4481f`）：真因是清单里进了非 ASCII 字节（中文注释），
-   清单资源按 ANSI 写盘 → `无效的 Xml 语法` → 进程起不来。清单现在必须纯 ASCII。
-4. **启动捷径已关**（`lib.rs` 的 `FAST_PATH_ADAPTED=false`）：hermes 那段
-   "`<hermes_home>/hermes-agent` 已装 → 暗中拉起桌面端 → 安装器退出"是按 hermes 布局写的，
-   宿主落点是 `%LOCALAPPDATA%\MirachHarness\app`，未适配前一律走可见安装流程。
+1. **四屏验收 PASS（隔离环境 `E:\Temp\setup-test`，纯 UI 自动化点击）**
+   - 欢迎屏 `[ INSTALL ]` → 进度屏 4 stage（payload 1.16s / shortcuts 3.0s /
+     data-dir 0s / done 0s，全部 Succeeded）→ 成功屏 `[ LAUNCH ]`；进程 1s 内出窗。
+   - 落地物全部成立：`<iso>\LocalAppData\MirachHarness\app\Mirach Harness.exe`（140 MB）
+     + `app\bundled\{skills, rpi-extensions.zip}` + `.mirach-setup.json`
+     （`{"install_root", "installed_at", "version":"0.1.13"}`）+
+     `AppData\com.mirach.harness` + 桌面/开始菜单 `.lnk`（target 指向 app 里的 exe）。
+   - 日志：`%LOCALAPPDATA%\hermes\logs\bootstrap-installer.log`（⚠ home 常量仍是
+     hermes，下一轮换）。**隔离环境的 LOCALAPPDATA 覆盖对它无效**——
+     `dirs::data_local_dir()` 走 `SHGetKnownFolderPath`，忽略环境变量；隔离测试时
+     日志会写到真实用户目录，这是已知现象，不是 bug。
+2. **"进程活着但永远没窗口"的卡点 = 清单两条非法 XML + 一条被删的依赖**
+   （细节见 `installer/README.md`「清单铁律」）：
+   - 注释里有非 ASCII（中文）→ 激活上下文失败：`并行配置不正确 / 无效的 Xml 语法`；
+   - 注释里有 `--`（XML 注释非法）→ 同样报 `无效的 Xml 语法`；
+   - 删掉 `Microsoft.Windows.Common-Controls v6` 清单依赖 → `TaskDialogIndirect`
+     静态导入解析不到（comctl32 5.82 没这个导出）→ 加载器抛硬错误。**硬错误对话框
+     属于 csrss.exe，不属于失败的进程**：按 pid 枚举窗口恒 0，读起来像"卡在 Tauri
+     建窗前"，其实一行应用代码都没执行，日志自然也没有。
+   **结论：hermes 原版清单的 v6 依赖必须保留，注释必须纯 ASCII 且不含 `--`。**
+3. **本轮补的宿主适配（只动"地址/logo"，其余照抄 hermes）**
+   - `bootstrap.rs::resolve_hermes_desktop_exe`：先认 Mirach 布局
+     `<root>/app/Mirach Harness.exe`，再回落 hermes electron 布局（debug 脚本路径）；
+     `hermes_is_installed` 认 `.mirach-setup.json` 或 `.hermes-bootstrap-complete`；
+     LAUNCH 失败文案改成"重跑安装器修复安装"。
+   - `src-tauri/Cargo.toml` version `0.0.0` → `0.1.13`（marker 的 version 由此而来）。
+   - 四屏文案：welcome `MIRACH`、progress `Setting up Mirach`、success
+     `Mirach is ready` + 开始菜单提示（删掉不存在的 `hermes desktop` 命令）。
 
-## 卡点（下一步的排查顺序）
+## 下一步（按优先级）
 
-进程活着但一个窗口都没有 = **卡在 `lib.rs::run()` 里、Tauri 建窗之前**。按嫌疑排序：
+1. **真机装一次**（不做 env 隔离）：确认 `%LOCALAPPDATA%\MirachHarness\app` 落地、
+   LAUNCH 能拉起宿主、桌面/开始菜单快捷方式可用；然后再决定是否发布。
+2. **paths.rs 换血**：`hermes_home()` / `installer_dest()` / 日志目录 /
+   `.hermes-update-in-progress` → `%LOCALAPPDATA%\MirachHarness`
+   （staged 安装器改名 `Mirach-Setup.exe`）。`marker.rs` / `update.rs` / `lib.rs`
+   的 `paths::` 调用会跟着变；`paths.rs` 自带单测（profile root 语义）要同步。
+3. **图标**：`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
+   `public/nous-girl.png` 已不再被引用，可删。
+4. **macOS 启动捷径**：`handoff_before_appkit` 只在 macOS 生效（Windows 死代码），
+   做 mac 包时按 `.app` 布局重写判定与拉起。`FAST_PATH_ADAPTED=false` 保留无害。
+5. **主机内更新链路**：宿主「检查更新」目前是 tauri-plugin-updater + NSIS；
+   是否切换到本安装器（`--update`）由用户口径决定，别自己接。
 
-1. **`paths::init_logging()`**（run() 第一行）：`tracing_appender` + 日志目录创建；
-   拿不到日志目录/文件锁时可能阻塞。验证：临时把 `let _guard = paths::init_logging();`
-   注释掉重编，看窗口是否出现。
-2. **`paths::copy_self_to_hermes_home()`**（paths.rs:149）：把安装器自身拷进 `hermes_home`，
-   若在启动路径上被同步调用且目标目录不可写/被占用，会卡住。
-3. **WebView2 初始化**：`tauri::Builder::…run()` 里创建 WebView2 环境。若 WebView2 Runtime
-   缺失，Tauri 通常是报错退出而不是挂死，但不排除卡在环境创建。
-4. **`AppState::new(mode)`**：用的是 `tokio::sync::Mutex`；若某处 `blocking_lock()` 在非
-   tokio 线程上调用会死锁。
+## 复现/验收脚本
 
-**最快的定位方式**：`npx tauri build --debug` 后**从控制台**运行 exe（debug 构建保留
-console），`tracing` 输出会直接打在终端里，能看到最后一条日志停在哪个阶段。
+- `E:\Temp\setup-accept3.ps1`：隔离 env（LOCALAPPDATA/APPDATA/USERPROFILE →
+  `E:\Temp\setup-test`）→ 启动 → 按**最大可见窗口**取 Tauri Window → 点 `[ INSTALL ]`
+  → 轮询文件系统直到 marker + 数据目录出现 → 截图 + 落地物核对 + 日志 tail。
+- 两个已踩的坑：
+  - 窗口选择不能取"pid 的第一个 UIA 子窗口"——`Tao Thread Event Target` 是空标题桩窗，
+    会拿到 0 个按钮；要挑可见窗口里面积最大的。
+  - 排查"进程活着没窗口"必须枚举**全桌面 `#32770`**（硬错误框属 csrss）。
 
-## 四屏验收脚本（已备好，卡点解决后直接跑）
+## 提交链
 
-`E:\Temp\uia-setup2.ps1`：轮询 30s 等窗口 → 列出按钮 → 只点**启用且名字匹配
-install/begin/continue/next** 的 → 等 30s 抓 UI 文本 → 核对落地物
-（`MirachHarness\app\Mirach Harness.exe`、`.mirach-setup.json`、`com.mirach.harness`、
-桌面与开始菜单 `.lnk`），全程隔离在 `E:\Temp\setup-test`，结束杀进程。
-
-## 已完成的部分（提交链）
-
-`e0f62ae` 整树移植 → `50234d1` 品牌身份 → `08751ff` NativeHost（payload/shortcuts/
-data-dir/done + 与 hermes 同契约事件，`MIRACH_SETUP_SCRIPT_HOST=1` 可回退脚本路径）→
-`7a9f94e` 首构建成功 + 解三处单仓耦合 + payload 拷 exe 旁 → `3c4481f` 清单 ASCII 铁律 →
-`ef4469b` 启动捷径定位 → 本轮 `FAST_PATH_ADAPTED=false` + 本文件。
+`e0f62ae` 整树移植 → `50234d1` 品牌身份 → `08751ff` NativeHost（stage 提供者）→
+`7a9f94e` 首构建 + 解三处单仓耦合 → `3c4481f` 清单 ASCII → `4bc343c` FAST_PATH 关闭 →
+本轮：清单 v6 恢复（真根因）+ LAUNCH 解析 Mirach 布局 + 四屏文案 + 版本号。

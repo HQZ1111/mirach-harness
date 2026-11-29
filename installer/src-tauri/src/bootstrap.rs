@@ -173,14 +173,13 @@ pub async fn launch_hermes_desktop(
     let install_root = PathBuf::from(install_root);
     let exe_path = resolve_hermes_desktop_exe(&install_root).ok_or_else(|| {
         format!(
-            "Couldn't find a built Hermes desktop at {}. The desktop build step \
-             may have been skipped or failed. Run `hermes desktop` from a \
-             terminal to build and launch it.",
-            install_root.join("apps").join("desktop").join("release").display()
+            "Couldn't find the installed app under {}. Re-run the installer to \
+             repair the installation.",
+            install_root.display()
         )
     })?;
 
-    tracing::info!(?exe_path, "launching Hermes desktop");
+    tracing::info!(?exe_path, "launching desktop app");
 
     // Detach from us — the installer is about to exit. On macOS launch the
     // bundle through LaunchServices instead of exec'ing Contents/MacOS/Hermes
@@ -204,10 +203,22 @@ pub async fn launch_hermes_desktop(
     Ok(())
 }
 
-/// Walks the well-known electron-builder unpacked-app paths under
-/// `install_root`. Mirrors the resolver in `cmd_gui` (apps/desktop/release/
-/// <os>-unpacked/<exe>).
+/// Walks the well-known installed-app layouts under `install_root`.
+///
+/// - Mirach (native installer, `mirach_stages.rs`): the payload tree is
+///   unpacked straight into `<install_root>/app`, desktop binary at its root.
+/// - hermes (electron-builder, `install.ps1` path): the desktop lives under
+///   `apps/desktop/release/<os>-unpacked/<exe>` — kept so the debug
+///   `MIRACH_SETUP_SCRIPT_HOST=1` path still resolves the hermes layout.
 pub(crate) fn resolve_hermes_desktop_exe(install_root: &std::path::Path) -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        // Mirach first: that is the only layout this installer produces.
+        let mirach = install_root.join("app").join("Mirach Harness.exe");
+        if mirach.is_file() {
+            return Some(mirach);
+        }
+    }
     let release_dir = install_root.join("apps").join("desktop").join("release");
     let candidates: &[(&str, &str)] = if cfg!(target_os = "windows") {
         &[
@@ -251,12 +262,16 @@ pub(crate) fn resolve_hermes_desktop_app(install_root: &std::path::Path) -> Opti
     None
 }
 
-/// True when a prior install completed (bootstrap-complete marker present) AND a
+/// True when a prior install completed (a completion marker exists) AND a
 /// launchable desktop app exists on disk. Used by the installer's launcher fast
-/// path so a bare re-open just opens Hermes instead of re-running setup.
+/// path so a bare re-open just opens the app instead of re-running setup.
+///
+/// Accepts BOTH markers: `.mirach-setup.json` (native install) and
+/// `.hermes-bootstrap-complete` (hermes script path, `MIRACH_SETUP_SCRIPT_HOST=1`).
 pub(crate) fn hermes_is_installed(install_root: &std::path::Path) -> bool {
-    install_root.join(".hermes-bootstrap-complete").exists()
-        && resolve_hermes_desktop_exe(install_root).is_some()
+    let marker = install_root.join(".mirach-setup.json").exists()
+        || install_root.join(".hermes-bootstrap-complete").exists();
+    marker && resolve_hermes_desktop_exe(install_root).is_some()
 }
 
 fn is_full_sha(value: &str) -> bool {
@@ -457,7 +472,7 @@ fn spawn_detached_desktop(cmd: &mut std::process::Command) -> std::io::Result<st
 /// installer UI.
 pub(crate) fn spawn_installed_desktop(install_root: &std::path::Path) -> std::io::Result<()> {
     let exe = resolve_hermes_desktop_exe(install_root).ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::NotFound, "no built Hermes desktop app")
+        std::io::Error::new(std::io::ErrorKind::NotFound, "no installed Mirach Harness app")
     })?;
     let mut cmd = desktop_launch_command_std(&exe, install_root);
     spawn_detached_desktop(&mut cmd).map(|_child| ())
@@ -1296,6 +1311,29 @@ mod tests {
         {
             assert_eq!(resolved, expected);
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // The native (Mirach) install unpacks the app tree straight into
+    // `<install_root>/app`. The LAUNCH button resolves through the same
+    // function, so guard that layout alongside hermes's electron-builder tree.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn resolve_desktop_exe_finds_mirach_layout() {
+        let root = unique_tmp_dir("app-mirach");
+        let app_dir = root.join("app");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        let exe = app_dir.join("Mirach Harness.exe");
+        std::fs::write(&exe, b"stub").unwrap();
+
+        assert_eq!(resolve_hermes_desktop_exe(&root), Some(exe.clone()));
+        assert_eq!(resolve_hermes_desktop_app(&root), Some(exe));
+        // The Mirach completion marker alone satisfies the launch predicate.
+        std::fs::write(root.join(".mirach-setup.json"), b"{}").unwrap();
+        assert!(
+            hermes_is_installed(&root),
+            ".mirach-setup.json + installed exe must count as installed"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
