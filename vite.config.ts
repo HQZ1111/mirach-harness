@@ -44,7 +44,11 @@ export default defineConfig({
         '**/src-tauri/**',
         '**/crates/**',
         '**/.rpi/**',
-        '**/*.log'
+        '**/*.log',
+        // installer/**（hermes bootstrap-installer 整体移植，2026-11-29）：
+        // 第二个 Tauri 应用的 node_modules/dist/src-tauri/target——不 ignore
+        // 会让主开发服务器的 watcher 跟着它抖动（EBUSY / 无意义全量 reload）。
+        '**/installer/**'
       ]
     }
   }
