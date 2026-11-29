@@ -1667,7 +1667,11 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                 pb-6 = 24px，行高 ~22px），**不进文档流**，对话区高度/输入卡
                 位置都不再被它顶动。inset-x-4 与卡片内缩对齐；无数据时组件
                 自身返回 null。 */}
-            <ComposerStatsLine className="absolute inset-x-4 top-full mt-0.5" />
+            {/* 2026-11-29 用户："会话条你压根没动啊，大小位置截了图对比后就没动"
+                ——改回**文档流**，跟在输入卡下方（DSH 的 dock 同形态：统计条是
+                composer 之下的一条，不是覆盖在卡的边距里），行内居中由组件自己
+                的 justify-center 负责。 */}
+            <ComposerStatsLine className="pt-1.5" />
             <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
               <ThreadSuggestions />
             </AuiIf>

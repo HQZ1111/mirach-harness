@@ -4403,6 +4403,11 @@ fn prompt_inner(
         let mut run_first_assistant_seen = false;
         let mut ttft_sum = 0u64;
         let mut ttft_samples = 0u64;
+        // 流式帧折叠：entryId -> (首帧 ts, 末帧 ts)。解码速度 = 输出 token /
+        // (末帧 - 首帧)：DSH SessionStats 的 decode 口径（不含排队/工具等待）。
+        let mut decode_ms = 0u64;
+        let mut decode_tokens = 0u64;
+        let mut frames: std::collections::HashMap<String, (u64, u64)> = std::collections::HashMap::new();
         // 半行/撕裂缝容错：只跳过无法解析的行（append-only 日志的合法尾部）。
         for line in raw.lines() {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
@@ -4417,6 +4422,21 @@ fn prompt_inner(
                 if let Some(ts) = ts {
                     first_ts.get_or_insert(ts);
                     last_ts = Some(last_ts.map_or(ts, |prev| prev.max(ts)));
+                }
+                continue;
+            }
+            if kind == Some("record") && record_type == Some("assistant_frame") {
+                if let (Some(id), Some(ts)) = (
+                    v.get("frame").and_then(|f| f.get("entryId")).and_then(|x| x.as_str()),
+                    ts,
+                ) {
+                    let e = frames.entry(id.to_string()).or_insert((ts, ts));
+                    if ts < e.0 {
+                        e.0 = ts;
+                    }
+                    if ts > e.1 {
+                        e.1 = ts;
+                    }
                 }
                 continue;
             }
@@ -4459,6 +4479,22 @@ fn prompt_inner(
                             .and_then(|t| t.as_f64())
                             .unwrap_or(0.0);
                     }
+                    // 解码段：该条 assistant 的流式帧首→末 + 该条输出 token。
+                    if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
+                        if let Some((first_frame, last_frame)) = frames.get(id) {
+                            if last_frame > first_frame {
+                                let step_output = msg
+                                    .get("usage")
+                                    .and_then(|u| u.get("output"))
+                                    .and_then(|x| x.as_u64())
+                                    .unwrap_or(0);
+                                if step_output > 0 {
+                                    decode_ms += last_frame - first_frame;
+                                    decode_tokens += step_output;
+                                }
+                            }
+                        }
+                    }
                     if let Some(parts) = msg.get("content").and_then(|c| c.as_array()) {
                         tool_calls += parts
                             .iter()
@@ -4489,6 +4525,10 @@ fn prompt_inner(
             "costTotal": cost_total,
             "ttftMs": if ttft_samples > 0 { Some(ttft_sum / ttft_samples) } else { None },
             "wallMs": wall_ms,
+            // 解码口径（DSH SessionStats.decode）：帧首→帧尾的生成段与输出 token。
+            // 无流式帧的旧文件保持 0（UI 侧据此隐藏 tok/s，不编造）。
+            "decodeMs": decode_ms,
+            "decodeTokens": decode_tokens,
         }))
     }
 

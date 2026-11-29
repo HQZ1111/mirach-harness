@@ -49,6 +49,9 @@ export interface SessionStatsProjection {
   costTotal: number
   ttftMs: number | null
   wallMs: number | null
+  /** 解码段（帧首→帧尾）与对应输出 token：DSH SessionStats.decode 口径。 */
+  decodeMs?: number
+  decodeTokens?: number
 }
 
 /** 紧凑 token 数（1.2k / 3.4M）。 */
@@ -240,12 +243,18 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
     inputTokens > 0 && cachedTokens > 0
       ? Math.min(100, Math.round((cachedTokens / inputTokens) * 100))
       : null
-  // 输出速度（tok/s）：**本轮 run** 同口径——本轮输出 token ÷ 本轮用时
-  // （投影没有逐 run 时长，整会话平均不在这里冒充）。
-  const tps =
+  // 输出速度（tok/s）：运行中优先**本轮 run**（本轮输出 ÷ 本轮用时）；空闲时
+  // 回落到**会话级解码速度**（投影的帧首→帧尾解码段，DSH SessionStats.decode
+  // 同口径）——DSH 的统计条空闲也保留 tok/s（2026-11-29 实拍对比）。
+  const sessionTps =
+    projection && (projection.decodeMs ?? 0) > 0 && (projection.decodeTokens ?? 0) > 0
+      ? Math.round(((projection.decodeTokens ?? 0) / (projection.decodeMs ?? 1)) * 1000)
+      : null
+  const runTps =
     outputTokens > 0 && screen.runWallMs !== null && screen.runWallMs > 0
       ? Math.round((outputTokens / screen.runWallMs) * 1000)
       : null
+  const tps = isRunning ? (runTps ?? sessionTps) : (sessionTps ?? runTps)
   const ttftMs = projection?.ttftMs ?? screen.ttftMs
 
   // 一条数据都没有时不渲染（空会话不占位）。
