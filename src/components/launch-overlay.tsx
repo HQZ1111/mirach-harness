@@ -15,7 +15,7 @@
  *
  * 防闪：最短展示 1200ms；热重载/已在线的窗口直接不渲染。
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
 import ParticleText from '@/components/particle-text/ParticleText'
@@ -94,6 +94,53 @@ function cssFallbackBoxPx(): number {
   return Math.round(Math.min(176, Math.max(88, 0.18 * window.innerHeight)))
 }
 
+/** 字标字号（ParticleText 的 `fontSize` 与首帧预算共用，改一处两处同步）。 */
+const WORD_FONT_SIZE = 'clamp(3.5rem, 14vw, 9rem)'
+const WORD_FONT_WEIGHT = 800
+
+/**
+ * **首帧预算**字标墨迹高（2026-11-29 用户："logo 怎么会在粒子落位的时候突然
+ * 变大一圈"）。
+ *
+ * 旧的尺寸来源只有粒子画布的像素量测——它必须等粒子聚合成形才能量（约
+ * 1.5s）。logo 改成从第一帧常显后，前 1.5s 用的是 CSS 兜底边长（≤176），
+ * 量测落地时盒子按实测值（≈ 144px 字号 × 0.72 × 1.73 ≈ 180px，窗口越高越大）
+ * 突然撑开 —— 观感就是"粒子一落位 logo 变大一圈"。
+ *
+ * 这里用与 ParticleText **同一套 font**（同字号/字重/字族）在离屏 canvas 上
+ * `measureText('MIRACH')` 取 ascent+descent 当墨迹高，`useLayoutEffect` 在首帧
+ * 绘制前就能定尺，之后的像素量测只会修正 1-2px。
+ */
+function estimateWordInkPx(container: HTMLElement | null): number | null {
+  if (typeof document === 'undefined' || !container) return null
+  try {
+    const probe = document.createElement('span')
+    probe.textContent = 'M'
+    probe.style.position = 'absolute'
+    probe.style.visibility = 'hidden'
+    probe.style.pointerEvents = 'none'
+    probe.style.fontSize = WORD_FONT_SIZE
+    probe.style.fontWeight = String(WORD_FONT_WEIGHT)
+    container.appendChild(probe)
+    const cs = window.getComputedStyle(probe)
+    const px = Number.parseFloat(cs.fontSize) || 0
+    const family = cs.fontFamily
+    probe.remove()
+    if (px <= 0) return null
+
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!ctx) return null
+    ctx.font = `${WORD_FONT_WEIGHT} ${px}px ${family}`
+    const metrics = ctx.measureText('MIRACH')
+    const ink = (metrics.actualBoundingBoxAscent || 0) + (metrics.actualBoundingBoxDescent || 0)
+    return ink > 0 ? ink : null
+  } catch (e) {
+    // 预算失败不阻塞：退回 CSS 兜底边长（规矩 12：错误可见）。
+    console.error('[launch] 字标首帧预算失败——先用兜底尺寸', e)
+    return null
+  }
+}
+
 export function LaunchOverlay() {
   const bootPhase = useStore(bootBridge, (s) => s.phase)
   const bootError = useStore(bootBridge, (s) => s.error)
@@ -124,7 +171,17 @@ export function LaunchOverlay() {
   const logoRef = useRef<HTMLDivElement | null>(null)
   const logoImgRef = useRef<HTMLImageElement | null>(null)
   const wordRef = useRef<HTMLSpanElement | null>(null)
+  const wordBoxRef = useRef<HTMLDivElement | null>(null)
   const handoffTimerRef = useRef<number | null>(null)
+
+  /** 首帧预算的 logo 盒边长（见 `estimateWordInkPx`）：在粒子落位前就把尺寸
+   *  定到实测值附近，避免"落位时撑大一圈"。像素量测落地后会覆盖它。 */
+  const [earlyLogoBox, setEarlyLogoBox] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const ink = estimateWordInkPx(wordBoxRef.current)
+    if (ink === null) return
+    setEarlyLogoBox(Math.round(ink * measureRailLogoTextRatio()))
+  }, [])
 
   useEffect(() => {
     if (textComplete) return
@@ -434,16 +491,17 @@ export function LaunchOverlay() {
 
   const failed = bootPhase === 'failed'
   const handoff = phase === 'handoff'
-  /** 视觉 logo 的边长已定（量测成功；-1 = 量测失败 → 用兜底尺寸直接显示）。 */
-  const logoSizeKnown = logoBoxSize !== null && logoBoxSize > 0
-  /** 定尺前不画 logo（2026-11-29 用户："logo 会先缩小一圈，而且是直接变小"）。
-   *  旧实现先按 CSS 兜底 176px 画出来，量测完成后内联改成 159px —— 差 10% 的
-   *  **无过渡突变**正好落在接力前 450ms，观感是"卡了一下"。现在：盒子槽位从
-   *  第一帧就是固定值（不参与量测变化），logo 本体等定尺后淡入（200ms），
-   *  尺寸从此不再变化。量测失败（-1）也放行，避免 logo 永远不出现。 */
-  const logoVisible = logoSizeKnown || wordInkHeight === -1
-  /** 布局槽位：CSS 兜底边长与量测值取大（量测值更大时不挤压字标）。 */
-  const brandSlot = Math.max(cssFallbackBoxPx(), logoBoxSize ?? 0)
+  /** 视觉 logo 的边长：优先像素量测（粒子落位后修正 1-2px），否则用首帧预算
+   *  （`estimateWordInkPx`），两者都没有才走 CSS 兜底。 */
+  const resolvedLogoBox = logoBoxSize ?? earlyLogoBox
+  const logoSizeKnown = resolvedLogoBox !== null && resolvedLogoBox > 0
+  /** logo **常显**（用户 2026-11-29："logo 改成一直显示就行，不用跟着粒子一起
+   *  出现"）。旧实现等字标墨迹量测完成后才淡入（`--pending` opacity:0），观感
+   *  是 logo 跟着粒子出现。现在第一帧就画出 logo；尺寸用首帧预算先定到实测
+   *  位置（用户："logo 怎么会在粒子落位的时候突然变大一圈"——兜底 176 →
+   *  实测 180+ 的撑开），像素量测只做 1-2px 修正。 */
+  /** 布局槽位：CSS 兜底边长与定尺值取大（定尺值更大时不挤压字标）。 */
+  const brandSlot = Math.max(cssFallbackBoxPx(), resolvedLogoBox ?? 0)
 
   return (
     <div
@@ -478,18 +536,15 @@ export function LaunchOverlay() {
               <img
                 alt=""
                 aria-hidden
-                className={cn(
-                  'launch-overlay__brand-img',
-                  !logoVisible && 'launch-overlay__brand-img--pending',
-                )}
+                className="launch-overlay__brand-img"
                 draggable={false}
                 ref={logoImgRef}
                 src="/brand/logo.png"
-                style={logoSizeKnown ? { height: logoBoxSize, width: logoBoxSize } : undefined}
+                style={logoSizeKnown ? { height: resolvedLogoBox, width: resolvedLogoBox } : undefined}
               />
             </div>
 
-            <div className="launch-overlay__word-box">
+            <div className="launch-overlay__word-box" ref={wordBoxRef}>
             <div className="launch-overlay__particles">
               <ParticleText
                 clickBurst={false}
@@ -498,8 +553,8 @@ export function LaunchOverlay() {
                 // 传 "var(--brand)" 字符串给 canvas fillStyle 是**无效值**，粒子
                 // 会静默落回黑色（实测）。
                 density={5}
-                fontSize="clamp(3.5rem, 14vw, 9rem)"
-                fontWeight={800}
+                fontSize={WORD_FONT_SIZE}
+                fontWeight={WORD_FONT_WEIGHT}
                 gatherDuration={1500}
                 glow
                 highlightColor="#5aa2ff"
