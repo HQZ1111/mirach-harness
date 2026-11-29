@@ -49,6 +49,10 @@ pub struct StartBootstrapArgs {
     /// Optional override for HERMES_HOME. Tests use this; production
     /// almost always falls back to the OS default.
     pub hermes_home: Option<String>,
+    /// Optional install location (用户 2026-11-29 要求可选择）。空/缺省 =
+    /// `mirach_stages::default_install_root()`（%LOCALAPPDATA%\MirachHarness）。
+    /// 必须是绝对路径；相对路径在 `resolve_install_root` 里直接拒绝。
+    pub install_root: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -580,7 +584,7 @@ async fn run_bootstrap(
     // 完全同契约**（`Manifest` + 每 stage 的 `StageResultPayload`）。
     // `MIRACH_SETUP_SCRIPT_HOST=1` 保留 hermes 的 install.ps1 路径（对照/调试用）。
     if std::env::var("MIRACH_SETUP_SCRIPT_HOST").ok().as_deref() != Some("1") {
-        return run_native_bootstrap(app, cancel_rx_holder).await;
+        return run_native_bootstrap(app, args.install_root.clone(), cancel_rx_holder).await;
     }
 
     let app_for_log = app.clone();
@@ -951,8 +955,24 @@ async fn run_bootstrap(
 /// `src/store.ts` 与四屏路由不需要任何改动。
 async fn run_native_bootstrap(
     app: AppHandle,
+    install_root_override: Option<String>,
     cancel_rx_holder: Arc<Mutex<Option<mpsc::Receiver<()>>>>,
 ) -> Result<String> {
+    // 安装位置：用户在欢迎屏选（可选），缺省 = %LOCALAPPDATA%\MirachHarness。
+    // 相对路径 / 空串之外的坏输入在这里就失败，不进 stage（诚实纪律）。
+    let install_root = crate::mirach_stages::resolve_install_root(install_root_override.as_deref())
+        .map_err(|reason| {
+            emit_event(
+                &app,
+                BootstrapEvent::Failed {
+                    stage: None,
+                    error: reason.clone(),
+                },
+            );
+            anyhow!(reason)
+        })?;
+    tracing::info!(?install_root, "native bootstrap install root resolved");
+
     let manifest = crate::mirach_stages::manifest();
     emit_event(
         &app,
@@ -997,7 +1017,7 @@ async fn run_native_bootstrap(
                 error: None,
             },
         );
-        let outcome = crate::mirach_stages::run_stage(&app, &stage.name, &log);
+        let outcome = crate::mirach_stages::run_stage(&app, &stage.name, &install_root, &log);
         let duration_ms = started.elapsed().as_millis() as u64;
         if outcome.ok {
             emit_event(
@@ -1036,7 +1056,6 @@ async fn run_native_bootstrap(
         return Err(anyhow!(reason));
     }
 
-    let install_root = crate::mirach_stages::install_root();
     let marker = std::fs::read_to_string(install_root.join(".mirach-setup.json"))
         .ok()
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok());

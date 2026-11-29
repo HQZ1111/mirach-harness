@@ -1,0 +1,57 @@
+import { getVersion } from '@tauri-apps/api/app'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { type ReactNode, useEffect, useState } from 'react'
+
+/**
+ * 安装器壳（用户 2026-11-29 定稿）。
+ *
+ *  · 无系统标题栏 + 直角 + 与主页同尺寸（1280×820）、同配色令牌（白底/品牌蓝）；
+ *  · 右上角**一颗**圆形关闭钮——规格照抄主页三圆点（16px、距右 42、距上 15、
+ *    关闭色 #DC6E6E、悬停 scale 1.15 / 按下 0.92；见主仓 `styles/base.css`
+ *    的 `.win-dot` 与 `tokens.css` 的 `--win-dot-*`）；
+ *  · **左半边** = 品牌图（logo）；**右半边** = 名字 + 版本 + 四屏内容；
+ *  · 左半与右上标题行是拖动带（无边框窗不加就不能移动窗口）。
+ *
+ * 关闭 = `getCurrentWindow().close()`（安装器没有托盘，关窗即退）。
+ */
+export function InstallShell({ children }: { children: ReactNode }) {
+  const [version, setVersion] = useState('')
+
+  useEffect(() => {
+    // `@tauri-apps/api` 的版本来自 tauri.conf.json 的 version（0.1.13）；
+    // 读不到就不显示，不造一个假版本号。
+    getVersion()
+      .then(setVersion)
+      .catch((err) => console.error('[install-shell] 读取版本失败:', err))
+  }, [])
+
+  return (
+    <div className="relative flex h-full w-full overflow-hidden bg-background text-foreground">
+      {/* 左半：整张品牌图（`public/splash.png` = 未裁圆的方版；logo.png 是同一幅
+          画裁成圆的那张，用户 2026-11-29 指定用整图）。整块可拖动窗口。 */}
+      <aside
+        className="relative w-1/2 shrink-0 bg-cover bg-center"
+        data-tauri-drag-region
+        style={{ backgroundImage: `url(${import.meta.env.BASE_URL}splash.png)` }}
+      />
+
+      {/* 右半：左上角只放版本（用户 2026-11-29：前面不要 "Mirach Harness" 文字）
+          + 当前屏。标题行是拖动带。 */}
+      <section className="relative flex min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-baseline px-10 pt-7" data-tauri-drag-region>
+          {version && <span className="text-xs tabular-nums text-muted-foreground">版本 {version}</span>}
+        </header>
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
+      </section>
+
+      {/* 关闭（与主页圆点同规格；单独一颗） */}
+      <button
+        aria-label="关闭"
+        className="absolute right-[42px] top-[15px] size-4 rounded-full transition-transform duration-[var(--ease-out,120ms)] hover:scale-[1.15] active:scale-[0.92]"
+        onClick={() => void getCurrentWindow().close()}
+        style={{ backgroundColor: '#DC6E6E' }}
+        type="button"
+      />
+    </div>
+  )
+}

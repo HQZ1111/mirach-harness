@@ -89,3 +89,17 @@
   --dt-destructive: #c0473a;
   --dt-destructive-foreground: #fef2f2;
 }
+
+/* ── 宿主品牌字体令牌 + 大字号字标类（2026-11-29 用户定稿）─────────────
+   用户："中间的字不用 hermes 的，用我的令牌中的文字" —— 四屏里的大字标
+   （MIRACH / MIRACH IS READY / 安装未完成）不再用 hermes 的 Collapse 衬线，
+   改用主仓 `src/styles/tokens.css` 的字族令牌（与宿主界面同一套）。
+   令牌值照抄主仓，避免两处漂移；宿主改了这里跟着改。 */
+:root {
+  --font-family-default: 'HarmonyOS Sans SC', 'HarmonyOS Sans', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-family: var(--font-family-default);
+}
+
+.install-display {
+  font-family: var(--font-family, var(--font-family-default));
+}

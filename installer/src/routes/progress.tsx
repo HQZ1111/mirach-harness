@@ -3,7 +3,6 @@ import clsx from 'clsx'
 import { Check, ChevronRight, FileText, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { BrandMark } from '../components/brand-mark'
 import { Button } from '../components/button'
 import { Loader } from '../components/loader'
 import { formatDuration, formatElapsed } from '../lib/format'
@@ -61,9 +60,9 @@ export default function ProgressScreen({ bootstrap }: ProgressProps) {
 
   return (
     <div className="hermes-fade-in flex h-full flex-col">
-      {/* Header: brand + title + description, matching the desktop install overlay. */}
-      <div className="flex shrink-0 items-start gap-4 px-6 pt-6 pb-4">
-        <BrandMark className="size-11" />
+      {/* Header: title + description. 品牌位在壳的左半边（install-shell），
+          这里不再重复 BrandMark（2026-11-29 用户定稿的左右分栏壳）。 */}
+      <div className="flex shrink-0 items-start gap-4 px-6 pt-2 pb-4">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
           <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>

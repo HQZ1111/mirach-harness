@@ -55,8 +55,8 @@ fn stage(name: &str, title: &str, category: &str, needs_user_input: bool) -> Sta
     }
 }
 
-/// 安装目标根（与清单 `%LOCALAPPDATA%\MirachHarness` 一致）。
-pub fn install_root() -> PathBuf {
+/// 默认安装根（与清单 `%LOCALAPPDATA%\MirachHarness` 一致）。
+pub fn default_install_root() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -69,6 +69,20 @@ pub fn install_root() -> PathBuf {
     base.join("MirachHarness")
 }
 
+/// 解析安装根：用户选择（欢迎屏「更改…」传上来的绝对路径）优先，
+/// 缺省/空串 = [`default_install_root`]。相对路径直接拒绝——安装器的
+/// 落点必须由用户显式决定，不按当前工作目录猜。
+pub fn resolve_install_root(override_dir: Option<&str>) -> Result<PathBuf, String> {
+    let Some(raw) = override_dir.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(default_install_root());
+    };
+    let path = PathBuf::from(raw);
+    if !path.is_absolute() {
+        return Err(format!("安装位置必须是绝对路径：{raw}"));
+    }
+    Ok(path)
+}
+
 /// 数据根（与主应用 `%APPDATA%\com.mirach.harness` 一致，见 `src-tauri/src/data_dir.rs`）。
 pub fn data_root() -> PathBuf {
     std::env::var_os("APPDATA")
@@ -78,17 +92,20 @@ pub fn data_root() -> PathBuf {
         .unwrap_or_else(|| std::env::temp_dir().join("com.mirach.harness"))
 }
 
-/// 执行一个 stage。`log` 收原始行（UI 的日志区与 `bootstrap-installer.log`）。
+/// 执行一个 stage。`root` = 安装根（用户选择或默认，见
+/// [`resolve_install_root`]）；`log` 收原始行（UI 的日志区与
+/// `bootstrap-installer.log`）。
 pub fn run_stage(
     app: &AppHandle,
     name: &str,
+    root: &Path,
     log: &dyn Fn(&str),
 ) -> StageResultPayload {
     match name {
-        "payload" => stage_payload(app, log),
-        "shortcuts" => stage_shortcuts(log),
+        "payload" => stage_payload(app, root, log),
+        "shortcuts" => stage_shortcuts(root, log),
         "data-dir" => stage_data_dir(log),
-        "done" => stage_done(log),
+        "done" => stage_done(root, log),
         other => StageResultPayload {
             stage: other.to_string(),
             ok: false,
@@ -102,9 +119,8 @@ pub fn run_stage(
 // ── payload ────────────────────────────────────────────────────────────────
 
 /// 安装器随包的桌面端 payload：`<resources>/payload/MirachHarness.zip`。
-/// 解包到 `%LOCALAPPDATA%\MirachHarness\app`（幂等：先清空旧 `app` 目录）。
-fn stage_payload(app: &AppHandle, log: &dyn Fn(&str)) -> StageResultPayload {
-    let root = install_root();
+/// 解包到 `<root>\app`（幂等：先清空旧 `app` 目录）。
+fn stage_payload(app: &AppHandle, root: &Path, log: &dyn Fn(&str)) -> StageResultPayload {
     let app_dir = root.join("app");
     let zip = match payload_zip(app) {
         Ok(path) => path,
@@ -160,8 +176,9 @@ fn payload_zip(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// 开始菜单 + 桌面快捷方式（WScript.Shell；指向铺好的 `Mirach Harness.exe`）。
 /// 不写 AUMID（hermes 的 AUMID 是它自己的 AppUserModelID，宿主没有注册）。
-fn stage_shortcuts(log: &dyn Fn(&str)) -> StageResultPayload {
-    let exe = install_root().join("app").join("Mirach Harness.exe");
+fn stage_shortcuts(root: &Path, log: &dyn Fn(&str)) -> StageResultPayload {
+    let app_dir = root.join("app");
+    let exe = app_dir.join("Mirach Harness.exe");
     if !exe.is_file() {
         return fail(
             "shortcuts",
@@ -179,7 +196,7 @@ fn stage_shortcuts(log: &dyn Fn(&str)) -> StageResultPayload {
             "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{}';$s.WorkingDirectory='{}';$s.Save()",
             ps_escape(&target.to_string_lossy()),
             ps_escape(&exe.to_string_lossy()),
-            ps_escape(&install_root().join("app").to_string_lossy()),
+            ps_escape(&app_dir.to_string_lossy()),
         );
         let out = std::process::Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
@@ -253,8 +270,7 @@ fn stage_data_dir(log: &dyn Fn(&str)) -> StageResultPayload {
 // ── done ───────────────────────────────────────────────────────────────────
 
 /// 收尾：写安装标记（`marker.rs` 的幂等机制），让 `--update` 交接能识别已装版本。
-fn stage_done(log: &dyn Fn(&str)) -> StageResultPayload {
-    let root = install_root();
+fn stage_done(root: &Path, log: &dyn Fn(&str)) -> StageResultPayload {
     let marker = root.join(".mirach-setup.json");
     let installed_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -302,4 +318,13 @@ fn reset_dir(dir: &Path) -> std::io::Result<()> {
 /// PowerShell 单引号字符串转义（`'` → `''`）。
 fn ps_escape(value: &str) -> String {
     value.replace('\'', "''")
+}
+
+// ── Tauri 命令 ─────────────────────────────────────────────────────────────
+
+/// 默认安装位置（欢迎屏「安装位置」一行显示它；用户改了就走
+/// `start_bootstrap` 的 `install_root` 参数）。
+#[tauri::command]
+pub fn get_default_install_root() -> String {
+    default_install_root().to_string_lossy().into_owned()
 }

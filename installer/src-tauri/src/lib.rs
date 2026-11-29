@@ -195,6 +195,8 @@ pub fn run() {
             paths::get_log_path,
             paths::get_hermes_home,
             paths::open_log_dir,
+            // 安装位置（默认值显示；用户选择随 start_bootstrap.install_root 传入）
+            mirach_stages::get_default_install_root,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Hermes Setup");

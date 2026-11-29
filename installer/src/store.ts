@@ -299,7 +299,7 @@ export async function initialize(): Promise<void> {
 // Actions
 // ---------------------------------------------------------------------------
 
-export async function startInstall(opts?: { branch?: string }): Promise<void> {
+export async function startInstall(opts?: { branch?: string; installRoot?: string }): Promise<void> {
   const fake = fakeMode()
 
   if (fake) {
@@ -317,9 +317,22 @@ export async function startInstall(opts?: { branch?: string }): Promise<void> {
       commit: null,
       branch: opts?.branch ?? null,
       include_desktop: true,
-      hermes_home: null
+      hermes_home: null,
+      // 用户选择的安装位置（绝对路径）；null = 默认 %LOCALAPPDATA%\MirachHarness
+      install_root: opts?.installRoot ?? null
     }
   })
+}
+
+/** 默认安装位置（Rust `mirach_stages::default_install_root`，欢迎屏展示用）。 */
+export async function getDefaultInstallRoot(): Promise<string | null> {
+  try {
+    return await invoke<string>('get_default_install_root')
+  } catch (e) {
+    console.error('[store] 读取默认安装位置失败:', e)
+    // 浏览器 fake 预览（没有 Tauri 后端）时给一个占位，别显示空行。
+    return fakeMode() ? 'C:\\Users\\<user>\\AppData\\Local\\MirachHarness' : null
+  }
 }
 
 export async function startUpdate(): Promise<void> {
