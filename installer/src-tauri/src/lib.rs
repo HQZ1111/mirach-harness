@@ -119,10 +119,17 @@ pub fn run() {
     let force_setup = force_setup_from_args(std::env::args().skip(1));
     tracing::info!(?mode, force_setup, "Hermes installer starting");
 
+    // 宿主适配（2026-11-29）：hermes 的启动捷径把 install_root 写死成
+    // `<hermes_home>/hermes-agent` 并据此"已装 → 暗中拉起桌面端 → 安装器退出"。
+    // Mirach 的落点是 `%LOCALAPPDATA%\MirachHarness\app`（mirach_stages.rs），
+    // 这段判定尚未按宿主布局改写（见 installer/README.md「已知未适配」），
+    // 因此**先一律走可见安装流程**：否则在已装过的机器上会静默退出、连窗口都没有
+    // （2026-11-29 隔离环境实测现象）。`--update` 模式由 AppMode 单独处理。
+    const FAST_PATH_ADAPTED: bool = false;
     // Hand off before constructing Tauri/AppKit. The setup callback is too
     // late: by then the process has already been registered as a regular
     // Dock application.
-    if handoff_before_appkit(cfg!(target_os = "macos"), mode, force_setup) {
+    if FAST_PATH_ADAPTED && handoff_before_appkit(cfg!(target_os = "macos"), mode, force_setup) {
         let install_root = paths::hermes_home().join("hermes-agent");
         if bootstrap::hermes_is_installed(&install_root) {
             match bootstrap::spawn_installed_desktop(&install_root) {
