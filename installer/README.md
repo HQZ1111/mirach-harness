@@ -72,6 +72,22 @@ core` + `can't find crate for std`（rustc 被 OOM 杀掉后的半成品元数�
 因为主应用按 `<exe>/bundled/...` 找随包资源（见主仓 `pi_bundled.rs`）。`payload/` 已
 加入 `installer/.gitignore`（121 MB 不进版本库）。
 
+## 清单编码铁律（2026-11-29 实测）
+
+`src-tauri/mirach-setup.manifest` **必须保持纯 ASCII**。清单是被按系统 ANSI 代码页
+写入 exe 资源的；一旦注释里出现中文（UTF-8 字节与 `encoding="UTF-8"` 声明不符），
+Windows 直接拒绝启动：
+
+```
+应用程序无法启动，因为应用程序的并行配置不正确
+（事件日志：激活上下文生成失败 … 第 1 行 … 无效的 Xml 语法）
+```
+
+现象是**双击没有任何反应 / 进程瞬间退出**，很容易被误判成代码问题（本轮就是这样，
+绕了一圈才靠 `Get-WinEvent … SideBySide` 定到真因）。中文说明一律写在本 README，
+不要写进 XML。另：原件里 `Microsoft.Windows.Common-Controls v6` 的硬 WinSxS 依赖
+已去掉（同一轮排查中确认它在本机也解析不了）。
+
 ## 已做的品牌/身份替换（2026-11-29 本轮）
 
 - `src-tauri/tauri.conf.json`：`productName = Mirach Harness Setup`、
