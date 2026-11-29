@@ -163,12 +163,22 @@ Tauri 建窗之前"，其实一行应用代码都没执行。排查这类"进程
 `main()` 从未执行，所以 `init_logging()` 的日志（`<hermes_home>/logs/bootstrap-installer.log`，
 此处 home 还是 hermes 常量，见下）当然不会出现。不是路径/权限问题。
 
-**未换的（下一轮）**：`paths.rs` / `marker.rs` / `update.rs` 的 home 常量仍叫
-`hermes`（`%LOCALAPPDATA%\hermes`，日志与 staged 安装器落点），要换成
-`%LOCALAPPDATA%\MirachHarness`；`src-tauri/icons/*` 仍是 hermes 图标（含
-`icon.icon` 的 mac 变体）；`public/nous-girl.png` 暂留（已不再被引用）；
-`store.ts` 里 `FAKE_*_STAGES` 与 `~/.hermes` 默认串只服务浏览器 fake 预览（无 Tauri
-时），可留。
+**落盘路径契约（2026-11-29 换血，`paths.rs`）**：默认 home
+`%LOCALAPPDATA%\MirachHarness`（= 原生 stage 的 `install_root`，日志
+`logs\bootstrap-installer.log`、staged 安装器 `Mirach-Setup.exe` 都在这里）；
+环境变量 `MIRACH_HOME` / `MIRACH_DATA_DIR_SUFFIX`；更新标记
+`.mirach-update-in-progress`；macOS/Linux 默认 `~/.mirach`。
+**`$HERMES_HOME` 有意不认**：装了 hermes 的机器会设它（本机实测
+`HERMES_HOME=%LOCALAPPDATA%\hermes`），拿它当 fallback 会让 Mirach 安装器的
+日志/staged 安装器写进 hermes 的 home。
+**有意保留 hermes 名的两处**：`.hermes-bootstrap-complete`（hermes 脚本路径的
+完成标记，`MIRACH_SETUP_SCRIPT_HOST=1` 时才写）与 `marker.rs` 的
+`hermes-update.lock` 锁名（`hermes_cli/update_lock.py` 契约，宿主无其它读者）；
+Rust 标识符仍叫 `hermes_home()` 等（逐字移植的命名，落盘值已换）。
+
+**未换的（下一轮）**：`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac
+变体）；`public/nous-girl.png` 暂留（已不再被引用）；`store.ts` 里
+`FAKE_*_STAGES` 与 `~/.hermes` 默认串只服务浏览器 fake 预览（无 Tauri 时），可留。
 
 ## stage 提供者替换（2026-11-29 已实现 NativeHost）
 

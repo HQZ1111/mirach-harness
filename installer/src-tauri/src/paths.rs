@@ -1,9 +1,30 @@
 //! Filesystem paths + logging setup.
 //!
-//! Mirrors `hermes_constants.get_hermes_home()` from the Python CLI:
-//!   Windows: %LOCALAPPDATA%\hermes
-//!   macOS:   ~/.hermes
-//!   Linux:   ~/.hermes  (override via $HERMES_HOME)
+//! Ported verbatim from hermes (`hermes_constants.get_hermes_home()` +
+//! `apps/bootstrap-installer/src-tauri/src/paths.rs`). **Identifiers keep the
+//! hermes `hermes_*` names on purpose** (the whole port does, see
+//! installer/README.md); what was swapped to Mirach is the ON-DISK contract:
+//!
+//!   default home:  %LOCALAPPDATA%\MirachHarness     (was %LOCALAPPDATA%\hermes)
+//!                  macOS/Linux ~/.mirach           (was ~/.hermes)
+//!   env override:  $MIRACH_HOME
+//!   data suffix:   $MIRACH_DATA_DIR_SUFFIX
+//!   staged setup:  <home>\Mirach-Setup.exe          (was hermes-setup.exe)
+//!   update marker: <home-root>\.mirach-update-in-progress
+//!
+//! **$HERMES_HOME is deliberately NOT honored.** A machine that has hermes
+//! installed sets it (this one has HERMES_HOME=%LOCALAPPDATA%\hermes as a user
+//! variable); falling back to it redirected our logs and the staged installer
+//! into hermes's home. The Mirach installer only follows MIRACH_HOME.
+//!
+//! The default home is the SAME directory the native install stages write to
+//! (`mirach_stages::install_root` = `%LOCALAPPDATA%\MirachHarness`), so logs,
+//! the staged installer, and the app tree all live side by side.
+//!
+//! Two hermes-name contracts are intentionally KEPT, because they coordinate
+//! with hermes-side tooling / the hermes script path, never with a Mirach
+//! component: `.hermes-bootstrap-complete` (hers) and the update lock names in
+//! `marker.rs` (`hermes_cli/update_lock.py` parity).
 //!
 //! NOTE (macOS): Python's get_hermes_home(), scripts/install.sh, and the
 //! Electron desktop's resolveHermesHome() ALL use ~/.hermes on macOS — there
@@ -21,9 +42,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tracing_appender::non_blocking::WorkerGuard;
 
-/// Returns the canonical Hermes home directory, respecting $HERMES_HOME if set.
+/// Returns the canonical Mirach home directory: `$MIRACH_HOME` when set, else
+/// the platform default. (`$HERMES_HOME` is intentionally ignored — see the
+/// module header.)
 pub fn hermes_home() -> PathBuf {
-    if let Ok(override_path) = std::env::var("HERMES_HOME") {
+    if let Ok(override_path) = std::env::var("MIRACH_HOME") {
         if !override_path.trim().is_empty() {
             return PathBuf::from(override_path);
         }
@@ -38,7 +61,7 @@ pub fn hermes_home() -> PathBuf {
 /// is its own root; unset means the platform default. Host-wide state (the
 /// update marker) must live here, never in a per-profile home.
 pub fn hermes_root() -> PathBuf {
-    let env_home = std::env::var("HERMES_HOME").ok();
+    let env_home = std::env::var("MIRACH_HOME").ok();
     hermes_root_from(env_home.as_deref(), &platform_default_home())
 }
 
@@ -62,31 +85,31 @@ fn hermes_root_from(env_home: Option<&str>, native_home: &Path) -> PathBuf {
 }
 
 fn platform_default_home() -> PathBuf {
-    platform_default_home_with(&std::env::var("HERMES_DATA_DIR_SUFFIX").unwrap_or_default())
+    platform_default_home_with(&std::env::var("MIRACH_DATA_DIR_SUFFIX").unwrap_or_default())
 }
 
-/// `suffix` is HERMES_DATA_DIR_SUFFIX, appended literally to the leaf exactly as
-/// `hermes_constants._get_platform_default_hermes_home()` and the desktop's
-/// `platformDefaultHermesHome()` do: channel builds keep their own data dir,
-/// and with it their own update marker.
+/// `suffix` is MIRACH_DATA_DIR_SUFFIX, appended literally to the leaf exactly as
+/// `hermes_constants._get_platform_default_hermes_home()` does: channel builds
+/// keep their own data dir, and with it their own update marker.
 fn platform_default_home_with(suffix: &str) -> PathBuf {
     #[cfg(target_os = "windows")]
     {
-        // %LOCALAPPDATA%\hermes — matches scripts/install.ps1's $HermesHome.
+        // %LOCALAPPDATA%\MirachHarness — same root the native stages install
+        // the app into (`mirach_stages::install_root`).
         if let Some(local_app_data) = dirs::data_local_dir() {
-            return local_app_data.join(format!("hermes{suffix}"));
+            return local_app_data.join(format!("MirachHarness{suffix}"));
         }
     }
 
-    // macOS + Linux + fallback: ~/.hermes (matches Python get_hermes_home(),
-    // install.sh, and the Electron desktop's resolveHermesHome()).
+    // macOS + Linux + fallback: ~/.mirach (the Mirach desktop's data-home
+    // analogue of hermes's ~/.hermes).
     if let Some(home) = dirs::home_dir() {
-        return home.join(format!(".hermes{suffix}"));
+        return home.join(format!(".mirach{suffix}"));
     }
 
     // Last resort — current dir, almost certainly wrong but at least
     // doesn't panic.
-    PathBuf::from(format!(".hermes{suffix}"))
+    PathBuf::from(format!(".mirach{suffix}"))
 }
 
 pub fn log_dir() -> PathBuf {
@@ -102,18 +125,16 @@ pub fn bootstrap_cache_dir() -> PathBuf {
 }
 
 /// Stable location the installer copies itself to after a successful install.
-/// The desktop app re-invokes this with `--update`, and the start-menu /
-/// desktop shortcuts can point users back to it. Lives directly under
-/// HERMES_HOME so it survives repo checkout deletion (unlike anything under
-/// hermes-agent/).
+/// The app re-invokes this with `--update`, and the start-menu / desktop
+/// shortcuts can point users back to it. Lives directly under the home root
+/// so it survives payload replacement (unlike anything under app/).
 ///
-/// On Windows this is `%LOCALAPPDATA%\hermes\hermes-setup.exe`; on other
-/// platforms the extension differs but the directory is the same.
+/// On Windows this is `%LOCALAPPDATA%\MirachHarness\Mirach-Setup.exe`.
 pub fn installer_dest() -> PathBuf {
     let name = if cfg!(target_os = "windows") {
-        "hermes-setup.exe"
+        "Mirach-Setup.exe"
     } else {
-        "hermes-setup"
+        "Mirach-Setup"
     };
     hermes_home().join(name)
 }
@@ -125,11 +146,11 @@ pub fn installer_dest() -> PathBuf {
 /// which then kills that legitimate backend in a respawn loop (#50238).
 ///
 /// Lives directly under the profile-tree ROOT (`hermes_root`), never a
-/// `profiles/<name>` home: it is one host-wide lock shared with
-/// `hermes_cli/update_lock.py` and the Electron gate, so a profile-scoped
-/// HERMES_HOME must not split it into a second, unguarded file.
+/// `profiles/<name>` home: it is one host-wide lock shared with the update
+/// marker readers, so a profile-scoped home must not split it into a second,
+/// unguarded file.
 pub fn update_in_progress_marker() -> PathBuf {
-    hermes_root().join(".hermes-update-in-progress")
+    hermes_root().join(".mirach-update-in-progress")
 }
 
 /// Copy the currently-running installer binary to `installer_dest()` so it's

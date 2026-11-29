@@ -6,10 +6,8 @@ import { createRoot } from 'react-dom/client'
 import App from './app.tsx'
 import { watchTheme } from './theme'
 
-// Follow the OS light/dark appearance. theme.ts paints the first frame on
-// import (synchronously, from the media query); this subscribes to live OS
-// theme changes via the authoritative Tauri window theme.
-void watchTheme()
+// 固定白底（light）：theme.ts 只清掉 .dark / 置 color-scheme，不跟随系统深色。
+watchTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -348,10 +348,10 @@ export async function cancelInstall(): Promise<void> {
 }
 
 export async function launchHermesDesktop(): Promise<void> {
-  if (fakeMode()) {throw new Error('Preview mode — launching is disabled.')}
+  if (fakeMode()) {throw new Error('预览模式：不执行启动。')}
   const installRoot = $bootstrap.get().installRoot
 
-  if (!installRoot) {throw new Error('no install root')}
+  if (!installRoot) {throw new Error('缺少安装目录信息，请重新运行安装器。')}
   await invoke('launch_hermes_desktop', { installRoot })
 }
 
@@ -385,21 +385,20 @@ interface FakeStage {
   title: string
 }
 
+// 模拟（浏览器 fake）模式的 stage 列表——与 mirach_stages.rs 的真实表逐字一致，
+// 这样 dev 预览看到的进度屏就是真机上的样子（**不要再填 hermes 的 7 个 stage**）。
 const FAKE_INSTALL_STAGES: FakeStage[] = [
-  { name: 'system-packages', title: 'System packages' },
-  { name: 'uv', title: 'uv' },
-  { name: 'python', title: 'Python environment' },
-  { name: 'repo', title: 'Hermes repository' },
-  { name: 'dependencies', title: 'Python dependencies' },
-  { name: 'node', title: 'Node runtime' },
-  { name: 'desktop', title: 'Desktop app' }
+  { name: 'payload', title: '安装应用文件' },
+  { name: 'shortcuts', title: '创建快捷方式' },
+  { name: 'data-dir', title: '准备数据目录' },
+  { name: 'done', title: '完成' }
 ]
 
 const FAKE_UPDATE_STAGES: FakeStage[] = [
-  { name: 'handoff', title: 'Preparing to update' },
-  { name: 'update', title: 'Downloading the latest version' },
-  { name: 'rebuild', title: 'Rebuilding the desktop app' },
-  { name: 'install', title: 'Installing the update' }
+  { name: 'handoff', title: '准备更新' },
+  { name: 'update', title: '导入最新版本' },
+  { name: 'shortcuts', title: '刷新快捷方式' },
+  { name: 'done', title: '完成' }
 ]
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

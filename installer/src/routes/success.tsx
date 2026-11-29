@@ -38,7 +38,7 @@ export default function Success() {
     <div className="hermes-fade-in flex h-full flex-col items-center justify-center gap-8 px-12 py-10">
       <div className="w-full max-w-2xl min-w-0 text-center">
         <p
-          className="fit-text mx-auto mb-4 w-full font-['Collapse'] font-bold uppercase leading-[0.9] tracking-[0.08em] text-midground mix-blend-plus-lighter dark:text-foreground/90"
+          className="fit-text mx-auto mb-4 w-full font-['Collapse'] font-bold uppercase leading-[0.9] tracking-[0.08em] text-midground"
           style={
             {
               '--fit-text-line-height': '0.9',
@@ -48,19 +48,19 @@ export default function Success() {
           }
         >
           <span>
-            <span>Mirach is ready</span>
+            <span>MIRACH IS READY</span>
           </span>
-          <span aria-hidden="true">Mirach is ready</span>
+          <span aria-hidden="true">MIRACH IS READY</span>
         </p>
 
         <p className="m-0 text-center text-base leading-normal tracking-tight text-muted-foreground">
-          Launch from here, or any time from the Start menu shortcut.
+          现在就可以启动，或者随时用开始菜单里的快捷方式。
         </p>
       </div>
 
       <HackeryButton
         disabled={launching}
-        label={launching ? 'Launching' : 'Launch'}
+        label={launching ? '启动中' : '启动'}
         loading={launching}
         onClick={() => void handleLaunch()}
       />
@@ -69,7 +69,7 @@ export default function Success() {
         <div className="flex max-w-2xl items-start gap-2 text-sm" role="alert">
           <AlertCircle className="mt-0.5 shrink-0 text-destructive" size={16} />
           <div className="min-w-0">
-            <div className="font-medium text-destructive">Couldn&rsquo;t launch the desktop app</div>
+            <div className="font-medium text-destructive">无法启动应用</div>
             <div className="mt-0.5 text-muted-foreground">{error}</div>
           </div>
         </div>

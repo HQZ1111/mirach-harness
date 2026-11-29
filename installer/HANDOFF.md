@@ -9,10 +9,11 @@
      + `app\bundled\{skills, rpi-extensions.zip}` + `.mirach-setup.json`
      （`{"install_root", "installed_at", "version":"0.1.13"}`）+
      `AppData\com.mirach.harness` + 桌面/开始菜单 `.lnk`（target 指向 app 里的 exe）。
-   - 日志：`%LOCALAPPDATA%\hermes\logs\bootstrap-installer.log`（⚠ home 常量仍是
-     hermes，下一轮换）。**隔离环境的 LOCALAPPDATA 覆盖对它无效**——
+   - 日志：`%LOCALAPPDATA%\MirachHarness\logs\bootstrap-installer.log`（本轮已换血，
+     与安装落点同根）。**隔离环境的 LOCALAPPDATA 覆盖对日志无效**——
      `dirs::data_local_dir()` 走 `SHGetKnownFolderPath`，忽略环境变量；隔离测试时
-     日志会写到真实用户目录，这是已知现象，不是 bug。
+     日志会写到真实用户目录，这是已知现象，不是 bug。stage 落地物（payload/
+     shortcuts/data-dir）走 `std::env::var_os`，隔离覆盖有效。
 2. **"进程活着但永远没窗口"的卡点 = 清单两条非法 XML + 一条被删的依赖**
    （细节见 `installer/README.md`「清单铁律」）：
    - 注释里有非 ASCII（中文）→ 激活上下文失败：`并行配置不正确 / 无效的 Xml 语法`；
@@ -28,6 +29,14 @@
      `hermes_is_installed` 认 `.mirach-setup.json` 或 `.hermes-bootstrap-complete`；
      LAUNCH 失败文案改成"重跑安装器修复安装"。
    - `src-tauri/Cargo.toml` version `0.0.0` → `0.1.13`（marker 的 version 由此而来）。
+   - `paths.rs` 换血：默认 home `%LOCALAPPDATA%\MirachHarness`（日志同根）、
+     staged 安装器 `Mirach-Setup.exe`、更新标记 `.mirach-update-in-progress`、
+     `MIRACH_HOME` / `MIRACH_DATA_DIR_SUFFIX`、macOS/Linux `~/.mirach`。
+     **`$HERMES_HOME` 有意不认**——本机用户环境变量就设了
+     `HERMES_HOME=%LOCALAPPDATA%\hermes`，留 fallback 会把 Mirach 的日志/staged
+     安装器写进 hermes 的 home（实测踩过）。保留 hermes 名的只有
+     `.hermes-bootstrap-complete`（hermes 脚本路径标记）与 `marker.rs` 的
+     `hermes-update.lock`（update_lock.py 契约）；Rust 标识符仍叫 `hermes_home()` 等。
    - 四屏文案：welcome `MIRACH`、progress `Setting up Mirach`、success
      `Mirach is ready` + 开始菜单提示（删掉不存在的 `hermes desktop` 命令）。
 
@@ -35,16 +44,17 @@
 
 1. **真机装一次**（不做 env 隔离）：确认 `%LOCALAPPDATA%\MirachHarness\app` 落地、
    LAUNCH 能拉起宿主、桌面/开始菜单快捷方式可用；然后再决定是否发布。
-2. **paths.rs 换血**：`hermes_home()` / `installer_dest()` / 日志目录 /
-   `.hermes-update-in-progress` → `%LOCALAPPDATA%\MirachHarness`
-   （staged 安装器改名 `Mirach-Setup.exe`）。`marker.rs` / `update.rs` / `lib.rs`
-   的 `paths::` 调用会跟着变；`paths.rs` 自带单测（profile root 语义）要同步。
-3. **图标**：`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
+   ⚠ 会写真实桌面 `Mirach Harness.lnk`，**可能覆盖现有 NSIS 安装（G:\MirachHarnessTest）
+   的同名快捷方式** —— 跑之前先跟用户确认。
+2. **图标**：`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
    `public/nous-girl.png` 已不再被引用，可删。
-4. **macOS 启动捷径**：`handoff_before_appkit` 只在 macOS 生效（Windows 死代码），
+3. **macOS 启动捷径**：`handoff_before_appkit` 只在 macOS 生效（Windows 死代码），
    做 mac 包时按 `.app` 布局重写判定与拉起。`FAST_PATH_ADAPTED=false` 保留无害。
+4. **`--update` 预热**：原生路径目前**不**执行 `copy_self_to_hermes_home()`
+   （那在 hermes 脚本分支），所以 `%LOCALAPPDATA%\MirachHarness\Mirach-Setup.exe`
+   还没被 staged。等宿主内更新确定切到本安装器（`--update`）时再补这一步。
 5. **主机内更新链路**：宿主「检查更新」目前是 tauri-plugin-updater + NSIS；
-   是否切换到本安装器（`--update`）由用户口径决定，别自己接。
+   是否切换到本安装器由用户口径决定，别自己接。
 
 ## 复现/验收脚本
 

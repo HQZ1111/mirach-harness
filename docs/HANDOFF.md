@@ -32,10 +32,28 @@
   hermes 单仓 `<repo>/tests/fixtures/`，本仓路径无效 → 拷进
   `installer/src-tauri/tests/fixtures/`（41 KB）并改 `include_str!`；
   `cargo test` = **106 过 / 0 失败 / 2 ignored**（含新增 Mirach 布局解析测试）。
-- **仍未做**：`paths.rs` 的 home 常量（日志/staged 安装器/更新标记仍是
-  `%LOCALAPPDATA%\hermes`）；icons 仍是 hermes；**真机（不隔离）安装验收**
-  ——注意会在真实桌面写 `Mirach Harness.lnk`，可能覆盖现有 NSIS 安装的快捷方式，
-  跑之前先跟用户确认。
+- **仍未做**：icons 仍是 hermes；真机（不隔离）安装验收会写真实桌面快捷方式，
+  可能覆盖现有 NSIS 同名 .lnk —— 跑之前先跟用户确认。
+- **2026-11-29 续（同日）**：
+  - **落盘路径换血**（`paths.rs`）：默认 home `%LOCALAPPDATA%\MirachHarness`
+    （日志 `logs\bootstrap-installer.log` 与安装落点同根）、staged 安装器
+    `Mirach-Setup.exe`、更新标记 `.mirach-update-in-progress`、`MIRACH_HOME` /
+    `MIRACH_DATA_DIR_SUFFIX`。**`$HERMES_HOME` 有意不认**：本机是装了 hermes 的
+    机器，用户环境变量 `HERMES_HOME=%LOCALAPPDATA%\hermes`，留 fallback 实测会把
+    日志/staged 安装器写进 hermes 的 home（本轮踩到并修掉）。实机验证：日志落到
+    `%LOCALAPPDATA%\MirachHarness\logs`，四屏全链仍通过。
+  - **四屏改中文 + 固定白底**（用户："要中文的，白色，文字用令牌里的"）：
+    welcome/progress/success/failure 全部中文（welcome「安装」、progress 4 个
+    Mirach stage、success「启动」、failure 重试/打开日志）；`theme.ts` 不再跟随
+    系统深色（只清 `.dark` + `color-scheme: light`），大字号字标去掉
+    `mix-blend-plus-lighter`（白底上会隐形）、改用 `text-midground` 令牌；
+    `store.ts` 的 fake stage 表改成真实 Mirach 4 段。窗口标题
+    「Mirach Harness 安装程序」。
+  - **本机模拟预览**：`npx tauri dev --config E:\Temp\tauri-dev-fake.json`
+    （devUrl 带 `?fake=install`）→ 真窗口、假进度、点「启动」只提示
+    "预览模式：不执行启动"，不碰系统。
+  - **下一步（进行中）**：按用户要求做 **hermes 式应用内安装浮层**
+    （`desktop-install-overlay.tsx`，宿主目前没有）。
 
 **✅ 2026-11-29（二十五）：v0.1.13 文件预览按 DSH 重做 + 启动页 logo 突变 + 审查 P0/P1 批次**
 

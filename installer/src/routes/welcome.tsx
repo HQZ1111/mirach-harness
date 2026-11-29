@@ -21,7 +21,7 @@ export default function Welcome() {
       {/* Hero — same recipe the desktop's chat/intro.tsx uses */}
       <div className="w-full max-w-2xl min-w-0 text-center">
         <p
-          className="fit-text mx-auto mb-4 w-full font-['Collapse'] font-bold uppercase leading-[0.9] tracking-[0.08em] text-midground mix-blend-plus-lighter dark:text-foreground/90"
+          className="fit-text mx-auto mb-4 w-full font-['Collapse'] font-bold uppercase leading-[0.9] tracking-[0.08em] text-midground"
           style={
             {
               '--fit-text-line-height': '0.9',
@@ -37,12 +37,11 @@ export default function Welcome() {
         </p>
 
         <p className="m-0 text-center text-base leading-normal tracking-tight text-muted-foreground">
-          The desktop app for your own agents. We&rsquo;ll set things up in the
-          background &mdash; takes less than a minute.
+          为你的智能体准备的桌面端。安装在后台进行，一分钟内完成。
         </p>
       </div>
 
-      <HackeryButton label="Install" onClick={() => void startInstall()} />
+      <HackeryButton label="安装" onClick={() => void startInstall()} />
     </div>
   )
 }
