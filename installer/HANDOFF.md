@@ -40,11 +40,20 @@
    - 四屏文案：welcome `MIRACH`、progress `Setting up Mirach`、success
      `Mirach is ready` + 开始菜单提示（删掉不存在的 `hermes desktop` 命令）。
    - **壳（用户 2026-11-29 定稿）**：`components/install-shell.tsx` —— 无系统标题栏
-     （`decorations:false`）、1280×820 / min 1280×600（与主页同尺寸）、直角；
-     **左半**整张品牌图 `public/splash.png`（cover 铺满；`logo.png` 是同一幅裁成圆的，
-     用户指定用整图）；**右半**左上角只有「版本 0.1.13」（不显示 "Mirach Harness"
-     文字）+ 四屏；右上角一颗圆形关闭钮（照抄主页三圆点：16px / 右 42 / 上 15 /
-     #DC6E6E / 悬停 1.15、按下 0.92）。左半与右半标题行 = 拖动带。
+     （`decorations:false`）、1280×820 / min 1280×600（与主页同尺寸）、直角、
+     白底同令牌；**左右 1/3 + 2/3**（`aside w-1/3`，用户："右边要宽一点"）；
+     **左半**整张品牌图 `public/splash.png`（`logo.png` 是同一幅裁成圆的，用户指定
+     用整图）做成**岛屿卡片**：8px 内距 + `--radius-pane`(25px) + `--shadow-pane`；
+     **右半**左上角只有「版本 0.1.13」（不显示 "Mirach Harness" 文字）+ 四屏
+     （共用一个 `max-w-4xl` 内容框 + `pt-[26vh]`，切页无缝）；
+     右上角一颗 **✕ 关闭钮**（图形 16px，32px 命中盒，圆形悬停底 `--hover-wash`，
+     用户："不是红点，就是❌号，悬停点击是圆形的框"）。左半与右半标题行 = 拖动带
+     （44px，`data-tauri-drag-region`）。
+   - **阴影只用黑色档**（用户："阴影没出来啊" → "把图片的阴影改成黑色啊"）：
+     `styles.css` 的 `--shadow-pane` 取主仓 `:root.dark` 同一令牌的黑色取值
+     `rgba(0,0,0,.45)/.35`（亮色档 8% 在白底上几乎看不见）；卡片用**内联
+     `boxShadow`**——Tailwind 任意值 `shadow-(--shadow-pane)` 在这里不产出任何样式
+     （实测）。壳本身不加阴影/描边（用户："改回来，只要图片有阴影"）。
    - **大字号字标用宿主字体令牌**（用户："中间的字不用 hermes 的，用我的令牌中的文字"）：
      welcome/success/failure 的 `font-['Collapse']` → `.install-display` →
      `--font-family`（styles.css 照抄主仓 tokens.css 的字族）。
