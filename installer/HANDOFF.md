@@ -76,12 +76,28 @@ npx tauri dev --config E:\Temp\tauri-dev-fake.json
   `apps/bootstrap-installer` 的 `npm run dev` + `?fake=install`）。
 - 提词：fake 模式只在 `import.meta.env.DEV` 下生效；正式包没有假进度。
 
+## 真机（不隔离）验收 2026-11-29 ✅
+
+用户确认后跑过一次真实安装（`npx tauri dev` 默认配置 = 真 pipeline）：
+
+- 事前备份：`E:\Temp\installer-real-backup\`（桌面 + 开始菜单两个 .lnk；原桌面
+  target 是 `G:\MirachHarnessTest\mirach-harness.exe`）。
+- 结果：欢迎屏（安装位置 `%LOCALAPPDATA%\MirachHarness`）→ 4 stage → `MIRACH IS READY`；
+  `app\` 167 MB、`.mirach-setup.json` = `{install_root, installed_at, version:"0.1.13"}`；
+  桌面与开始菜单 .lnk **都已重指到** `%LOCALAPPDATA%\MirachHarness\app\Mirach Harness.exe`；
+  `[ 启动 ]` 拉起安装版宿主（140 MB exe，版本 0.1.13）——单实例守卫下若 dev 实例在跑，
+  安装版会静默让位（正常行为，先关 dev 再验）。
+- **dev 模式的坑**：`payload_zip` 找的是 `resource_dir()/payload/MirachHarness.zip`，
+  dev 下 resource_dir = `src-tauri/target/debug`，Tauri 不会把 `bundle.resources`
+  拷过去 → 真 pipeline 首跑报「安装包不完整：缺少 …\target\debug\payload\MirachHarness.zip」。
+  测试办法：`cp src-tauri/payload/MirachHarness.zip src-tauri/target/debug/payload/`
+  再点「重试安装」。**正式安装包没有这个问题**（bundle.resources 会随包落地）。
+
 ## 下一步（按优先级）
 
-1. **真机装一次**（不做 env 隔离）：确认 `%LOCALAPPDATA%\MirachHarness\app` 落地、
-   LAUNCH 能拉起宿主、桌面/开始菜单快捷方式可用；然后再决定是否发布。
-   ⚠ 会写真实桌面 `Mirach Harness.lnk`，**可能覆盖现有 NSIS 安装（G:\MirachHarnessTest）
-   的同名快捷方式** —— 跑之前先跟用户确认。
+1. ~~**真机装一次**~~ **已完成（见上）**。发布前若要再跑，记得先备份 .lnk。
+   历史备注：会写真实桌面 `Mirach Harness.lnk`，**可能覆盖现有 NSIS 安装
+   （G:\MirachHarnessTest）的同名快捷方式** —— 跑之前先跟用户确认。
 2. **应用内安装浮层**（用户 2026-11-29 指定）：**已移植进宿主**——
    `src/components/desktop-install-overlay.tsx`（hermes 逐字，793 行）+ 本地卡片 +
    `install-overlay/remote-setup/*`（完整远程连接表单，非占位）；数据面 = 宿主桥

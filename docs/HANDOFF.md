@@ -6,6 +6,21 @@
 
 ## 当前状态
 
+**✅ 2026-11-29（二十八）：安装器真机（不隔离）验收通过 + 真机产物核对**
+
+- 用户确认后跑真 pipeline（`cd installer && npx tauri dev`，默认 devUrl 不带
+  `?fake=install`）。事前备份桌面/开始菜单 .lnk 到 `E:\Temp\installer-real-backup\`
+  （原桌面 target = `G:\MirachHarnessTest\mirach-harness.exe`）。
+- 结果：欢迎屏（安装位置 `%LOCALAPPDATA%\MirachHarness`）→ 4 stage 全过 →
+  `MIRACH IS READY`；`app\` 167 MB、`.mirach-setup.json`（version 0.1.13）；
+  桌面 + 开始菜单快捷方式**都重指到**安装版 exe；`[ 启动 ]` 拉起安装版宿主
+  （140 MB / 版本 0.1.13，窗口 1751×1082，界面完整、真实数据目录会话可读）。
+- 两个如实记录的现象：① dev 模式首跑会报「缺少 target\debug\payload\MirachHarness.zip」
+  ——`bundle.resources` 在 dev 下不落地，手动 `cp src-tauri/payload/MirachHarness.zip
+  src-tauri/target/debug/payload/` 后「重试安装」即过（正式包无此问题）；
+  ② dev 实例在跑时点「启动」，安装版被单实例守卫静默让位（正常）。
+- 细节与脚本：`installer/HANDOFF.md` 的「真机（不隔离）验收」节。
+
 **✅ 2026-11-29（二十七）：首次启动连接选择 = hermes first-run setup gate（自造启动页删除）**
 
 - **自造的 `startup-connection-gate.tsx` 已删除**（用户："启动连接页换成 hermes 流程；
