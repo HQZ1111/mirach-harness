@@ -40,20 +40,38 @@
    - 四屏文案：welcome `MIRACH`、progress `Setting up Mirach`、success
      `Mirach is ready` + 开始菜单提示（删掉不存在的 `hermes desktop` 命令）。
 
+## 本机模拟预览（不真装）
+
+```
+npx tauri dev --config E:\Temp\tauri-dev-fake.json
+# 该 config 只覆盖 build.devUrl = http://127.0.0.1:5175/?fake=install
+```
+- 真 Tauri 窗口（880×620、白底中文），点「安装」走 **假进度**（4 段与真机一致），
+  点「启动」只提示「预览模式：不执行启动」——不写系统、不装任何东西。
+- 浏览器对照预览（无标题栏，922×640 页面）：`vite --port 5177` +
+  `http://127.0.0.1:5177/?fake=install`（hermes 原版同样方法：D 盘
+  `apps/bootstrap-installer` 的 `npm run dev` + `?fake=install`）。
+- 提词：fake 模式只在 `import.meta.env.DEV` 下生效；正式包没有假进度。
+
 ## 下一步（按优先级）
 
 1. **真机装一次**（不做 env 隔离）：确认 `%LOCALAPPDATA%\MirachHarness\app` 落地、
    LAUNCH 能拉起宿主、桌面/开始菜单快捷方式可用；然后再决定是否发布。
    ⚠ 会写真实桌面 `Mirach Harness.lnk`，**可能覆盖现有 NSIS 安装（G:\MirachHarnessTest）
    的同名快捷方式** —— 跑之前先跟用户确认。
-2. **图标**：`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
+2. **应用内安装浮层**（用户 2026-11-29 指定）：hermes 的
+   `apps/desktop/src/components/desktop-install-overlay.tsx`（793 行）+ 本地卡片
+   + `remote-setup/*`，宿主目前没有。数据面（electron bridge
+   `getBootstrapState`/`onBootstrapEvent`/`setup-choice`）要换成宿主 IPC；
+   先做假数据预览看样式，再接真实 stage。
+3. **图标**：`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
    `public/nous-girl.png` 已不再被引用，可删。
-3. **macOS 启动捷径**：`handoff_before_appkit` 只在 macOS 生效（Windows 死代码），
+4. **macOS 启动捷径**：`handoff_before_appkit` 只在 macOS 生效（Windows 死代码），
    做 mac 包时按 `.app` 布局重写判定与拉起。`FAST_PATH_ADAPTED=false` 保留无害。
-4. **`--update` 预热**：原生路径目前**不**执行 `copy_self_to_hermes_home()`
+5. **`--update` 预热**：原生路径目前**不**执行 `copy_self_to_hermes_home()`
    （那在 hermes 脚本分支），所以 `%LOCALAPPDATA%\MirachHarness\Mirach-Setup.exe`
    还没被 staged。等宿主内更新确定切到本安装器（`--update`）时再补这一步。
-5. **主机内更新链路**：宿主「检查更新」目前是 tauri-plugin-updater + NSIS；
+6. **主机内更新链路**：宿主「检查更新」目前是 tauri-plugin-updater + NSIS；
    是否切换到本安装器由用户口径决定，别自己接。
 
 ## 复现/验收脚本
