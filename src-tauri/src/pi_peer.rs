@@ -2244,9 +2244,13 @@ fn dispatch_peer_rpc(app: &AppHandle, text: &str) -> Option<Value> {
             if let Some(map) = capabilities.as_object_mut() {
                 // 本网关在 hermes wire 上只服务 peer lending 面，不充当 canonical room driver：
                 // 群聊驱动仍在 mirach 自己的 canonical-group-driver 上（见 AGENTS.md）。
+                // 但 **lender 是真常驻**（2026-11-29 用户："真常驻完全复制 hermes 的"）：
+                // 宿主是托盘常驻进程，peer server + bot 泳道随进程存活（关主窗 ≠ 退出），
+                // 因此 `persistent_process = true` 是如实声明——她是"可被 pin 的远程成员"
+                // 的必要条件（hermes canonical-group-peers.ts:37-73）。
                 map.insert("protocol_version".into(), json!(2));
                 map.insert("driver".into(), json!(false));
-                map.insert("persistent_process".into(), json!(false));
+                map.insert("persistent_process".into(), json!(true));
                 map.insert("authority_gateway_id".into(), json!(crate::pi_groups::installation_id()));
                 map.insert("room_link".into(), link);
                 map.insert("features".into(), json!([

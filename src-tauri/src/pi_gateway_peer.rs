@@ -836,8 +836,15 @@ pub fn catalog_for(
         "installation_id": installation_id,
         "protocol_versions": [PROTOCOL_VERSION],
         "link_modes": ["direct"],
-        // 宿主是桌面进程：应用关闭即没有 lender，不存在常驻网关。
-        "persistent_process": false,
+        // **真常驻（2026-11-29 用户："真常驻完全复制 hermes 的"）**：
+        // lender = 进程内的 peer axum server + bot 泳道，进程活多久就服务多久。
+        // 宿主是**托盘常驻**应用（关主窗 = `CloseAction::HideToTray`，进程不死，
+        // 见 main.rs::wire_window）——只有托盘「退出」或机器关机会结束它，
+        // 与 hermes 的语义同构（hermes 的 gateway 进程被停掉时同样失去 lender）。
+        // hermes 侧判据要求 `persistent_process === true` 才允许被 pin 成远程
+        // 成员（canonical-group-peers.ts:37-73 的 room_link 自证），此前写 false
+        // 让 mirach 机器在 hermes 宿主里**永远选不上**。
+        "persistent_process": true,
         "text": true,
         "attachments": false,
         "execution_policy": policy,
@@ -852,7 +859,8 @@ pub fn catalog_for(
         "installation_id": installation_id,
         "protocol_versions": [PROTOCOL_VERSION],
         "link_modes": ["direct"],
-        "persistent_process": false,
+        // 与 without_digest 同步的真值（真常驻，见上）。
+        "persistent_process": true,
         "text": true,
         "attachments": false,
         "execution_policy": policy,
