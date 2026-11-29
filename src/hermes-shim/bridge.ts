@@ -26,9 +26,22 @@
 import { invoke } from '@tauri-apps/api/core'
 
 import { invokeOnce } from '@/lib/ipc'
-import type { DesktopConnectionConfigInput, DesktopConnectionProbeResult } from '@/types/hermes-connections'
+import type {
+  DesktopConnectionConfig,
+  DesktopConnectionConfigInput,
+  DesktopConnectionProbeResult,
+  DesktopConnectionTestResult,
+  DesktopConnectionsRegistry,
+  DesktopRegistryConnectionInput
+} from '@/types/hermes-connections'
 
 import { installBridge } from './routes'
+import {
+  refreshConnectionsRegistry,
+  removeConnection,
+  saveConnection,
+  selectConnection
+} from './store/connections'
 
 // ── Route table ─────────────────────────────────────────────────────────────
 
@@ -439,6 +452,37 @@ export function installHostBridge(): void {
       error: '宿主暂不支持网关 OAuth 登录'
     }),
 
+    // ── 连接注册表（hermes `window.hermesDesktop.connections`）───────────────
+    // hermes 连接设置页（gateway-settings / connections-registry 的宿主移植）
+    // 的数据面：Rust `pi_connections_*` 全都有，这里只做形状映射。
+    // setLaunchMode / updateAll 宿主没有对应 IPC（hermes 的启动模式/舰队更新），
+    // 不实现 —— 上游调用点都是可选的（`bridge?.updateAll`），缺了就不渲染。
+    connections: {
+      list: async () => refreshConnectionsRegistry(),
+      save: async (payload: DesktopRegistryConnectionInput) => ({
+        registry: await saveConnection(payload)
+      }),
+      remove: async (id: string) => ({ registry: await removeConnection(id) }),
+      setPrimary: async (id: string) => ({ registry: await selectConnection(id) }),
+      test: async (id: string) => testRegistryConnection(id),
+      onChanged: (cb: () => void) => {
+        const handler = () => cb()
+        window.addEventListener('mirach:connections-changed', handler)
+        return () => window.removeEventListener('mirach:connections-changed', handler)
+      }
+    },
+
+    // ── 单连接配置读写（「核心连接」页 / 注册表编辑器共用）───────────────
+    getConnectionConfig: async () => getConnectionConfigFromRegistry(),
+    saveConnectionConfig: async (payload: DesktopConnectionConfigInput) => {
+      await saveConnection(connectionConfigToRegistryInput(payload))
+      return getConnectionConfigFromRegistry()
+    },
+    // SSH 建议/解析：宿主暂未解析 ~/.ssh/config（下一步），如实返回空表；
+    // SSH 表单会自动回落到手填 host/user/port/key（上游同分支）。
+    sshConfigHosts: async () => ({ hosts: [] }),
+    sshResolveHost: async () => ({ hostname: null, identityFile: null, port: null, user: null }),
+
     logLine: line => console.log(line)
   })
 }
@@ -476,5 +520,103 @@ async function probeConnection(
     providers: [],
     version,
     error: result.ok ? null : result.error ?? '探测失败'
+  }
+}
+
+/** 注册表连接的 Test（`pi_connections_test`）→ `DesktopConnectionTestResult`。 */
+async function testRegistryConnection(id: string): Promise<DesktopConnectionTestResult> {
+  const result = await invoke<{
+    ok: boolean
+    baseUrl?: string
+    detail?: unknown
+    error?: string
+  }>('pi_connections_test', { id })
+  const version =
+    result.detail && typeof result.detail === 'object' && 'version' in result.detail && typeof result.detail.version === 'string'
+      ? result.detail.version
+      : null
+  return {
+    ok: result.ok,
+    reachable: result.ok,
+    baseUrl: result.baseUrl,
+    version,
+    error: result.ok ? null : result.error ?? '连接测试失败'
+  }
+}
+
+const EMPTY_CONNECTION_CONFIG: DesktopConnectionConfig = {
+  envOverride: false,
+  mode: 'local',
+  profile: null,
+  remoteAuthMode: 'token',
+  remoteOauthConnected: false,
+  remoteTokenPreview: null,
+  remoteTokenSet: false,
+  secureTokenStorage: true,
+  remoteTokenPlainText: false,
+  remoteUrl: '',
+  cloudOrg: '',
+  sshHost: '',
+  sshUser: '',
+  sshPort: null,
+  sshKeyPath: '',
+  sshRemoteHermesPath: '',
+  sshRemoteProfile: ''
+}
+
+/** 注册表 → `DesktopConnectionConfig`（「核心连接」页展示用，取 primary）。 */
+async function getConnectionConfigFromRegistry(): Promise<DesktopConnectionConfig> {
+  const registry = await invoke<DesktopConnectionsRegistry>('pi_connections_list')
+  const primary = registry.connections.find(c => c.id === registry.primary) ?? registry.connections[0]
+  if (!primary) {
+    return { ...EMPTY_CONNECTION_CONFIG, secureTokenStorage: registry.secureTokenStorage }
+  }
+  return {
+    ...EMPTY_CONNECTION_CONFIG,
+    mode: primary.kind,
+    remoteAuthMode: primary.authMode ?? 'token',
+    remoteTokenPreview: primary.tokenPreview,
+    remoteTokenSet: primary.tokenSet,
+    secureTokenStorage: registry.secureTokenStorage,
+    remoteUrl: primary.url ?? '',
+    cloudOrg: primary.org ?? '',
+    sshHost: primary.host ?? '',
+    sshUser: primary.user ?? '',
+    sshPort: primary.port ?? null,
+    sshKeyPath: primary.keyPath ?? '',
+    sshRemoteHermesPath: primary.remoteHermesPath ?? '',
+    sshRemoteProfile: primary.remoteProfile ?? ''
+  }
+}
+
+/** `DesktopConnectionConfigInput` → 注册表输入（新建/覆盖 primary 那条）。 */
+function connectionConfigToRegistryInput(payload: DesktopConnectionConfigInput): DesktopRegistryConnectionInput {
+  const kind = payload.mode
+  const url = (payload.remoteUrl ?? '').trim()
+  const host = (payload.sshHost ?? '').trim()
+  const label =
+    kind === 'ssh'
+      ? (payload.sshUser ?? '').trim()
+        ? `${(payload.sshUser ?? '').trim()}@${host}`
+        : host
+      : (() => {
+          try {
+            return new URL(url).host || url
+          } catch {
+            return url || 'Mirach'
+          }
+        })()
+  return {
+    kind,
+    label,
+    url: url || undefined,
+    authMode: payload.remoteAuthMode ?? 'token',
+    token: payload.remoteToken || undefined,
+    host: host || undefined,
+    user: (payload.sshUser ?? '').trim() || undefined,
+    port: payload.sshPort ?? undefined,
+    keyPath: (payload.sshKeyPath ?? '').trim() || undefined,
+    remoteHermesPath: (payload.sshRemoteHermesPath ?? '').trim() || undefined,
+    remoteProfile: (payload.sshRemoteProfile ?? '').trim() || undefined
   }
 }

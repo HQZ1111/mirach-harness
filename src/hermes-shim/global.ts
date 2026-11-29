@@ -20,11 +20,17 @@
  *  `localSkin` keeps upstream's exact shape instead of an unknown-ish stand-in. */
 import type { HermesSkin } from '@/hermes-mirror/shared/skin'
 import type {
+  DesktopConnectionConfig,
   DesktopConnectionConfigInput,
   DesktopConnectionProbeResult,
+  DesktopConnectionTestResult,
+  DesktopConnectionsRegistry,
   DesktopOauthLoginOptions,
   DesktopOauthLoginResult,
-  DesktopOauthLogoutResult
+  DesktopOauthLogoutResult,
+  DesktopRegistryConnectionInput,
+  DesktopSshHostsResult,
+  DesktopSshResolveResult
 } from '@/types/hermes-connections'
 import type { DesktopBootstrapEvent, DesktopBootstrapState } from '@/types/hermes-bootstrap'
 
@@ -139,6 +145,12 @@ export interface HermesDesktopBridge {
     options?: DesktopOauthLoginOptions
   ) => Promise<DesktopOauthLoginResult>
   oauthLogoutConnectionConfig?: (url: string) => Promise<DesktopOauthLogoutResult>
+  /** 单连接配置读取/保存（「核心连接」页；宿主 = 注册表 primary 的投影）。 */
+  getConnectionConfig?: (profile?: null | string) => Promise<DesktopConnectionConfig>
+  saveConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionConfig>
+  /** SSH 建议与解析：宿主暂未解析 ~/.ssh/config，返回空表（UI 自动回落手填）。 */
+  sshConfigHosts?: () => Promise<DesktopSshHostsResult>
+  sshResolveHost?: (host: string) => Promise<DesktopSshResolveResult>
   /**
    * 连接注册表（宿主对应 `pi_connections_*`）。
    *
@@ -149,7 +161,17 @@ export interface HermesDesktopBridge {
    * 宿主 `onChanged` 实现见 `bridge.ts`（订阅 `mirach:connections-changed` 事件）。
    */
   connections?: {
-    list: () => Promise<{ connections: { connectionId: string; id?: string; label: string }[] }>
+    list: () => Promise<DesktopConnectionsRegistry>
+    /** 保存（新增/编辑）→ 返回整份注册表。宿主实现：`pi_connections_save`。 */
+    save?: (payload: DesktopRegistryConnectionInput) => Promise<{ registry: DesktopConnectionsRegistry }>
+    remove?: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
+    setPrimary?: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
+    test?: (id: string) => Promise<DesktopConnectionTestResult>
+    /** 启动模式 / 舰队更新：宿主无对应 IPC，不实现（上游调用点皆为可选）。 */
+    setLaunchMode?: (mode: 'last-used' | 'primary') => Promise<{ registry: DesktopConnectionsRegistry }>
+    updateAll?: () => Promise<{
+      results: { detail?: string; label: string; ok: boolean; reason?: string; skipped?: boolean }[]
+    }>
     onChanged?: (handler: (payload: { connectionId?: string; reason?: string }) => void) => () => void
   }
   desktopPluginsRoot?: () => Promise<string>

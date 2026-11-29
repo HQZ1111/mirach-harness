@@ -121,3 +121,144 @@ export interface NotificationInput {
   placement?: NotificationPlacement
   persistent?: boolean
 }
+
+// ── 连接配置 / 测试 / 注册表（hermes `global.d.ts` 逐字片段，2026-11-29）──────
+// 供「核心连接」设置页（hermes gateway-settings 移植）与连接注册表
+// （connections-registry 移植）使用。字段语义注释保留上游原文。
+
+export interface DesktopConnectionConfig {
+  envOverride: boolean
+  // The saved connection mode. 'cloud' is a Hermes Cloud connection: it carries
+  // a remote-shaped block (remoteUrl = the selected agent's dashboardUrl,
+  // remoteAuthMode 'oauth') but is remembered as cloud so settings reopens into
+  // the cloud picker. Resolution treats cloud exactly as remote
+  // (cloud-auto-discovery Q3/Q6).
+  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  // The profile this config describes, or null for the global/default
+  // connection. Per-profile entries let a profile point at its own backend.
+  profile: null | string
+  remoteAuthMode: 'oauth' | 'token'
+  remoteOauthConnected: boolean
+  remoteTokenPreview: string | null
+  remoteTokenSet: boolean
+  // Whether OS-keychain-backed encryption (Electron safeStorage) is currently
+  // available on this machine. When false, a persisted remote token can only be
+  // stored as plain text on disk (with an explicit opt-in).
+  secureTokenStorage: boolean
+  // Whether the currently-persisted remote token is stored with encoding
+  // 'plain' AND this machine cannot secure it (plain text on disk in
+  // connection.json on a keyring-less machine). Stays false while keychain
+  // encryption is opted out — plain text is the chosen mode there.
+  remoteTokenPlainText: boolean
+  remoteUrl: string
+  // For a 'cloud' connection: the persisted Hermes Cloud org (slug or id) the
+  // connected instance was discovered under, so Settings → Gateway can reopen
+  // into that org. Empty string for remote/local.
+  cloudOrg: string
+  sshHost: string
+  sshUser: string
+  sshPort: number | null
+  sshKeyPath: string
+  sshRemoteHermesPath: string
+  sshRemoteProfile: string
+}
+
+export interface DesktopConnectionTestResult {
+  baseUrl?: string
+  ok?: boolean
+  version?: string | null
+  reachable?: boolean
+  sshError?:
+    | 'auth-failed'
+    | 'hermes-not-found'
+    | 'host-key-changed'
+    | 'interactive-auth'
+    | 'timeout'
+    | 'unreachable'
+    | 'unsupported-platform'
+    | 'update-required'
+    | 'unknown'
+    | null
+  error?: string | null
+  host?: string
+  remoteHermesPath?: string
+  remoteHermesVersion?: string
+  remotePlatform?: string
+}
+
+export interface DesktopSshResolveResult {
+  hostname: string | null
+  identityFile: string | null
+  port: number | null
+  user: string | null
+}
+
+export interface DesktopSshHostsResult {
+  hosts: string[]
+}
+
+// ── v2 multi-connection registry（具名 agent source）────────────────────────
+
+// A registered agent source as the renderer sees it: token bytes never cross
+// the IPC boundary (preview + set flag instead, like DesktopConnectionConfig).
+export interface DesktopRegistryConnection {
+  id: string
+  kind: DesktopConnectionKind
+  // Required, registry-unique device name ("Homelab", "Work laptop").
+  label: string
+  url?: string
+  authMode?: 'oauth' | 'token'
+  org?: string
+  host?: string
+  user?: string
+  port?: number
+  keyPath?: string
+  remoteHermesPath?: string
+  remoteProfile?: string
+  tokenSet: boolean
+  tokenPreview: null | string
+  // Names of the stored extra gateway headers (Cloudflare Access etc.);
+  // header VALUES are secrets and never cross the IPC boundary.
+  headerNames?: string[]
+  // Last-known stable backend identity (the /api/status `install_id`).
+  installId?: string
+}
+
+export interface DesktopConnectionsRegistry {
+  version: number
+  // id of the connection that owns the window/primary backend.
+  primary: string
+  // Preserve old installs by defaulting to the explicit primary; users may
+  // instead resume the last successfully opened source.
+  launchMode?: 'last-used' | 'primary'
+  // Last source the Sessions workspace opened successfully.
+  lastUsed?: string
+  // Whether OS-keychain-backed encryption is available; false drives the
+  // plain-text token opt-in on keyring-less machines.
+  secureTokenStorage: boolean
+  connections: DesktopRegistryConnection[]
+}
+
+export interface DesktopRegistryConnectionInput {
+  // Present for edits; omitted on create (the main process mints the id).
+  id?: string
+  kind: DesktopConnectionKind
+  label: string
+  url?: string
+  authMode?: 'oauth' | 'token'
+  // Plaintext token to store (encrypted at rest); omit to keep the saved one.
+  token?: string
+  allowPlainTextToken?: boolean
+  // Extra gateway headers for remote/cloud entries (access proxies such as
+  // Cloudflare Access). The map is authoritative when present: name → new
+  // plaintext value (encrypted at rest), or null to keep the stored secret
+  // for that name. Omit the field entirely to keep the saved set unchanged.
+  headers?: Record<string, null | string>
+  org?: string
+  host?: string
+  user?: string
+  port?: null | number
+  keyPath?: string
+  remoteHermesPath?: string
+  remoteProfile?: string
+}
