@@ -30,19 +30,22 @@ export function InstallShell({ children }: { children: ReactNode }) {
     <div className="relative flex h-full w-full overflow-hidden bg-background text-foreground">
       {/* 左半：整张品牌图（`public/splash.png` = 未裁圆的方版；logo.png 是同一幅
           画裁成圆的那张，用户 2026-11-29 指定用整图）。整块可拖动窗口。
-          用户："左边的图片加个和主页一样的卡片圆角" —— 图片改为**岛屿卡片**：
-          四周留 8px 内距，圆角取主页的 `--radius-pane`（25px），overflow-hidden 裁图。 */}
+          用户："左边的图片加个和主页一样的卡片圆角 + 阴影" —— 只有图片是岛屿
+          卡片：8px 内距 + `--radius-pane`(25px) + `--shadow-pane`；壳保持白底、
+          右半不是卡片（用户 2026-11-29："改回来，只要图片有阴影"）。 */}
       <aside className="relative w-1/3 shrink-0 p-2">
         <div
-          className="h-full w-full overflow-hidden rounded-[25px] bg-cover bg-center shadow-(--shadow-pane)"
+          className="h-full w-full overflow-hidden rounded-[25px] bg-cover bg-center"
           data-tauri-drag-region
-          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}splash.png)` }}
+          style={{
+            backgroundImage: `url(${import.meta.env.BASE_URL}splash.png)`,
+            boxShadow: 'var(--shadow-pane)'
+          }}
         />
       </aside>
 
       {/* 右半：左上角只放版本（用户 2026-11-29：前面不要 "Mirach Harness" 文字）
-          + 当前屏。标题行是拖动带。用户："右侧的内容整体向上移动" —— 版本行
-          上方留白压到 16px，四屏的垂直居中由各自的容器改到偏上（见路由）。 */}
+          + 当前屏。标题行是拖动带。 */}
       <section className="relative flex min-w-0 flex-1 flex-col">
         {/* 顶部拖动带（用户 2026-11-29："顶部也要有拖动软件的位置啊"）：
             右半顶部一条 44px 全宽拖动区（data-tauri-drag-region），版本文字
