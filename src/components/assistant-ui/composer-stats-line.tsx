@@ -29,6 +29,8 @@ import { useStore } from 'zustand'
 
 import { sessionCatalog } from '@/components/panes/session-manage/session-catalog'
 import { useUsageBridge } from '@/components/assistant-ui/usage-bridge'
+import { ContextDisplay } from '@/components/assistant-ui/context-display.aui'
+import { useModelCatalog } from '@/components/assistant-ui/model-catalog-store'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/motion/popover'
 import { cn } from '@/lib/utils'
 
@@ -147,7 +149,12 @@ const StatRow: FC<{ label: string; value: ReactNode }> = ({ label, value }) => (
   </div>
 )
 
-/** 一个统计 pill：图标+摘要，点击开明细弹层（DSH 两 pill 的形状）。 */
+/** 一个统计 pill：图标+摘要，点击开明细弹层。
+ *
+ * 规格**照抄 DSH** `StatsPills.module.css`（用户 2026-11-29："组件直接拿啊，
+ * 现在大小啥的都对不上"）：pills 行 `justify-content:center; gap:12px;`，
+ * pill 本体 `gap:6px; padding:1px 8px; border-radius:24px;` 透明底 + tertiary
+ * 文字，`svg 14×14`，行字号 13px；hover/展开 `interactive-bg-hover`。 */
 const StatPill: FC<{
   icon: ReactNode
   summary: ReactNode
@@ -162,10 +169,10 @@ const StatPill: FC<{
           type="button"
           title={title}
           data-slot="composer-stats-pill"
-          className="text-(--text-4) hover:bg-(--hover-wash) hover:text-(--text-2) flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] tabular-nums transition-colors"
+          className="text-(--text-3) hover:bg-(--hover-wash) hover:text-(--text-2) inline-flex max-w-full items-center gap-1.5 rounded-[24px] px-2 py-[1px] text-[13px] leading-5 tabular-nums transition-colors"
         >
           {icon}
-          {summary}
+          <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{summary}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent className="min-w-52 p-3">
@@ -180,7 +187,18 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
   const messages = useAuiState((s) => s.thread.messages)
   const isRunning = useAuiState((s) => s.thread.isRunning)
   const activeId = useStore(sessionCatalog, (s) => s.activeId)
+  const catalog = useModelCatalog()
   const [projection, setProjection] = useState<SessionStatsProjection | null>(null)
+
+  // 上下文环分母 = 当前模型的 models.json contextWindow（目录缺失/0 = 未知，
+  // 只画空环不编造百分比——与 composer 动作组时期的语义一致）。
+  const contextWindow = catalog.currentModel
+    ? (catalog.entries.find((e) => `${e.provider}/${e.id}` === catalog.currentModel)?.contextWindow ?? 0)
+    : 0
+  const contextPercent =
+    contextWindow > 0 && usage?.totalTokens
+      ? Math.min(100, Math.round((usage.totalTokens / contextWindow) * 100))
+      : null
 
   // 持久投影拉取：会话变化 / 消息数变化 / run 收尾都重拉（Rust 侧 stat 缓存，
   // append-only 文件不变即复用）。失败 = console 可见并退回屏幕口径（不编造）。
@@ -238,13 +256,15 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
     <div
       data-slot="composer-stats-line"
       className={cn(
-        'text-(--text-4) flex flex-wrap items-center gap-2 px-1 text-[11px] tabular-nums',
+        // 居中（2026-11-29 用户："这个组件的位置，是在中间显示的"——对齐 DSH
+        // 输入框下那一条统计：三组读数在内容列里居中）。
+        'text-(--text-3) flex w-full flex-wrap items-center justify-center gap-3 px-1 text-[13px] leading-5 tabular-nums',
         className,
       )}
     >
       {turns > 0 && (
         <StatPill
-          icon={<GaugeIcon className="size-[var(--size-icon-sm)]" />}
+          icon={<GaugeIcon className="size-[14px] shrink-0" />}
           summary={
             <span data-slot="composer-stats-turns">
               第 {turns} 轮 · {steps} 步{tps !== null ? ` · ${tps} tok/s` : ''}
@@ -256,15 +276,15 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
           {projection && projection.toolCalls > 0 && (
             <StatRow label="工具调用" value={projection.toolCalls} />
           )}
-          {ttftMs !== null && <StatRow label="首字延迟（均）" value={formatMs(ttftMs)} />}
+          {ttftMs !== null && <StatRow label="首 token 平均（TTFT）" value={formatMs(ttftMs)} />}
           {projection?.wallMs != null && projection.wallMs > 0 && (
             <StatRow label="会话跨度" value={formatMs(projection.wallMs)} />
           )}
           {!projection && screen.toolMs !== null && (
-            <StatRow label="工具耗时合计" value={formatMs(screen.toolMs)} />
+            <StatRow label="工具调用用时" value={formatMs(screen.toolMs)} />
           )}
           {screen.runWallMs !== null && <StatRow label="本轮用时" value={formatMs(screen.runWallMs)} />}
-          {tps !== null && <StatRow label="输出速度（本轮）" value={`${tps} tok/s`} />}
+          {tps !== null && <StatRow label="输出速度（TPS）" value={`${tps} tok/s`} />}
           <p className="text-(--text-4) mt-1 text-[10.5px] leading-snug">
             {projection
               ? '口径：会话日志全量投影（pi_session_stats——轮次/步数/工具数/token/首字延迟跨分页与压缩累计）。'
@@ -274,16 +294,17 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
       )}
       {totalTokens > 0 && (
         <StatPill
-          icon={<DatabaseIcon className="size-[var(--size-icon-sm)]" />}
+          icon={<DatabaseIcon className="size-[14px] shrink-0" />}
           summary={
             <span data-slot="composer-stats-tokens">
-              {formatTokens(totalTokens)} tok{cacheHit !== null ? ` · 缓存 ${cacheHit}%` : ''}
+              {formatTokens(totalTokens)} tok{cacheHit !== null ? ` · 缓存命中 ${cacheHit}%` : ''}
             </span>
           }
           title="Token 用量（点击看明细）"
         >
-          <StatRow label="输入" value={formatTokens(inputTokens)} />
-          {cachedTokens > 0 && <StatRow label="缓存命中" value={formatTokens(cachedTokens)} />}
+          {cacheHit !== null && <StatRow label="缓存命中" value={`${cacheHit}%`} />}
+          <StatRow label="未缓存输入" value={formatTokens(inputTokens)} />
+          {cachedTokens > 0 && <StatRow label="缓存读取" value={formatTokens(cachedTokens)} />}
           {projection && projection.cacheWriteTokens > 0 && (
             <StatRow label="缓存写入" value={formatTokens(projection.cacheWriteTokens)} />
           )}
@@ -292,7 +313,6 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
             <StatRow label="推理" value={formatTokens(projection.reasoningTokens)} />
           )}
           <StatRow label="合计" value={formatTokens(totalTokens)} />
-          {cacheHit !== null && <StatRow label="命中率" value={`${cacheHit}%`} />}
           {projection && projection.costTotal > 0 && (
             <StatRow label="成本" value={`$${projection.costTotal.toFixed(4)}`} />
           )}
@@ -306,6 +326,27 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
       {isRunning && (
         <span className="text-(--brand)" data-slot="composer-stats-running">
           生成中…
+        </span>
+      )}
+      {/* 上下文占用（2026-11-29 用户："把输入框里的上下文拿出来对齐这个显示"）：
+          DSH 输入框下这一条是「轮/步·tok/s | tok·缓存命中 | ◔ 18%」三组读数，
+          所以把原挂 composer 动作组的上下文环挪到这里（环 + 百分比，点击弹
+          已移植的 assistant-ui `ContextBreakdown` 明细）。窗口未知（models.json
+          没写 contextWindow）只显示环、不编造百分比。 */}
+      {usage && (usage.totalTokens ?? 0) > 0 && (
+        <span className="inline-flex items-center gap-1.5" data-slot="composer-stats-context">
+          <ContextDisplay.Button
+            className="size-[18px] shrink-0 rounded-full"
+            modelContextWindow={contextWindow}
+            onSetContextWindow={catalog.setContextWindow}
+            usage={{
+              totalTokens: usage.totalTokens,
+              inputTokens: usage.inputTokens,
+              cachedInputTokens: usage.cachedInputTokens,
+              outputTokens: usage.outputTokens,
+            }}
+          />
+          {contextPercent !== null && <span>{contextPercent}%</span>}
         </span>
       )}
     </div>

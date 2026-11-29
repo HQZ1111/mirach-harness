@@ -603,7 +603,11 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
   }
 
   return (
-    <SettingsContent bare={embedded}>
+    // 宿主适配（2026-11-29 用户："设置 →「核心连接」里现在有两个页面叠加"）：
+    // 宿主的 embedded 用法是设置页的**流式滚动列**（没有定高父级），必须用
+    // `flow` 形态——上游定高卡片里的 `h-full` 会在这里塌成 35px 内滚动，内容
+    // 被裁在 AG-UI 卡片后面，看着像两页叠在一起。
+    <SettingsContent bare={embedded} flow={embedded}>
       {embedded || standalone ? null : (
         <div className="mb-5">
           <div className="flex items-center gap-2 text-[length:var(--conversation-text-font-size)] font-medium">

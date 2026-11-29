@@ -24,6 +24,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 import { ensureCapabilitiesWiring } from '@/components/panes/capabilities-pane'
 import { hostLocale } from '@/components/panes/plugin-pane'
+import { ConnectionsRegistrySection } from '@/hermes-mirror/app/settings/connections-registry'
 import { GatewaySettings as PortedGatewaySettings } from '@/hermes-mirror/app/settings/gateway-settings'
 import { I18nProvider } from '@/hermes-mirror/i18n'
 import { inTauri } from '@/lib/tauri-window'
@@ -165,11 +166,21 @@ export function GatewaySettings() {
 
   return (
     <>
-      {/* hermes 网关连接页（镜像移植，含模式卡 / 远程 / SSH / 保存测试 /
-          诊断 / 连接注册表）。I18nProvider = 镜像页 useI18n 的上下文；
-          initialLocale 跟随宿主语言（zh 默认）。 */}
+      {/* hermes 网关连接页（镜像移植，含模式卡 / 远程 / SSH / 保存测试）。
+          I18nProvider = 镜像页 useI18n 的上下文；initialLocale 跟随宿主语言
+          （zh 默认）。**用 embedded + flow**：宿主的容器是设置页的流式滚动列
+          （没有定高父级），h-full 形态会塌成 35px 内滚动 —— "两个页面叠加"
+          （2026-11-29 用户报）。 */}
       <I18nProvider initialLocale={hostLocale()}>
         <PortedGatewaySettings embedded />
+        {/* 连接注册表：上游把 embedded 视图里的注册表编辑器隐藏了（"不在
+            connection-only 视图里挂注册表编辑器"），但宿主这边注册表是远端/
+            SSH 连接的唯一管理面，而且宿主页的「管理连接」按这个 id 滚动 ——
+            所以宿主把它补回在移植页下面（同一个 `gateway-connections-registry`
+            锚点，和上游隐藏块用的 id 一致）。 */}
+        <section className="set-section" id="gateway-connections-registry">
+          <ConnectionsRegistrySection />
+        </section>
       </I18nProvider>
 
       {/* 宿主专属：AG-UI 端点（hermes local 模式无表单字段，等价物 = 本块） */}

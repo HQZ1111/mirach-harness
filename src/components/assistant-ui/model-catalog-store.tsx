@@ -77,6 +77,10 @@ interface ModelCatalogState {
   /** 当前选中模型（provider/modelId）；null = 未知（首条消息前无会话） */
   currentModel: string | null
   setCurrentModel: (model: string | null) => void
+  /** 就地设置当前模型的上下文窗口（写 models.json 的 contextWindow 再重拉）。
+   *  2026-11-29：从 composer-wired 的局部 useCallback 移到 store —— 上下文环
+   *  挪到输入框下的统计条后，设置入口（统计条的弹层）与动作组都要能调。 */
+  setContextWindow: (tokens: number) => Promise<void>
 }
 
 export const modelCatalogStore = createStore<ModelCatalogState>((set, get) => ({
@@ -103,6 +107,43 @@ export const modelCatalogStore = createStore<ModelCatalogState>((set, get) => ({
   },
   currentModel: null,
   setCurrentModel: (model) => set({ currentModel: model }),
+  setContextWindow: async (tokens) => {
+    const currentModel = get().currentModel
+    if (!currentModel) throw new Error('当前模型未知，无法写入上下文窗口')
+    const slash = currentModel.indexOf('/')
+    if (slash <= 0 || slash === currentModel.length - 1) {
+      throw new Error(`模型键格式异常：${currentModel}`)
+    }
+    const providerId = currentModel.slice(0, slash)
+    const modelId = currentModel.slice(slash + 1)
+    const doc = await invoke<Record<string, unknown> | null>('pi_get_models_config')
+    if (doc === null || typeof doc !== 'object') {
+      throw new Error('models.json 为空：先在设置 → 模型 → 服务商里添加该服务商')
+    }
+    const next = structuredClone(doc)
+    const providers = next['providers']
+    if (typeof providers !== 'object' || providers === null) {
+      throw new Error('models.json 缺 providers 表')
+    }
+    const provider = (providers as Record<string, unknown>)[providerId]
+    if (typeof provider !== 'object' || provider === null) {
+      throw new Error(`models.json 里没有服务商 ${providerId}`)
+    }
+    const models = (provider as Record<string, unknown>)['models']
+    if (!Array.isArray(models)) {
+      throw new Error(`服务商 ${providerId} 的 models 不是数组`)
+    }
+    let hit = models.find(
+      (m) => typeof m === 'object' && m !== null && (m as Record<string, unknown>)['id'] === modelId,
+    )
+    if (hit === undefined) {
+      hit = { id: modelId }
+      models.push(hit)
+    }
+    ;(hit as Record<string, unknown>)['contextWindow'] = tokens
+    await invoke('pi_set_models_config', { value: next })
+    await get().reload()
+  },
 }))
 
 export function useModelCatalog(): ModelCatalogState

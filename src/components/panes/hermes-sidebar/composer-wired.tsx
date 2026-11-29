@@ -553,7 +553,6 @@ export function ComposerWired() {
   // 思考档位（pi ThinkingLevel：off/minimal/low/medium/high/xhigh/max；
   // 不在 DEFAULT_EFFORT_OPTIONS 内的值 resolveEffort 落空 = 不选中）
   const [currentEffort, setCurrentEffort] = useState<string | null>(null)
-  const { usage } = useUsageBridge()
   useEffect(() => {
     void modelCatalogStore.getState().load()
   }, [])
@@ -660,55 +659,6 @@ export function ComposerWired() {
       setPickingAttachments(false)
     }
   }, [aui, pickingAttachments])
-  // 当前模型的上下文窗口（用量环分母）——目录缺失或 <=0 时不渲染
-  // ContextDisplay.Bar：旧写法 ?? 0 会除零 → Infinity → clamp 100 =
-  // 红环误报（审查 #7）。
-  const currentContextWindow = currentModel
-    ? entries.find((e) => `${e.provider}/${e.id}` === currentModel)?.contextWindow
-    : undefined
-
-  /** 上下文环就地设置总量：写 models.json 的 models[].contextWindow，再强制
-   *  重拉目录（环/百分比立刻收敛）。窗口未知不再是死胡同。 */
-  const setContextWindow = useCallback(
-    async (tokens: number) => {
-      if (!currentModel) throw new Error('当前模型未知，无法写入上下文窗口')
-      const slash = currentModel.indexOf('/')
-      if (slash <= 0 || slash === currentModel.length - 1) {
-        throw new Error(`模型键格式异常：${currentModel}`)
-      }
-      const providerId = currentModel.slice(0, slash)
-      const modelId = currentModel.slice(slash + 1)
-      const doc = await invoke<Record<string, unknown> | null>('pi_get_models_config')
-      if (doc === null || typeof doc !== 'object') {
-        throw new Error('models.json 为空：先在设置 → 模型 → 服务商里添加该服务商')
-      }
-      const next = structuredClone(doc)
-      const providers = next['providers']
-      if (typeof providers !== 'object' || providers === null) {
-        throw new Error('models.json 缺 providers 表')
-      }
-      const provider = (providers as Record<string, unknown>)[providerId]
-      if (typeof provider !== 'object' || provider === null) {
-        throw new Error(`models.json 里没有服务商 ${providerId}`)
-      }
-      const models = (provider as Record<string, unknown>)['models']
-      if (!Array.isArray(models)) {
-        throw new Error(`服务商 ${providerId} 的 models 不是数组`)
-      }
-      let hit = models.find(
-        (m) => typeof m === 'object' && m !== null && (m as Record<string, unknown>)['id'] === modelId,
-      )
-      if (hit === undefined) {
-        hit = { id: modelId }
-        models.push(hit)
-      }
-      ;(hit as Record<string, unknown>)['contextWindow'] = tokens
-      await invoke('pi_set_models_config', { value: next })
-      await modelCatalogStore.getState().reload()
-    },
-    [currentModel],
-  )
-
   // ── 斜杠/@ 菜单键盘导航（↑↓ 移动高亮、Enter/Tab 确认、Esc 关闭）──
   // Input 的传入 onKeyDown 先于内部 handleKeyPress 执行（包内
   // composeEventHandlers(onKeyDown, handleKeyPress)），preventDefault
@@ -897,26 +847,11 @@ export function ComposerWired() {
                 <ComposerStatusBadge />
               </div>
               <ComposerActions>
-                {/* 上下文明细按钮（ZCode 同位：模型选择器左侧；2026-11-01
-                    用户："模型选择的左边加个上下文的按钮"）。点击弹明细卡
-                    （Input/Cached/Output/Reasoning 分解）。**常驻**：窗口未知
-                    （models.json 没写 contextWindow，rpi 返回 0）也渲染——环
-                    显示 0%，弹层写明"窗口未知"并指到设置；隐藏等于用户永远
-                    看不到入口（2026-11-15 用户："zcode 中都能显示"）。 */}
-                <ContextDisplay.Button
-                  modelContextWindow={currentContextWindow ?? 0}
-                  onSetContextWindow={setContextWindow}
-                  usage={
-                    usage
-                      ? {
-                          totalTokens: usage.totalTokens,
-                          inputTokens: usage.inputTokens,
-                          cachedInputTokens: usage.cachedInputTokens,
-                          outputTokens: usage.outputTokens,
-                        }
-                      : undefined
-                  }
-                />
+                {/* 上下文环**不在这里**了（2026-11-29 用户："把输入框里的上下文
+                    拿出来对齐这个显示"）：它随 DSH 的统计条挪到输入框下方的
+                    `ComposerStatsLine`（轮/步·tok/s | tok·缓存命中 | ◔ %），
+                    设置入口（窗口未知时写 models.json）由
+                    `modelCatalogStore.setContextWindow` 提供。 */}
                 <ModelSelector
                   align="end"
                   // ZCode 实测（9444）：模型触发器 28 高、圆角 8、14px 字、px-2；

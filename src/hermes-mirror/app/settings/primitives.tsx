@@ -16,7 +16,30 @@ export const SettingsBreadcrumbContext = createContext(false)
 
 // `bare` drops the page gutters + tall bottom pad for embedding in a tighter
 // surface (e.g. the boot-failure recovery card owns its own padding).
-export function SettingsContent({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+//
+// 宿主适配（2026-11-29 用户："设置 →「核心连接」里现在有两个页面叠加"）：
+// 上游的 embedded 用法是塞进**定高**的恢复卡片，`h-full` + 内滚动正好；
+// 宿主的「核心连接」把这一页嵌进设置页的**流式滚动列**，父级没有确定高度，
+// `h-full` 塌成 35px、内容被 `overflow-hidden` 裁掉，后面的 AG-UI / 引擎网络
+// 卡片紧接着画上来 —— 观感就是"两个页面叠在一起"。
+// `flow`：无定高父级的嵌入形态 = 自然高度、不内滚。
+export function SettingsContent({
+  children,
+  bare = false,
+  flow = false,
+}: {
+  children: ReactNode
+  bare?: boolean
+  flow?: boolean
+}) {
+  if (flow) {
+    return (
+      <section>
+        <div className="px-5 pb-6">{children}</div>
+      </section>
+    )
+  }
+
   return (
     <section className="min-h-0 overflow-hidden">
       <div className={cn('h-full min-h-0 overflow-y-auto', bare ? 'px-5 pb-6' : cn('pb-20', PAGE_INSET_X))}>
