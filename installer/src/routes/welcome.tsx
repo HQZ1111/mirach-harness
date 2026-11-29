@@ -51,7 +51,7 @@ export default function Welcome() {
   }
 
   return (
-    <div className="hermes-fade-in flex h-full flex-col items-center justify-start gap-10 px-12 pt-[22vh] pb-10">
+    <div className="hermes-fade-in flex h-full flex-col items-center justify-start gap-10 px-12 pt-[26vh] pb-10">
       {/* Hero — 宿主字族 + 令牌色（见文件头注释） */}
       <div className="w-full max-w-2xl min-w-0 text-center">
         <p
