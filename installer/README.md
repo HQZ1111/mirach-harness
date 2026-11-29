@@ -48,3 +48,22 @@ Tailwind 4），依赖都在公共 npm（`@nous-research/ui` / `tw-shimmer` / `@
    宿主自己的安装步骤（候选：① 铺开 Mirach Harness 桌面版到 per-user 目录 +
    快捷方式 + 写 marker；② 复用 `pi_bundled::seed_home` 的种子语义）。
 3. 构建验证：`installer/` 下 `npm install`（依赖为公共包）+ `npm run tauri:build`。
+
+## 已做的品牌/身份替换（2026-11-29 本轮）
+
+- `src-tauri/tauri.conf.json`：`productName = Mirach Harness Setup`、
+  `identifier = com.mirach.harness.setup`、窗口标题、`shortDescription` /
+  `longDescription` / `publisher` / `copyright` 全部换成 Mirach，`version = 0.1.13`
+  （与主仓一致）。
+- `src-tauri/Cargo.toml`：crate `mirach-setup`、`[[bin]] name = Mirach-Setup`、
+  `[lib] name = mirach_setup_lib`（`src/main.rs` 的 `run()` 调用同步改名）。
+- 清单：`src-tauri/hermes-setup.manifest` → `mirach-setup.manifest`
+  （`assemblyIdentity = Mirach.Harness.Setup`、描述、`%LOCALAPPDATA%\MirachHarness`；
+  `build.rs` 的 `include_str!` 同步），**`asInvoker`（不触发 UAC 安装器启发式）原样保留**。
+- 品牌位：`src/components/brand-mark.tsx` 指向 `public/logo.png`
+  （= 主仓 `public/brand/logo.png` 的拷贝）。
+- `index.html` 的 `<title>`。
+
+**未换的（下一轮）**：`src/routes/*.tsx` 与 `src/store.ts` 里的英文 stage 文案仍是
+hermes 原文；`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
+`public/nous-girl.png` 暂留（已不再被引用）。

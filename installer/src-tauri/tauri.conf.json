@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hermes",
-  "version": "0.0.0",
-  "identifier": "com.nousresearch.hermes.setup",
+  "productName": "Mirach Harness Setup",
+  "version": "0.1.13",
+  "identifier": "com.mirach.harness.setup",
   "build": {
     "beforeDevCommand": "pnpm run dev",
     "devUrl": "http://127.0.0.1:5175",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Hermes",
+        "title": "Mirach Harness Setup",
         "width": 880,
         "height": 620,
         "minWidth": 720,
@@ -34,10 +34,10 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
-    "shortDescription": "Hermes",
-    "longDescription": "Installs Hermes Agent on your machine. Drives scripts/install.ps1 (Windows) and scripts/install.sh (macOS/Linux).",
-    "publisher": "Nous Research",
-    "copyright": "Copyright © 2026 Nous Research",
+    "shortDescription": "Mirach Harness Setup",
+    "longDescription": "安装 Mirach Harness 桌面端（Windows x64）。安装器自证 asInvoker，只写用户目录。",
+    "publisher": "Mirach",
+    "copyright": "Copyright © 2026 Mirach",
     "targets": [
       "app",
       "dmg",
