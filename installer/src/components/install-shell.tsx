@@ -40,8 +40,19 @@ export function InstallShell({ children }: { children: ReactNode }) {
           + 当前屏。标题行是拖动带。用户："右侧的内容整体向上移动" —— 版本行
           上方留白压到 16px，四屏的垂直居中由各自的容器改到偏上（见路由）。 */}
       <section className="relative flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-baseline px-10 pt-4" data-tauri-drag-region>
-          {version && <span className="text-xs tabular-nums text-muted-foreground">版本 {version}</span>}
+        {/* 顶部拖动带（用户 2026-11-29："顶部也要有拖动软件的位置啊"）：
+            右半顶部一条 44px 全宽拖动区（data-tauri-drag-region），版本文字
+            pointer-events-none 所以按在字上也能拖；✕ 是独立绝对定位按钮，
+            不带该属性，点击不受影响。左半整块（aside）本来就可拖。 */}
+        <header
+          className="flex h-11 shrink-0 items-center px-10 pt-1"
+          data-tauri-drag-region
+        >
+          {version && (
+            <span className="pointer-events-none text-xs tabular-nums text-muted-foreground" data-tauri-drag-region>
+              版本 {version}
+            </span>
+          )}
         </header>
         <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* 四屏共用同一副内容框（用户 2026-11-29："安装页和流程页都和主页的壳
