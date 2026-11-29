@@ -376,8 +376,18 @@ export function installHostBridge(): void {
     //   · apply = `pi_connections_save`（token 只写 keyring）+ 设为主要；
     //   · OAuth 宿主没有（pi 网关是 token 鉴权）—— 如实抛错，不假装登录。
     probeConnectionConfig: async (url: string) => probeConnection(url, null),
-    testConnectionConfig: async (payload: DesktopConnectionConfigInput) =>
-      probeConnection(payload.remoteUrl ?? '', payload.remoteToken ?? null),
+    testConnectionConfig: async (payload: DesktopConnectionConfigInput) => {
+      // SSH draft 不能直接探测：宿主探活按注册表 id 走 `pi_connections_test`
+      //（SSH 行先起 `ssh -N -L` 隧道再 probe），未保存的 draft 没有 id。
+      // 上游这里能拿表单字段直接探远端；宿主如实拦下并给出下一步，不伪造可达。
+      if (payload.mode === 'ssh') {
+        throw new Error(
+          'SSH 连接需要先保存再测试：先点「保存并重连」把该 SSH 连接写入注册表，再用注册表行的「测试」按钮探测（宿主未实现未保存 SSH draft 的直接探测）'
+        )
+      }
+
+      return probeConnection(payload.remoteUrl ?? '', payload.remoteToken ?? null)
+    },
     applyConnectionConfig: async (payload: DesktopConnectionConfigInput) => {
       const mode = payload.mode
       if (mode === 'local') {

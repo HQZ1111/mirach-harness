@@ -134,11 +134,16 @@ export interface HermesDesktopBridge {
   /**
    * 远程连接设置（hermes 同名桥成员）——安装浮层「连接已有 Mirach」表单与
    * 设置页「网关连接」共用。宿主实现见 `bridge.ts`（probe/test →
-   * `pi_connections_probe`；apply → `pi_connections_save` + 设为主要；
-   * OAuth 如实抛错——pi 网关是 token 鉴权）。
+   * `pi_connections_probe`，SSH draft 无 id 不可直接探测 → 如实抛错引导先保存；
+   * apply → `pi_connections_save` + 设为主要；OAuth 如实抛错——pi 网关是
+   * token 鉴权）。
+   *
+   * `testConnectionConfig` 的返回形状按上游 `global.d.ts` 是
+   * `DesktopConnectionTestResult`（可选带 sshError / 远端平台等分类字段），
+   * 不是 probe 形状——宿主桥只填其中 reachable/baseUrl/version/error。
    */
   probeConnectionConfig?: (url: string) => Promise<DesktopConnectionProbeResult>
-  testConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionProbeResult>
+  testConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionTestResult>
   applyConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<{ ok: boolean; connectionId?: string }>
   oauthLoginConnectionConfig?: (
     url: string,

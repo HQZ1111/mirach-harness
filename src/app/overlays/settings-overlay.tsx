@@ -3409,13 +3409,15 @@ export function SettingsOverlay({
           </section>
           )}
 
-          {/* ── 核心连接（基础设置 / 核心连接）：hermes gateway-settings 的
-              完整复刻（src/app/settings/gateway-settings.tsx，2026-10-24
-              子代理移植）——四张连接模式卡（远程/云/SSH 读连接注册表实态：
-              有连接可跳「连接」页管理，无连接置灰指向同一入口）+ 本地面板
-              （端点/token/复制）+ 诊断行。连接注册表的数据面 =
-              pi_connections.rs + pi_gateway.rs + pi_ssh.rs（2026-11-22 与本页
-              对齐；此前这里把远程/云/SSH 写成"单机未实现"，已纠正）。
+          {/* ── 核心连接（基础设置 / 核心连接）：hermes gateway-settings 的镜像
+              移植页（src/hermes-mirror/app/settings/gateway-settings.tsx，
+              2026-11-29）——本机 / 远程 / SSH 三张模式卡 + 远程表单 + SSH
+              表单 + 保存/测试 + 诊断行 + 底部连接注册表
+              （`ConnectionsRegistrySection`）。云 / 托管更新 / 钥匙串加密开关
+              已裁剪（宿主无对应服务）。宿主页
+              （src/app/settings/gateway-settings.tsx）只留「AG-UI 端点」与
+              「启动与连接 / 管理连接」入口。连接注册表的数据面 =
+              pi_connections.rs + pi_gateway.rs + pi_ssh.rs。
               下半段「引擎网络」= rpi settings.json 的 HTTP 面（2026-11-14
               补齐）：rpi 建会话时读取（session::build 的 saved_settings
               段），改动对下一个会话生效。 ── */}
@@ -3427,7 +3429,7 @@ export function SettingsOverlay({
                 <p className="set-hint">
                   引擎自身 HTTP 客户端的网络配置（settings.json 顶层键，rpi
                   建会话时读取）。这些不是宿主窗口/网关的设置——网关端点在
-                  上方「本地面板」。
+                  上方「AG-UI 端点」。
                 </p>
                 {settingsMissing && (
                   <span className="set-file-missing">settings.json 尚不存在——首次保存将创建</span>
