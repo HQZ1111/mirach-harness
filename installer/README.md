@@ -103,6 +103,31 @@ Windows 直接拒绝启动：
   （= 主仓 `public/brand/logo.png` 的拷贝）。
 - `index.html` 的 `<title>`。
 
+## 已知未适配的一处（2026-11-29 四屏验收时发现，下一步做）
+
+`src-tauri/src/lib.rs::run()` 开头有一段**启动捷径**：
+
+```rust
+if handoff_before_appkit(cfg!(target_os = "macos"), mode, force_setup) {
+    let install_root = paths::hermes_home().join("hermes-agent");
+    if bootstrap::hermes_is_installed(&install_root) {
+        bootstrap::spawn_installed_desktop(&install_root)?;   // 拉起桌面端
+        return;                                              // 安装器直接退出
+    }
+}
+```
+
+它是**按 hermes 的目录布局写死的**（`<hermes_home>/hermes-agent` 里找桌面端）。
+宿主的安装落点是 `%LOCALAPPDATA%\MirachHarness\app`（见 `mirach_stages.rs::install_root`），
+所以这一段的判定与拉起命令都得换成宿主布局，否则在"已装过"的机器上会走捷径
+（要么直接退出、要么去拉一个不存在的 hermes 桌面端）。
+
+**隔离环境实测**：`Mirach-Setup.exe` 在 `LOCALAPPDATA/APPDATA/USERPROFILE` 指向
+`E:\Temp\setup-test` 时**进程启动后很快退出、没有窗口、也没有落任何文件**；
+`paths::init_logging()` 的日志（`<hermes_home>/logs/bootstrap-installer.log`）
+同样没出现在隔离目录里。下一步：先在**不改环境变量**的正常用户环境跑一次拿到日志，
+再按宿主布局改写上面这段捷径（`MirachHarness\app\Mirach Harness.exe`），然后重做四屏验收。
+
 **未换的（下一轮）**：`src/routes/*.tsx` 与 `src/store.ts` 里的英文 stage 文案仍是
 hermes 原文；`src-tauri/icons/*` 仍是 hermes 图标（含 `icon.icon` 的 mac 变体）；
 `public/nous-girl.png` 暂留（已不再被引用）。
