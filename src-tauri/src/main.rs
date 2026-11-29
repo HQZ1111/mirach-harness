@@ -29,6 +29,10 @@ mod data_dir;
 // 随包默认资产：技能 + 原生扩展 DLL，首次进 home 时 copy-if-missing 种下
 // （2026-11-27 用户："打包版的技能插件都是空的"）。
 mod pi_bundled;
+// 首次启动的连接选择（hermes `first-run-setup-gate` / bootstrap setup-choice
+// 的宿主对偶）：`<agent_dir>/bootstrap.json` 记选择，事件
+// `mirach:bootstrap-event` 驱动安装浮层的 setup-choice 屏。见模块头注。
+mod pi_bootstrap;
 // 环境（profile）隔离——hermes `~/.hermes/profiles/<name>/` 的宿主对偶：
 // 具名环境 = `~/.rpi/agent/profiles/<name>/`（会话落 <home>/sessions，
 // 列表只扫活动环境；切环境 = 左侧栏会话面整体切换，2026-11-22）
@@ -2374,6 +2378,13 @@ fn main() {
             pi_connections::pi_connections_set_primary,
             pi_connections::pi_connections_test,
             pi_connections::pi_connections_probe,
+            // 首次启动连接选择（hermes first-run setup gate 的宿主对偶）
+            pi_bootstrap::pi_bootstrap_state,
+            pi_bootstrap::pi_bootstrap_continue_local,
+            pi_bootstrap::pi_bootstrap_mark_remote,
+            pi_bootstrap::pi_bootstrap_cancel,
+            pi_bootstrap::pi_bootstrap_reset,
+            pi_bootstrap::pi_bootstrap_reveal_logs,
             pi_sync::pi_sync_devices,
             pi_sync::pi_sync_manifest,
             pi_sync::pi_sync_device_save,

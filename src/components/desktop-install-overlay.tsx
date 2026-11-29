@@ -425,6 +425,22 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
   const localStarting = forActiveRoot && localStart.starting
   const localStartError = forActiveRoot ? localStart.error : null
 
+  // 宿主适配（2026-11-29）：上游只在整页重启后才会第二次给出 setup-choice，
+  // 所以「本机卡」按下的 `starting:true` 之后不复位也没事（成功即卸载浮层）。
+  // 宿主有设置页「启动与连接」→ `pi_bootstrap_reset` 的**同实例重置**路径：
+  // 浮层组件一直挂着（只是 return null），再次收到 setup-choice 时
+  // `root` 与 `activeRoot` 相同 → `forActiveRoot` 仍为 true →
+  // `disabled={localStarting}` 让本机卡永久点不动（实机：重置后按钮
+  // `disabled=true`，点多少次都没反应，标记停在 `none`）。
+  // 新的选择提示到达时清掉上一轮的按钮状态；只在 setupChoice 对象变化
+  // （= 新事件）时触发，不会误清同一轮里的点击错误。
+  useEffect(() => {
+    if (!state.setupChoice) return
+    setLocalStart((prev) =>
+      prev.starting || prev.error ? { root: null, starting: false, error: null } : prev,
+    )
+  }, [state.setupChoice])
+
   // Mount logic: show whenever a bootstrap is in flight, completed-with-error,
   // or actively running with a manifest. Hide entirely after a successful
   // completion so the rest of the UI can take over.

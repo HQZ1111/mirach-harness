@@ -352,6 +352,17 @@
   最终 rect（基座样式必须与左栏同令牌，否则落点跳变），同时
   `data-launch-reveal(-active)` 驱动 `.dv-groupview` 四向落位（方向矢量按
   x 排序分配）、标题栏从顶部落下；`reduced-motion` 全部跳过，就绪即卸载。
+- **首次启动的连接选择（2026-11-29）**：**没有**独立"启动连接页"——自造的
+  `startup-connection-gate.tsx` 已删除。hermes 的 flow 是主进程
+  `promptFirstRunSetupChoice` 推 `setup-choice` 事件、由安装浮层的 setup-choice
+  屏（「连接到现有 Mirach」/「使用本机」）承接。宿主数据面 =
+  `src-tauri/src/pi_bootstrap.rs`（`<agent_dir>/bootstrap.json` 记选择，事件
+  `mirach:bootstrap-event`）+ `src/lib/bootstrap-host.ts`（`window.hermesDesktop`
+  桥）。老数据目录（有 `settings.json` 或非空 `sessions/`）一次性补写
+  `{choice:"local", legacy:true}`，不打扰既有用户；设置页「启动与连接」=
+  `pi_bootstrap_reset` 写哨兵 `choice:"none"` 再广播 `active:true`
+  （**不要改成删文件**——legacy 补写会立刻吞掉重置）。浮层里「本机卡」的
+  `starting` 会在新 choice 事件时清掉（宿主可同实例重置，上游不会）。
 - **打包命令**：`npx tauri build --config src-tauri/tauri.prod.conf.json
   --config '{"build":{"beforeBuildCommand":"npx vite build"}}'`。
   必须用第二个 `--config` 覆盖 beforeBuildCommand，否则 `npm run build`

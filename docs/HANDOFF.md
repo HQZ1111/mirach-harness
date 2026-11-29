@@ -6,6 +6,42 @@
 
 ## 当前状态
 
+**✅ 2026-11-29（二十七）：首次启动连接选择 = hermes first-run setup gate（自造启动页删除）**
+
+- **自造的 `startup-connection-gate.tsx` 已删除**（用户："启动连接页换成 hermes 流程；
+  之前是自造的"）。hermes 真源里这件事不在 desktop 的独立页，而在
+  `electron/main.ts` 的 `promptFirstRunSetupChoice` / `createFirstRunSetupGate`：
+  后端 `kind === 'bootstrap-needed'` 时主进程推 `{type:'setup-choice', active:true,
+  platform, activeRoot, local, bundled}`，由**安装浮层的 setup-choice 屏**显示
+  「连接到现有 Mirach」/「使用本机」两张卡（`remote-setup/first-run.tsx` 是完整的
+  网关 URL + token 表单；SSH 按上游只在设置页注册表里）。
+- **真实数据面**：新 Rust 模块 `src-tauri/src/pi_bootstrap.rs` +
+  `src/lib/bootstrap-host.ts`（`window.hermesDesktop` 桥的 Tauri IPC 版）：
+  - `pi_bootstrap_state`：读 `<agent_dir>/bootstrap.json`。无记录时——本机数据目录
+    已有既有数据（`settings.json` 或 `sessions/` 非空）= 老机器，**一次性补写
+    `{choice:"local", legacy:true}`** 不再打扰；干净机器才返回 `setupChoice`
+    （`local:"bundled"`，`activeRoot` = 数据目录）。
+  - `pi_bootstrap_continue_local`：真准备一次数据目录（`ensure_profile_dirs(None)`
+    = 建 home + 种随包技能/扩展，幂等）→ 写 `choice:"local"` → 推
+    `setup-choice active:false` 关浮层。
+  - `pi_bootstrap_mark_remote`：前端 `applyConnectionConfig` 成功后调用（桥里包了一层；
+    **幂等**：已有 `local`/`remote` 记录时不动，避免设置页新增连接改掉已选方式）。
+  - `pi_bootstrap_reset`：设置页「启动与连接」→ 写哨兵 `choice:"none"` + 全窗口广播
+    `active:true`（主窗浮层打开）。**不能删记录**：删了 `home_looks_used` 的 legacy
+    补写会立刻把用户重置吞掉（实机踩到）。
+  - `pi_bootstrap_cancel` / `pi_bootstrap_reveal_logs`。
+- **浮层宿主适配**（`desktop-install-overlay.tsx` 唯一改动）：新的 setup-choice
+  事件到来时清掉上一轮「本机卡」的 `starting` —— 上游只在整页重启后才可能第二次
+  给 choice，宿主同实例重置会让 `disabled={localStarting}` 永久卡住（实机复现）。
+- **实机验证（CDP 9223，真鼠标事件）**：启动 → `pi_bootstrap_state` 对老数据目录补写
+  legacy（无浮层）；`resetBootstrap` → 「设置 Mirach Harness」两张卡
+  （`E:\Temp\bootstrap-choice.png`）；「连接到现有 Mirach」→ 网关 URL 表单
+  （`bootstrap-remote.png`，无 SSH 字段，与上游一致）；返回 → 点「使用这台电脑上的
+  Mirach」→ 浮层关、`bootstrap.json = {choice:"local"}`。修复前也复现了按钮永久
+  禁用（`disabled=true`）。
+- 门禁：`cargo test` 753 过 / 1 ignored（新增 6 条 `pi_bootstrap` 用例）；
+  `npm test` 1187 过；改动文件无新增 tsc 错误（全量基线仍 1308）。
+
 **✅ 2026-11-29（二十六）：installer 四屏跑通（无窗口卡点 = 清单 v6 依赖）+ LAUNCH/文案/版本换宿主**
 
 - **`Mirach-Setup.exe` 四屏全链 PASS（隔离环境 `E:\Temp\setup-test`，UIA 真点击）**：

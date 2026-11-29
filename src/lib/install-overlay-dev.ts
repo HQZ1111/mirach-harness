@@ -222,11 +222,17 @@ type BootstrapBridge = {
   revealLogs?: () => Promise<void>
 }
 
-/** 幂等：在 `?install=` 存在时装上假桥；其它情况什么都不做。 */
-export function installInstallOverlayDevBridge(): void {
+/**
+ * 幂等：在 `?install=` 存在时装上假桥；其它情况什么都不做。
+ *
+ * 返回 true = 预览桥已接管 bootstrap 成员。调用方（`install-overlay-mount`）
+ * 据此**跳过真实桥**（`lib/bootstrap-host.ts`）——真实实现"不覆盖已有成员"，
+ * 先装它会让预览失效。
+ */
+export function installInstallOverlayDevBridge(): boolean {
   const mode = modeFromUrl()
-  if (!mode) return
-  if (typeof window === 'undefined') return
+  if (!mode) return false
+  if (typeof window === 'undefined') return false
 
   const host = window as unknown as { hermesDesktop?: BootstrapBridge }
   const bridge: BootstrapBridge = host.hermesDesktop ?? {}
@@ -274,4 +280,6 @@ export function installInstallOverlayDevBridge(): void {
   } else {
     runFakeBootstrap()
   }
+
+  return true
 }

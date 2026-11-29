@@ -85,6 +85,22 @@ export function GatewaySettings() {
   const [endpointCopied, setEndpointCopied] = useState<string | null>(null)
   const [endpointCopyError, setEndpointCopyError] = useState<string | null>(null)
 
+  // 「启动与连接」= 重开首启选择屏（hermes first-run setup gate 的宿主对偶
+  // `pi_bootstrap_reset`）：删掉本机的启动选择记录，并向**所有窗口**广播
+  // `setup-choice active:true` —— 主窗的安装浮层据此弹出（设置窗自己不开浮层）。
+  const [reopenState, setReopenState] = useState<{ busy: boolean; message: string | null; error: string | null }>(
+    { busy: false, message: null, error: null },
+  )
+  const onReopenStartupChoice = useCallback(() => {
+    setReopenState({ busy: true, message: null, error: null })
+    void invoke('pi_bootstrap_reset')
+      .then(() => setReopenState({ busy: false, message: '已在主窗口打开「启动与连接」选择', error: null }))
+      .catch((e) => {
+        console.error('[gateway] 重开启动连接选择失败', e)
+        setReopenState({ busy: false, message: null, error: describeIpcError(e) })
+      })
+  }, [])
+
   // 端点发现（宿主绑定 127.0.0.1:0 后经 IPC 下发；主动拉取避免启动竞态）。
   useEffect(() => {
     let cancelled = false
@@ -207,11 +223,13 @@ export function GatewaySettings() {
           )}
         </div>
 
-        {/* 宿主专属入口：启动页连接向导 / 滚动到连接注册表 */}
+        {/* 宿主专属入口：启动页连接向导 / 滚动到连接注册表。
+            向导本体 = hermes 安装浮层的 setup-choice 屏（自造启动页已删除）。 */}
         <div className="set-actions" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
           <button
             className="set-btn"
-            onClick={() => window.dispatchEvent(new CustomEvent('mirach:open-startup-gate'))}
+            disabled={reopenState.busy}
+            onClick={onReopenStartupChoice}
             style={{ whiteSpace: 'nowrap' }}
             type="button"
           >
@@ -221,6 +239,8 @@ export function GatewaySettings() {
             管理连接
           </button>
         </div>
+        {reopenState.message !== null && <p className="set-saved">{reopenState.message}</p>}
+        {reopenState.error !== null && <p className="set-err">{reopenState.error}</p>}
       </section>
     </>
   )
