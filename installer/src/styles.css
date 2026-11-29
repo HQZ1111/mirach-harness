@@ -103,3 +103,10 @@
 .install-display {
   font-family: var(--font-family, var(--font-family-default));
 }
+
+/* 安装器左半岛屿卡片的阴影 —— 照抄主仓 tokens.css 的 --shadow-pane
+   （用户 2026-11-29："图片加个和主页一样的阴影"；亮色口径，
+   暗色壳宿主另有一档 rgba(0,0,0,.45/.35)，安装器固定白底只用亮色）。 */
+:root {
+  --shadow-pane: 0 1px 3px rgba(16, 24, 40, 0.08), 0 6px 16px rgba(16, 24, 40, 0.06);
+}

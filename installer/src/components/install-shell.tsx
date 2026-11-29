@@ -34,7 +34,7 @@ export function InstallShell({ children }: { children: ReactNode }) {
           四周留 8px 内距，圆角取主页的 `--radius-pane`（25px），overflow-hidden 裁图。 */}
       <aside className="relative w-1/3 shrink-0 p-2">
         <div
-          className="h-full w-full overflow-hidden rounded-[25px] bg-cover bg-center"
+          className="h-full w-full overflow-hidden rounded-[25px] bg-cover bg-center shadow-(--shadow-pane)"
           data-tauri-drag-region
           style={{ backgroundImage: `url(${import.meta.env.BASE_URL}splash.png)` }}
         />
