@@ -162,8 +162,10 @@ const StatPill: FC<{
   icon: ReactNode
   summary: ReactNode
   title: string
+  /** 弹层标题右侧的读数（DSH：会话统计 ↔ "3 轮 117 步"、Token 用量 ↔ "12,090,118 tok"）。 */
+  headerRight?: ReactNode
   children: ReactNode
-}> = ({ icon, summary, title, children }) => {
+}> = ({ icon, summary, title, headerRight, children }) => {
   const [open, setOpen] = useState(false)
   return (
     <Popover align="start" onOpenChange={setOpen} open={open} side="top" sideOffset={8}>
@@ -179,7 +181,18 @@ const StatPill: FC<{
         </button>
       </PopoverTrigger>
       <PopoverContent className="min-w-52 p-3">
-        <div className="flex flex-col gap-1.5">{children}</div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-6 border-b border-(--stroke-soft) pb-1.5 text-[13px] font-medium text-(--text-1)">
+            <span className="flex items-center gap-1.5">
+              {icon}
+              {title}
+            </span>
+            {headerRight !== undefined ? (
+              <span className="text-(--text-2) font-mono text-[12px] tabular-nums">{headerRight}</span>
+            ) : null}
+          </div>
+          {children}
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -279,26 +292,14 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
               {turns} 轮 · {steps} 步{tps !== null ? ` · ${tps} tok/s` : ''}
             </span>
           }
-          title="时间与速度（点击看明细）"
+          title="会话统计"
+          headerRight={`${turns} 轮 ${steps} 步`}
         >
-          <StatRow label="轮次 / 步数" value={`${turns} / ${steps}`} />
-          {projection && projection.toolCalls > 0 && (
-            <StatRow label="工具调用" value={projection.toolCalls} />
-          )}
-          {ttftMs !== null && <StatRow label="首 token 平均（TTFT）" value={formatMs(ttftMs)} />}
-          {projection?.wallMs != null && projection.wallMs > 0 && (
-            <StatRow label="会话跨度" value={formatMs(projection.wallMs)} />
-          )}
           {!projection && screen.toolMs !== null && (
             <StatRow label="工具调用用时" value={formatMs(screen.toolMs)} />
           )}
-          {screen.runWallMs !== null && <StatRow label="本轮用时" value={formatMs(screen.runWallMs)} />}
+          {ttftMs !== null && <StatRow label="首 token 平均（TTFT）" value={formatMs(ttftMs)} />}
           {tps !== null && <StatRow label="输出速度（TPS）" value={`${tps} tok/s`} />}
-          <p className="text-(--text-4) mt-1 text-[10.5px] leading-snug">
-            {projection
-              ? '口径：会话日志全量投影（pi_session_stats——轮次/步数/工具数/token/首字延迟跨分页与压缩累计）。'
-              : '口径：屏幕已加载的这一屏（DSH deriveStats 兜底；统计投影暂不可读）。'}
-          </p>
         </StatPill>
       )}
       {totalTokens > 0 && (
@@ -309,7 +310,8 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
               {formatTokens(totalTokens)} tok{cacheHit !== null ? ` · 缓存命中 ${cacheHit}%` : ''}
             </span>
           }
-          title="Token 用量（点击看明细）"
+          title="Token 用量"
+          headerRight={`${formatTokens(totalTokens)} tok`}
         >
           {cacheHit !== null && <StatRow label="缓存命中" value={`${cacheHit}%`} />}
           <StatRow label="未缓存输入" value={formatTokens(inputTokens)} />
@@ -318,13 +320,6 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
             <StatRow label="缓存写入" value={formatTokens(projection.cacheWriteTokens)} />
           )}
           <StatRow label="输出" value={formatTokens(outputTokens)} />
-          {projection && projection.reasoningTokens > 0 && (
-            <StatRow label="推理" value={formatTokens(projection.reasoningTokens)} />
-          )}
-          <StatRow label="合计" value={formatTokens(totalTokens)} />
-          {projection && projection.costTotal > 0 && (
-            <StatRow label="成本" value={`$${projection.costTotal.toFixed(4)}`} />
-          )}
           <p className="text-(--text-4) mt-1 text-[10.5px] leading-snug">
             {projection
               ? '口径：会话日志里逐步 provider 上报的 usage 累计（pi_session_stats）。'
