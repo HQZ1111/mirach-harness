@@ -43,7 +43,14 @@ export function InstallShell({ children }: { children: ReactNode }) {
         <header className="flex shrink-0 items-baseline px-10 pt-4" data-tauri-drag-region>
           {version && <span className="text-xs tabular-nums text-muted-foreground">版本 {version}</span>}
         </header>
-        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</main>
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          {/* 四屏共用同一副内容框（用户 2026-11-29："安装页和流程页都和主页的壳
+              大小一样，能无缝进下一页切换"）：同一内容列宽 + 同一顶部基线（26vh）
+              + 同一左右内距；各路由不再自带 px/pt，切页只有内容替换、框不动。 */}
+          <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col px-10 pt-[26vh]">
+            {children}
+          </div>
+        </main>
       </section>
 
       {/* 关闭：✕ 号 + 圆形悬停底（用户 2026-11-29："不是红点，就是❌号，

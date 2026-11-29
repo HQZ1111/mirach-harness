@@ -62,7 +62,7 @@ export default function ProgressScreen({ bootstrap }: ProgressProps) {
     <div className="hermes-fade-in flex h-full flex-col">
       {/* Header: title + description. 品牌位在壳的左半边（install-shell），
           这里不再重复 BrandMark（2026-11-29 用户定稿的左右分栏壳）。 */}
-      <div className="flex shrink-0 items-start gap-4 px-6 pt-2 pb-4">
+      <div className="flex shrink-0 items-start gap-4 pb-4">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
           <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>
@@ -70,7 +70,7 @@ export default function ProgressScreen({ bootstrap }: ProgressProps) {
       </div>
 
       <div className="flex flex-1 overflow-hidden">
-        <div className="flex-1 overflow-y-auto px-6 pt-2 pb-4">
+        <div className="flex-1 overflow-y-auto pb-4">
           {/* Progress line + bar; the count shimmers while the install runs.
               pt-2 matches the log header's py-2 so the "steps complete" line and
               the "Live output" header share a baseline. */}
@@ -149,7 +149,7 @@ export default function ProgressScreen({ bootstrap }: ProgressProps) {
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between border-t border-(--stroke-nous) px-6 py-3">
+      <div className="flex shrink-0 items-center justify-between border-t border-(--stroke-nous) py-3">
         <button
           className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           onClick={() => setShowLogs((v) => !v)}

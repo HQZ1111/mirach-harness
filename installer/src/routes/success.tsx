@@ -35,7 +35,7 @@ export default function Success() {
   }
 
   return (
-    <div className="hermes-fade-in flex h-full flex-col items-center justify-start gap-8 px-12 pt-[26vh] pb-10">
+    <div className="hermes-fade-in flex h-full flex-col items-center justify-start gap-8">
       <div className="w-full max-w-2xl min-w-0 text-center">
         <p
           className="fit-text mx-auto mb-4 w-full install-display font-bold uppercase leading-[0.9] tracking-[0.08em] text-midground"

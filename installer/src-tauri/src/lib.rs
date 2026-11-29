@@ -15,6 +15,7 @@ mod marker;
 mod mirach_stages;
 mod powershell;
 mod paths;
+mod top_line;
 mod update;
 
 use std::sync::Arc;
@@ -170,6 +171,7 @@ pub fn run() {
             // First run / repair install, or Update mode: reveal the UI.
             match app.get_webview_window("main") {
                 Some(win) => {
+                    apply_window_chrome(&win);
                     if let Err(err) = win.show() {
                         tracing::error!(?err, "failed to show main installer window");
                     }
@@ -262,3 +264,44 @@ mod tests {
         );
     }
 }
+
+/// 窗口外观微调：**直角 + 无描边**（宿主 `main.rs::apply_window_chrome` 的对偶，
+/// 2026-11-29 用户："壳的圆角不要了"）。
+///
+/// `decorations: false` + `shadow: true` 时 Win11 会给无边框窗口画系统圆角
+/// （约 8px）与 1px 描边。安装器壳是左右分栏（左蓝右白），单色描边必然有一侧
+/// 不搭 —— 用 `DWMWA_COLOR_NONE` 交给 DWM 不画；圆角用 `DWMWCP_DONOTROUND`
+/// 置直角。两个属性 Win10 都没有（设置失败即跳过，本来也是直角/无 DWM 圆角）。
+/// **不要动 `NCRENDERING`**（会让经典 GDI 边框画回来，宿主 2026-10-24 实测）。
+#[cfg(windows)]
+fn apply_window_chrome(window: &tauri::WebviewWindow) {
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: *const i32, size: u32) -> i32;
+    }
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWA_BORDER_COLOR: u32 = 34;
+    const DWMWCP_DONOTROUND: i32 = 1;
+    /// `DWMWA_COLOR_NONE`：不让 DWM 画 1px 边框（0xFFFFFFFE）。
+    const DWMWA_COLOR_NONE: i32 = -2;
+
+    let Ok(h) = window.hwnd() else { return };
+    let hwnd = h.0 as isize;
+
+    let corner = DWMWCP_DONOTROUND;
+    if unsafe { DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, 4) } != 0 {
+        tracing::debug!("DWMWA_WINDOW_CORNER_PREFERENCE 不支持（Win10？）——窗口本来直角");
+    }
+
+    let border = DWMWA_COLOR_NONE;
+    if unsafe { DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, 4) } != 0 {
+        tracing::debug!("DWMWA_BORDER_COLOR 不支持（Win10？）——保留系统框架");
+    }
+
+    // ③ 顶部 1px 黑线（tao undecorated 的 WM_NCCALCSIZE 副作用，宿主 2026-10-26
+    //    实锤：T+0 整行恒 31,31,31）：子类化 wndproc，客户区上沿多吃 1px。
+    top_line::install(hwnd);
+}
+
+#[cfg(not(windows))]
+fn apply_window_chrome(_window: &tauri::WebviewWindow) {}
