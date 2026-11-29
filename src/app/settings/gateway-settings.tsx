@@ -153,7 +153,7 @@ export function GatewaySettings() {
           诊断 / 连接注册表）。I18nProvider = 镜像页 useI18n 的上下文；
           initialLocale 跟随宿主语言（zh 默认）。 */}
       <I18nProvider initialLocale={hostLocale()}>
-        <PortedGatewaySettings />
+        <PortedGatewaySettings embedded />
       </I18nProvider>
 
       {/* 宿主专属：AG-UI 端点（hermes local 模式无表单字段，等价物 = 本块） */}

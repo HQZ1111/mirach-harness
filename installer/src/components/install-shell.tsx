@@ -29,12 +29,16 @@ export function InstallShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex h-full w-full overflow-hidden bg-background text-foreground">
       {/* 左半：整张品牌图（`public/splash.png` = 未裁圆的方版；logo.png 是同一幅
-          画裁成圆的那张，用户 2026-11-29 指定用整图）。整块可拖动窗口。 */}
-      <aside
-        className="relative w-1/3 shrink-0 bg-cover bg-center"
-        data-tauri-drag-region
-        style={{ backgroundImage: `url(${import.meta.env.BASE_URL}splash.png)` }}
-      />
+          画裁成圆的那张，用户 2026-11-29 指定用整图）。整块可拖动窗口。
+          用户："左边的图片加个和主页一样的卡片圆角" —— 图片改为**岛屿卡片**：
+          四周留 8px 内距，圆角取主页的 `--radius-pane`（25px），overflow-hidden 裁图。 */}
+      <aside className="relative w-1/3 shrink-0 p-2">
+        <div
+          className="h-full w-full overflow-hidden rounded-[25px] bg-cover bg-center"
+          data-tauri-drag-region
+          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}splash.png)` }}
+        />
+      </aside>
 
       {/* 右半：左上角只放版本（用户 2026-11-29：前面不要 "Mirach Harness" 文字）
           + 当前屏。标题行是拖动带。用户："右侧的内容整体向上移动" —— 版本行
