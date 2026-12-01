@@ -25,7 +25,13 @@ use rpi_agent::AgentEvent;
 use tokio_stream::wrappers::ReceiverStream;
 use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, CorsLayer};
 
-const BUFFER_CAP: usize = 2000;
+const BUFFER_CAP: usize = 8000;
+/// 多路流（单连接承载全部会话）的全局日志上限。ZCode 的对偶是
+/// 一条 WS JSON-RPC 承载所有 (connectionId, profile) 的 snapshot/delta；
+/// 这里用一条 SSE + 全局序号，避免 Chromium 每源 6 条 HTTP/1.1 连接上限
+/// 被 12 条 per-session SSE 占满（超出后新流永远停在 CONNECTING = 用户
+/// 看到的"老是断开"）。
+const GLOBAL_BUFFER_CAP: usize = 20000;
 const AGUI_VERSION: &str = "v0.4";
 /// POST /ag-ui 请求体上限（默认 2MB 装不下 base64 图片；见 router 注释）
 const AGUI_MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
@@ -36,6 +42,12 @@ pub struct AguiState {
     port: Mutex<Option<u16>>,
     /// 事件缓冲（handler 桥经 Arc 共享写同一份——扩展 UI 请求也进流）
     buffers: Arc<Mutex<ThreadBuffers>>,
+    /// **在途 assistant 消息快照**（2026-11-30，断档重水合的自愈锚点）：
+    /// thread → `{runId, entryId, message}`。由 POST 的事件循环在每条
+    /// `MessageUpdate` 上刷新（partial = 该消息当前完整内容），AgentEnd /
+    /// 起跑失败时清除。前端断档重水合后据此按 entryId 重建 run 段的行，
+    /// 不必等 RUN_CONTENT（落盘锚点）才补齐——「断档不猜」的 mid-run 对偶。
+    partials: Arc<Mutex<HashMap<String, serde_json::Value>>>,
     /// 扩展 UI 请求挂起注册表（§4.4：挂载时拉取 + 应答回灌）
     pub approvals: Arc<ApprovalRegistry>,
     /// ask 工具问题挂起注册表（交互卡；同款拉取 + 回灌）
@@ -46,9 +58,17 @@ pub struct AguiState {
 pub struct ThreadBuffers {
     counters: HashMap<String, u64>,
     events: HashMap<String, VecDeque<(u64, String)>>,
+    /// 全局序号（多路流用；与 per-thread 序号同一把锁下递增，两者一致）。
+    global_counter: u64,
+    /// 全局日志：(全局 seq, thread, 线程内 seq, json)。
+    global_events: VecDeque<(u64, String, u64, String)>,
 }
 
-/// 缓冲写入（AguiState 与 handler 桥共用——单锁语义不变）
+/// 缓冲写入（AguiState 与 handler 桥共用——单锁语义不变）。
+///
+/// 同一条事件同时进 per-thread 桶（旧 `/ag-ui/stream`）与全局日志
+/// （`/ag-ui/stream/all` 多路流）。两处序号在同一锁下递增，前端无论订阅
+/// 哪条流都拿到同一事实。
 pub(crate) fn push_shared(
     b: &Mutex<ThreadBuffers>,
     thread: &str,
@@ -58,10 +78,18 @@ pub(crate) fn push_shared(
     let counter = b.counters.entry(thread.to_string()).or_insert(0);
     *counter += 1;
     let seq = *counter;
+    let text = json.to_string();
     let dq = b.events.entry(thread.to_string()).or_default();
-    dq.push_back((seq, json.to_string()));
+    dq.push_back((seq, text.clone()));
     while dq.len() > BUFFER_CAP {
         dq.pop_front();
+    }
+    b.global_counter += 1;
+    let global_seq = b.global_counter;
+    b.global_events
+        .push_back((global_seq, thread.to_string(), seq, text));
+    while b.global_events.len() > GLOBAL_BUFFER_CAP {
+        b.global_events.pop_front();
     }
     seq
 }
@@ -328,6 +356,7 @@ impl AguiState {
             token,
             port: Mutex::new(None),
             buffers,
+            partials: Arc::new(Mutex::new(HashMap::new())),
             approvals,
             asks,
         }
@@ -354,6 +383,16 @@ impl AguiState {
         })
     }
 
+    /// 在途 assistant 消息快照（断档重水合的自愈锚点）。
+    /// 无在跑消息 = None（已收尾/未开始/刚 AgentEnd）。
+    pub fn stream_partial(&self, thread: &str) -> Option<serde_json::Value> {
+        self.partials
+            .lock()
+            .expect("agui partials poisoned")
+            .get(thread)
+            .cloned()
+    }
+
     fn check_token(&self, token: Option<&String>) -> bool {
         token.map(|t| t == &self.token).unwrap_or(false)
     }
@@ -376,6 +415,27 @@ impl AguiState {
             .unwrap_or_default()
     }
 
+    /// 多路流：自全局游标 `after` 起取一批（最多 200 条）。
+    /// 返回 `(global_seq, thread, thread_seq, json)`——前端按 thread 分发，
+    /// 用 thread_seq 做**连续性判据**（不连续 = 断档，必须重水合，不猜）。
+    fn drain_all(&self, after: u64) -> Vec<(u64, String, u64, String)> {
+        let b = self.buffers.lock().expect("agui buffers poisoned");
+        b.global_events
+            .iter()
+            .filter(|(global, _, _, _)| *global > after)
+            .take(200)
+            .cloned()
+            .collect()
+    }
+
+    /// 全局最新序号（多路流 EventSource 首次连接 / 手动重连起点）。
+    pub fn global_latest_seq(&self) -> u64 {
+        self.buffers
+            .lock()
+            .expect("agui buffers poisoned")
+            .global_counter
+    }
+
     /// 当前缓冲最新 sequence（前端挂载时作为 EventSource 的
     /// lastEventId 起点——跳过历史重放，会话历史经 pi_get_messages 水合，
     /// 避免"重放混入其它会话的旧事件"）。
@@ -387,6 +447,37 @@ impl AguiState {
             .get(thread)
             .copied()
             .unwrap_or(0)
+    }
+}
+
+/// MESSAGE_START 的 user 行文本（乐观行消解/行创建用）；其它角色 None。
+fn message_first_text(message: &rpi_agent::message::AgentMessage) -> Option<String> {
+    let rpi_agent::message::AgentMessage::User(user) = message else {
+        return None;
+    };
+    match &user.content {
+        rpi_ai::types::UserContent::Text(text) => Some(text.clone()),
+        rpi_ai::types::UserContent::Blocks(blocks) => blocks.iter().find_map(|block| {
+            if let rpi_ai::types::Content::Text(text) = block {
+                Some(text.text.clone())
+            } else {
+                None
+            }
+        }),
+    }
+}
+
+/// 该 content_index 上正在流式的工具调用身份（ToolCallStart 只带 partial，
+/// 旧映射丢掉了 id/name → 前端工具行无法按 id 去重/配对）。
+fn tool_call_at(
+    partial: &rpi_ai::types::AssistantMessage,
+    content_index: usize,
+) -> (Option<String>, Option<String>) {
+    match partial.content.get(content_index) {
+        Some(rpi_ai::types::Content::ToolCall(call)) => {
+            (Some(call.id.clone()), Some(call.name.clone()))
+        }
+        _ => (None, None),
     }
 }
 
@@ -405,26 +496,88 @@ fn map_agent_event(event: &AgentEvent) -> Vec<serde_json::Value> {
             "value": { "attempt": attempt, "maxRetries": max_retries, "delayMs": delay_ms, "error": error },
         })],
         AgentEvent::TurnStart => vec![],
-        AgentEvent::MessageStart { .. } => vec![],
+        // 行身份（ZCode `ConversationRow.rowId` 的宿主对偶）：pi 的
+        // MessageStart/Update/End 都带 `message_id`（durable session entry
+        // id），旧映射整段丢弃 → 前端只能靠"最后一条 assistant 消息"
+        // 猜行，断档时无法证明丢了哪一行。现在原样下发。
+        AgentEvent::MessageStart { message, message_id } => vec![json!({
+            "type": "MESSAGE_START",
+            "role": message.role().as_str(),
+            "entryId": message_id,
+            "text": message_first_text(message),
+        })],
         AgentEvent::MessageUpdate {
             assistant_message_event,
+            message_id,
+            message: partial,
             ..
-        } => match assistant_message_event {
-            rpi_ai::types::AssistantMessageEvent::TextDelta { delta, .. } => {
-                vec![json!({ "type": "TEXT_MESSAGE_CONTENT", "delta": delta })]
+        } => match &**assistant_message_event {
+            rpi_ai::types::AssistantMessageEvent::TextDelta { delta, content_index, .. } => {
+                vec![json!({
+                    "type": "TEXT_MESSAGE_CONTENT", "delta": delta,
+                    "contentIndex": content_index, "entryId": message_id,
+                })]
             }
-            rpi_ai::types::AssistantMessageEvent::ThinkingDelta { delta, .. } => {
-                vec![json!({ "type": "THINKING_TEXT_MESSAGE_CONTENT", "delta": delta })]
+            rpi_ai::types::AssistantMessageEvent::ThinkingStart { content_index, .. } => {
+                vec![json!({
+                    "type": "THINKING_TEXT_MESSAGE_START",
+                    "contentIndex": content_index, "entryId": message_id,
+                })]
             }
-            rpi_ai::types::AssistantMessageEvent::ToolCallStart { .. } => {
-                vec![json!({ "type": "TOOL_CALL_START" })]
+            rpi_ai::types::AssistantMessageEvent::ThinkingDelta { delta, content_index, .. } => {
+                vec![json!({
+                    "type": "THINKING_TEXT_MESSAGE_CONTENT", "delta": delta,
+                    "contentIndex": content_index, "entryId": message_id,
+                })]
             }
-            rpi_ai::types::AssistantMessageEvent::ToolCallDelta { delta, .. } => {
-                vec![json!({ "type": "TOOL_CALL_ARGS", "delta": delta })]
+            rpi_ai::types::AssistantMessageEvent::ThinkingEnd { content, content_index, .. } => {
+                vec![json!({
+                    "type": "THINKING_TEXT_MESSAGE_END", "content": content,
+                    "contentIndex": content_index, "entryId": message_id,
+                })]
+            }
+            rpi_ai::types::AssistantMessageEvent::ToolCallStart { content_index, .. } => {
+                let (tool_call_id, tool_name) = tool_call_at(partial, *content_index);
+                vec![json!({
+                    "type": "TOOL_CALL_START",
+                    "contentIndex": content_index,
+                    "toolCallId": tool_call_id,
+                    "toolName": tool_name,
+                    "entryId": message_id,
+                })]
+            }
+            rpi_ai::types::AssistantMessageEvent::ToolCallDelta { delta, content_index, .. } => {
+                vec![json!({
+                    "type": "TOOL_CALL_ARGS", "delta": delta,
+                    "contentIndex": content_index, "entryId": message_id,
+                })]
+            }
+            rpi_ai::types::AssistantMessageEvent::ToolCallEnd { tool_call, content_index, .. } => {
+                vec![json!({
+                    "type": "TOOL_CALL_END",
+                    "contentIndex": content_index,
+                    "toolCallId": tool_call.id,
+                    "toolName": tool_call.name,
+                    "args": tool_call.arguments,
+                    "entryId": message_id,
+                })]
             }
             _ => vec![],
         },
-        AgentEvent::MessageEnd { .. } => vec![json!({ "type": "TEXT_MESSAGE_END" })],
+        // 单条消息收尾（带行身份）。**不做整段替换**：一个 run 有多条
+        // assistant 消息（每次工具迭代一条），按单条消息替换会把前几步的
+        // 文本/工具调用抹掉。权威整段锚点在 AgentEnd（见 RUN_CONTENT）。
+        AgentEvent::MessageEnd { message, message_id } => match message {
+            rpi_agent::message::AgentMessage::Assistant(_) => vec![json!({
+                "type": "TEXT_MESSAGE_END",
+                "entryId": message_id,
+            })],
+            other => vec![json!({
+                "type": "MESSAGE_END",
+                "role": other.role().as_str(),
+                "entryId": message_id,
+            })],
+        },
         AgentEvent::ToolExecutionStart {
             tool_call_id,
             tool_name,
@@ -479,10 +632,29 @@ fn map_agent_event(event: &AgentEvent) -> Vec<serde_json::Value> {
                 }
                 _ => None,
             });
-            vec![json!({
-                "type": "RUN_FINISHED",
-                "usage": usage,
-            })]
+            // **权威整段（自愈锚点）**：本 run 的全部 assistant 消息（含
+            // 每次工具迭代）一次性下发。前端用它重建当前 run 段的 parts——
+            // 中间 delta 丢了（缓冲淘汰/半开连接/断档）也在这里整段校准，
+            // 对应 ZCode `row.upserted` 的"整行覆盖"语义。
+            let content: Vec<serde_json::Value> = messages
+                .iter()
+                .filter_map(|m| match m {
+                    rpi_agent::message::AgentMessage::Assistant(a) => {
+                        Some(rpi_agent::message::assistant_json(a))
+                    }
+                    _ => None,
+                })
+                .collect();
+            vec![
+                json!({
+                    "type": "RUN_CONTENT",
+                    "messages": content,
+                }),
+                json!({
+                    "type": "RUN_FINISHED",
+                    "usage": usage,
+                }),
+            ]
         }
     }
 }
@@ -731,6 +903,8 @@ async fn agui_run(
     // runId 的 STARTED）。改经 on_start 回调在 PiEngine 拿到 handle mutex
     // 后、起跑前推送。POST 仍立即返回 runId（生成逻辑不动）。
     let run_id_for_start = run_id.clone();
+    // 在途快照的 runId（snapshot 随事件流更新；前端只用于日志/核对）
+    let run_id_for_partial = run_id.clone();
 
     let st2 = st.clone();
     let thread2 = route_thread.clone();
@@ -762,7 +936,35 @@ async fn agui_run(
             let result = {
                 let sink2 = sink.clone();
                 let thread3 = thread2.clone();
+                // 在途 partial 快照（2026-11-30）：每条 MessageUpdate 的
+                // `message` 就是该 assistant 消息的**当前完整内容**——存最新
+                // 一份，前端断档重水合时按 entryId 重建 run 段（无需等
+                // RUN_CONTENT）。AgentEnd 清除（消息已落盘，文件即真相）。
+                let partials = Arc::clone(&sink2.partials);
+                let thread_partial = thread2.clone();
                 let on_event = move |event: AgentEvent| {
+                    match &event {
+                        AgentEvent::MessageUpdate { message_id, message, .. } => {
+                            if let Some(entry_id) = message_id {
+                                let snapshot = serde_json::json!({
+                                    "runId": &run_id_for_partial,
+                                    "entryId": entry_id,
+                                    "message": rpi_agent::message::assistant_json(message),
+                                });
+                                partials
+                                    .lock()
+                                    .expect("agui partials poisoned")
+                                    .insert(thread_partial.clone(), snapshot);
+                            }
+                        }
+                        AgentEvent::AgentEnd { .. } => {
+                            partials
+                                .lock()
+                                .expect("agui partials poisoned")
+                                .remove(&thread_partial);
+                        }
+                        _ => {}
+                    }
                     for v in map_agent_event(&event) {
                         sink2.push(&thread3, v);
                     }
@@ -793,6 +995,13 @@ async fn agui_run(
             };
             if let Err(e) = result {
                 err_sink.push(&err_thread, serde_json::json!({ "type": "RUN_ERROR", "message": humanize_provider_error(&e) }));
+                // 起跑失败/中途 Err：没有 AgentEnd 可等——快照一并作废，
+                // 否则前端重水合会拿旧 partial 重建出错误的 run 段。
+                err_sink
+                    .partials
+                    .lock()
+                    .expect("agui partials poisoned")
+                    .remove(&err_thread);
             }
         })
         .expect("spawn pi-prompt thread");
@@ -863,6 +1072,59 @@ async fn agui_stream(
     ).into_response()
 }
 
+/// **多路事件流**（ZCode "一条连接承载全部会话" 的宿主对偶）。
+///
+/// `GET /ag-ui/stream/all?token=…&lastEventId=…`：单连接放出**所有**
+/// thread 的事件，每帧 `data = {thread, seq, event}`，SSE id = 全局序号。
+/// 前端一条 EventSource 覆盖焦点 + 全部后台会话——Chromium 每源 6 条
+/// HTTP/1.1 连接的上限不再被 12 条 per-session SSE 顶满（那是"后台会话
+/// 老是断开/永远停在 CONNECTING"的根因），断线重连用标准 Last-Event-ID
+/// 从全局游标续放。
+async fn agui_stream_all(
+    State(st): State<Arc<AguiState>>,
+    Query(q): Query<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+) -> axum::response::Response {
+    if !st.check_token(q.get("token")) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "error": "bad token" })),
+        )
+            .into_response();
+    }
+    let header_cursor = headers
+        .get("last-event-id")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<u64>().ok());
+    let query_cursor = q.get("lastEventId").and_then(|s| s.parse::<u64>().ok());
+    let mut cursor: u64 = header_cursor.max(query_cursor).unwrap_or(0);
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<axum::response::sse::Event, std::convert::Infallible>>(64);
+    tauri::async_runtime::spawn(async move {
+        loop {
+            for (global, thread, seq, json) in st.drain_all(cursor) {
+                cursor = global;
+                let thread_json = serde_json::to_string(&thread).unwrap_or_else(|_| "\"\"".into());
+                let data = format!("{{\"thread\":{thread_json},\"seq\":{seq},\"event\":{json}}}");
+                if tx
+                    .send(Ok(axum::response::sse::Event::default()
+                        .id(global.to_string())
+                        .data(data)))
+                    .await
+                    .is_err()
+                {
+                    return; // 客户端断开
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+        }
+    });
+    Sse::new(ReceiverStream::new(rx)).keep_alive(
+        axum::response::sse::KeepAlive::new()
+            .interval(std::time::Duration::from_secs(15))
+            .text("ping"),
+    ).into_response()
+}
+
 async fn healthz() -> impl IntoResponse {
     "agui ok"
 }
@@ -926,6 +1188,8 @@ pub fn router(state: Arc<AguiState>) -> Router {
     Router::new()
         .route("/ag-ui", post(agui_run))
         .route("/ag-ui/stream", get(agui_stream))
+        // 多路流（单连接承载全部会话；前端 2026-11-30 起默认走这条）
+        .route("/ag-ui/stream/all", get(agui_stream_all))
         .route("/healthz", get(healthz))
         // POST 体上限：axum `Json` 默认 2MB——一张普通截图（base64 后
         // 1.33 倍）就会撞 413，前端只看到"消息没发出去"（2026-11-15
@@ -1003,7 +1267,7 @@ mod tests {
         AgentEvent::MessageUpdate {
             message_id: None,
             message: std::sync::Arc::new(sample_assistant()),
-            assistant_message_event: ev,
+            assistant_message_event: Box::new(ev),
         }
     }
 
@@ -1092,12 +1356,30 @@ mod tests {
     }
 
     #[test]
-    fn message_update_block_starts_and_ends_currently_unmapped() {
-        // §2.2 表要求 MessageUpdate{TextStart/ThinkingStart}→*_MESSAGE_START、
-        // {TextEnd/ThinkingEnd}→*_MESSAGE_END（contentIndex 配对）——当前
-        // 映射器未实现（fall-through 空 vec）。前端 reducer 对这些事件名
-        // 无分支（default 透传，turn-actor.ts），无运行期破损。本用例钉住
-        // 现状作为将来补齐时的翻转点；本轮不改正事逻辑（§7-2 约束）。
+    fn message_update_thinking_block_bounds_map_with_content_index() {
+        // 2026-11-30：ThinkingStart/End 映射补齐（旧实现只映射 ThinkingDelta
+        // → 多段思考并进同一个 part、位置固定在 text 之前）。TextStart/TextEnd
+        // 仍不单独映射：正文由 TEXT_MESSAGE_CONTENT 增量 + MessageEnd 的
+        // **权威整段**收尾（少一个中间态事件，少一类断档面）。
+        let start = msg_update(AssistantMessageEvent::ThinkingStart {
+            content_index: 1,
+            partial: partial(),
+        });
+        let v = map_agent_event(&start);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0]["type"], "THINKING_TEXT_MESSAGE_START");
+        assert_eq!(v[0]["contentIndex"], 1);
+
+        let end = msg_update(AssistantMessageEvent::ThinkingEnd {
+            content_index: 1,
+            content: "r".into(),
+            partial: partial(),
+        });
+        let v = map_agent_event(&end);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0]["type"], "THINKING_TEXT_MESSAGE_END");
+        assert_eq!(v[0]["content"], "r");
+
         for ev in [
             AssistantMessageEvent::TextStart {
                 content_index: 0,
@@ -1106,15 +1388,6 @@ mod tests {
             AssistantMessageEvent::TextEnd {
                 content_index: 0,
                 content: "done".into(),
-                partial: partial(),
-            },
-            AssistantMessageEvent::ThinkingStart {
-                content_index: 1,
-                partial: partial(),
-            },
-            AssistantMessageEvent::ThinkingEnd {
-                content_index: 1,
-                content: "r".into(),
                 partial: partial(),
             },
         ] {
@@ -1127,11 +1400,10 @@ mod tests {
     }
 
     #[test]
-    fn tool_call_end_currently_unmapped() {
-        // §2.2 表要求 MessageUpdate{ToolCallEnd}→TOOL_CALL_END——当前未
-        // 映射（工具调用的 result/isError 由 CUSTOM tool_execution end
-        // 承载，§2.2 维度裁定；前端 TOOL_CALL_* 无 END 分支，现状无破损）。
-        // rpi ToolCallEnd { content_index, tool_call, partial }。
+    fn tool_call_end_maps_authoritative_tool_identity() {
+        // 2026-11-30：ToolCallEnd 映射 TOOL_CALL_END（权威 id/name/args）。
+        // 工具**结果**仍走 CUSTOM tool_execution end（执行维度），这里只补
+        // 调用参数维度的终态——args delta 丢包时前端可按此对齐。
         let e = msg_update(AssistantMessageEvent::ToolCallEnd {
             content_index: 2,
             tool_call: rpi_ai::types::ToolCall {
@@ -1145,7 +1417,47 @@ mod tests {
             },
             partial: partial(),
         });
-        assert!(map_agent_event(&e).is_empty());
+        let v = map_agent_event(&e);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0]["type"], "TOOL_CALL_END");
+        assert_eq!(v[0]["toolCallId"], "tc-1");
+        assert_eq!(v[0]["toolName"], "read");
+        assert_eq!(v[0]["args"]["path"], "G:/x");
+    }
+
+    #[test]
+    fn message_start_maps_row_identity_for_user_rows() {
+        // 2026-11-30：MessageStart 映射 MESSAGE_START（行身份 + user 文本）——
+        // 前端的乐观行消解/行创建不再需要"按文本+时间窗猜"。
+        let e = AgentEvent::MessageStart {
+            message: AgentMessage::User(rpi_ai::types::UserMessage {
+                role: Default::default(),
+                content: rpi_ai::types::UserContent::Text("你好".into()),
+                timestamp: 0,
+            }),
+            message_id: Some("01abc".into()),
+        };
+        let v = map_agent_event(&e);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0]["type"], "MESSAGE_START");
+        assert_eq!(v[0]["role"], "user");
+        assert_eq!(v[0]["entryId"], "01abc");
+        assert_eq!(v[0]["text"], "你好");
+    }
+
+    #[test]
+    fn message_end_maps_single_message_boundary() {
+        // 2026-11-30：MessageEnd 映射单条边界（entryId）；整段校准在 AgentEnd。
+        let e = AgentEvent::MessageEnd {
+            message: AgentMessage::Assistant(Box::new(sample_assistant())),
+            message_id: Some("01def".into()),
+        };
+        let v = map_agent_event(&e);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0]["type"], "TEXT_MESSAGE_END");
+        assert_eq!(v[0]["entryId"], "01def");
+        // 单条边界不带整段消息（整段在 RUN_CONTENT；见其上注释）
+        assert!(v[0].get("message").is_none());
     }
 
     #[test]
@@ -1305,15 +1617,18 @@ mod tests {
             messages: vec![AgentMessage::Assistant(Box::new(msg))],
         };
         let v = map_agent_event(&e);
-        assert_eq!(v.len(), 1);
-        assert_eq!(v[0]["type"], "RUN_FINISHED");
+        // 两条：RUN_CONTENT（权威整段，自愈锚点）+ RUN_FINISHED（用量终态）
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0]["type"], "RUN_CONTENT");
+        assert_eq!(v[0]["messages"][0]["role"], "assistant");
+        assert_eq!(v[1]["type"], "RUN_FINISHED");
         // usage 字段非空路径（ContextDisplay 唯一数据源）：取最后一条
         // assistant 消息的 usage，input/output/cachedRead/total 全带上
-        assert!(v[0]["usage"].is_object());
-        assert_eq!(v[0]["usage"]["inputTokens"], 1234);
-        assert_eq!(v[0]["usage"]["outputTokens"], 567);
-        assert_eq!(v[0]["usage"]["cachedInputTokens"], 89);
-        assert_eq!(v[0]["usage"]["totalTokens"], 1801);
+        assert!(v[1]["usage"].is_object());
+        assert_eq!(v[1]["usage"]["inputTokens"], 1234);
+        assert_eq!(v[1]["usage"]["outputTokens"], 567);
+        assert_eq!(v[1]["usage"]["cachedInputTokens"], 89);
+        assert_eq!(v[1]["usage"]["totalTokens"], 1801);
     }
 
     #[test]
@@ -1322,9 +1637,11 @@ mod tests {
         // usage = null（前端 reducer 对缺字段保留旧值）
         let e = AgentEvent::AgentEnd { messages: vec![] };
         let v = map_agent_event(&e);
-        assert_eq!(v.len(), 1);
-        assert_eq!(v[0]["type"], "RUN_FINISHED");
-        assert!(v[0]["usage"].is_null());
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0]["type"], "RUN_CONTENT");
+        assert_eq!(v[0]["messages"].as_array().map(|a| a.len()), Some(0));
+        assert_eq!(v[1]["type"], "RUN_FINISHED");
+        assert!(v[1]["usage"].is_null());
     }
 
     #[test]
@@ -1336,8 +1653,8 @@ mod tests {
             messages: vec![AgentMessage::Assistant(Box::new(msg))],
         };
         let v = map_agent_event(&e);
-        assert_eq!(v[0]["usage"]["cacheWriteTokens"], 400);
-        assert_eq!(v[0]["usage"]["costUsd"], 0.0123);
+        assert_eq!(v[1]["usage"]["cacheWriteTokens"], 400);
+        assert_eq!(v[1]["usage"]["costUsd"], 0.0123);
     }
 
     // rpi AgentEnd 无 error 字段——RUN_ERROR 语义由 prompt Err 的 POST 分支
@@ -1348,15 +1665,10 @@ mod tests {
     // 面 = rpi-main 待补能力，追平后按 CUSTOM compaction 形状接回）。
 
     #[test]
-    fn turn_start_and_message_start_unmapped() {
-        // rpi 新增 TurnStart/MessageStart——当前映射器不消费（§2.2 表无此
-        // 二行；前端无分支）。钉住现状作为将来补齐时的翻转点。
+    fn turn_start_stays_unmapped() {
+        // TurnStart 仍不映射（run 边界由 RUN_STARTED/STEP_FINISHED 承担）；
+        // MessageStart 已映射 MESSAGE_START（见 message_start_maps_row_identity）。
         assert!(map_agent_event(&AgentEvent::TurnStart).is_empty());
-        assert!(map_agent_event(&AgentEvent::MessageStart {
-            message: AgentMessage::Assistant(Box::new(sample_assistant())),
-            message_id: None,
-        })
-        .is_empty());
     }
 
     // ---------- parse_images（POST 层校验） ----------
@@ -1426,7 +1738,8 @@ mod tests {
     #[test]
     fn buffer_cap_evicts_oldest_keeps_seq_continuity() {
         let b = empty_buffers();
-        let last = 2500u64;
+        // 比 cap 多 500 条（不写死 2500：cap 是常量，随长轮次调整）
+        let last = BUFFER_CAP as u64 + 500;
         for i in 1..=last {
             push_shared(&b, "t", serde_json::json!({ "i": i }));
         }
@@ -1513,6 +1826,27 @@ mod tests {
         assert_eq!(st.latest_seq("t"), 2);
         // 未知 thread = 0（前端挂载时作 lastEventId 起点照常可用）
         assert_eq!(st.latest_seq("missing"), 0);
+    }
+
+    #[test]
+    fn global_log_tracks_thread_and_thread_seq() {
+        // 多路流：全局序号单调、线程内序号各自递增、drain_all 按全局游标过滤。
+        let st = AguiState::new();
+        st.push("a", serde_json::json!({ "x": 1 }));
+        st.push("b", serde_json::json!({ "x": 2 }));
+        st.push("a", serde_json::json!({ "x": 3 }));
+        let all = st.drain_all(0);
+        assert_eq!(all.len(), 3);
+        assert_eq!((all[0].0, all[0].1.as_str(), all[0].2), (1, "a", 1));
+        assert_eq!((all[1].0, all[1].1.as_str(), all[1].2), (2, "b", 1));
+        assert_eq!((all[2].0, all[2].1.as_str(), all[2].2), (3, "a", 2));
+        assert_eq!(st.global_latest_seq(), 3);
+        // 自全局游标 2 起 = 只剩第三条（重连续放语义）
+        let rest = st.drain_all(2);
+        assert_eq!(rest.len(), 1);
+        assert_eq!(rest[0].0, 3);
+        // per-thread 桶不受全局游标影响（两条流互不干扰）
+        assert_eq!(st.drain("a", 0).len(), 2);
     }
 
     // ---------- 审批注册表（§4.4） ----------

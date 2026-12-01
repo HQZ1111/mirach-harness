@@ -16,7 +16,7 @@
 //!   用户配置），装载后过滤 + 重算系统提示。
 //! - **工具集**：rpi 没有 toolset 概念，只有内置工具面
 //!   （`rpi_cli::session::BUILTIN_TOOL_NAMES`）与 `--tools` 选择。宿主的
-//!   toolset = **按语义把引擎工具分组**（file / search / edit / shell /
+//!   toolset = **按语义把引擎工具分组**（file / edit / shell /
 //!   web / code-intel / media / plan / memory），分组表是本文件里的常量
 //!   （hermes 时代的形状保留）——引擎加新工具时这里要同步（有测试守着：
 //!   每个引擎内置工具必须落在某个组里）。
@@ -200,9 +200,9 @@ fn write_prefs_for(
 // pi 工具都必须落在某一组里**——`every_pi_tool_belongs_to_a_toolset` 守着
 // 这条不变量，`tools.rs` 加新工具而这里漏掉会立刻失败。
 //
-// 默认启用 = 与 pi CLI 的 `default_value`（`cli.rs:538`）完全一致的集合：
-// read,bash,edit,write,grep,find,ls,hashline_edit,web_search,ast_grep,
-// ast_edit,lsp,debug,ask,todo,submit_plan,jobs,hub,current_time
+// 默认启用 = 宿主 UI 默认开关的组集合。引擎自身默认 = `read/bash/edit/
+// write/docs`（rpi `BUILTIN_TOOL_NAMES`）；`find/grep/ls` 随上游 #460
+// 删除（2026-12-01），本表同步移除。
 
 /// 一个工具集（hermes `ToolsetInfo` 的宿主对应物）。
 pub struct ToolsetDef {
@@ -220,20 +220,14 @@ pub const TOOLSETS: &[ToolsetDef] = &[
     ToolsetDef {
         key: "file",
         label: "文件",
-        description: "读写文件、列目录、按 glob 找文件、查官方文档",
-        tools: &["read", "write", "ls", "find", "docs"],
+        description: "读写文件、查官方文档",
+        tools: &["read", "write", "docs"],
     },
     ToolsetDef {
         key: "edit",
         label: "编辑",
         description: "精确替换与基于行哈希的编辑",
         tools: &["edit", "hashline_edit"],
-    },
-    ToolsetDef {
-        key: "search",
-        label: "搜索",
-        description: "按内容搜索文件（尊重 .gitignore）",
-        tools: &["grep"],
     },
     ToolsetDef {
         key: "shell",
@@ -332,9 +326,6 @@ pub const DEFAULT_ENABLED_TOOLS: &[&str] = &[
     "edit",
     "write",
     "docs",
-    "grep",
-    "find",
-    "ls",
     "hashline_edit",
     "web_search",
     "ast_grep",
@@ -352,7 +343,7 @@ pub const DEFAULT_ENABLED_TOOLS: &[&str] = &[
 /// 由"启用的工具集"算出 `enabled_tools` 列表。
 ///
 /// 语义：**取并集**，但只包含 `DEFAULT_ENABLED_TOOLS` 里的工具 + 显式开启
-/// 的组。默认组（file/edit/search/shell/web/code-intel/plan/time）就是
+/// 的组。默认组（file/edit/shell/web/code-intel/plan/time）就是
 /// pi 的默认集；其余组（memory/media/browser/computer/github/python/
 /// security/skills）默认关闭，开启后其工具名才进列表。
 ///
@@ -917,11 +908,11 @@ mod tests {
     #[test]
     fn disabled_toolset_expands_to_tool_names() {
         let prefs = CapabilityPrefs {
-            disabled_toolsets: vec!["search".to_string()],
+            disabled_toolsets: vec!["time".to_string()],
             ..CapabilityPrefs::default()
         };
         let deny = toolset_exclusions_from_prefs(&prefs);
-        assert_eq!(deny, vec!["grep".to_string()]);
+        assert_eq!(deny, vec!["current_time".to_string()]);
     }
 
     /// 显式启用优先于禁用（与 toolset_enabled 同义）——既在禁用集又在启用集
@@ -929,8 +920,8 @@ mod tests {
     #[test]
     fn explicit_enable_overrides_stale_disable_entry() {
         let prefs = CapabilityPrefs {
-            disabled_toolsets: vec!["search".to_string()],
-            enabled_toolsets: vec!["search".to_string()],
+            disabled_toolsets: vec!["time".to_string()],
+            enabled_toolsets: vec!["time".to_string()],
             ..CapabilityPrefs::default()
         };
         assert!(toolset_exclusions_from_prefs(&prefs).is_empty());

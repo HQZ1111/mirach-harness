@@ -635,9 +635,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.2"
+version = "1.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ef9e3e8154a45c7a95cff4c1299702106ad94062d7bb85fdc5d3a5afd91d45"
+checksum = "54413ede23c2daf518f35156dfde027feb2374004d63bd497f983c8db9c0e313"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -4489,7 +4489,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-agent"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -4506,7 +4506,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-ai"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4514,6 +4514,7 @@ dependencies = [
  "eventsource-stream",
  "futures",
  "jsonschema",
+ "memchr",
  "regex",
  "reqwest 0.12.28",
  "rpi-telemetry",
@@ -4529,11 +4530,12 @@ dependencies = [
 
 [[package]]
 name = "rpi-cli"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "arboard",
  "async-trait",
  "base64 0.22.1",
+ "cc",
  "crossterm",
  "dirs 5.0.1",
  "flate2",
@@ -4555,6 +4557,7 @@ dependencies = [
  "rpi-telemetry",
  "rpi-tools",
  "rpi-tui",
+ "rusqlite",
  "schemars 0.8.22",
  "semver",
  "serde",
@@ -4573,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-durable"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "fs2",
  "serde",
@@ -4583,17 +4586,19 @@ dependencies = [
 
 [[package]]
 name = "rpi-extensions"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "async-trait",
  "dirs 5.0.1",
  "futures",
+ "libc",
  "libloading",
  "rpi-agent",
  "rpi-ai",
  "rpi-plugin-sdk",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 1.0.69",
  "tokio",
  "tokio-util",
@@ -4603,7 +4608,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-harness"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4615,6 +4620,7 @@ dependencies = [
  "rpi-durable",
  "rpi-telemetry",
  "rpi-tools",
+ "rustix",
  "schemars 0.8.22",
  "serde",
  "serde_json",
@@ -4629,7 +4635,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-plugin-sdk"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "ciborium",
  "libc",
@@ -4640,7 +4646,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-runtime"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "async-trait",
  "indexmap 2.14.2",
@@ -4654,7 +4660,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-telemetry"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -4664,7 +4670,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-tools"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4674,9 +4680,9 @@ dependencies = [
  "fast_image_resize",
  "fs2",
  "futures",
- "globset",
  "image",
  "jsonschema",
+ "memchr",
  "nix 0.29.0",
  "regex",
  "rpi-agent",
@@ -4700,7 +4706,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-tui"
-version = "0.29.0"
+version = "0.34.0"
 dependencies = [
  "base64 0.22.1",
  "crossterm",

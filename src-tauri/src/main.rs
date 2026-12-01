@@ -8,6 +8,8 @@
 // 本地文件系统桥（自 G:/MIRACH 主工程逐字移植）：fs_list / fs_git_root /
 // fs_read_data_url——文件树窗格的数据源
 mod fs;
+mod pi_title;
+mod task_changes;
 mod win_proc;
 
 // pi SDK 集成第 1 步（docs/pi-integration.md §7-1）：会话骨架
@@ -983,6 +985,17 @@ fn pi_get_messages(
     state.engine.messages()
 }
 
+/// **本任务改动摘要**：当前会话里 edit/write 等 mutating 工具改过的文件与
+/// +/− 行数（`task_changes` 模块投影，只数会话自己的工具结果——不是整工作区
+/// 的 git diff）。聚合在宿主侧（上游 PR #507 撤销了引擎内的 #490 版本，
+/// 口径 = 任务边界与改动聚合归呈现它的客户端）。
+#[tauri::command(async)]
+fn pi_task_change_summary(
+    state: tauri::State<std::sync::Arc<agui::AguiState>>,
+) -> Result<serde_json::Value, String> {
+    state.engine.task_change_summary()
+}
+
 /// 分页消息面（首屏尾页水合）：`before` = 上一页最老条目 id，`limit` 缺省 256。
 /// 返回 `{messages, entryIds, hasMore, leafId}`，见 `PiEngine::messages_page`。
 #[tauri::command(rename_all = "camelCase", async)]
@@ -1591,6 +1604,18 @@ fn pi_stream_cursor(
     thread: Option<String>,
 ) -> Result<u64, String> {
     Ok(state.latest_seq(thread.as_deref().unwrap_or("main")))
+}
+
+/// **在途 assistant 消息快照**（2026-11-30，断档重水合的自愈锚点）：
+/// `{runId, entryId, message}`；无在跑消息 = `null`。前端断档重水合
+/// （`resyncThread`）在文件水合 + SEEK 之后取它，按 entryId 重建 run 段
+/// 的行——断档期间丢掉的增量立即补齐，不必等 RUN_CONTENT（落盘锚点）。
+#[tauri::command(async)]
+fn pi_stream_partial(
+    state: tauri::State<std::sync::Arc<agui::AguiState>>,
+    thread: Option<String>,
+) -> Result<Option<serde_json::Value>, String> {
+    Ok(state.stream_partial(thread.as_deref().unwrap_or("main")))
 }
 
 #[tauri::command(rename_all = "camelCase", async)]
@@ -2368,6 +2393,8 @@ fn main() {
             pi_close_settings_window,
             pi_get_state,
             pi_get_messages,
+            pi_title::pi_generate_title,
+            pi_task_change_summary,
             pi_get_messages_page,
             pi_peek_session_tail,
             pi_get_timeline_markers,
@@ -2463,6 +2490,7 @@ fn main() {
             pi_sessions_usage,
             pi_export_session_html,
             pi_stream_cursor,
+            pi_stream_partial,
             pi_open_session,
             pi_ensure_main_session,
             pi_get_session_lineage,

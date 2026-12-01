@@ -100,7 +100,7 @@ pub fn pi_discover_models(
 /// 从**活动环境 home** 的 models.json 读 provider 的已存 apiKey（编辑态
 /// 发现探测的凭据回退）。文件不存在 = 没有已存密钥（Ok(None)，正常态）；
 /// 坏文件/坏 JSON = Err。
-fn stored_api_key(
+pub(crate) fn stored_api_key(
     home: &rpi_cli::config::AgentHome,
     provider_id: &str,
 ) -> Result<Option<String>, String> {

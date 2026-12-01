@@ -4399,8 +4399,15 @@ fn prompt_inner(
         let mut cost_total = 0f64;
         let mut first_ts: Option<u64> = None;
         let mut last_ts: Option<u64> = None;
-        let mut run_start: Option<u64> = None;
-        let mut run_first_assistant_seen = false;
+        // 步骤起点 / 上一步结束（DSH SessionStats 的 llmMs / toolMs 口径）：
+        //   · 步骤起点 = 该步发起模型请求的时刻：首步 = operation_started，
+        //     后续步骤 = 上一条 tool_result 落盘时刻（工具跑完才轮到下一步）；
+        //   · 模型用时（llmMs）= 步骤起点 → 该步末帧，逐步骤求和；
+        //   · 工具用时（toolMs）= 发起工具调用的步骤结束 → 工具结果落盘。
+        let mut step_start: Option<u64> = None;
+        let mut last_step_end: Option<u64> = None;
+        let mut llm_ms = 0u64;
+        let mut tool_ms = 0u64;
         let mut ttft_sum = 0u64;
         let mut ttft_samples = 0u64;
         // 流式帧折叠：entryId -> (首帧 ts, 末帧 ts)。解码速度 = 输出 token /
@@ -4417,8 +4424,8 @@ fn prompt_inner(
             let record_type = v.get("type").and_then(|t| t.as_str());
             let ts = v.get("timestamp").and_then(|t| t.as_u64());
             if kind == Some("record") && record_type == Some("operation_started") {
-                run_start = ts;
-                run_first_assistant_seen = false;
+                step_start = ts;
+                last_step_end = None;
                 if let Some(ts) = ts {
                     first_ts.get_or_insert(ts);
                     last_ts = Some(last_ts.map_or(ts, |prev| prev.max(ts)));
@@ -4451,19 +4458,19 @@ fn prompt_inner(
             }
             match role {
                 Some("user") => turns += 1,
+                Some("tool_result") | Some("toolResult") => {
+                    // 工具用时 = 发起该工具调用的步骤结束 → 结果落盘；下一次
+                    // 模型请求从上一条工具结果时刻起算（并行工具各自计时，
+                    // 与 DSH 逐 tool-result 相加同一口径）。
+                    if let (Some(start), Some(ts)) = (last_step_end, ts) {
+                        if ts >= start {
+                            tool_ms += ts - start;
+                        }
+                        step_start = Some(ts);
+                    }
+                }
                 Some("assistant") => {
                     steps += 1;
-                    // 首字延迟：本轮 operation_started → 本轮第一条 assistant
-                    // 条目的时间差（无 operation_started 的旧文件不计样本）。
-                    if !run_first_assistant_seen {
-                        if let (Some(start), Some(ts)) = (run_start, ts) {
-                            if ts >= start {
-                                ttft_sum += ts - start;
-                                ttft_samples += 1;
-                                run_first_assistant_seen = true;
-                            }
-                        }
-                    }
                     if let Some(usage) = msg.get("usage") {
                         let num = |key: &str| {
                             usage.get(key).and_then(|x| x.as_u64()).unwrap_or(0)
@@ -4479,21 +4486,42 @@ fn prompt_inner(
                             .and_then(|t| t.as_f64())
                             .unwrap_or(0.0);
                     }
-                    // 解码段：该条 assistant 的流式帧首→末 + 该条输出 token。
-                    if let Some(id) = v.get("id").and_then(|x| x.as_str()) {
-                        if let Some((first_frame, last_frame)) = frames.get(id) {
-                            if last_frame > first_frame {
-                                let step_output = msg
-                                    .get("usage")
-                                    .and_then(|u| u.get("output"))
-                                    .and_then(|x| x.as_u64())
-                                    .unwrap_or(0);
-                                if step_output > 0 {
-                                    decode_ms += last_frame - first_frame;
-                                    decode_tokens += step_output;
-                                }
+                    // 模型用时 / TTFT / 解码段：都以该条 assistant 的流式帧为
+                    // 时间证据（无流式帧的旧文件用条目时间戳兜底，只算模型用时）。
+                    let entry_id = v.get("id").and_then(|x| x.as_str());
+                    let frame_span = entry_id.and_then(|id| frames.get(id)).copied();
+                    let step_end = frame_span
+                        .map(|(_, last_frame)| last_frame)
+                        .or(ts);
+                    if let (Some(start), Some(end)) = (step_start, step_end) {
+                        if end >= start {
+                            llm_ms += end - start;
+                        }
+                    }
+                    // 首字延迟：步骤起点 → 首帧（无 operation_started 的旧
+                    // 文件不计样本；帧首即首个 token 提交时刻）。
+                    if let (Some(start), Some((first_frame, _))) = (step_start, frame_span) {
+                        if first_frame >= start {
+                            ttft_sum += first_frame - start;
+                            ttft_samples += 1;
+                        }
+                    }
+                    if let Some((first_frame, last_frame)) = frame_span {
+                        if last_frame > first_frame {
+                            let step_output = msg
+                                .get("usage")
+                                .and_then(|u| u.get("output"))
+                                .and_then(|x| x.as_u64())
+                                .unwrap_or(0);
+                            if step_output > 0 {
+                                decode_ms += last_frame - first_frame;
+                                decode_tokens += step_output;
                             }
                         }
+                    }
+                    if let Some(end) = step_end {
+                        step_start = Some(end);
+                        last_step_end = Some(end);
                     }
                     if let Some(parts) = msg.get("content").and_then(|c| c.as_array()) {
                         tool_calls += parts
@@ -4521,10 +4549,16 @@ fn prompt_inner(
             "cachedTokens": cached,
             "cacheWriteTokens": cache_write,
             "reasoningTokens": reasoning,
-            "totalTokens": input + output,
+            // 计费口径总量（DSH billedInputTokens + outputTokens；pi 的
+            // total_tokens 同式）：未缓存输入 + 缓存读取 + 缓存写入 + 输出。
+            "totalTokens": input + cached + cache_write + output,
             "costTotal": cost_total,
             "ttftMs": if ttft_samples > 0 { Some(ttft_sum / ttft_samples) } else { None },
             "wallMs": wall_ms,
+            // 时间弹层两行（DSH stats.dialog.llmTime / toolTime）：无样本 = 0，
+            // UI 侧据此整行不显示（不显示 0 冒充）。
+            "llmMs": llm_ms,
+            "toolMs": tool_ms,
             // 解码口径（DSH SessionStats.decode）：帧首→帧尾的生成段与输出 token。
             // 无流式帧的旧文件保持 0（UI 侧据此隐藏 tok/s，不编造）。
             "decodeMs": decode_ms,
@@ -4757,6 +4791,44 @@ fn prompt_inner(
             });
         }
         Ok((*value).clone())
+    }
+
+    /// **本任务改动摘要**（宿主读面）：拿引擎当前会话的**全部消息**（与
+    /// pi_get_messages 同源、命中同一派生缓存），逐条反序列化成
+    /// `AgentMessage` 后跑 `crate::task_changes::task_change_summary`——
+    /// `{files, additions, deletions, items:[{path,added,removed}]}`。宿主不再
+    /// `git diff --numstat HEAD`（整工作区，含用户自己的改动）或重解析工具
+    /// JSON；只数会话自己 edit/write 等工具的 `details.diff`。聚合在宿主侧
+    /// （上游 PR #507 撤销了引擎内的 #490 版本：覆盖决策归呈现方）。
+    pub fn task_change_summary(&self) -> Result<serde_json::Value, String> {
+        let raw = self.messages()?;
+        let list = raw.as_array().cloned().unwrap_or_default();
+        let mut messages: Vec<rpi_agent::message::AgentMessage> =
+            Vec::with_capacity(list.len());
+        for value in list {
+            // 持久化消息是 `{kind: "user"|"assistant"|"toolResult"|"custom", role, …}`：
+            // 只取摘要需要的两类——assistant（工具调用）与 toolResult（结果）；
+            // user/custom 与改动投影无关，跳过不是兜底，是投影范围。
+            match value.get("kind").and_then(|v| v.as_str()) {
+                Some("assistant") => {
+                    let message: rpi_ai::types::AssistantMessage =
+                        serde_json::from_value(value).map_err(|e| {
+                            format!("assistant 消息反序列化失败（任务改动摘要）: {e}")
+                        })?;
+                    messages.push(rpi_agent::message::AgentMessage::Assistant(Box::new(message)));
+                }
+                Some("tool_result") | Some("toolResult") => {
+                    let message: rpi_ai::types::ToolResultMessage =
+                        serde_json::from_value(value).map_err(|e| {
+                            format!("toolResult 消息反序列化失败（任务改动摘要）: {e}")
+                        })?;
+                    messages.push(rpi_agent::message::AgentMessage::ToolResult(Box::new(message)));
+                }
+                _ => {}
+            }
+        }
+        serde_json::to_value(crate::task_changes::task_change_summary(&messages))
+            .map_err(|e| format!("任务改动摘要序列化失败: {e}"))
     }
 
     /// 分页消息面（hermes transcript tail-hydration 的宿主对偶）：从当前分支
