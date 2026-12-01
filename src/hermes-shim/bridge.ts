@@ -36,6 +36,7 @@ import type {
 } from '@/types/hermes-connections'
 
 import { installBridge } from './routes'
+import { notify } from './store/notifications'
 import {
   refreshConnectionsRegistry,
   removeConnection,
@@ -367,6 +368,71 @@ export function installHostBridge(): void {
       release: '',
       username: ''
     }),
+
+    // ── 2026-12-01 桥面补齐（上游 global.d.ts ↔ 宿主真实现）────────────────
+    // 逐条原则：宿主有真话可说才提供（规矩 11），没有的成员**不加**
+    // （插件 feature-detect；未提供的保留可见 tsc 错误，见 AGENTS 残余分类）。
+
+    // 上游由 electron/feature-flags.ts 判"本平台是否带本地模型运行时"；宿主
+    // 没有 hermes 的本地模型栈（引擎走云端 provider）——false 是事实。
+    localModelsEnabled: false,
+
+    // "是否在用电池"：上游主进程读 powerMonitor，渲染进程用 Battery Status API
+    // 得到同一事实（WebView2 = Chromium，`getBattery` 可用）。API 不可用 =
+    // 抛错（"未知"不能假装 "否"）。
+    getOnBattery: async () => {
+      const nav = navigator as Navigator & {
+        getBattery?: () => Promise<{ charging: boolean }>
+      }
+      if (!nav.getBattery) {
+        throw new Error('Battery Status API 不可用（无法判定是否在用电池）')
+      }
+      const battery = await nav.getBattery()
+      return battery.charging === false
+    },
+    onBatteryChanged: (callback: (onBattery: boolean) => void) => {
+      const nav = navigator as Navigator & {
+        getBattery?: () => Promise<{ charging: boolean; addEventListener: (t: string, cb: () => void) => void; removeEventListener: (t: string, cb: () => void) => void }>
+      }
+      if (!nav.getBattery) {
+        throw new Error('Battery Status API 不可用（无法订阅电量变化）')
+      }
+      let manager: Awaited<ReturnType<NonNullable<typeof nav.getBattery>>> | null = null
+      let disposed = false
+      const emit = () => {
+        if (manager) callback(manager.charging === false)
+      }
+      void nav.getBattery().then((m) => {
+        if (disposed) return
+        manager = m
+        m.addEventListener('chargingchange', emit)
+        emit()
+      })
+      return () => {
+        disposed = true
+        manager?.removeEventListener('chargingchange', emit)
+      }
+    },
+
+    // 上游主进程 notify（native notification + 应用内 toast）。宿主真实现 =
+    // hermes-shim 的通知 store（应用内 toast + 权限允许时系统通知）。
+    notify: (input: import('./store/notifications').NotificationInput) =>
+      notify(input),
+
+    // 群聊发送日志：文件 + 进程级锁（pi_journal.rs）。上游要主进程原子性的
+    // 原因（多窗口做不到原子读改写）在这里同样成立——宿主多窗口共用这个进程，
+    // Rust 侧一把 Mutex 就是真正的串行点。
+    preparedSubmissions: {
+      read: () => invoke<string>('pi_prepared_submissions_read'),
+      update: (key: string, entry: string | null) =>
+        invoke<void>('pi_prepared_submissions_update', { key, entry }),
+      compareAndSet: (key: string, expected: string | null, entry: string | null) =>
+        invoke<{ applied: boolean; current: string | null }>('pi_prepared_submissions_cas', {
+          key,
+          expected,
+          entry
+        })
+    },
 
     // ── 远程连接设置（hermes `probeConnectionConfig` / `testConnectionConfig` /
     //    `applyConnectionConfig` / `oauth*` 的宿主对偶）───────────────────────

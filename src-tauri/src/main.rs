@@ -42,6 +42,7 @@ mod pi_profiles;
 
 // pi 设置页配置面（docs/pi-integration.md §7-7/§4.5）：settings/models/
 // auth 三个配置文件的读改命令——配置真相 = pi 自己的配置文件（§5）
+mod pi_journal;
 mod pi_settings;
 
 // pi 凭据写入 + 引擎版本 + OS 通知测试（设置页「密码与登录 / 版本与更新 /
@@ -2528,6 +2529,9 @@ fn main() {
             pi_settings::pi_set_settings,
             pi_settings::pi_get_models_config,
             pi_settings::pi_set_models_config,
+            pi_journal::pi_prepared_submissions_read,
+            pi_journal::pi_prepared_submissions_update,
+            pi_journal::pi_prepared_submissions_cas,
             pi_settings::pi_auth_status,
             pi_keys::pi_set_provider_key,
             pi_keys::pi_delete_provider_key,

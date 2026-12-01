@@ -286,6 +286,28 @@ export interface HermesDesktopBridge {
   trashPath?: (path: string) => Promise<boolean>
   windowRelay?: unknown
   writeTextFile?: (path: string, content: string) => Promise<{ path: string }>
+
+  // ── 2026-12-01 桥面补齐：宿主**真实现**（见 bridge.ts 同名成员）──────────
+  /** 上游 electron/feature-flags.ts 判"本平台是否带本地模型运行时"；宿主没有
+   *  hermes 的本地模型栈（引擎走云端 provider）→ false 是事实。 */
+  localModelsEnabled?: boolean
+  /** 是否在用电池：上游主进程读 powerMonitor，宿主用渲染进程 Battery Status
+   *  API（WebView2 = Chromium）取同一事实；API 不可用抛错，不假装"否"。 */
+  getOnBattery?: () => Promise<boolean>
+  onBatteryChanged?: (callback: (onBattery: boolean) => void) => () => void
+  /** 系统/应用内通知：宿主通知 store（应用内 toast + 权限允许时系统通知）。 */
+  notify?: (input: import('./store/notifications').NotificationInput) => void
+  /** 群聊发送日志：上游主进程原子读改写（多窗口排序的唯一串行点）。宿主对偶 =
+   *  Rust `pi_journal.rs`（进程级 Mutex + 临时文件 rename），语义一致。 */
+  preparedSubmissions?: {
+    read: () => Promise<string>
+    update: (key: string, entry: null | string) => Promise<void>
+    compareAndSet?: (
+      key: string,
+      expected: null | string,
+      entry: null | string
+    ) => Promise<{ applied: boolean; current: null | string }>
+  }
 }
 
 declare global {

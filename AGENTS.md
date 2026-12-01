@@ -7042,6 +7042,29 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
 - lib/desktop-git(41)、lib/desktop-fs(16)、use-composer-actions(14)、
   bots-i18n(14，基线既有)、sdk-upstream(13+，参考副本) 等下钻。
 
+#### 桥面补齐 + 决策表（2026-12-01 深夜二，commit 见下）
+
+**真做了四个**（宿主有真话可说才提供；type 在 `src/hermes-shim/global.ts`、
+实现在 `src/hermes-shim/bridge.ts`）：
+- `localModelsEnabled: false`——宿主没有 hermes 的本地模型栈（引擎走云端
+  provider），false 是事实。
+- `getOnBattery` / `onBatteryChanged`——渲染进程 Battery Status API
+  （WebView2=Chromium）；API 不可用抛错，不假装"否"。
+- `notify`——宿主通知 store（应用内 toast + 权限时系统通知）。
+- `preparedSubmissions`——**新 Rust module `pi_journal.rs`**：群聊发送日志的
+  原子读改写（进程级 Mutex + 临时文件 rename），这正是上游把 journal 放主进程
+  的理由（多窗口排序）；损坏文件 = Err 不当空日志（规矩 12）。2 条 Rust 测试。
+
+**决策表（其余 55 处桥方法缺口，逐条有结论、不是遗忘）**：
+| 档 | 成员 | 结论 |
+|---|---|---|
+| 功能未接 | `hud.*`(7) | 宿主 HUD 窗口是**明确未接的骨架**（windows.ts 注释）；桥方法不先于功能——功能轮接时一并做 |
+| 平台不适用 | `getGatewayWsUrlFor`/`getGatewayFileStreamUrl`/`getAudioWsUrl`/`getPluginWsUrl`(10)、`spellcheckDictionary`(2)、`getVersion`(2，electronVersion/nodeVersion 必填无宿主真值) | 宿主无网关 ws/electron，**永久不提供**（保留可见错误） |
+| 休眠调用方的服务 | 附件家族（`getPathForFile`/`stageFileForAttach`/`getStagedFile*`/`saveClipboardImage`/`savePastedText`/`saveImageBuffer`/`selectSavePath`≈15）、preview 家族（`openPreviewInBrowser`/`normalizePreviewTarget`/signins≈12）、`desktopMetrics`(2，`takeRendererCrashes` 无 crash 记录器) | 调用方全是宿主不渲染的镜像 UI；**有活体面用到再按同配方真做**（本表即 backlog） |
+
+`profile.rememberConnection/importConnections`(7) 同为休眠 store 的 electron-main
+持久化胶水，并入"休眠调用方"档。
+
 #### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
 
 `src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
