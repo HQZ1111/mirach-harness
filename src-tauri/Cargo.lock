@@ -4489,7 +4489,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-agent"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -4506,7 +4506,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-ai"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4530,7 +4530,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-cli"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "arboard",
  "async-trait",
@@ -4576,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-durable"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "fs2",
  "serde",
@@ -4586,7 +4586,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-extensions"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "dirs 5.0.1",
@@ -4608,7 +4608,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-harness"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4635,7 +4635,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-plugin-sdk"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "ciborium",
  "libc",
@@ -4646,7 +4646,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-runtime"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "indexmap 2.14.2",
@@ -4660,7 +4660,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-telemetry"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -4670,7 +4670,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-tools"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -4706,7 +4706,7 @@ dependencies = [
 
 [[package]]
 name = "rpi-tui"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "crossterm",
