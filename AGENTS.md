@@ -7094,6 +7094,20 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
 代码为主；bots-i18n 14 条为基线既有），desktop-git 已清零、desktop-fs 个位数；
 继续按同配方下钻。
 
+**续（commit 44d1a3c，tsc 263 → 251）**：宿主桥 14 个松散占位签名
+（`Record<string, unknown>`/`Promise<unknown>`/`Promise<void>`）换上游精确成员
+型（openWindow/openSessionWindow/openBrowserWindow/openExternal 等）；
+connectionsRegistry.onChanged 实现改为透传事件 detail；`react-router` 映射到
+宿主已有 shim（tsconfig+vite）；npm 装 `dompurify@3.4.17`+`blobatar@2.7.0`
+（上游同版本，镜像真依赖）；**streamdown 族有意不装**（绑 hermes 的
+assistant-ui 版本线，装了会动宿主 assistant-ui 的 peer 链）。
+
+**残余 251 的下一批（配方已固化）**：① 相对模块缺失（`./youtube-embed` 等
+embed 家族、`./resume-verdicts`）——vendor-rel 脚本（注意：脚本要纯字符串
+判定，上次顶层 await 版又踩转义）；② 逐文件类型漂移（preview-annotate/
+screen-pane/use-model-menu-controller/default-profile/pane-tab…，全部 <15 条）；
+③ bots-i18n 14 条（基线既有）。
+
 #### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
 
 `src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
