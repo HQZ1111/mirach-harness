@@ -260,3 +260,29 @@ export interface DesktopRegistryConnectionInput {
 // 镜像文件（lib/desktop-git、browser-saved-connections、store/updates 等）从
 // 上游 `@/global` barrel 取这些型；宿主没有那个文件，对偶面就是本文件。
 
+export interface DesktopConnectionConfigInput {
+  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  // When set, the save/apply/test targets this profile's per-profile remote
+  // override instead of the global connection.
+  profile?: null | string
+  remoteAuthMode?: 'oauth' | 'token'
+  remoteToken?: string
+  // When true and secure (OS-keychain) storage is unavailable, persist the
+  // remote token as plain text on disk instead of failing. Requires an explicit
+  // user opt-in from the renderer.
+  allowPlainTextToken?: boolean
+  remoteUrl?: string
+  // For a 'cloud' connection: the selected Hermes Cloud org (slug or id) to
+  // persist so Settings can reopen into it. Ignored for remote/local modes.
+  cloudOrg?: string
+  cloudName?: string
+  sshHost?: string
+  sshUser?: string
+  sshPort?: number | null
+  sshKeyPath?: string
+  sshRemoteHermesPath?: string
+  sshRemoteProfile?: string
+  // For a URL-remote/cloud per-profile override: the profile name on the remote
+  // host when it differs from this Desktop routing label.
+  remoteProfile?: string
+}

@@ -1,3 +1,4 @@
+import type { DesktopAuthProvider, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, RuntimeSource, UpdaterMechanismClient } from '@/hermes-mirror/global'
 /**
  * `@/global` shim — the desktop types the capabilities tree imports.
  *
@@ -273,16 +274,29 @@ export interface HermesDesktopBridge {
   // work, done where a feature actually lands.
   freeTierChallenge?: unknown
   getRecentLogs?: () => Promise<{ lines: string[]; path: string }>
-  git?: unknown
+  git?: HermesDesktopGit
   gitRoot?: (path: string) => Promise<null | string>
   readDir: (path: string) => Promise<HermesReadDirResult>
-  readFileDataUrl?: (path: string, maxBytes?: number) => Promise<unknown>
-  readFileDataUrlForAttach?: (path: string) => Promise<unknown>
-  readFileText?: (path: string) => Promise<unknown>
+  readFileDataUrl: (filePath: string) => Promise<string | HermesReadFileErrorResult>
+  readFileDataUrlForAttach?: (filePath: string) => Promise<string | HermesReadFileErrorResult>
+  readFileText: (filePath: string) => Promise<HermesReadFileTextResult | HermesReadFileErrorResult>
   renamePath?: (path: string, newName: string) => Promise<{ path: string }>
   reportRendererError?: (report: { boundary: string; componentStack: string; label: string; message: string }) => void
-  saveGatewayFile?: (payload: Record<string, unknown>) => Promise<unknown>
-  selectPaths?: (options: Record<string, unknown>) => Promise<unknown>
+  saveGatewayFile?: (payload: {
+    connectionId?: null | string
+    /** A route that serves this file from the host that wrote it (an allow-listed
+     *  `/api/ops/...` download), read instead of the workspace's `/api/fs/download`. */
+    downloadPath?: string
+    path: string
+    profile?: null | string
+    sessionId?: string
+    suggestedName?: string
+  }) => Promise<{
+    canceled?: boolean
+    path?: string
+    saved: boolean
+  }>
+  selectPaths: (options?: HermesSelectPathsOptions) => Promise<string[]>
   trashPath?: (path: string) => Promise<boolean>
   windowRelay?: unknown
   writeTextFile?: (path: string, content: string) => Promise<{ path: string }>
@@ -308,6 +322,102 @@ export interface HermesDesktopBridge {
       entry: null | string
     ) => Promise<{ applied: boolean; current: null | string }>
   }
+  // ── 2026-12-01 批量补声明：镜像调用但宿主未实现的成员 ──────────────────
+  // 类型逐字取自上游 global.d.ts；运行时**留 undefined**（本文件既有约定：
+  // 调用点全部 `?.` feature-detect，absence 是诚实的"本宿主不实现它"）。
+  // 有活体面真正用到时按 AGENTS 的配方做真实现（并移出本段）。
+  desktopMetrics?: {
+    /** Mirror this window's focused profile and its opt-in; false deletes that profile's pending crashes. */
+    setEnabled?: (on: boolean, profile: string) => Promise<void>
+    /** Claim this window's profile's pending renderer-crash reasons (null when off, none, or claimed). */
+    takeRendererCrashes?: () => Promise<{ reasons: Array<'crash' | 'killed' | 'oom' | 'other'> } | null>
+    /** `sent` drops the claimed reasons; false keeps them for the next attach. */
+    ackRendererCrashes?: (sent: boolean) => Promise<void>
+  }
+  dropPreviewSigninsForProfile?: (request: { profile: string }) => Promise<{ ok: boolean }>
+  getGatewayFileStreamUrl?: (payload: {
+    connectionId?: null | string
+    path: string
+    profile?: null | string
+    /** The chat the clip belongs to: its `/workspace` is that session's sandbox. */
+    sessionId?: string
+  }) => Promise<string>
+  getPathForFile: (file: File) => string
+  getPluginWsUrl?: (payload: {
+    connectionId?: null | string
+    path: string
+    pluginId: string
+    profile?: null | string
+  }) => Promise<null | string | { refused: 'permission' }>
+  getProfileRoutes: (profiles: string[]) => Promise<DesktopPluginProfileRoute[]>
+  getStagedFileDisplayName?: (path: string) => string | undefined
+  getStagedFileForAttach?: (path: string) => HermesStagedUpload | undefined
+  getVersion: (scope?: { connectionId?: string; profile?: string }) => Promise<DesktopVersionInfo>
+  hud?: {
+    nativeDrag: boolean
+    windowing?: {
+      clientPlacement: boolean
+      controlDrag: boolean
+      nativeDrag: boolean
+      solid: boolean
+      workspaceTransfer: boolean
+    }
+    open: (request?: { sessionId?: null | string; profile?: null | string }) => Promise<{ ok: boolean }>
+    close: () => Promise<{ ok: boolean }>
+    setIgnoreMouse: (ignore: boolean) => void
+    beginMove: () => void
+    endMove: () => void
+    moveBy: (delta: { width: number; height: number }) => void
+    setWorkspaceTransfer?: (transferring: boolean) => void
+    setBounds: (bounds: { x: number; y: number; width: number; height: number }) => void
+    resetLayout: () => Promise<{ ok: boolean }>
+    setFrost: (showing: boolean) => Promise<{ ok: boolean }>
+    setSession: (sessionId: null | string) => void
+    onGoto: (callback: (sessionId: string) => void) => () => void
+    onChanged: (callback: (state: { open: boolean; sessionId: null | string }) => void) => () => void
+    onCursor: (callback: (point: { x: number; y: number } | null) => void) => () => void
+    onGameOverlay: (callback: (state: { active: boolean; app: string }) => void) => () => void
+  }
+  migratePreviewSigninsForProfile?: (request: { oldProfile: string; newProfile: string }) => Promise<{ ok: boolean }>
+  normalizePreviewTarget: (target: string, baseDir?: string) => Promise<HermesPreviewTarget | null>
+  pluginFiles?: {
+    request: (
+      pluginId: string,
+      labels: { buttonLabel: string; title: string }
+    ) => Promise<HermesPluginFilesResult<{ folder: HermesPluginFolderGrant | null }>>
+    grants: (pluginId: string) => Promise<HermesPluginFolderGrant[]>
+    revoke: (pluginId: string, folderId?: string) => Promise<{ ok: true; removed: number }>
+    op: (pluginId: string, request: Record<string, unknown>) => Promise<HermesPluginFilesResult>
+    /** A grant was added or revoked in any window; returns an unsubscribe. */
+    onChanged?: (callback: (change: { pluginId: string }) => void) => () => void
+  }
+  refreshServedProfile?: (profile: string) => Promise<void>
+  saveClipboardImage: () => Promise<string>
+  saveImageBuffer: (data: ArrayBuffer | Uint8Array, ext: string, name?: string) => Promise<string>
+  savePastedText: (text: string) => Promise<string>
+  stageFileForAttach?: (file: File) => Promise<string>
+
+  // ── 2026-12-01 补声明（第二批：命名空间/网关 ws 类）──────────────────
+  selectSavePath?: (options?: {
+    defaultPath?: string
+    filters?: Array<{ extensions: string[]; name: string }>
+    title?: string
+  }) => Promise<null | string>
+  getGatewayWsUrlFor?: (
+    payload: {
+      connectionId?: null | string
+      profile?: null | string
+    },
+    options?: { signal?: AbortSignal }
+  ) => Promise<GatewayWsUrlResult>
+  openPreviewInBrowser?: (url: string) => Promise<void>
+  getAudioWsUrl?: (payload: {
+    connectionId?: null | string
+    path: '/api/audio/speak-stream' | '/api/audio/transcribe-stream'
+    profile?: null | string
+  }) => Promise<string>
+  profile?: null | string
+  spellcheckDictionary?: (op: 'add' | 'remove', word: string) => Promise<boolean>
 }
 
 declare global {
@@ -317,3 +427,62 @@ declare global {
 }
 
 export {}
+
+export interface HermesDesktopGit {
+  worktreeList: (repoPath: string) => Promise<HermesGitWorktree[]>
+  worktreeAdd: (
+    repoPath: string,
+    options?: { name?: string; branch?: string; base?: string; existingBranch?: string }
+  ) => Promise<{ path: string; branch: string; repoRoot: string }>
+  worktreeRemove: (
+    repoPath: string,
+    worktreePath: string,
+    options?: { force?: boolean }
+  ) => Promise<{ removed: string }>
+  branchSwitch: (repoPath: string, branch: string) => Promise<{ branch: string }>
+  // The local branches, plus the remote-tracking refs that have no local
+  // branch, for the "convert a branch into a worktree" picker.
+  branchList: (repoPath: string) => Promise<HermesGitBranch[]>
+  // Local + remote-tracking branches for the "base branch" picker in the
+  // new-worktree dialog. The remote default (origin/HEAD) is flagged so
+  // the UI can preselect it.
+  baseBranchList: (repoPath: string) => Promise<HermesGitBaseBranch[]>
+  // Compact working-tree status for the composer coding rail. Null on a
+  // non-repo / remote backend (where the Electron probe can't run).
+  repoStatus: (repoPath: string) => Promise<HermesRepoStatus | null>
+  // Working-tree-vs-HEAD unified diff for one file (the preview's diff
+  // view). Empty string when the file is unchanged or not in a repo.
+  fileDiff: (repoPath: string, filePath: string) => Promise<string>
+  // Codex-style review pane: changed files per scope, per-file diff, and
+  // stage / unstage / revert.
+  review: {
+    list: (repoPath: string, scope: HermesReviewScope, baseRef?: null | string) => Promise<HermesReviewList>
+    diff: (
+      repoPath: string,
+      filePath: string,
+      scope: HermesReviewScope,
+      baseRef?: null | string,
+      staged?: boolean
+    ) => Promise<string>
+    stage: (repoPath: string, filePath?: null | string) => Promise<{ ok: boolean }>
+    unstage: (repoPath: string, filePath?: null | string) => Promise<{ ok: boolean }>
+    revert: (repoPath: string, filePath?: null | string) => Promise<{ ok: boolean }>
+    revParse: (repoPath: string, ref?: null | string) => Promise<null | string>
+    commit: (repoPath: string, message: string, push: boolean) => Promise<{ ok: boolean }>
+    // Diff (staged-or-all) + recent commit subjects for drafting a
+    // commit message. Reads only; empty strings off-repo.
+    commitContext: (repoPath: string) => Promise<{ diff: string; recent: string }>
+    push: (repoPath: string) => Promise<{ ok: boolean }>
+    shipInfo: (repoPath: string) => Promise<HermesReviewShipInfo>
+    // The PR on each of the given branches — plus any known only by
+    // number — for badging a list of sessions in one request instead of
+    // one `pr view` per checkout.
+    prList: (repoPath: string, branches: string[], numbers?: number[]) => Promise<HermesRepoPullRequests>
+    createPr: (repoPath: string) => Promise<{ url: string }>
+  }
+  // Repo-first discovery: scan bounded roots for git repos (depth-capped).
+  scanRepos: (
+    roots: string[],
+    options?: { maxDepth?: number; enabled?: boolean; excludePaths?: string[] }
+  ) => Promise<{ root: string; label: string }[]>
+}

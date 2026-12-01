@@ -1,10 +1,10 @@
 /**
- * hermes `@/global`（global.d.ts）里镜像需要的类型桶（2026-12-01，全量移植）。
+ * hermes `@/global`（global.d.ts）里镜像需要的类型桶（2026-12-01，全量移植；
+ * 本文件由 scripts 一次性再生成，声明逐字取自上游 global.d.ts）。
  *
  * - 宿主对偶已有的 7 个名字：re-export 宿主实现（src/types/hermes-connections.ts /
- *   src/hermes-shim/global.ts——同一命名空间下的**单一**类型宇宙，宿主已按上游
- *   全量对齐声明体）。
- * - 其余 11 个：逐字取自上游 global.d.ts。
+ *   src/hermes-shim/global.ts——单一类型宇宙）。
+ * - 其余：上游声明逐字（含传递引用的闭包）。
  * window.hermesDesktop 的 electron 主进程桥声明不在此（宿主无 electron，见 AGENTS）。
  */
 export type {
@@ -16,6 +16,137 @@ export type {
 } from '@/types/hermes-connections'
 export type { HermesApiRequest, HermesConnection } from '@/hermes-shim/global'
 
+// HermesGitBranch
+export interface HermesGitBranch {
+  name: string
+  checkedOut: boolean
+  isDefault: boolean
+  isRemote: boolean
+  worktreePath: null | string
+}
+
+// HermesGitWorktree
+export interface HermesGitWorktree {
+  path: string
+  branch: null | string
+  isMain: boolean
+  detached: boolean
+  locked: boolean
+}
+
+// DesktopRosterAgent
+export interface DesktopRosterAgent {
+  connectionId: string
+  connectionKind: DesktopConnectionKind
+  connectionLabel: string
+  profile: string
+  targetProfile?: string
+  handle: string
+  // False when this source lists the profile but does not serve it.
+  // Absent means the source's own reachable flag.
+  reachable?: boolean
+}
+
+// DesktopProfileRoute
+export interface DesktopProfileRoute {
+  connectionId: null | string
+  profile: string
+}
+
+// HermesReadDirResult
+export interface HermesReadDirResult {
+  entries: HermesReadDirEntry[]
+  error?: string
+}
+
+// HermesReadFileErrorResult
+export interface HermesReadFileErrorResult {
+  ok: false
+  error: string
+  message: string
+  path?: string
+}
+
+// HermesReadFileTextResult
+export interface HermesReadFileTextResult {
+  binary?: boolean
+  byteSize?: number
+  language?: string
+  mimeType?: string
+  path: string
+  text: string
+  truncated?: boolean
+}
+
+// HermesSelectPathsOptions
+export interface HermesSelectPathsOptions {
+  title?: string
+  defaultPath?: string
+  directories?: boolean
+  multiple?: boolean
+  /** Backend profile that produced defaultPath; Electron uses it for WSL gating. */
+  profile?: string
+  filters?: Array<{ name: string; extensions: string[] }>
+}
+
+// HermesGitBaseBranch
+export interface HermesGitBaseBranch {
+  name: string
+  isRemote: boolean
+  isDefault: boolean
+}
+
+// HermesRepoPullRequests
+export interface HermesRepoPullRequests {
+  ghReady: boolean
+  prs: HermesBranchPullRequest[]
+}
+
+// HermesRepoStatus
+export interface HermesRepoStatus {
+  branch: null | string
+  // The repo's trunk ("main" / "master" / …), so the UI can offer "branch off
+  // the default" from anywhere. Null when no trunk is detected.
+  defaultBranch: null | string
+  detached: boolean
+  ahead: number
+  behind: number
+  staged: number
+  unstaged: number
+  untracked: number
+  conflicted: number
+  // Total distinct changed paths (tracked modified + conflicts + untracked).
+  changed: number
+  // +/- line counts of tracked changes vs HEAD (staged + unstaged). Untracked
+  // files aren't in the diff, so they don't contribute lines.
+  added: number
+  removed: number
+  // Capped changed-file list (REPO_STATUS_FILE_CAP) for the diff/open actions.
+  files: HermesRepoStatusFile[]
+}
+
+// HermesReviewList
+export interface HermesReviewList {
+  files: HermesReviewFile[]
+  // The resolved base ref the scope diffed against (branch merge-base / turn
+  // baseline), or null for the uncommitted scope.
+  base: null | string
+}
+
+// HermesReviewShipInfo
+export interface HermesReviewShipInfo {
+  ghReady: boolean
+  pr: HermesReviewPr | null
+}
+
+// HermesStagedUpload
+export interface HermesStagedUpload {
+  install_id: string
+  path: string
+  profile_home: string
+}
+
+// DesktopAgentRoster
 export interface DesktopAgentRoster {
   agents: DesktopRosterAgent[]
   /** Registry source whose agents are already represented by the active
@@ -33,13 +164,7 @@ export interface DesktopAgentRoster {
   }[]
 }
 
-export interface DesktopProfileRoute {
-  connectionId: null | string
-  profile: string
-}
-
-// One repo's PRs as reported by `gh pr list`, each tied to the branch it was
-// opened from — how a session row finds its own PR.
+// HermesBranchPullRequest
 export interface HermesBranchPullRequest {
   branch: string
   draft: boolean
@@ -50,42 +175,275 @@ export interface HermesBranchPullRequest {
   url: string
 }
 
-// A branch the new worktree can be based on: local heads + remote-tracking
-// refs. `isRemote` distinguishes `origin/main` from a local `main` (the UI
-// may show a remote glyph); `isDefault` flags origin/HEAD so the dialog can
-// preselect it.
-export interface HermesGitBaseBranch {
-  name: string
-  isRemote: boolean
-  isDefault: boolean
-}
-
-// A branch that the "convert a branch into a worktree" picker offers: the local
-// heads, plus the remote-tracking refs that have no local branch yet.
-// `checkedOut` means that a selection opens that checkout. `isDefault` means
-// that a selection switches the main checkout, and does not make
-// `.worktrees/main`. `isRemote` means that a selection first makes a local
-// branch that tracks the remote one.
-export interface HermesGitBranch {
-  name: string
-  checkedOut: boolean
-  isDefault: boolean
-  isRemote: boolean
-  worktreePath: null | string
-}
-
-// A real git worktree as reported by `git worktree list` (source of truth for
-// the "Start work" flow), as opposed to the session-cwd-derived grouping above.
-export interface HermesGitWorktree {
+// HermesReviewFile
+export interface HermesReviewFile {
   path: string
-  branch: null | string
-  isMain: boolean
-  detached: boolean
-  locked: boolean
+  added: number
+  removed: number
+  // M(odified) A(dded) D(eleted) R(enamed) C(opied) U(nmerged) ?(untracked)
+  status: string
+  staged: boolean
 }
 
-// A single changed path from `git status --porcelain=v2`, classified by state
-// so the coding rail / switcher can group + open the right diff.
+// HermesReviewScope
+export type HermesReviewScope = 'branch' | 'lastTurn' | 'uncommitted'
+
+// One changed file in the review pane (status letter, +/- lines, staged flag).
+
+// DesktopUpdateApplyOptions
+export interface DesktopUpdateApplyOptions {
+  dirtyStrategy?: DesktopUpdateDirtyStrategy
+}
+
+// DesktopUpdateApplyResult
+export interface DesktopUpdateApplyResult {
+  ok: boolean
+  /** False when the apply-time check found nothing to install. */
+  updateAvailable?: boolean
+  branch?: string
+  error?: string
+  message?: string
+
+  /** True when no staged updater exists (CLI install) and the user should run
+   *  `hermes update` themselves. `command` is the exact line to run. */
+  manual?: boolean
+  command?: string
+  hermesRoot?: string
+  /** True when the backend was updated but the GUI couldn't be relaunched in
+   *  place (AppImage / dev run): the new version loads on next launch. */
+  backendUpdated?: boolean
+  /** False when the running GUI package was NOT replaced by this update
+   *  (Linux GUI/backend skew, or a sandbox-blocked relaunch). Distinguishes
+   *  "backend only" outcomes from a real in-place GUI relaunch. (#45205) */
+  guiUpdated?: boolean
+  /** True for the Linux GUI/backend-skew terminal state: backend updated but
+   *  the running AppImage/.deb/.rpm shell is unchanged and must be
+   *  reinstalled. Renders a closeable "update the desktop app" message. */
+  guiSkew?: boolean
+  /** True when the update finished but the app must be quit + reopened by hand
+   *  (e.g. the rebuilt sandbox helper isn't launchable): keep a working
+   *  window, don't auto-quit into a dead app. (#45205) */
+  manualRestart?: boolean
+  /** True when the auto-relaunch was skipped specifically because the rebuilt
+   *  chrome-sandbox helper is not launchable (not root:root + setuid). */
+  sandboxBlocked?: boolean
+  /** True when a detached relauncher took over (macOS bundle swap / Linux
+   *  re-exec): the app is about to quit and reopen itself. */
+  handedOff?: boolean
+}
+
+// DesktopUpdateProgress
+export interface DesktopUpdateProgress {
+  stage: DesktopUpdateStage
+  message: string
+  percent: number | null
+  error: string | null
+  at: number
+}
+
+// DesktopUpdateStage
+export type DesktopUpdateStage =
+  | 'idle'
+  | 'prepare'
+  | 'fetch'
+  | 'pull'
+  | 'pydeps'
+  | 'update'
+  | 'rebuild'
+  | 'restart'
+  | 'done'
+  | 'manual'
+  /** Backend updated but the running GUI package (AppImage/.deb/.rpm) was NOT
+   *  changed — the user must update/reinstall the desktop app. Terminal,
+   *  closeable; never claims the GUI was updated. (#45205) */
+  | 'guiSkew'
+  | 'error'
+
+
+// DesktopUpdateStatus
+export interface DesktopUpdateStatus {
+  supported: boolean
+  retirement?: {
+    state: 'discontinued'
+    destination: string
+    version: string
+    message?: string
+  }
+  /** Which mechanism owns updates for this install (see electron/updater). */
+  mechanism?: UpdaterMechanismClient
+  updateAvailable?: boolean
+  branch?: string
+  currentBranch?: string
+  reason?: string
+  message?: string
+  error?: string
+  /** Exact commits behind. null = update available, but the count is
+   *  unknowable (shallow clone without a merge-base) — never render it as a
+   *  literal number. */
+  behind?: number | null
+  currentSha?: string
+  /** Backend only: the version string the backend reports for itself. */
+  currentVersion?: string
+  /** The R2 channel name; independent of source branch and package version. */
+  channel?: string
+  /** The install's source_check can persist a channel (older runtimes cannot). */
+  channelSelectable?: boolean
+  /** The latest release tag on a release-feed channel, e.g. `v0.18.0`. */
+  latestTag?: string | null
+  /** Source stable: the release version the channel resolves to, e.g. `0.21.6`. */
+  sourceVersion?: string
+  /** Source stable: true when forward-only (newer than the release); absent from older checkers. */
+  aheadOfRelease?: boolean
+  /** Source stable: the checkout already contains the release, so installing it moves back. */
+  rollback?: boolean
+  /** Source stable: `hermes update` would refuse the release (it predates the gateway runtime these
+   *  session stores use), so it is held instead of offered. */
+  held?: 'downgrade'
+  targetSha?: string
+  commits?: DesktopUpdateCommit[]
+  dirty?: boolean
+  fetchedAt?: number
+}
+
+// DesktopVersionInfo
+export interface DesktopVersionInfo {
+  /** Packaged client version, or the runtime version for source installs. */
+  appVersion: string
+  /** The active connection's backend runtime version ('' when unreachable). */
+  backendVersion?: string
+  /** This machine's install: the stamp for packages, `hermes --version` for source installs. */
+  clientVersion?: string
+  /** Fixed release identity. Commit builds have no update channel. */
+  channel?: string | null
+  electronVersion: string
+  nodeVersion: string
+  platform: string
+  hermesRoot: string
+  /** True when the running renderer bundle predates desktop changes in the
+   *  installed source tree (runtime updated, app binary not rebuilt/swapped). */
+  bundleOutOfSync?: boolean
+  /** Commits under apps/desktop/ the running bundle is missing (null unknown). */
+  bundleCommitsBehind?: null | number
+  /** Build provenance from the install stamp (empty for packaged builds with
+   *  no stamp / a bare `app.getVersion()` fallback). */
+  baseVersion?: string
+  branch?: string | null
+  commit?: string | null
+  distance?: number
+  dirty?: boolean
+  source?: 'build' | 'commit-build' | 'ci' | 'docker' | 'fallback' | 'git' | 'local' | 'nix' | 'unknown'
+  distribution?: 'desktop-app' | 'docker' | 'nix'
+  /** Who applies the next update (from the stamp). Names the Store on a
+   *  Store-identity build — the Settings label keys off this, never
+   *  process.windowsStore (which also matches sideloaded MSIX). */
+  updateMechanism?: 'self' | 'app-installer' | 'electron-updater' | 'external' | 'microsoft-store'
+  /** The artifact kind of the desktop app carrying this info ('bootstrap' |
+   *  'bundled' | 'light'). 'bootstrap' is the old-style installer shell over
+   *  a managed checkout; the Distribution label keys on it. */
+  payload?: 'bootstrap' | 'bundled' | 'light'
+  /** True when the runtime checkout carries the bootstrap installers'
+   *  `.hermes-bootstrap-complete` receipt — install.sh / install.ps1 (or the
+   *  desktop first-launch bootstrap) created it, a manual clone did not. */
+  installedByScript?: boolean
+  /** sha16 of the canonical install-root path — the per-install channel key and
+   *  the shape `hermes update --install-id` prints. */
+  installId?: string
+  /** What this build carries (embedded / light / external) and where an
+   *  external backend resolved from. Bundled artifacts run their payload; light
+   *  artifacts have no runtime and only reach remote backends. */
+  hermesRuntime?: { type: 'embedded' } | { type: 'light' } | { type: 'external'; source?: RuntimeSource }
+  /** True when the bundle on disk is newer than the running process — a plain
+   *  app restart (no rebuild, no installer) is enough to load it. */
+  bundleSwapPending?: boolean
+}
+
+// DesktopAuthProvider
+export interface DesktopAuthProvider {
+  name: string
+  displayName: string
+  // True when this provider authenticates with a username + password
+  // (the gateway's /login page renders a credential form) rather than an
+  // OAuth redirect. The session/cookie/ws-ticket machinery is identical;
+  // only the login-page form and the desktop's button copy differ.
+  supportsPassword?: boolean
+}
+
+// DesktopPluginProfileRoute
+export interface DesktopPluginProfileRoute {
+  // Registry source identity. Pair with profile; profile names are not unique
+  // across sources.
+  connectionId: string
+  mode: 'local' | 'remote'
+  // Electron's authoritative registry primary. Absent on older shells.
+  primary?: true
+  profile: string
+  targetProfile: string
+}
+
+// DesktopUpdateCommit
+export interface DesktopUpdateCommit {
+  sha: string
+  summary: string
+  author: string
+  at: number
+}
+
+// DesktopUpdateDirtyStrategy
+export type DesktopUpdateDirtyStrategy = 'abort' | 'stash' | 'force'
+
+
+// HermesPluginFolderGrant
+export interface HermesPluginFolderGrant {
+  id: string
+  name: string
+  path: string
+  grantedAt: string
+}
+
+// HermesPreviewTarget
+export interface HermesPreviewTarget {
+  binary?: boolean
+  byteSize?: number
+  kind: 'file' | 'url'
+  label: string
+  large?: boolean
+  language?: string
+  mimeType?: string
+  path?: string
+  previewKind?: 'binary' | 'directory' | 'html' | 'image' | 'missing' | 'pdf' | 'text'
+  renderMode?: 'preview' | 'source'
+  source: string
+  url: string
+}
+
+// RuntimeSource
+export type RuntimeSource =
+  | { type: 'hermes-root'; root: string } // HERMES_DESKTOP_HERMES_ROOT — explicit developer override
+  | { type: 'git'; root: string } // checkout at a managed install root, $HERMES_HOME/hermes-agent
+  | { type: 'source'; root: string } // a git checkout anywhere else
+  | { type: 'docker'; root: string | null } // sealed tree stewarded by Docker
+  | { type: 'nix'; root: string | null } // sealed tree stewarded by Nix
+  | { type: 'desktop-app'; root: string | null } // sealed tree stewarded by the desktop bundle
+  | { type: 'desktop-bootstrap'; root: string } // canonical install created by the desktop first-launch bootstrap
+  | { type: 'unknown' } // no stamp, no .git — provenance cannot be told
+  | { type: 'path'; command: string } // an existing `hermes` CLI found on PATH
+  | { type: 'system-python'; command: string } // pip-installed hermes_cli on system Python
+  | { type: 'bootstrap' } // nothing usable yet; the first-launch installer runs
+
+
+// UpdaterMechanismClient
+export type UpdaterMechanismClient =
+  'app-installer' | 'electron-updater' | 'external' | 'microsoft-store' | 'windows-handoff' | 'posix-handoff' | 'manual'
+
+
+// HermesReadDirEntry
+export interface HermesReadDirEntry {
+  name: string
+  path: string
+  isDirectory: boolean
+}
+
+// HermesRepoStatusFile
 export interface HermesRepoStatusFile {
   path: string
   staged: boolean
@@ -94,118 +452,9 @@ export interface HermesRepoStatusFile {
   conflicted: boolean
 }
 
-// One changed file in the review pane (status letter, +/- lines, staged flag).
-export interface HermesReviewFile {
-  path: string
-  added: number
-  removed: number
-  // M(odified) A(dded) D(eleted) R(enamed) C(opied) U(nmerged) ?(untracked)
-  status: string
-  staged: boolean
-}
-
-// Diff scope for the review pane, mirroring Codex: uncommitted working-tree
-// changes, all changes vs the branch base, or everything since the current
-// turn began.
-export type HermesReviewScope = 'branch' | 'lastTurn' | 'uncommitted'
-
-// One changed file in the review pane (status letter, +/- lines, staged flag).
-export interface HermesReviewFile {
-  path: string
-  added: number
-  removed: number
-  // M(odified) A(dded) D(eleted) R(enamed) C(opied) U(nmerged) ?(untracked)
-  status: string
-  staged: boolean
-}
-
-export interface HermesReviewList {
-  files: HermesReviewFile[]
-  // The resolved base ref the scope diffed against (branch merge-base / turn
-  // baseline), or null for the uncommitted scope.
-  base: null | string
-}
-
-// The branch's PR (if any) as reported by `gh pr view`.
+// HermesReviewPr
 export interface HermesReviewPr {
   url: string
   state: string
   number: number
-}
-
-// One repo's PRs as reported by `gh pr list`, each tied to the branch it was
-// opened from — how a session row finds its own PR.
-export interface HermesBranchPullRequest {
-  branch: string
-  draft: boolean
-  number: number
-  /** `open` | `closed` | `merged`, lowercased from gh. */
-  state: string
-  title: string
-  url: string
-}
-
-export interface HermesRepoPullRequests {
-  ghReady: boolean
-  prs: HermesBranchPullRequest[]
-}
-
-// gh availability/auth + the current branch's PR — drives the review pane's PR
-// button (disabled when gh isn't ready, "Open PR" vs "Create PR" otherwise).
-export interface HermesReviewShipInfo {
-  ghReady: boolean
-  pr: HermesReviewPr | null
-}
-
-export interface HermesReadDirEntry {
-  name: string
-  path: string
-  isDirectory: boolean
-}
-
-export interface HermesReadDirResult {
-  entries: HermesReadDirEntry[]
-  error?: string
-}
-
-export interface HermesPreviewFileChanged {
-  id: string
-  path: string
-  url: string
-}
-
-/** Backend-provided source identity, not an authorization token. */
-export interface HermesStagedUpload {
-  install_id: string
-  path: string
-  profile_home: string
-}
-
-export interface HermesSelectPathsOptions {
-  title?: string
-  defaultPath?: string
-  directories?: boolean
-  multiple?: boolean
-  /** Backend profile that produced defaultPath; Electron uses it for WSL gating. */
-  profile?: string
-  filters?: Array<{ name: string; extensions: string[] }>
-}
-
-export interface BackendExit {
-  code: number | null
-  signal: string | null
-}
-
-
-// gh availability/auth + the current branch's PR — drives the review pane's PR
-// button (disabled when gh isn't ready, "Open PR" vs "Create PR" otherwise).
-export interface HermesReviewShipInfo {
-  ghReady: boolean
-  pr: HermesReviewPr | null
-}
-
-export interface HermesStagedUpload {
-  install_id: string
-  path: string
-  profile_home: string
 }
