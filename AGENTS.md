@@ -7065,6 +7065,35 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
 `profile.rememberConnection/importConnections`(7) 同为休眠 store 的 electron-main
 持久化胶水，并入"休眠调用方"档。
 
+#### 残余清到 263（2026-12-01 深夜三，commit 8ce7afe；基线 1308 → 263，-80%）
+
+同配方继续，本批三件事：
+1. **宿主桥类型面补全**（`src/hermes-shim/global.ts`）：
+   - 真实现 4 个（见上一节：localModelsEnabled=false / Battery / notify /
+     preparedSubmissions = Rust `pi_journal.rs`）；
+   - **批量补声明 24 个**镜像调用但宿主未实现的成员——类型逐字取自上游
+     global.d.ts、**运行时留 undefined**（本文件既有约定：调用点全部 `?.`
+     feature-detect，absence 是诚实的"本宿主不实现它"）。hud / gateway-ws 族 /
+     spellcheckDictionary / 附件暂存族 / preview 族 / desktopMetrics 都在此档；
+     有活体面真正用到时按配方做真实现（AGENTS 决策表即 backlog）；
+   - `git` 成员从 `unknown` 换成**上游全量 `HermesDesktopGit` 接口**——
+     desktop-git.ts 的 41 条隐式 any 一次全消（对象字面量重新拿到上下文类型）。
+2. **镜像类型桶再生成**（`src/hermes-mirror/global.ts`）：脚本一次性生成
+   （35 声明 + 7 re-export 宿主对偶，含传递引用闭包）。**教训：别往桶里
+   append**——截断块（同名前缀吃掉块尾）与重复标识符的连环坑；要改整体重生成。
+   上游抽取的通用陷阱：`export type X = ... // 注释` 的尾行 endsWith(';') 判错
+   会吞掉后续几百行（去注释后再判）。
+3. 宿主对偶补回被前次替换误删的 `DesktopConnectionConfigInput`；
+   `@/hermes-mirror/global` 的 host import 清单扩到 22 名。
+
+**脚本教训（写死）**：heredoc 里生成的 JS，**字符串里的 `\s` 会变 `s`**
+（`new RegExp('^\s+')` 静默不匹配，还查不出）——脚本只用**正则字面量**或纯
+字符串判断（startsWith/includes），别在字符串里写反斜杠转义。
+
+门禁：vitest 103/1224 绿；实机绿；tsc 263。残余全是逐文件类型漂移（镜像休眠
+代码为主；bots-i18n 14 条为基线既有），desktop-git 已清零、desktop-fs 个位数；
+继续按同配方下钻。
+
 #### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
 
 `src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
