@@ -9,7 +9,7 @@
  *
  * 一个 turn 的**中间工作**：最后一条非空 assistant 正文之前的全部部件
  * （思考、工具、以及中间正文），正文留在折叠区外。切分在
- * `work-segment.ts::splitWorkParts`，规格来自 ZCode
+ * `conversation-rows.ts` 的行模型（buildTurnUnits），规格来自 ZCode
  * `conversationTurnWorkSegments.ts`（`assistantHistoryRows` /
  * `assistantFollowingRows`）。
  *

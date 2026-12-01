@@ -33,9 +33,12 @@ export function SettingsContent({
   flow?: boolean
 }) {
   if (flow) {
+    // 宿主适配（2026-11-29）：flow 形态现在由宿主套进 `.set-section` 岛卡
+    // （卡片自带 16px 内距与描边），这里不再自己加 20px 内距——两份叠加会
+    // 变成 36px 的"卡里再缩一圈"（用户报"没有做岛屿卡片的样式"）。
     return (
       <section>
-        <div className="px-5 pb-6">{children}</div>
+        <div>{children}</div>
       </section>
     )
   }

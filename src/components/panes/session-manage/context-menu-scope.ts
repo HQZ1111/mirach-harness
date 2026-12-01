@@ -5,13 +5,21 @@
  * preventDefault（未处理手势由主进程原生菜单兜底），Tauri/WebView2 里
  * "默认"= WebView2 自带菜单——除可编辑区外一律 preventDefault 压掉。
  *
- * 范围（三值）：
+ * 范围（四值）：
  * - editable：输入框 / textarea / contenteditable——放行原生编辑菜单
  *   （hermes 语义：可编辑区由原生编辑面接管；harness 无桥接编辑命令，
  *   原生菜单就是正确的编辑面）；
  * - owned：自带右键菜单的面（会话行 thread-list.aui.tsx 的
  *   aui_thread-list-item-trigger 触发行 / 文件树行 WorkspaceFileTreeRowView
  *   的 role="treeitem"）——监听器必须早退且不得 preventDefault。
+ *
+ *   **layer（已打开的菜单/弹层，2026-11-30）**：右键落在已经打开的菜单里
+ *   （机器人行菜单、应用菜单、任意 Radix/motion 菜单层）只压掉 WebView2
+ *   原生菜单，**不得再开应用菜单**。hermes 的右键菜单是 Electron 原生
+ *   菜单——Web 内容在它下面收不到指针事件，所以"菜单上再右键叠一层"在
+ *   上游不存在；宿主菜单是 HTML，不挡的话行菜单开着时再右键会叠出应用
+ *   菜单，两个菜单重合（用户："机器人页的右键，和悬停人名的右键弹窗会
+ *   重合"；实机两个 role=menu 同时在场且交叠）。
  *
  *   **2026-10-26 归拢后这两个面已不再用 Radix**（改成自家 beui
  *   `ContextMenu` 的落点/锚点形态，见 components/motion/context-menu.tsx），
@@ -54,7 +62,14 @@ export const CONTEXT_MENU_EDITABLE_SELECTOR = 'input, textarea'
 export const CONTEXT_MENU_OWNER_SELECTOR =
   '[data-slot="aui_thread-list-item"], [data-slot="aui_thread-list-item-trigger"], [role="treeitem"], [data-roster-key], [data-bots-menu-row], [data-slot="terminal-pane"]'
 
-export type ContextMenuScope = 'editable' | 'owned' | 'app'
+/** 已打开的菜单/弹层（层级自管）：Radix 菜单内容（role=menu）、motion 菜单
+ *  portal（data-menu-portal）与任何 Radix 定位弹层（popper wrapper，含
+ *  popover/dropdown）。右键落在这些层里 → layer：preventDefault 压掉原生
+ *  菜单后什么都不做（见文件头 layer 段）。 */
+export const CONTEXT_MENU_LAYER_SELECTOR =
+  '[role="menu"], [data-menu-portal], [data-radix-popper-content-wrapper]'
+
+export type ContextMenuScope = 'editable' | 'owned' | 'layer' | 'app'
 
 /** 右键落点所在的可编辑元素（表单字段 / contenteditable 宿主）。 */
 export function contextMenuEditable(target: Element | null): HTMLElement | null {
@@ -69,6 +84,9 @@ export function contextMenuEditable(target: Element | null): HTMLElement | null 
 export function resolveContextMenuScope(target: ContextMenuScopeTarget | null): ContextMenuScope {
   if (!target) return 'app'
   if (target.isContentEditable || target.closest(CONTEXT_MENU_EDITABLE_SELECTOR)) return 'editable'
+  // 打开的菜单层优先于行/树根：菜单内容 portal 在 body 下，`closest()` 不会
+  // 命中行根；不先判 layer 会落到 app（实机叠菜单）。
+  if (target.closest(CONTEXT_MENU_LAYER_SELECTOR)) return 'layer'
   if (target.closest(CONTEXT_MENU_OWNER_SELECTOR)) return 'owned'
   return 'app'
 }

@@ -182,6 +182,13 @@ if (isSettingsWindow) {
         if (!(event.target instanceof Element)) return
         const scope = resolveContextMenuScope(event.target)
         if (scope === 'owned') return
+        // layer：右键落在已经打开的菜单里（行菜单/应用菜单/任意弹层）。
+        // 只压掉 WebView2 原生菜单，不再叠一层应用菜单——否则两个菜单重合
+        // （2026-11-30 实机：机器人行菜单开着时在其上再右键，应用菜单叠上来）。
+        if (scope === 'layer') {
+          event.preventDefault()
+          return
+        }
         // 可编辑区 + 选中文字 = hermes domSections 的编辑/复制段（Tauri 无
         // contextMenuEdit 桥，动作在 renderer 用 clipboard/execCommand 对偶）。
         // 不再放行 WebView2 原生菜单：用户要求"选中文字的右键和输入框的右键"

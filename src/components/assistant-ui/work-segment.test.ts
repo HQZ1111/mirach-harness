@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   formatWorkDuration,
   resolveWorkSegmentStatus,
-  splitWorkParts,
   turnHasTextAfter,
   workSegmentDefaultOpen,
   workSegmentLabel,
@@ -154,48 +153,6 @@ describe('formatWorkDuration', () => {
 
   it('天 + 时', () => {
     expect(formatWorkDuration(86_400_000 + 3_600_000)).toBe('1 天 1 时');
-  });
-});
-
-describe('splitWorkParts（一个 turn 一个工作段）', () => {
-  it('最后一条非空正文留在折叠区外，它之前的一切进工作段', () => {
-    const parts = [
-      { type: 'reasoning' },
-      { type: 'tool-call' },
-      { type: 'text', text: '中间正文' },
-      { type: 'tool-call' },
-      { type: 'text', text: '最终回答' },
-    ];
-    const split = splitWorkParts(parts);
-    expect(split.lastTextIndex).toBe(4);
-    expect(split.history).toEqual([0, 1, 2, 3]);
-    expect(split.following).toEqual([]);
-  });
-
-  it('正文之后还有工具：进 following（折叠区外顺序渲染）', () => {
-    const split = splitWorkParts([
-      { type: 'text', text: '答案' },
-      { type: 'tool-call' },
-    ]);
-    expect(split.lastTextIndex).toBe(0);
-    expect(split.history).toEqual([]);
-    expect(split.following).toEqual([1]);
-  });
-
-  it('没有正文：全部进工作段（外层默认展开）', () => {
-    const split = splitWorkParts([{ type: 'reasoning' }, { type: 'tool-call' }]);
-    expect(split.lastTextIndex).toBe(-1);
-    expect(split.history).toEqual([0, 1]);
-    expect(split.following).toEqual([]);
-  });
-
-  it('空白正文不算正文（流式尚未出字）', () => {
-    const split = splitWorkParts([
-      { type: 'tool-call' },
-      { type: 'text', text: '   ' },
-    ]);
-    expect(split.lastTextIndex).toBe(-1);
-    expect(split.history).toEqual([0, 1]);
   });
 });
 

@@ -87,7 +87,7 @@ describe('buildWorkSummaryItems（连续摘要组扫描）', () => {
     expect(items[0]).toMatchObject({ kind: 'rows', indices: [0, 1, 2, 3, 4] })
   })
 
-  it('子代理 / 未归类工具是边界；非空正文并进当前组（宿主偏差：不再切碎总项）', () => {
+  it('子代理 / 未归类工具是边界；非空正文并进当前组（一个折叠头，不被输出打断）', () => {
     const parts = [
       tool('read'),
       text('中间正文'),
@@ -129,7 +129,7 @@ describe('buildWorkSummaryItems（连续摘要组扫描）', () => {
     expect(items[0]).toMatchObject({ kind: 'rows', indices: [0, 2, 4, 6] })
   })
 
-  it('非空正文并进当前组（宿主偏差：一轮只保留一个总项）', () => {
+  it('非空正文并进当前组（思考/工具/中间正文同一个折叠头）', () => {
     const parts = [tool('read'), text('x'), tool('bash')]
     const items = buildWorkSummaryItems(parts, [0, 1, 2])
     expect(items).toHaveLength(1)

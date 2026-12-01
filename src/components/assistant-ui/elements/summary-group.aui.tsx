@@ -245,7 +245,7 @@ export const CollapsedChangeLabel: FC<{
   const body = (
     <>
       <span className="shrink-0">{label}</span>
-      <span className="min-w-0 truncate text-foreground">{fileName}</span>
+      <span className={cn("min-w-0 truncate", onOpen ? "text-(--brand)" : "text-foreground")}>{fileName}</span>
       {additions > 0 ? (
         <span className="shrink-0 font-mono text-xs text-emerald-600 tabular-nums dark:text-emerald-400">
           +{additions}

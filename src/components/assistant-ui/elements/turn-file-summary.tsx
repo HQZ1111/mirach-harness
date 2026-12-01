@@ -157,7 +157,7 @@ export const TurnFileSummary: FC = () => {
               onClick={() => openFileFromToolPath(c.path)}
               className="bg-muted/20 hover:bg-(--hover-wash) flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs transition-colors"
             >
-              <span className="text-foreground min-w-0 truncate font-mono" title={c.path}>
+              <span className="text-(--brand) min-w-0 truncate font-mono" title={c.path}>
                 {c.path}
               </span>
               <span className="text-muted-foreground/60 ms-auto shrink-0">

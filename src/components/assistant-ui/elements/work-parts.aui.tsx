@@ -62,10 +62,14 @@ import {
 } from "@/components/assistant-ui/work-summary";
 import {
   resolveWorkSegmentStatus,
-  splitWorkParts,
   workSegmentDefaultOpen,
   type WorkPartLike,
 } from "@/components/assistant-ui/work-segment";
+import {
+  buildTurnUnits,
+  rowsFromParts,
+  type ConversationTurnUnit,
+} from "@/components/assistant-ui/conversation-rows";
 import { SummaryPreviewContext } from "@/components/assistant-ui/summary-preview-context";
 import {
   CollapsedChangeLabel,
@@ -315,13 +319,13 @@ const SummaryPreviewRow: FC<{ index: number; ctx: RenderCtx }> = ({ index, ctx }
   );
 };
 
-/** 收起态组头滚动项的动画 key：思考按流式末行滚动，其余按项身份。 */
+/** 收起态组头滚动项的动画 key：思考按流式末行滚动，其余按**行身份**。 */
 function previewKeyFor(part: SummaryPartLike | undefined, index: number): string {
   if (part?.type === "reasoning" && part.status?.type === "running") {
     const line = resolveReasoningStreamingSummary(part.text ?? "");
-    return `reasoning:${index}:${line?.key ?? ""}`;
+    return `reasoning:${part.rowId ?? index}:${line?.key ?? ""}`;
   }
-  return `summary:${index}`;
+  return `summary:${part?.rowId ?? index}`;
 }
 
 /**
@@ -341,10 +345,10 @@ const SummaryRunView: FC<{
   /** 整轮最后一个可见行（正文也参与）；组尾等于它才是 running 组。 */
   turnTailIndex: number;
 }> = ({ indices, ctx, running, turnTailIndex }) => {
-  // **单行也建总项**（用户 2026-11-15："先出现散件再突然跳进总项里"）：
-  // ZCode 原文 <2 行平铺，但 pi 的第一个工具流进来时先渲染成裸行、第二个
-  // 工具到达才变成组头——视觉上就是散件跳进总项。这里从一开始就有总项头
-  // （运行中收起滚动当前项，完成后显示统计），没有形态跳变。
+  // ≥2 行才到这里（单行由 WorkItems 摊平成普通行——ZCode v4
+  // `group.items.length < 2` 同判据）。2026-11-15 曾"单行也建总项"以避免
+  // 流式时散件跳进总项，但那会把单独一行（常见：一段思考）藏进只有统计头
+  // 的组里，与 ZCode 不符、也正是用户报"思考内容不显示"的一环。
   if (indices.length === 0) return null;
   const groupRunning = isTailSummaryGroup({
     running,
@@ -387,7 +391,11 @@ const SummaryRunView: FC<{
       activeSummary={<SummaryPreviewRow index={currentIndex} ctx={ctx} />}
     >
       {indices.map((index) => (
-        <PartLeafAt key={index} index={index} slots={ctx.slots} />
+        <PartLeafAt
+          key={ctx.parts[index]?.rowId ?? index}
+          index={index}
+          slots={ctx.slots}
+        />
       ))}
     </ConsecutiveSummaryGroup>
   );
@@ -422,6 +430,14 @@ const WorkItems: FC<{
       {items.map((item) =>
         item.kind === "part" ? (
           <PartLeafAt key={item.key} index={item.index} slots={ctx.slots} />
+        ) : item.indices.length < 2 ? (
+          // ZCode v4 `ConversationAssistantWorkContent`：`group.items.length < 2`
+          // 直接摊平成普通行（不建组头）。宿主此前单行也建总项，导致单独的
+          // 思考行 / 工具行被只有统计头的组藏掉——用户报"思考内容也不显示
+          // 了"的直接来源。
+          item.indices.map((index) => (
+            <PartLeafAt key={`${item.key}:${index}`} index={index} slots={ctx.slots} />
+          ))
         ) : (
           <SummaryRunView
             key={item.key}
@@ -504,13 +520,24 @@ export const AssistantWorkParts: FC<AssistantWorkPartsSlots> = ({
     [parts, slots],
   );
 
-  // 工作段 = 最后一条非空正文之前的全部部件；正文与之后的部件在折叠区外。
-  // **运行中不切正文**（用户 2026-11-15 最终口径：zcode 是直接在总项中出现，
-  // 过程全部在总项里）。pi 的 commentary 文本如果被当成"最终正文"拉到折叠区
-  // 外，就会先以散段出现、下一段文本来了又并回总项——正是用户看到的
-  // "散件出现，然后合并进总项"。运行中把全部部件留在 history：外层头不建、
-  // 内层总项收起并滚动最新动态摘要；跑完后才按最后正文切分。
+  // 工作段切分 = **turn unit**（方案A）：部件 → 行（保序 1:1）→
+  // buildTurnUnits，`split` 的 history/following/正文下标直接是部件下标。
+  // `splitWorkParts` 的旧实现（单消息视角）已由行模型取代——行身份
+  // （part.rowId）同时成为分组/预览 key，RUN_CONTENT 整段替换后不重挂。
+  const messageId = useAuiState((s) => s.message.id);
+  const unit = useMemo<ConversationTurnUnit | undefined>(() => {
+    const rows = rowsFromParts(
+      parts as readonly { type: string; text?: string; rowId?: string }[],
+      messageId,
+    );
+    return buildTurnUnits(rows)[0];
+  }, [parts, messageId]);
   const split = useMemo(() => {
+    // **运行中不切正文**（用户 2026-11-15 最终口径：zcode 是直接在总项中出现，
+    // 过程全部在总项里）。pi 的 commentary 文本如果被当成"最终正文"拉到折叠区
+    // 外，就会先以散段出现、下一段文本来了又并回总项——正是用户看到的
+    // "散件出现，然后合并进总项"。运行中把全部部件留在 history：外层头不建、
+    // 内层总项收起并滚动最新动态摘要；跑完后才按最后正文切分。
     if (running && turnWorkOwner) {
       return {
         history: parts.map((_, index) => index),
@@ -518,8 +545,12 @@ export const AssistantWorkParts: FC<AssistantWorkPartsSlots> = ({
         lastTextIndex: -1,
       };
     }
-    return splitWorkParts(parts);
-  }, [parts, running, turnWorkOwner]);
+    return {
+      history: [...(unit?.split.history ?? [])],
+      following: [...(unit?.split.following ?? [])],
+      lastTextIndex: unit?.split.finalTextIndex ?? -1,
+    };
+  }, [unit, parts, running, turnWorkOwner]);
   // 隐藏的非首条思考不参与状态判定（流式隐藏行不得把整段判 running——
   // ZCode 在扫描前剔除隐藏行后同一口径）。
   const hiddenReasoning = useMemo(

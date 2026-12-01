@@ -16,7 +16,6 @@
  */
 import { Thread } from '@/components/thread.aui'
 import { ChatTabLabel } from '@/components/layout/chat-tab-label'
-import { ConversationStatusPanel } from '@/components/assistant-ui/conversation-status-panel'
 
 export function AssistantThreadPane() {
   return (
@@ -24,7 +23,6 @@ export function AssistantThreadPane() {
       <ChatTabLabel />
       <div className="assistant-conversation-area">
         <Thread />
-        <ConversationStatusPanel />
       </div>
     </div>
   )

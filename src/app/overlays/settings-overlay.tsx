@@ -76,6 +76,7 @@ import {
   Monitor,
   Palette,
   Puzzle,
+  ServerCog,
   Shield,
   SlidersHorizontal,
   Sparkles,
@@ -96,6 +97,7 @@ import {
   type KeepAwakeMode,
 } from '@/lib/app-prefs'
 import { inTauri } from '@/lib/tauri-window'
+import { EngineSettings } from '@/app/settings/engine-settings'
 import { GatewaySettings } from '@/app/settings/gateway-settings'
 import { ProvidersSettings } from '@/app/settings/providers-settings'
 import { PersonaSettings } from '@/app/settings/persona-settings'
@@ -754,6 +756,10 @@ type SectionId =
   | 'avatar'
   | 'notifications'
   | 'core-connection'
+  // 引擎（2026-11-29）：宿主引擎的只读端点 + settings.json 的 HTTP 面。
+  // 从核心连接拆出——hermes 网关页没有这些块（用户："我们比它多了很多
+  // 的东西"），拆走后核心连接只剩 hermes 原版内容 + 岛屿卡片。
+  | 'engine'
   | 'model'
   | 'agent-behavior'
   | 'memory'
@@ -826,6 +832,13 @@ const NAV_GROUPS: readonly NavGroup[] = [
         icon: Cable,
         id: 'core-connection',
         label: '核心连接',
+      },
+      // 引擎（2026-11-29 拆页）：AG-UI 端点只读状态 + settings.json 的
+      // HTTP 面（代理 / CDN / 超时）与终端执行（shell 路径 / 前缀）。
+      {
+        icon: ServerCog,
+        id: 'engine',
+        label: '引擎',
       },
     ],
   },
@@ -1002,6 +1015,8 @@ const IMPLEMENTED_SECTIONS: ReadonlySet<SectionId> = new Set<SectionId>([
   'password-login',
   'shortcuts',
   'core-connection',
+  // 引擎（2026-11-29 拆页）：AG-UI 端点 + 引擎网络/终端执行。
+  'engine',
   'general',
   'persona',
   // 外观（2026-11-23）：hermes Appearance 页复制——主题/字体/缩放/气泡。
@@ -3414,16 +3429,20 @@ export function SettingsOverlay({
               2026-11-29）——本机 / 远程 / SSH 三张模式卡 + 远程表单 + SSH
               表单 + 保存/测试 + 诊断行 + 底部连接注册表
               （`ConnectionsRegistrySection`）。云 / 托管更新 / 钥匙串加密开关
-              已裁剪（宿主无对应服务）。宿主页
-              （src/app/settings/gateway-settings.tsx）只留「AG-UI 端点」与
-              「启动与连接 / 管理连接」入口。连接注册表的数据面 =
-              pi_connections.rs + pi_gateway.rs + pi_ssh.rs。
-              下半段「引擎网络」= rpi settings.json 的 HTTP 面（2026-11-14
-              补齐）：rpi 建会话时读取（session::build 的 saved_settings
-              段），改动对下一个会话生效。 ── */}
-          {activeSection === 'core-connection' && (
+              已裁剪（宿主无对应服务）。连接注册表的数据面 =
+              pi_connections.rs + pi_gateway.rs + pi_ssh.rs。 ── */}
+          {/* 核心连接（2026-11-29 二轮）：只剩 hermes 网关页本体 + 连接注册表
+              （都在 gateway-settings.tsx 里，各是一张岛卡）——用户实拍对比后
+              "我们比它多了很多的东西"，宿主专属块全部迁到「引擎」页。 */}
+          {activeSection === 'core-connection' && <GatewaySettings />}
+
+          {/* 引擎（基础设置 / 引擎，2026-11-29 新增）：宿主引擎面——
+              AG-UI 端点（engine-settings.tsx）+ 引擎网络 / 终端执行
+              （settings.json 顶层键，与安全页共享 settings 文档状态，
+              所以表单留在本文件里接）。 */}
+          {activeSection === 'engine' && (
             <>
-              <GatewaySettings />
+              <EngineSettings />
               <section className="set-section">
                 <h4 className="set-sub-title">引擎网络</h4>
                 <p className="set-hint">

@@ -63,6 +63,7 @@ import { deriveTitle, firstUserMessageText, nextTitleInLineage } from './session
 import {
   backfillSessionTitles,
   nameFocusedSessionIfUnnamed,
+  upgradeSessionTitleWithLlm,
   withBackfillBudget,
 } from './session-title-backfill'
 import { usageBridge, type UsageState } from './usage-bridge'
@@ -138,109 +139,19 @@ import {
 import { useAutoSpeakReplies } from './auto-speak'
 import { sessionThreadKey, NEW_CHAT_THREAD_KEY } from './session-thread-key'
 
-/**
- * 多会话并存（2026-11-28 用户："切换会话时要不中断对话，像 hermes 那样
- * 多标签并存、后台继续跑"）——**actor 注册表**：每个会话一份轮次机投影
- * （键 = `main:<piSessionId>`，与引擎 POST 的事件路由键同源），切换会话 =
- * 换焦点 actor（投影原样保留），**不重水合、不重置、不打断在跑 run**。
- *
- * 事件流模型：POST 解析会话后把 run 事件全部路由到 `main:<id>` 专属缓冲
- * （agui.rs），切走后 run 在 retired 句柄上继续跑、事件继续落自己的桶；
- * 焦点回到该会话时 SSE 从 actor 的 lastEventId 续放，增量无缝接上。
- * hermes `useSessionStateCache`（per-session ClientSessionState，busy 条目
- * 永不驱逐）+ "only the viewed session may stage into the shared view" 的
- * 宿主对偶。
- */
-const ACTOR_CAP = 12
-
-const freshTurnContext = (): TurnContext => ({
-  messages: [],
-  currentRunId: null,
-  lastEventId: 0,
-  error: null,
-  usage: null,
-  compaction: null,
-  providerRetry: null,
-  interrupted: false,
-})
-
-type TurnActor = Actor<typeof turnMachine>
-
-const actorRegistry = new Map<string, TurnActor>()
-/** actor 最近使用时刻（驱逐排序键）。**
- *  2026-11-28 审查 P2：旧键 `context.lastEventId` 在不同会话间不可比（每条流
- *  的 event id 空间独立，"很旧但 id 大"会排到"刚用但 id 小"后面）。 */
-const actorLastUsed = new Map<string, number>()
-/** 每会话 SSE 流（**模块级**：与 actorRegistry 同生命周期）。
- *  2026-11-28 审查 P0-3/P1-12：流此前放组件 `useRef`，驱逐/丢弃 actor 时关不掉
- *  → ① 旧流继续往已 stop 的 actor `send()`（xstate 静默丢弃，连接与缓冲泄漏）；
- *  ② 该 key 再打开时 `openStream` 见"已有流"直接 return，**新 actor 永远收不到
- *  事件**（用户可见 = 会话切回来空白/卡死）；③ HMR 重挂载时实例级 ref 清空、
- *  同一 key 再开一条流与旧流并存（重复投递）。 */
-const streamRegistry = new Map<string, EventSource>()
-
-/** 关掉某会话的流（模块级；驱逐/丢弃 actor、会话删除都用它）。 */
-function closeStreamFor(key: string): void {
-  const es = streamRegistry.get(key)
-  if (es) {
-    es.close()
-    streamRegistry.delete(key)
-  }
-}
-/** 已经做过"文件水合"的会话键（切换路径据此区分冷/热：热 = 投影消费过
- *  全部流事件，只需引擎切 live + SSE 续放；冷 = 走 peek/open/水合全链）。 */
-const hydratedKeys = new Set<string>()
-
-/** 取/建焦点 actor。`focusKey` = 当前焦点键（驱逐时永不选中它）。
- *
- * 驱逐（> ACTOR_CAP）：最久未用的**非焦点、非 streaming** actor——hermes
- * `evictable()` 同语义（busy/awaiting 的条目永不驱逐，后台 run 不因容量
- * 被杀投影）。被驱逐的会话再打开 = 走冷路径重水合（文件里有已落盘部分）。 */
-function getOrCreateActor(key: string, focusKey: string): TurnActor {
-  let actor = actorRegistry.get(key)
-  if (!actor) {
-    actor = createActor(turnMachine, { input: freshTurnContext() })
-    actorRegistry.set(key, actor)
-  }
-  actorLastUsed.set(key, Date.now())
-  // **必须无条件 start()**（xstate v5 的 start() 幂等：已在 Running 直接返回）。
-  // 旧判据 getSnapshot().status !== "active" 是错的——未启动 actor 的公开
-  // status 也是 "active"（内部 _processingStatus 才是 NotStarted），新建 actor
-  // 永不 start → send() 被静默丢弃 → 投影恒空（2026-11-28 实锤：水合写入
-  // 618 条、机器 assign 从未执行——"对话丢失/发送没反应"的最底层根因）。
-  actor.start()
-  if (actorRegistry.size > ACTOR_CAP) {
-    const candidates = [...actorRegistry.entries()]
-      .filter(
-        ([k, a]) =>
-          k !== focusKey && !a.getSnapshot().matches('streaming') && !isSessionBusy(k),
-      )
-      .sort((a, b) => (actorLastUsed.get(a[0]) ?? 0) - (actorLastUsed.get(b[0]) ?? 0))
-    for (const [k, a] of candidates) {
-      if (actorRegistry.size <= ACTOR_CAP) break
-      a.stop()
-      actorRegistry.delete(k)
-      actorLastUsed.delete(k)
-      hydratedKeys.delete(k)
-      // 关闭它的流（P0-3）：不关 = 旧流喂已 stop 的 actor + 该 key 再也开不了流
-      closeStreamFor(k)
-    }
-  }
-  return actor
-}
-
-/** 丢弃一个会话的 actor（会话删除/New Chat 重建哨兵时用）。 */
-function dropActor(key: string): void {
-  const actor = actorRegistry.get(key)
-  if (actor) {
-    actor.stop()
-    actorRegistry.delete(key)
-  }
-  actorLastUsed.delete(key)
-  hydratedKeys.delete(key)
-  // 与驱逐同规：actor 没了，流也必须关（否则该 key 重开时流被"已存在"挡住）
-  closeStreamFor(key)
-}
+import {
+  ACTOR_CAP,
+  actorLastUsed,
+  actorRegistry,
+  armAcceptedInputGrace,
+  closeMuxStream,
+  dropActor,
+  freshTurnContext,
+  getOrCreateActor,
+  hydratedKeys,
+  muxState,
+  resyncThread,
+} from './agent-stream'
 
 /**
  * 焦点会话的 bot owner（插件 `host.state.focusedSessionOwner` 的对偶）。
@@ -1067,108 +978,100 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     sweepEmptyBotChats,
   ])
 
-  // ── 多会话流（per-session SSE，hermes "background sessions keep
-  // painting" 对偶）────────────────────────────────────────────────────
-  // thread = `main:<id>`（与 POST 事件路由键同源）。**流的生命周期**：
-  // - 焦点会话：始终有流（切走期间缓冲累积的增量在重订时整段续放）；
-  // - 后台 streaming 会话：**流不断开**——actor 持续消费事件（投影实时
-  //   更新，侧栏"谁在跑"有数据面），run 收尾后队列 drain 正常触发；
-  // - 空闲且非焦点：流关掉（省连接——空闲会话没有增量可收）。
-  // 连接数量上限 = actorRegistry.size ≤ ACTOR_CAP(12)。
-  // 流注册表是**模块级**（streamRegistry）——与 actorRegistry 同生命周期，
-  // 见 closeStreamFor 头注（2026-11-28 审查 P0-3/P1-12）。
+  // ── 多会话流（**单条多路 SSE**，2026-11-30 起）──────────────────────
+  // 旧实现 = 每会话一条 EventSource（焦点 + 全部后台 streaming 会话，上限
+  // ACTOR_CAP=12）。Chromium 同源 HTTP/1.1 只有 6 条连接：第 7 条起永远
+  // CONNECTING，用户看到的就是"后台会话老是断开/不更新"。现在全窗口一条
+  // `/ag-ui/stream/all`，帧 = `{thread, seq, event}`，按 thread 分发；
+  // 后台会话不再需要单独保流，也不需要"空闲关流"。
+  //
+  // 断档纪律（ZCode `conversationProjectionStore` 规则 2 的宿主对偶）：
+  // 只接受 `seq == lastEventId + 1` 的增量；**seq 跳号 = 断档 → 丢弃该帧并
+  // 重水合（snapshot），不猜、不缓存补偿**。旧实现无条件把游标推进到新
+  // seq，缓冲淘汰/半开连接造成的丢事件永远不可见（对话"少字/少段"的根因）。
   /** lane_busy 查询失败过的键（每键只 console 一次，避免 2s 轮询刷屏）。 */
   const busyWarnedRef = useRef(new Set<string>())
   const endpointRefForStreams = useRef(endpoint)
   endpointRefForStreams.current = endpoint
 
-  const openStream = useCallback(
-    (key: string, actor: TurnActor): void => {
-      if (streamRegistry.has(key)) return
-      const ep = endpointRefForStreams.current
-      if (!ep) return
-      const cursor = actor.getSnapshot().context.lastEventId
-      let url = `http://127.0.0.1:${ep.port}/ag-ui/stream?thread=${encodeURIComponent(key)}&token=${encodeURIComponent(ep.token)}`
-      if (cursor > 0) url += `&lastEventId=${cursor}`
-      const es = new EventSource(url)
-      es.onmessage = (e: MessageEvent) => {
-        try {
-          // 工作态心跳（单一真相源）：任何事件到达都刷新 lastEventAt
-          sessionWork.getState().markEvent(key)
-          const parsed = JSON.parse(e.data)
-          if (parsed?.type === 'CUSTOM' && parsed?.name === 'extension_ui_request') {
-            approvalBridge
-              .getState()
-              .refresh()
-              .catch((err) => console.error('[pi] 审批列表拉取失败', err))
-          }
-          if (parsed?.type === 'CUSTOM' && parsed?.name === 'ask_request') {
-            askBridge
-              .getState()
-              .refresh()
-              .catch((err) => console.error('[pi] 问题列表拉取失败', err))
-          }
-          if (parsed?.type === 'CUSTOM' && parsed?.name === 'tool_execution') {
-            dispatchToolDetails(parsed.name, parsed.value)
-          }
-          // 事件到达 = 该 actor 刚被使用（驱逐排序键；见 actorLastUsed）
-          actorLastUsed.set(key, Date.now())
-          // 事件喂本流所属会话的 actor（键在闭包里——后台流的增量落后台
-          // 会话的投影，不串台）。
-          actor.send({
-            type: 'AGUI_EVENT',
-            event: parsed as { type: string } & Record<string, unknown>,
-            id: Number(e.lastEventId || 0),
-          })
-        } catch (err) {
-          console.error('[agui] 事件解析失败', err)
+  const openMux = useCallback(() => {
+    if (muxState.es) return
+    const ep = endpointRefForStreams.current
+    if (!ep) return
+    let url = `http://127.0.0.1:${ep.port}/ag-ui/stream/all?token=${encodeURIComponent(ep.token)}`
+    if (muxState.cursor > 0) url += `&lastEventId=${muxState.cursor}`
+    const es = new EventSource(url)
+    es.onmessage = (e: MessageEvent) => {
+      try {
+        muxState.cursor = Number(e.lastEventId || muxState.cursor)
+        const envelope = JSON.parse(e.data) as {
+          thread?: string
+          seq?: number
+          event?: { type: string } & Record<string, unknown>
         }
-      }
-      es.onopen = () => {
-        connectionBridge.getState().setConnected(true)
-        bootBridge.getState().setReady()
-      }
-      es.onerror = (e) => {
-        // EventSource 自动重连（Last-Event-ID 续放）；CLOSED = 浏览器放弃
-        const source = e.target as EventSource
-        if (source.readyState === EventSource.CLOSED) {
-          // 放弃：移除映射（下次 reconcile 重新开）
-          streamRegistry.delete(key)
-          connectionBridge.getState().setDisconnected(true)
+        const key = envelope?.thread
+        const parsed = envelope?.event
+        if (!key || !parsed) return
+        // 工作态心跳（单一真相源）：任何事件到达都刷新 lastEventAt
+        sessionWork.getState().markEvent(key)
+        if (parsed.type === 'CUSTOM' && parsed.name === 'extension_ui_request') {
+          approvalBridge
+            .getState()
+            .refresh()
+            .catch((err) => console.error('[pi] 审批列表拉取失败', err))
         }
+        if (parsed.type === 'CUSTOM' && parsed.name === 'ask_request') {
+          askBridge
+            .getState()
+            .refresh()
+            .catch((err) => console.error('[pi] 问题列表拉取失败', err))
+        }
+        if (parsed.type === 'CUSTOM' && parsed.name === 'tool_execution') {
+          dispatchToolDetails(parsed.name, parsed.value)
+        }
+        const actor = actorRegistry.get(key)
+        if (!actor) return
+        const seq = Number(envelope.seq ?? 0)
+        const cursor = actor.getSnapshot().context.lastEventId
+        if (seq > 0 && cursor > 0 && seq > cursor + 1) {
+          console.warn(`[mux] 断档 thread=${key} got=${seq} have=${cursor} —— 丢弃该帧并重水合`)
+          void resyncThread(key)
+          return
+        }
+        // 事件到达 = 该 actor 刚被使用（驱逐排序键；见 actorLastUsed）
+        actorLastUsed.set(key, Date.now())
+        actor.send({ type: 'AGUI_EVENT', event: parsed, id: seq })
+      } catch (err) {
+        console.error('[agui] 事件解析失败', err)
       }
-      streamRegistry.set(key, es)
-    },
-    [],
-  )
-
-  const closeStream = useCallback((key: string): void => {
-    closeStreamFor(key)
+    }
+    es.onopen = () => {
+      connectionBridge.getState().setConnected(true)
+      bootBridge.getState().setReady()
+    }
+    es.onerror = (e) => {
+      // EventSource 自动重连（Last-Event-ID 续放）；CLOSED = 浏览器放弃
+      const source = e.target as EventSource
+      if (source.readyState === EventSource.CLOSED) {
+        muxState.es = null
+        connectionBridge.getState().setDisconnected(true)
+      }
+    }
+    muxState.es = es
   }, [])
 
-  // 流对账（focus 变化 + 周期兜底）：焦点会话始终有流；后台 streaming
-  // 会话保流；空闲且非焦点的流关掉。
+  // 流对账：确保多路流在场；后台/焦点会话的 busy 投影照常维护（不再开流）。
   const focusedThreadKeyForStream = sessionThreadKey(currentThreadId)
   const reconcileStreams = useCallback(() => {
     const ep = endpointRefForStreams.current
     if (!ep) return
-    // 焦点流必开
-    const focusActor = actorRegistry.get(focusedThreadKeyForStream)
-    if (focusedThreadKeyForStream !== NEW_CHAT_THREAD_KEY && focusActor) {
-      openStream(focusedThreadKeyForStream, focusActor)
-    }
-    // 后台 busy（actor streaming 或 lane 忙）保流；空闲非焦点关流
+    openMux()
     for (const [key, actor] of actorRegistry.entries()) {
       const streaming = actor.getSnapshot().matches('streaming')
       sessionWork.getState().setActorStreaming(key, streaming)
-      const has = streamRegistry.has(key)
-      if (key === focusedThreadKeyForStream) continue // 焦点流已开
-      const busy = streaming || isSessionBusy(key)
-      if (busy && !has) openStream(key, actor)
-      if (!busy && has) closeStream(key)
       if (streaming) noteStallIfAny(key)
     }
-  }, [focusedThreadKeyForStream, openStream, closeStream])
+  }, [openMux])
 
   /** postRun 的 ref 转发（后台 drain 的定时器 effect 定义在 postRun 之前；
    *  2026-11-28 审查 P1-10：两条 drain 共用同一实现，避免精简复制漂移）。 */
@@ -1188,13 +1091,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     reconcileStreams()
   }, [focusedThreadKeyForStream, endpoint, reconcileStreams])
 
-  // **手动 Reconnect：先关掉全部流再重开**（2026-11-28 审查 P1）。EventSource
+  // **手动 Reconnect：先关掉多路流再重开**（2026-11-28 审查 P1）。EventSource
   // 在 readyState 仍为 CONNECTING/OPEN 时也可能已经死了（网络切换/引擎重启前的
-  // 半开连接）——旧实现只靠 reconcile，`openStream` 因注册表命中直接返回，
-  // 「重连」按钮实际什么都没做。关掉后下面这轮 reconcile 会按新游标重开。
+  // 半开连接）——只靠 reconcile 会因"已有流"直接返回，「重连」按钮实际什么都
+  // 不做。关掉后下面这轮 reconcile 会按新游标重开。
   useEffect(() => {
     if (reconnectSeq === 0) return
-    for (const key of [...streamRegistry.keys()]) closeStreamFor(key)
+    closeMuxStream()
     reconcileStreams()
   }, [reconnectSeq, endpoint, reconcileStreams])
 
@@ -1344,6 +1247,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       const title = nextTitleInLineage(derived, others)
       await invoke('pi_rename_session', { name: title })
       await refreshThreads()
+      // **LLM 段**（hermes `title_generator` 两段式的第二段，2026-11-30）：
+      // 共享 helper（文件首条 user 的命名链同样触发；llmAttempted 去重）——
+      // 旁路不 await：写标题不得占提交闸，也不得拖慢 POST 收尾。
+      void upgradeSessionTitleWithLlm(sessionId, title)
     } catch (e) {
       console.error('[pi] 自动命名失败（会话保持默认名，可手动重命名）', e)
     }
@@ -1472,6 +1379,9 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // 不向外抛——外层 catch 仍只服务 POST 本身的失败）。同时清掉上一次
       // 发送失败的本地错误（新 run 已上路，旧错误条不该继续挂着）。
       errorBridge.getState().setError(null)
+      // accepted-input 宽限自愈（ZCode 2s 对偶）：受理后无权威反馈 → 重订阅；
+      // 8s 仍无反馈且无别的会话在跑 → 可见错误（见 armAcceptedInputGrace）。
+      armAcceptedInputGrace(sendKey)
       await maybeAutoNameSession(sessionIdAtSend)
     })().catch((e) => {
       console.error('[agui] POST 失败', e)
@@ -1840,8 +1750,9 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         actorLastUsed.delete(key)
         hydratedKeys.delete(key)
         sessionWork.getState().clearKey(key)
-        closeStream(key)
       }
+      // 多路流是跨会话共享的传输层——切环境不关它（关掉会断掉新环境刚开的
+      // 订阅）；旧环境的会话事件因 actor 已删而被分发层丢弃。
       sessionResume.getState().byId = {}
       setEngineAttaching(false)
       // 显式切环境 = 作废上一份 bot 新聊天草稿归属。
@@ -1849,7 +1760,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       await teardownToNewChat()
       return true
     },
-    [teardownToNewChat, closeStream],
+    [teardownToNewChat],
   )
 
   /** host.newChat 的 bot 草稿入口：丢当前会话但不改活动环境。 */

@@ -2024,3 +2024,12 @@ html:not([data-maximized='true']) .aui-width-handle {
     transparent
   ) !important;
 }
+
+/* ── 输入区统计 dock（DSH InputBar `.dock` 的宿主对偶，2026-11-30）──────
+   composer 与统计条在 thread.aui.tsx 里是一组（组内不再吃 footer 的
+   gap-4）；统计条渲染时 footer 底部间距收紧到 4px —— DSH
+   `.root:has([data-composer-stats]) { padding-bottom: 4px }` 同规则。
+   没有统计条时不加这个类，原 pb-4/md:pb-6 不变。 */
+.aui-thread-viewport-footer:has([data-slot='composer-stats-line']) {
+  padding-bottom: 4px;
+}

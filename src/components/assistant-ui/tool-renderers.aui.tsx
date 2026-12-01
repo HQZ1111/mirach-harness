@@ -582,7 +582,7 @@ export const PiToolUI: ToolCallMessagePartComponent = (part) => {
               event.stopPropagation();
               openFileFromToolPath(path);
             }}
-            className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 text-left transition-colors hover:text-foreground"
+            className="text-(--brand) hover:text-(--brand) inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 text-left transition-colors hover:underline"
           >
             {chip}
           </button>
@@ -624,7 +624,7 @@ export const PiToolUI: ToolCallMessagePartComponent = (part) => {
             event.stopPropagation();
             openFileFromToolPath(path);
           }}
-          className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 text-left transition-colors hover:text-foreground"
+          className="text-(--brand) hover:text-(--brand) inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 text-left transition-colors hover:underline"
         >
           {toolName === "write" ? (
             <FilePlusIcon className="size-4 shrink-0" />

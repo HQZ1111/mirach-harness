@@ -24,15 +24,15 @@
  *    web_search/webfetch）、run（bash/powershell/node-repl）、change
  *    （edit/write/hashline_edit/ast_edit）；会话工具（`session_*`）独立
  *    类别（统计时并入执行数，图标优先级最低）。
- * 2. **边界**（`groupConsecutiveAssistantSummaries`）：正文、子代理 /
- *    委托工具、未归类工具（submit_plan、MCP、工具目录查询…）、图片/文件
- *    部件——都中断当前组。**宿主偏差（2026-11-15 用户定稿）**：pi 在每个
- *    工具批次前都写一段 commentary 正文，严格按 ZCode 断组会把一轮切成
- *    十几个「已执行 N 命令」组头、思考全被折叠藏掉。故宿主把**非空正文
- *    视为组内普通行（不断组）**；子代理/未归类工具仍是边界（语义边界，
- *    不是排版边界）。空文本/空思考直接剔除。
+ * 2. **边界**：子代理 / 委托工具、未归类工具（submit_plan、MCP、工具目录
+ *    查询…）、图片/文件部件——都中断当前组。**非空正文并进当前组**（2026-11-30
+ *    用户定稿："zcode 是一个折叠头，里面是思考、查阅、等工具，现在会被输出
+ *    消息打断"——模型在工具之间输出的说明文字属于同一段过程，不能把
+ *    「已执行 N」折叠头切成好几段）。子智能体/未归类工具仍然可以打断，与
+ *    ZCode 一致。空文本/空思考直接剔除、不断组。
  * 3. **组内 ≥2 才成组**（ZCode 渲染层判 `items.length < 2` 时摊平为单行；
- *    宿主已不建分段组，这条仅保留为扫描语义）。
+ *    扫描层保留 rows 项，渲染层 `WorkItems` 负责摊平——单个思考行不会被
+ *    一个只有统计头的组藏掉）。
  * 4. **统计**（`formatAssistantSummaryStatistics`）：explore 计**调用数**；
  *    run + session 计**调用数**；change 按**唯一文件路径**计（词法归一化
  *    去重），无路径计 unresolved；完成态前缀「已」，运行态无前缀；分隔符
@@ -52,6 +52,9 @@
 /** 部件最小形状（assistant-ui MessageState.parts 的消费子集）。 */
 export interface SummaryPartLike {
   type: string;
+  /** 稳定行身份（conversation-rows 的 ConversationRow.rowId，方案A）：
+   * 分组/预览 key 用它——RUN_CONTENT 整段替换后组件不重挂。 */
+  rowId?: string;
   /** text / reasoning 正文 */
   text?: string;
   toolName?: string;
@@ -191,6 +194,12 @@ export interface BuildWorkSummaryOptions {
   showTodos?: boolean;
 }
 
+/** 部件 key（方案A）：durable 行 id 优先（RUN_CONTENT 替换后不漂移），
+ *  没有行 id 的旧形状才退回下标。 */
+export function summaryPartKey(parts: readonly SummaryPartLike[], index: number): string {
+  return parts[index]?.rowId ?? String(index);
+}
+
 /**
  * 扫描一段部件（工作段内）→ 渲染项序列。
  *
@@ -212,7 +221,7 @@ export function buildWorkSummaryItems(
     if (current.indices.length > 0) {
       items.push({
         kind: 'rows',
-        key: `rows:${current.indices[0]}`,
+        key: `rows:${summaryPartKey(parts, current.indices[0]!)}`,
         indices: current.indices,
       });
     }
@@ -237,10 +246,18 @@ export function buildWorkSummaryItems(
       continue;
     }
     if (part.type === 'text') {
-      // 非空正文：不断组，作为组内普通行（见模块头「宿主偏差」）。没有
-      // 当前组时按边界行内联（正文后面才开始工具段）。
-      if (current) current.indices.push(index);
-      else items.push({ kind: 'part', key: `part:${index}`, index });
+      // **非空正文并进当前组，不打断折叠头**（2026-11-30 用户定稿，二轮）：
+      // "zcode 是一个折叠头，里面是思考、查阅、等工具，现在会被输出消息
+      // 打断"——模型在两次工具之间输出的说明文字属于**同一段过程**，组收起
+      // 时随过程一起折叠，而不是把「已执行 N」切成好几段。没有当前组时
+      // （正文后面才开始工具段）按边界行内联。
+      // 组叫「已执行 N」但统计只数可归类工具：text 的 category 为 null，
+      // 不参与统计、也不参与"纯 change 组"的判定（见 summaryChangeFiles）。
+      if (current) {
+        current.indices.push(index);
+      } else {
+        items.push({ kind: 'part', key: `part:${summaryPartKey(parts, index)}`, index });
+      }
       continue;
     }
     if (isSummaryRow(part)) {
@@ -249,7 +266,7 @@ export function buildWorkSummaryItems(
       continue;
     }
     close();
-    items.push({ kind: 'part', key: `part:${index}`, index });
+    items.push({ kind: 'part', key: `part:${summaryPartKey(parts, index)}`, index });
   }
   close();
   return items;
@@ -466,7 +483,8 @@ export function isTailSummaryGroup(options: {
   return options.running && options.groupLastIndex === options.turnTailIndex;
 }
 
-/** 纯 change 组才可折叠展示文件清单（ZCode `getAssistantSummaryChangeFiles`）。 */export function summaryChangeFiles(
+/** 纯 change 组才可折叠展示文件清单（ZCode `getAssistantSummaryChangeFiles`）。 */
+export function summaryChangeFiles(
   parts: readonly SummaryPartLike[],
   indices: readonly number[],
 ): { files: SummaryChangedFile[]; unresolved: number } | undefined {

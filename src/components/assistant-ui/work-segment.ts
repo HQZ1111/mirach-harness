@@ -151,29 +151,9 @@ export function turnHasTextAfter(
   return false;
 }
 
-/** 一个 turn 的部件切分（ZCode `segmentHistoryRows` / `segmentFollowingRows`）：
- * **最后一条非空 assistant 正文**留在折叠区外，它之前的全部部件（含中间
- * 正文）进工作段；它之后的（少见：正文后又有工具）在折叠区外顺序渲染。 */
-export function splitWorkParts(
-  parts: readonly { type: string; text?: string }[],
-): { history: readonly number[]; following: readonly number[]; lastTextIndex: number } {
-  let lastTextIndex = -1;
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i];
-    if (p?.type === 'text' && (p.text ?? '').trim().length > 0) {
-      lastTextIndex = i;
-      break;
-    }
-  }
-  const history: number[] = [];
-  const following: number[] = [];
-  for (let i = 0; i < parts.length; i++) {
-    if (i === lastTextIndex) continue;
-    if (lastTextIndex >= 0 && i > lastTextIndex) following.push(i);
-    else history.push(i);
-  }
-  return { history, following, lastTextIndex };
-}
+/** 一个 turn 的部件切分——**已迁至 conversation-rows.ts 的行模型**
+ * （2026-11-30 方案A：`rowsFromParts` + `buildTurnUnits`，按稳定行身份
+ * 切分；`splitWorkParts` 删除，不再按裸下标猜边界）。 */
 
 /**
  * 时长格式化（ZCode `conversationWorkDuration`）：秒向最近取整、至少显示

@@ -237,3 +237,35 @@ describe('usageFromPiMessages：历史会话的上下文用量', () => {
     expect(usageFromPiMessages([{ role: 'assistant', content: [] }])).toBeNull()
   })
 })
+
+describe('行身份（方案A：rowId 进投影）', () => {
+  it('历史合并消息的部件带稳定 rowId = <messageId>:<partIndex>', () => {
+    const messages = hydratePiMessages(TOOL_CHAIN)
+    const assistantMsg = messages.find((m) => m.role === 'assistant')!
+    expect(Array.isArray(assistantMsg.content)).toBe(true)
+    const parts = assistantMsg.content as TurnPart[]
+    expect(parts.length).toBeGreaterThan(0)
+    expect(parts.map((p) => p.rowId)).toEqual(
+      parts.map((_, index) => `${assistantMsg.id}:${index}`),
+    )
+  })
+
+  it('convertTurnMessage 把 rowId 透传到 assistant-ui 部件（视图 key 用）', () => {
+    const message: TurnMessage = {
+      id: 'm1',
+      role: 'assistant',
+      content: [
+        { type: 'thinking', text: '想', rowId: 'e:0' },
+        { type: 'text', text: '答', rowId: 'e:1' },
+        { type: 'tool-call', toolCallId: 'c1', toolName: 'bash', rowId: 'e:2' },
+      ],
+    }
+    const converted = convertTurnMessage(message)
+    const parts = converted.content as unknown as { type: string; rowId?: string }[]
+    expect(parts.map((p) => [p.type, p.rowId])).toEqual([
+      ['reasoning', 'e:0'],
+      ['text', 'e:1'],
+      ['tool-call', 'e:2'],
+    ])
+  })
+})

@@ -10,6 +10,18 @@
  */
 import { assign, setup } from 'xstate'
 import type { TurnAttachment } from './attachments'
+// 权威整段转换（TEXT_MESSAGE_END.message → TurnPart[]）：与历史水合共用同一
+// 份块转换。pi-hydrate 只 **type-only** 依赖本模块（`import type`），无运行期环。
+import { assistantBlocksToParts } from './pi-hydrate'
+import {
+  assistantBlocksToRows,
+  conversationRowId,
+  mergeRuntimeToolFacts,
+  replaceEntryRows,
+  rowsToParts,
+  upsertRow,
+  type ConversationRow,
+} from './conversation-rows'
 
 export interface TurnMessage {
   id: string
@@ -24,9 +36,13 @@ export interface TurnMessage {
    * 的结束边界（ZCode turn.activeMs 同口径）。 */
   completedAt?: number
   /** 文件引用附件（视频/音频/文档）：图片走 content 的 image part（原生
-   * 多模态），这些没有原生块，只在本轮投影里留 chip + 路径元数据
-   * （convertTurnMessage 映射成 ThreadMessageLike.attachments）。 */
+   *  多模态），这些没有原生块，只在本轮投影里留 chip + 路径元数据
+   *  （convertTurnMessage 映射成 ThreadMessageLike.attachments）。 */
   attachments?: TurnAttachment[]
+  /** **overlay 行专用**：权威投影已确认的 durable entryId（pi MessageStart
+   *  的 message_id 回填，ZCode `optimisticCommands` 靠 `sourceCommandId`
+   *  消解的对偶）。水合时按 id 精确丢弃该 overlay 行；没有它才退回文本匹配。 */
+  confirmedEntryId?: string
 }
 
 /** 结构化内容部件（ThreadMessageLike 兼容形状；args 限 JSON 对象——
@@ -39,6 +55,9 @@ export type TurnPart =
   | {
       type: 'text'
       text: string
+      /** 稳定行身份（conversation-rows 的 ConversationRow.rowId）：视图
+       *  分组/预览 key 用它——RUN_CONTENT 整段替换后不重挂组件。 */
+      rowId?: string
       /** 部件起始时刻（epoch ms）——历史水合写所在 pi 消息的 timestamp；
        * 实时流式不写（文本计时对外层工作段无意义，见 work-segment）。 */
       startedAt?: number
@@ -49,11 +68,12 @@ export type TurnPart =
   | {
       type: 'thinking'
       text: string
+      rowId?: string
       /** 见 text 部件的同名字段。 */
       startedAt?: number
       completedAt?: number
     }
-  | { type: 'image'; image: string }
+  | { type: 'image'; image: string; rowId?: string }
   | {
       type: 'tool-call'
       toolCallId: string
@@ -61,6 +81,7 @@ export type TurnPart =
       args?: Record<string, unknown>
       result?: unknown
       isError?: boolean
+      rowId?: string
       /** 工具执行起始时刻（epoch ms）——CUSTOM tool_execution start 到达时记。
        * assistant-ui 的 `useToolCallElapsed` 读 `part.timing`（官方注释：
        * "hosts that need authoritative timings supply the field themselves"），
@@ -111,73 +132,225 @@ export type ProviderRetrySnapshot = {
   scheduledAt: number
 }
 
-/** 当前答案段边界：最后一个 tool-call 之后是否已有 text。 */
-function segmentBounds(parts: TurnPart[]): { lastTool: number; lastText: number } {
-  let lastTool = -1
-  for (let i = parts.length - 1; i >= 0; i--) {
-    if (parts[i]!.type === 'tool-call') {
-      lastTool = i
+// ── run 段行表操作（方案A：行身份 upsert；旧事件走无身份兜底路径）──────────
+//
+// 行模型契约见 `conversation-rows.ts`。本段只做**事件 → 行**的归约：
+// - 事件带 entryId/contentIndex（pi MessageStart/Update 的 message_id +
+//   content_index，agui.rs 原样下发）→ 按 `<entryId>:<contentIndex>` 精确
+//   upsert——增量的落位不依赖到达顺序；
+// - 事件无身份字段（旧引擎/单测构造的裸事件）→ 走与旧实现等价的启发式
+//   （当前答案段 = 最后一个工具行之后），条数不变、语义不变。
+
+/** 当前答案段边界：最后一个工具行的下标（-1 = 无工具）。 */
+function lastToolRowIndex(rows: readonly ConversationRow[]): number {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i]!.kind === 'tool') return i
+  }
+  return -1
+}
+
+/** entry 内下一个空位 contentIndex（新块无 contentIndex 时的落位）。 */
+function nextContentIndex(rows: readonly ConversationRow[], entryId: string): number {
+  let max = -1
+  for (const row of rows) {
+    if (row.entryId === entryId) max = Math.max(max, row.contentIndex)
+  }
+  return max + 1
+}
+
+/** 追加文本增量（文本增长用 append，不换行）。 */
+function appendTextRow(
+  rows: readonly ConversationRow[],
+  delta: string,
+  identity: { entryId?: string; contentIndex?: number },
+  runId: string,
+): ConversationRow[] {
+  const entryId = identity.entryId
+  if (entryId !== undefined) {
+    let at = -1
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i]!
+      if (row.entryId !== entryId || row.kind !== 'text') continue
+      if (identity.contentIndex !== undefined && row.contentIndex !== identity.contentIndex) continue
+      at = i
       break
     }
-  }
-  let lastText = -1
-  for (let i = parts.length - 1; i > lastTool; i--) {
-    if (parts[i]!.type === 'text') {
-      lastText = i
-      break
+    if (at >= 0) {
+      const next = [...rows]
+      const row = next[at]!
+      next[at] = { ...row, text: (row.text ?? '') + delta }
+      return next
     }
+    const contentIndex = identity.contentIndex ?? nextContentIndex(rows, entryId)
+    return upsertRow(rows, {
+      rowId: conversationRowId(entryId, contentIndex),
+      entryId,
+      contentIndex,
+      turnId: runId,
+      kind: 'text',
+      text: delta,
+    })
   }
-  return { lastTool, lastText }
+  // 无身份：当前答案段里最后一个 text 行
+  const lastTool = lastToolRowIndex(rows)
+  for (let i = rows.length - 1; i > lastTool; i--) {
+    const row = rows[i]!
+    if (row.kind !== 'text') continue
+    const next = [...rows]
+    next[i] = { ...row, text: (row.text ?? '') + delta }
+    return next
+  }
+  const entry = `run:${runId}`
+  const contentIndex = rows.length
+  return upsertRow(rows, {
+    rowId: `${entry}:text:${contentIndex}`,
+    entryId: entry,
+    contentIndex,
+    turnId: runId,
+    kind: 'text',
+    text: delta,
+  })
 }
 
 /**
- * 文本增量：**追加到当前答案段已有的 text part**，而不是"最后一个 part 是
- * text 才合并"。
- *
- * 2026-11-15 用户截图："我是一个 / 思考 / 正文" 在同一轮里穿插。真实流式
- * 顺序是 text → thinking → text，旧实现把第二段文本 push 成新 part，于是
- * live 投影是 [text1, thinking, text2]；而 pi 最终落盘是 [thinking, text]，
- * 导致回复过程中和完成后长得不一样。
- * 新规则：同一 tool 边界内只保留一个 text part，thinking 一律插到该 text
- * part 之前（对齐落盘形状）；工具之后的文本才是新答案段。
+ * thinking 增量/开块：插入位置 = 当前答案段（最后一个工具行之后）的 text
+ * 行之前——live 投影对齐 pi 落盘形状 [thinking, text]，避免 text/thinking/text
+ * 穿插。identity 在场时按 `<entryId>:<contentIndex>` 精确 upsert。
+ * 返回 null = 幂等 no-op（重复 START 命中已有空思考行）。
  */
-function appendTextDelta(parts: TurnPart[], delta: string): void {
-  const { lastTool, lastText } = segmentBounds(parts)
-  if (lastText > lastTool) {
-    const part = parts[lastText] as Extract<TurnPart, { type: 'text' }>
-    parts[lastText] = { ...part, text: part.text + delta }
-    return
+function upsertThinkingRow(
+  rows: readonly ConversationRow[],
+  delta: string,
+  openBlock: boolean,
+  identity: { entryId?: string; contentIndex?: number },
+  runId: string,
+): ConversationRow[] | null {
+  const entryId = identity.entryId
+  if (entryId !== undefined) {
+    const rowId =
+      identity.contentIndex === undefined
+        ? undefined
+        : conversationRowId(entryId, identity.contentIndex)
+    let at = -1
+    if (rowId !== undefined) {
+      at = rows.findIndex((r) => r.rowId === rowId)
+    } else {
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const row = rows[i]!
+        if (row.entryId === entryId && row.kind === 'thinking') {
+          at = i
+          break
+        }
+      }
+    }
+    if (at >= 0) {
+      const row = rows[at]!
+      if (openBlock) {
+        if ((row.text ?? '') === '') return null // 重复 START：幂等
+        return rows as ConversationRow[]
+      }
+      const next = [...rows]
+      next[at] = { ...row, text: (row.text ?? '') + delta }
+      return next
+    }
+    const contentIndex = identity.contentIndex ?? nextContentIndex(rows, entryId)
+    return upsertRow(rows, {
+      rowId: conversationRowId(entryId, contentIndex),
+      entryId,
+      contentIndex,
+      turnId: runId,
+      kind: 'thinking',
+      text: openBlock ? '' : delta,
+    })
   }
-  parts.push({ type: 'text', text: delta })
-}
-
-/** thinking 增量/开块：插到当前答案段 text part 之前（无 text 则尾部）。 */
-function appendThinkingDelta(parts: TurnPart[], delta: string, openBlock: boolean): boolean {
-  const { lastTool, lastText } = segmentBounds(parts)
-  const insertAt = lastText > lastTool ? lastText : parts.length
+  // 无身份：旧启发式（与 11-15 版 appendThinkingDelta 等价）
+  const lastTool = lastToolRowIndex(rows)
+  let insertAt = rows.length
   let thinkingAt = -1
+  for (let i = lastTool + 1; i < rows.length; i++) {
+    if (rows[i]!.kind === 'text') {
+      insertAt = i
+      break
+    }
+  }
   for (let i = insertAt - 1; i > lastTool; i--) {
-    if (parts[i]!.type === 'thinking') {
+    if (rows[i]!.kind === 'thinking') {
       thinkingAt = i
       break
     }
   }
   if (openBlock) {
-    // 重复 START：紧贴 text 之前已有空 thinking = 幂等（返回 false 让调用方
-    // 保持 messages/parts 引用不变，增量同步门依赖这个身份）
-    if (thinkingAt >= 0 && (parts[thinkingAt] as Extract<TurnPart, { type: 'thinking' }>).text === '') {
-      return false
-    }
-    parts.splice(insertAt, 0, { type: 'thinking', text: '' })
-    return true
+    if (thinkingAt >= 0 && (rows[thinkingAt]!.text ?? '') === '') return null
+    const entry = `run:${runId}`
+    const next = [...rows]
+    next.splice(insertAt, 0, {
+      rowId: `${entry}:thinking:${rows.length}`,
+      entryId: entry,
+      contentIndex: rows.length,
+      turnId: runId,
+      kind: 'thinking',
+      text: '',
+    })
+    return next
   }
   if (thinkingAt >= 0) {
-    const part = parts[thinkingAt] as Extract<TurnPart, { type: 'thinking' }>
-    parts[thinkingAt] = { ...part, text: part.text + delta }
-    return true
+    const next = [...rows]
+    const row = next[thinkingAt]!
+    next[thinkingAt] = { ...row, text: (row.text ?? '') + delta }
+    return next
   }
-  parts.splice(insertAt, 0, { type: 'thinking', text: delta })
-  return true
+  const entry = `run:${runId}`
+  const next = [...rows]
+  next.splice(insertAt, 0, {
+    rowId: `${entry}:thinking:${rows.length}`,
+    entryId: entry,
+    contentIndex: rows.length,
+    turnId: runId,
+    kind: 'thinking',
+    text: delta,
+  })
+  return next
+}
+
+/** run 段行表 → messages 尾段投影（content 保持旧形状：单 text 行 = 字符串）。 */
+function syncRunSegment(
+  ctx: TurnContext,
+  runRows: readonly ConversationRow[],
+  completedAt?: number,
+): TurnMessage[] {
+  const messages = [...ctx.messages]
+  let at = -1
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!
+    if (message.role !== 'assistant') continue
+    if (ctx.currentRunId === null || message.id === ctx.currentRunId) {
+      at = i
+      break
+    }
+  }
+  if (at < 0) return messages
+  const parts = rowsToParts(runRows)
+  const content: string | TurnPart[] =
+    parts.length === 0
+      ? ''
+      : parts.length === 1 && parts[0]!.type === 'text'
+        ? parts[0]!.text
+        : parts
+  const prev = messages[at]!
+  messages[at] = {
+    ...prev,
+    content,
+    ...(completedAt !== undefined ? { completedAt } : {}),
+  }
+  return messages
+}
+
+/** 本 run 段是否已有可见内容（RUN_ERROR 清段判定）。 */
+function runRowsHaveVisibleContent(rows: readonly ConversationRow[]): boolean {
+  return rows.some((row) => {
+    if (row.kind === 'text' || row.kind === 'thinking') return (row.text ?? '').trim() !== ''
+    return row.kind === 'tool' || row.kind === 'image'
+  })
 }
 
 /** 会话用量快照（ContextDisplay 数据面；RUN_FINISHED.usage 原样投影；
@@ -192,7 +365,24 @@ export interface TurnUsage {
 }
 
 export interface TurnContext {
+  /**
+   * 显示列表 = durable（引擎权威投影）+ optimistic（overlay，尾随）。
+   * **durable 的写入只有两条路**：HYDRATE 整段替换 / run 内事件增量；
+   * overlay 行只由 USER_SUBMIT 追加、由 HYDRATE 的权威行确认后消失
+   * （ZCode `optimisticCommands` 的宿主对偶——它不产生会话事实）。
+   */
   messages: TurnMessage[]
+  /** 尚未被权威投影确认的用户行（只用于显示；见 messages 注释）。 */
+  optimistic: TurnMessage[]
+  /** **当前 run 段的行表**（ZCode `conversationProjectionStore` 行模型的对偶，
+   *  2026-11-30 方案A）：run 内一切内容写入都经 `upsertRow` 按 rowId 落行，
+   *  `messages` 尾段只是它的投影（rowsToParts）。RUN_CONTENT 整表替换。
+   *  HYDRATE/RESET 清空；在途 run 保留（hydrate 的 runSegment 同规则）。 */
+  runRows: ConversationRow[]
+  /** 本 run 里 assistant 消息的 entryId 到达序（MESSAGE_START 记录）——
+   *  RUN_CONTENT 的消息序与之一一对应，权威整段才能保住行身份
+   *  （`<entryId>:<contentIndex>`），视图 key 不因整段替换而漂移。 */
+  runEntryIds: string[]
   currentRunId: string | null
   lastEventId: number
   error: string | null
@@ -231,6 +421,11 @@ export type TurnEvent =
    *  从文件水合后跳过缓冲里已落盘的历史（文件 ≥ 缓冲），只收之后的
    *  增量。不改投影，只动 lastEventId。 */
   | { type: 'SEEK'; id: number }
+  /** **在途快照修复**（2026-11-30）：断档重水合后，引擎侧最新 partial
+   *  （某条在途 assistant 消息的当前完整内容）按 entryId 重建 run 段该
+   *  条消息的行——断档期间丢掉的增量立即补齐，不必等 RUN_CONTENT。
+   *  只在 run 在途时生效；run 外（快照过期/竞态）丢弃并告警。 */
+  | { type: 'RUN_PARTIAL'; entryId: string; blocks: unknown[] }
 
 /** 会往消息里写内容的事件类（run 归属事件）。currentRunId === null 时送达
  * = run 外残留/重放（RUN_ERROR 后的服务器尾流、断线重放窗口）——drop 并
@@ -298,6 +493,37 @@ function hydrateHasSameUserMessage(
   })
 }
 
+/**
+ * RUN_PARTIAL 归约（纯函数，可单测）：把引擎侧在途快照（某条 assistant
+ * 消息的当前完整内容）并入 run 段行表——只替换该 entry 的行，其余 entry
+ * （多消息 run 的前几步）原样保留；工具结果/计时按 toolCallId 并回。
+ * run 外到达 = 快照过期/竞态，丢弃并告警（不写旧会话）。
+ */
+export function applyRunPartial(
+  ctx: TurnContext,
+  entryId: string,
+  blocks: readonly unknown[],
+): TurnContext {
+  if (ctx.currentRunId === null) {
+    console.warn('[turn] RUN_PARTIAL 落在 run 外（快照过期/竞态）——丢弃')
+    return ctx
+  }
+  if (!entryId || !Array.isArray(blocks) || blocks.length === 0) {
+    console.error('[turn] RUN_PARTIAL 缺少 entryId/content——丢弃')
+    return ctx
+  }
+  const runId = ctx.currentRunId
+  const fresh = assistantBlocksToRows(blocks, entryId, runId)
+  if (fresh.length === 0) {
+    console.warn(`[turn] RUN_PARTIAL 内容块不可用（entry=${entryId}）——保留现有行`)
+    return ctx
+  }
+  const prior = ctx.runRows.filter((row) => row.entryId === entryId)
+  const merged = mergeRuntimeToolFacts(fresh, prior)
+  const runRows = replaceEntryRows(ctx.runRows, entryId, merged)
+  return { ...ctx, runRows, messages: syncRunSegment(ctx, runRows) }
+}
+
 /** 归约单条 AG-UI 事件 → 上下文（纯函数，可单测）。 */
 export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): TurnContext {
   // ── 游标去重（根因修复，2026-11-15）────────────────────────────────────
@@ -319,11 +545,44 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
     return next // lastEventId 照常推进（游标必须走，§0.3-5）
   }
   switch (ev.type) {
+    case 'MESSAGE_START': {
+      // **权威 user 行落盘回执**（ZCode `sourceCommandId` 对偶）：pi 的
+      // MessageStart 带 durable entryId + user 文本，回填到 overlay 行上；
+      // 之后 HYDRATE 按 id 精确消解（不再依赖文本+时间窗）。显示不变——
+      // 行仍在 overlay 里，等快照确认才真正消失。
+      if (String(ev.role ?? '') !== 'user') {
+        // assistant 消息的行身份登记：RUN_CONTENT 的消息序与之一一对应，
+        // 权威整段据此保住 `<entryId>:<contentIndex>` 行 id（视图 key 稳定）。
+        const entryId = typeof ev.entryId === 'string' ? ev.entryId : null
+        if (!entryId || ctx.runEntryIds.includes(entryId)) return next
+        return { ...next, runEntryIds: [...ctx.runEntryIds, entryId] }
+      }
+      const entryId = typeof ev.entryId === 'string' ? ev.entryId : null
+      if (!entryId) return next
+      const text = typeof ev.text === 'string' ? ev.text : ''
+      const target = ctx.optimistic.find(
+        (m) =>
+          !m.confirmedEntryId &&
+          (text.trim() === '' || normalizeUserText(m.content) === normalizeUserText(text)),
+      )
+      if (!target) return next
+      const patched: TurnMessage = { ...target, confirmedEntryId: entryId }
+      const swap = (list: TurnMessage[]): TurnMessage[] =>
+        list.map((m) => (m.id === target.id ? patched : m))
+      return {
+        ...next,
+        optimistic: swap(ctx.optimistic),
+        messages: swap(ctx.messages),
+      }
+    }
     case 'RUN_STARTED': {
       const runId = String(ev.runId ?? '')
       return {
         ...next,
         currentRunId: runId,
+        // 新 run 段的行表/entry 序从零开始（上一 run 的行已在收尾校准过）
+        runRows: [],
+        runEntryIds: [],
         // 新 run 开始清上一 run 的错误——错误条生命周期到下一个 run 为止
         error: null,
         // 新 run 开始清压缩横幅与中断标记（二者都只描述上一个 run）
@@ -343,57 +602,172 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
       }
     }
     case 'TEXT_MESSAGE_CONTENT': {
-      // 追加到最后一条 assistant 消息（当前 run 段）。content 已是 parts
-      // （工具调用后又有文本）时追加/合并最后的 text part。
-      const messages = [...ctx.messages]
+      // 文本增量：按行身份 upsert（无身份 → 旧启发式，语义不变）。
       const delta = String(ev.delta ?? '')
-      for (let i = messages.length - 1; i >= 0; i--) {
-        if (messages[i].role !== 'assistant') continue
-        const c = messages[i].content
-        if (typeof c === 'string') {
-          messages[i] = { ...messages[i], content: c + delta }
-          break
-        }
-        const parts: TurnPart[] = [...c]
-        appendTextDelta(parts, delta)
-        messages[i] = { ...messages[i], content: parts }
-        break
-      }
-      return { ...next, messages }
+      const runId = String(ev.runId ?? ctx.currentRunId ?? '')
+      const runRows = appendTextRow(
+        ctx.runRows,
+        delta,
+        {
+          ...(typeof ev.entryId === 'string' ? { entryId: ev.entryId } : {}),
+          ...(typeof ev.contentIndex === 'number' ? { contentIndex: ev.contentIndex } : {}),
+        },
+        runId,
+      )
+      return { ...next, runRows, messages: syncRunSegment(next, runRows) }
     }
     case 'THINKING_TEXT_MESSAGE_START': {
-      // 思考块开始：插到当前答案段 text 之前（live 投影对齐 pi 落盘形状
+      // 思考块开始：插到当前答案段 text 行之前（live 投影对齐 pi 落盘形状
       // [thinking, text]，避免 text/thinking/text 穿插）。
-      const messages = [...ctx.messages]
-      for (let i = messages.length - 1; i >= 0; i--) {
-        if (messages[i].role !== 'assistant') continue
-        const c = messages[i].content
-        const parts: TurnPart[] = typeof c === 'string' ? (c ? [{ type: 'text', text: c }] : []) : [...c]
-        const changed = appendThinkingDelta(parts, '', true)
-        if (changed) messages[i] = { ...messages[i], content: parts }
-        break
-      }
-      return { ...next, messages }
+      const runId = String(ev.runId ?? ctx.currentRunId ?? '')
+      const runRows = upsertThinkingRow(
+        ctx.runRows,
+        '',
+        true,
+        {
+          ...(typeof ev.entryId === 'string' ? { entryId: ev.entryId } : {}),
+          ...(typeof ev.contentIndex === 'number' ? { contentIndex: ev.contentIndex } : {}),
+        },
+        runId,
+      )
+      if (runRows === null) return next // 幂等 START：引用保持不变
+      return { ...next, runRows, messages: syncRunSegment(next, runRows) }
     }
     case 'THINKING_TEXT_MESSAGE_CONTENT': {
       // 追加到当前答案段之前的 thinking；无则插到 text 前（START 缺失时
       // CONTENT 自立——Rust 侧 ThinkingStart 映射补齐前仍可用）。
-      const messages = [...ctx.messages]
       const delta = String(ev.delta ?? '')
-      for (let i = messages.length - 1; i >= 0; i--) {
-        if (messages[i].role !== 'assistant') continue
-        const c = messages[i].content
-        const parts: TurnPart[] = typeof c === 'string' ? (c ? [{ type: 'text', text: c }] : []) : [...c]
-        appendThinkingDelta(parts, delta, false)
-        messages[i] = { ...messages[i], content: parts }
-        break
-      }
-      return { ...next, messages }
+      const runId = String(ev.runId ?? ctx.currentRunId ?? '')
+      const runRows = upsertThinkingRow(
+        ctx.runRows,
+        delta,
+        false,
+        {
+          ...(typeof ev.entryId === 'string' ? { entryId: ev.entryId } : {}),
+          ...(typeof ev.contentIndex === 'number' ? { contentIndex: ev.contentIndex } : {}),
+        },
+        runId,
+      )
+      return { ...next, runRows: runRows ?? ctx.runRows, messages: syncRunSegment(next, runRows ?? ctx.runRows) }
     }
     case 'THINKING_TEXT_MESSAGE_END':
       // 块结束：TurnPart 无状态位，流式态由渲染层 auto-status 收尾（消息
       // 仍 running 时最后 part 即 running）——内容无关，透传游标。
       return next
+    case 'TOOL_CALL_START': {
+      // 工具行身份（ZCode row upsert）：TOOL_CALL_START 带 entryId +
+      // contentIndex + toolCallId（agui.rs 的 tool_call_at 解析），先落行；
+      // CUSTOM tool_execution start 补 args/计时。无 toolCallId = 等 CUSTOM
+      // start（旧路径）——这里不猜。
+      const toolCallId = typeof ev.toolCallId === 'string' ? ev.toolCallId : ''
+      if (!toolCallId) return next
+      if (ctx.runRows.some((row) => row.kind === 'tool' && row.toolCallId === toolCallId)) {
+        return next
+      }
+      const runId = String(ev.runId ?? ctx.currentRunId ?? '')
+      const entryId = typeof ev.entryId === 'string' ? ev.entryId : undefined
+      const contentIndex =
+        typeof ev.contentIndex === 'number'
+          ? ev.contentIndex
+          : entryId !== undefined
+            ? nextContentIndex(ctx.runRows, entryId)
+            : ctx.runRows.length
+      const rowId =
+        entryId !== undefined
+          ? conversationRowId(entryId, contentIndex)
+          : `run:${runId}:tool:${toolCallId}`
+      const runRows = upsertRow(ctx.runRows, {
+        rowId,
+        entryId: entryId ?? `run:${runId}`,
+        contentIndex,
+        turnId: runId,
+        kind: 'tool',
+        toolCallId,
+        toolName: typeof ev.toolName === 'string' ? ev.toolName : '',
+      })
+      return { ...next, runRows, messages: syncRunSegment(next, runRows) }
+    }
+    case 'TOOL_CALL_END': {
+      // 工具调用的权威身份/参数（终态块）：按 toolCallId 补行（START 丢了
+      // 也能在终态重建该行——行自包含，不依赖 START）。
+      const toolCallId = typeof ev.toolCallId === 'string' ? ev.toolCallId : ''
+      if (!toolCallId) return next
+      const toolName = typeof ev.toolName === 'string' ? ev.toolName : undefined
+      const args =
+        ev.args && typeof ev.args === 'object' && !Array.isArray(ev.args)
+          ? (ev.args as Record<string, unknown>)
+          : undefined
+      const at = ctx.runRows.findIndex((row) => row.kind === 'tool' && row.toolCallId === toolCallId)
+      let runRows: ConversationRow[]
+      if (at >= 0) {
+        runRows = [...ctx.runRows]
+        const row = runRows[at]!
+        runRows[at] = {
+          ...row,
+          ...(toolName ? { toolName } : {}),
+          ...(args !== undefined ? { args } : {}),
+        }
+      } else {
+        const runId = String(ev.runId ?? ctx.currentRunId ?? '')
+        const entryId = typeof ev.entryId === 'string' ? ev.entryId : undefined
+        const contentIndex =
+          typeof ev.contentIndex === 'number'
+            ? ev.contentIndex
+            : entryId !== undefined
+              ? nextContentIndex(ctx.runRows, entryId)
+              : ctx.runRows.length
+        runRows = upsertRow(ctx.runRows, {
+          rowId:
+            entryId !== undefined
+              ? conversationRowId(entryId, contentIndex)
+              : `run:${runId}:tool:${toolCallId}`,
+          entryId: entryId ?? `run:${runId}`,
+          contentIndex,
+          turnId: runId,
+          kind: 'tool',
+          toolCallId,
+          toolName: toolName ?? '',
+          ...(args !== undefined ? { args } : {}),
+        })
+      }
+      return { ...next, runRows, messages: syncRunSegment(next, runRows) }
+    }
+    case 'TEXT_MESSAGE_END':
+      // 单条消息边界（行身份已由 MESSAGE_START/delta 的 entryId 携带）。
+      // 整段校准在 RUN_CONTENT（run 收尾）做——按单条消息替换会把同一 run
+      // 里前几步的文本/工具调用抹掉（一个 run 有多条 assistant 消息）。
+      return next
+    case 'RUN_CONTENT': {
+      // **权威整段（ZCode `row.upserted` 的"整行覆盖"）**：引擎在 AgentEnd
+      // 一次性下发本 run 的全部 assistant 消息（含每次工具迭代）。用它重建
+      // 当前 run 的行表——中间任何 delta 丢了（缓冲淘汰 / 半开连接 /
+      // 断档重连）都在 run 收尾时整段校准，而不是永久缺字。
+      // 行 id 按 MessageStart 记录的 entryId 对齐（`<entryId>:<contentIndex>`），
+      // 与实时增量用的 id 相同 → 视图 key 不因整段替换而漂移。
+      // 合并规则：工具结果/计时只存在于增量侧（终态消息只有 toolCall 参数），
+      // 按 toolCallId 把 result/isError/计时并回权威行，绝不丢工具结果。
+      const list = ev.messages
+      if (!Array.isArray(list)) {
+        console.error('[turn] RUN_CONTENT 缺少 messages 数组——丢弃')
+        return next
+      }
+      const runId = String(ctx.currentRunId ?? '')
+      if (ctx.runEntryIds.length !== list.length) {
+        console.warn(
+          `[turn] RUN_CONTENT 消息数 ${list.length} 与 MessageStart 记录 ${ctx.runEntryIds.length} 不一致——尾部行身份回退位置 id`,
+        )
+      }
+      const fresh: ConversationRow[] = []
+      list.forEach((message, mi) => {
+        const blocks = (message as { content?: unknown } | null)?.content
+        if (!Array.isArray(blocks)) return
+        const entryId = ctx.runEntryIds[mi] ?? `rc:${runId}:${mi}`
+        fresh.push(...assistantBlocksToRows(blocks, entryId, runId))
+      })
+      if (fresh.length === 0) return next
+      const runRows = mergeRuntimeToolFacts(fresh, ctx.runRows)
+      return { ...next, runRows, messages: syncRunSegment(next, runRows, Date.now()) }
+    }
     case 'CUSTOM': {
       // 工具执行维度（§2.2）：start = push 工具调用部件（args 来自
       // 模型参数流）；end = 填结果。行内标记呈现退役，真工具 UI
@@ -406,7 +780,6 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
           value.args && typeof value.args === 'object' && !Array.isArray(value.args)
             ? (value.args as Record<string, unknown>)
             : undefined
-        const messages = [...ctx.messages]
         const startedAt = Date.now()
         // **投影幂等（协议契约，不是兜底）**：tool 事件流是 at-least-once——
         // ①SSE 断线重放（同 seq 已由入口游标挡掉）；②**水合与流的竞态**：
@@ -417,35 +790,65 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
         // 实锤 call_8c148f…）。toolCallId 是自然键：已存在即**跳过**该事件
         // （不合并、不改写既有部件——result 由后续 end 事件填），console.warn
         // 让竞态可见。这与"合并掩盖"不同：重复事件在语义上就是 no-op。
-        for (const m of messages) {
+        // ①行表已有同 id 行（TOOL_CALL_START 已落行，或本 run 重放）：
+        //   补 args/计时，不新建行——正常路径，无告警。
+        const at = ctx.runRows.findIndex(
+          (row) => row.kind === 'tool' && row.toolCallId === value.toolCallId,
+        )
+        if (at >= 0) {
+          const runRows = [...ctx.runRows]
+          const row = runRows[at]!
+          runRows[at] = {
+            ...row,
+            ...(value.toolName && !row.toolName ? { toolName: value.toolName } : {}),
+            ...(args !== undefined && row.args === undefined ? { args } : {}),
+            ...(row.startedAt === undefined ? { startedAt } : {}),
+          }
+          return { ...next, runRows, messages: syncRunSegment(next, runRows) }
+        }
+        // ②水合历史里已有该工具（行表外）→ 竞态，跳过并告警。
+        for (const m of ctx.messages) {
           const c = m.content
           if (typeof c === 'string') continue
-          if (
-            c.some((p) => p.type === 'tool-call' && p.toolCallId === value.toolCallId)
-          ) {
+          if (c.some((p) => p.type === 'tool-call' && p.toolCallId === value.toolCallId)) {
             console.warn(
               `[turn] tool_execution start 重复（${value.toolCallId}，水合/流竞态或重放）——已存在部件，跳过`,
             )
             return next
           }
         }
-        for (let i = messages.length - 1; i >= 0; i--) {
-          if (messages[i].role !== 'assistant') continue
-          const c = messages[i].content
-          const parts: TurnPart[] =
-            typeof c === 'string'
-              ? c
-                ? [{ type: 'text', text: c }, { type: 'tool-call', toolCallId: value.toolCallId, toolName: value.toolName ?? '', args, startedAt }]
-                : [{ type: 'tool-call', toolCallId: value.toolCallId, toolName: value.toolName ?? '', args, startedAt }]
-              : [...c, { type: 'tool-call', toolCallId: value.toolCallId, toolName: value.toolName ?? '', args, startedAt }]
-          messages[i] = { ...messages[i], content: parts }
-          break
-        }
-        return { ...next, messages }
+        // ③旧路径（无 TOOL_CALL_START）：用 toolCallId 造行
+        const runId = String(ev.runId ?? ctx.currentRunId ?? '')
+        const runRows = upsertRow(ctx.runRows, {
+          rowId: `run:${runId}:tool:${value.toolCallId}`,
+          entryId: `run:${runId}`,
+          contentIndex: ctx.runRows.length,
+          turnId: runId,
+          kind: 'tool',
+          toolCallId: value.toolCallId,
+          toolName: value.toolName ?? '',
+          ...(args !== undefined ? { args } : {}),
+          startedAt,
+        })
+        return { ...next, runRows, messages: syncRunSegment(next, runRows) }
       }
       if (ev.name === 'tool_execution' && value?.phase === 'end' && value.toolCallId) {
-        const messages = [...ctx.messages]
         const completedAt = Date.now()
+        const at = ctx.runRows.findIndex(
+          (row) => row.kind === 'tool' && row.toolCallId === value.toolCallId,
+        )
+        if (at >= 0) {
+          const runRows = [...ctx.runRows]
+          runRows[at] = {
+            ...runRows[at]!,
+            result: value.result,
+            isError: value.isError === true,
+            completedAt,
+          }
+          return { ...next, runRows, messages: syncRunSegment(next, runRows) }
+        }
+        // 行表外（水合历史里的工具）：按旧路径就地补结果
+        const messages = [...ctx.messages]
         for (let i = messages.length - 1; i >= 0; i--) {
           if (messages[i].role !== 'assistant' || typeof messages[i].content === 'string') continue
           const parts = (messages[i].content as TurnPart[]).map((p) =>
@@ -543,13 +946,14 @@ export function reduceAguiEvent(ctx: TurnContext, ev: AguiEvent, id: number): Tu
       // （无非空 text/thinking 文本、无工具调用/图片部件）时删除。
       const messages = [...ctx.messages]
       const last = messages[messages.length - 1]
-      const trimmed =
+      const dropped =
         last && last.role === 'assistant' && !hasVisibleTurnContent(last.content)
-          ? messages.slice(0, -1)
-          : messages
+      const trimmed = dropped ? messages.slice(0, -1) : messages
       return {
         ...next,
         messages: trimmed,
+        // 空段被删 → 行表一并清（避免幽灵行在下次 hydrate 前存活）
+        ...(dropped ? { runRows: [], runEntryIds: [] } : {}),
         currentRunId: null,
         error: String(ev.message ?? 'run error'),
         providerRetry: null,
@@ -589,38 +993,54 @@ export const turnMachine = setup({
     input: {} as TurnContext,
   },
   actions: {
-    appendUser: assign({
-      messages: ({ context, event }) => {
-        if (event.type !== 'USER_SUBMIT') return context.messages
-        // **按 submission id 幂等**（2026-11-28）：队列 drain 重试、切换竞态、
-        // 重放都可能重发同一条 USER_SUBMIT——同 id 已在本投影就不重复追加
-        // （hermes admitted-submissions 的宿主最小对偶）。
-        if (context.messages.some((m) => m.id === event.messageId)) {
-          return context.messages
+    appendUser: assign(({ context, event }) => {
+      if (event.type !== 'USER_SUBMIT') return {}
+      // **按 submission id 幂等**（2026-11-28）：队列 drain 重试、切换竞态、
+      // 重放都可能重发同一条 USER_SUBMIT——同 id 已在 overlay/durable 里就
+      // 不重复追加（hermes admitted-submissions 的宿主最小对偶）。
+      if (
+        context.optimistic.some((m) => m.id === event.messageId) ||
+        context.messages.some((m) => m.id === event.messageId)
+      ) {
+        return {}
+      }
+      // 带图片附件时 content 摊成 parts（text + image data URL，
+      // 经 convertMessage 原样透传给 ThreadMessageLike 渲染）；纯文本
+      // 保持 string 形状不变
+      const content: string | TurnPart[] =
+        event.images && event.images.length > 0
+          ? [
+              { type: 'text', text: event.text },
+              ...event.images.map((image) => ({ type: 'image' as const, image })),
+            ]
+          : event.text
+      const row: TurnMessage = {
+        id: event.messageId,
+        role: 'user' as const,
+        content,
+        createdAt: new Date(),
+        ...(event.files && event.files.length > 0 ? { attachments: event.files } : {}),
+      }
+      // 只进 overlay（不写 durable）：权威投影（HYDRATE 的 user 行）确认后
+      // 由 hydrate 丢弃——ZCode optimisticCommands 同语义。显示位置按
+      // createdAt 插入（run 已在流式时，提交应排在 run 段之前）。
+      const optimistic = [...context.optimistic, row]
+      const messages = [...context.messages]
+      const mine = row.createdAt instanceof Date ? row.createdAt.getTime() : null
+      // 无时间戳的行不能当"更晚"（旧实现用 +Infinity 会把新提交插到队首）；
+      // 只有明确更晚的行才让位。
+      let at = messages.length
+      if (mine !== null) {
+        for (let i = 0; i < messages.length; i++) {
+          const c = messages[i]!.createdAt
+          if (c instanceof Date && c.getTime() > mine) {
+            at = i
+            break
+          }
         }
-        // 带图片附件时 content 摊成 parts（text + image data URL，
-        // 经 convertMessage 原样透传给 ThreadMessageLike 渲染）；纯文本
-        // 保持 string 形状不变
-        const content: string | TurnPart[] =
-          event.images && event.images.length > 0
-            ? [
-                { type: 'text', text: event.text },
-                ...event.images.map((image) => ({ type: 'image' as const, image })),
-              ]
-            : event.text
-        return [
-          ...context.messages,
-          {
-            id: event.messageId,
-            role: 'user' as const,
-            content,
-            createdAt: new Date(),
-            ...(event.files && event.files.length > 0
-              ? { attachments: event.files }
-              : {}),
-          },
-        ]
-      },
+      }
+      messages.splice(at, 0, row)
+      return { optimistic, messages }
     }),
     reduce: assign(({ context, event }) => {
       if (event.type !== 'AGUI_EVENT') return context
@@ -636,6 +1056,9 @@ export const turnMachine = setup({
     clearInterrupt: assign({ interrupted: () => false }),
     reset: assign(() => ({
       messages: [],
+      optimistic: [],
+      runRows: [],
+      runEntryIds: [],
       currentRunId: null,
       lastEventId: 0,
       error: null,
@@ -651,78 +1074,67 @@ export const turnMachine = setup({
       // 会话分键，context 里未出现在 incoming（按 durable id = pi entryId）
       // 的行按三类保留：
       //  - 'user-' 开头 = 乐观提交（长会话冷开慢时最常撞，必留）；
-      //  - currentRunId 非空（run 在途）= 本 run 段（流式回复/工具行，
-      //    RUN_STARTED 只来一次，抹掉后增量无处落）；
-      //  - 其余：createdAt 晚于文件页最后一行 = 实时追加但尚未 flush 到文件
-      //    （时钟同机，pi timestamp 与本地 Date.now() 同基准）。
-      // 分支切换/旧分支残留行的 createdAt 早于新页尾 → 不保留（文件是真相）。
-      const lastIncomingAt = event.messages.reduce((acc, m) => {
-        const t = m.createdAt instanceof Date ? m.createdAt.getTime() : 0
-        return t > acc ? t : acc
-      }, 0)
+      // **ZCode `conversationProjectionStore` 规则 1 的对偶：snapshot →
+      // 整段替换，绝不 merge**。唯一例外 = optimistic overlay（只用于显示、
+      // 不产生事实）与在途 run 段（按 run 身份保留，不是文本启发式）。
+      // 旧实现的 createdAt 插位 / 文本+5min 时间窗 pending 对账已删除。
+      const incomingUserRows = event.messages.filter((m) => m.role === 'user')
       const incomingIds = new Set(event.messages.map((m) => m.id))
-      const pending = context.messages.filter((m) => {
-        if (incomingIds.has(m.id)) return false
-        // 'user-' = composer 乐观提交；'queued-' = 队列 drain 的乐观提交
-        // （2026-11-28 修：此前只认 'user-' 前缀——排队发出的消息在水合
-        // 撞上时被抹掉，用户报"排队消息发出去不显示、切换会话又出来"）。
-        // **2026-11-28 审查 P0**：乐观行的 id（`user-<ts>`）与文件行
-        // （`msg-<entryId>-user`）永不相等 → incomingIds 判据挡不住重复；
-        // 文件页一旦已带上同一条消息，旧实现仍把乐观行留在列表里（还追加
-        // 在末尾）= 同一条用户消息出现两遍、位置也不对。现在按**归一化
-        // 文本 + 时间窗**对账：文件页已有同文本且时间对得上 → 文件行胜出
-        // （drop 乐观行）；时间对不上的旧同文本消息不会误吞新提交。
-        if (m.id.startsWith('user-') || m.id.startsWith('queued-')) {
-          return !hydrateHasSameUserMessage(m, event.messages)
-        }
-        if (context.currentRunId !== null) return true
-        const t = m.createdAt instanceof Date ? m.createdAt.getTime() : 0
-        return lastIncomingAt > 0 && t > lastIncomingAt
+      const optimistic = context.optimistic.filter((m) => {
+        // ① 确定性路径：MESSAGE_START 回填过 entryId → 快照里同 id 命中即消解
+        if (m.confirmedEntryId && incomingIds.has(m.confirmedEntryId)) return false
+        // ② 回退：没有回执（旧引擎/断在回执前）才按文本+时间窗匹配
+        return !hydrateHasSameUserMessage(m, incomingUserRows)
       })
-      // 在途 run 的游标保住：run 还没收尾时 currentRunId 归零会让后续增量
-      // （message-write 事件）被「run 外丢弃」规则吞掉——视图停在半句。
-      // run 真正结束时 RUN_FINISHED 照常收尾（isRunEnd 与 currentRunId 无关）。
-      const keptRun =
-        context.currentRunId !== null &&
-        (pending.some((m) => m.id === context.currentRunId) ||
-          event.messages.some((m) => m.id === context.currentRunId))
-      // 存活 pending 的落位：文件行全有时间戳时按 createdAt 插入（乐观 user 行
-      // 可能比文件页尾更早——直接 append 会把它排到文件里更晚的行之后，用户
-      // 看到"我的消息跑到了回复下面"）；任一 incoming 缺时间戳 = 无法定位，
-      // 保持旧语义 append（顺序未知时不动别人的相对次序）。
-      const allIncomingDated = event.messages.every(
+      // 在途 run 段：run 没结束时流式增量堆出的 assistant 段还没落盘，
+      // 按 id === currentRunId 保留；其余 incoming 之外的行一律丢弃。
+      const runSegment =
+        context.currentRunId === null
+          ? []
+          : context.messages.filter(
+              (m) => m.id === context.currentRunId && !incomingIds.has(m.id),
+            )
+      // 显示列表 = 快照 ∪ overlay ∪ 在途 run 段。durable 之间**不做任何对账/
+      // 插位**，顺序完全来自快照；overlay 行只做**显示排位**：快照行全有时间
+      // 戳时按 createdAt 插入（overlay 可能比快照尾更早，直接 append 会排到
+      // 回复下面——2026-11-28 实报"我的消息跑到了回复下面"），否则追加在快照
+      // 之后。在途 run 段恒在最后（它是最新的回复段）。
+      const allDated = event.messages.every(
         (m) => m.createdAt instanceof Date && !Number.isNaN(m.createdAt.getTime()),
       )
-      let merged: TurnMessage[] = event.messages
-      if (pending.length > 0) {
-        if (!allIncomingDated) {
-          merged = [...event.messages, ...pending]
-        } else {
-          merged = [...event.messages]
-          for (const m of pending) {
-            const mine =
-              m.createdAt instanceof Date ? m.createdAt.getTime() : Number.POSITIVE_INFINITY
-            let at = merged.length
-            for (let i = 0; i < merged.length; i++) {
-              const row = merged[i]!
-              const t =
-                row.createdAt instanceof Date
-                  ? row.createdAt.getTime()
-                  : Number.POSITIVE_INFINITY
-              if (t > mine) {
-                at = i
-                break
-              }
-            }
-            merged.splice(at, 0, m)
+      const merged: TurnMessage[] = [...event.messages]
+      for (const row of optimistic) {
+        if (!allDated) {
+          merged.push(row)
+          continue
+        }
+        const mine =
+          row.createdAt instanceof Date
+            ? row.createdAt.getTime()
+            : Number.POSITIVE_INFINITY
+        let at = merged.length
+        for (let i = 0; i < merged.length; i++) {
+          const created = merged[i]!.createdAt
+          const t = created instanceof Date ? created.getTime() : Number.POSITIVE_INFINITY
+          if (t > mine) {
+            at = i
+            break
           }
         }
+        merged.splice(at, 0, row)
       }
+      merged.push(...runSegment)
       // 历史会话的用量 = pi 最后一条 assistant 的 usage（runtime 用
       // usageFromPiMessages 提取；provider 未回传时为 null）。
       return {
         messages: merged,
-        currentRunId: keptRun ? context.currentRunId : null,
+        optimistic,
+        // 在途 run 的游标保住：run 还没收尾时 currentRunId 归零会让后续增量
+        // 被「run 外丢弃」规则吞掉——视图停在半句。RUN_FINISHED 正常收尾。
+        currentRunId: context.currentRunId,
+        // 行表同理：在途 run 的行照留（runSegment 的投影）；空闲水合清掉
+        // 上一 run 的残留行（messages 已经是文件快照，行表不再对应）。
+        ...(context.currentRunId === null ? { runRows: [], runEntryIds: [] } : {}),
         error: null,
         usage: event.usage ?? null,
         compaction: null,
@@ -738,8 +1150,15 @@ export const turnMachine = setup({
     trimHistory: assign(({ context, event }) => {
       if (event.type !== 'TRIM_HISTORY') return {}
       const keep = Math.max(0, Math.trunc(event.keep))
-      if (keep === 0 || context.messages.length <= keep) return {}
-      return { messages: context.messages.slice(context.messages.length - keep) }
+      if (keep === 0) return {}
+      // 只裁 durable；overlay 行（尚未确认的提交）永远保留在尾部——
+      // 裁掉会让用户刚发的消息凭空消失。
+      const optimisticIds = new Set(context.optimistic.map((m) => m.id))
+      const durable = context.messages.filter((m) => !optimisticIds.has(m.id))
+      if (durable.length <= keep) return {}
+      return {
+        messages: [...durable.slice(durable.length - keep), ...context.optimistic],
+      }
     }),
     seek: assign(({ context, event }) => {
       if (event.type !== 'SEEK') return {}
@@ -747,6 +1166,10 @@ export const turnMachine = setup({
       // 只前移不后退：游标是"本会话已消费到的缓冲位置"，倒退会造成重放
       // （dedupe 门会挡掉，但游标语义就该单调）。
       return id > context.lastEventId ? { lastEventId: id } : {}
+    }),
+    applyPartial: assign(({ context, event }) => {
+      if (event.type !== 'RUN_PARTIAL') return {}
+      return applyRunPartial(context, event.entryId, event.blocks)
     }),
   },
   guards: {
@@ -776,6 +1199,7 @@ export const turnMachine = setup({
         CANCEL_MARK: { actions: 'markCancelled' },
         INTERRUPT_CLEAR: { actions: 'clearInterrupt' },
         SEEK: { actions: 'seek' },
+        RUN_PARTIAL: { actions: 'applyPartial' },
         AGUI_EVENT: [
           { guard: 'isRunStart', target: 'streaming', actions: 'reduce' },
           { actions: 'reduce' }, // idle 态 run 外事件透传（§0.3-5）
@@ -792,6 +1216,7 @@ export const turnMachine = setup({
         CANCEL_MARK: { actions: 'markCancelled' },
         INTERRUPT_CLEAR: { actions: 'clearInterrupt' },
         SEEK: { actions: 'seek' },
+        RUN_PARTIAL: { actions: 'applyPartial' },
         AGUI_EVENT: [
           // streaming 中另一 runId 的 RUN_STARTED：协议违例（§0.3-1——
           // run 内交错在物理上不可能，AgentSessionHandle Mutex 互斥），

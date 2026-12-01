@@ -486,10 +486,14 @@
   width: 48px;
 }
 
-/* hermes About：BrandMark 64px 居中英雄区（2026-11-24 完整移植）。 */
+/* hermes About：BrandMark 64px 居中英雄区（2026-11-24 完整移植）。
+   底部间距对齐 hermes `pb-2`(8) + `mt-4`(16) = 24：旧值还叠了基类的
+   margin-bottom:16，再吃一次 section gap → 实拍 8+16+16=40，比其他卡片
+   之间的 16 大一倍多（2026-11-30 "右边卡片的上下间距对吗"）。 */
 .set-about-hero--center {
   flex-direction: column;
   gap: 12px;
+  margin-bottom: 0;
   padding: 24px 0 8px;
   text-align: center;
 }
@@ -529,6 +533,10 @@
   /* 底部不再留 20px：.set-content 自己已有 --pane-edge(10) 的下内距，
      卡片底边才能与左栏岛的底边齐平（2026-11-24 用户："和左栏对齐"）。 */
   padding: 12px 0 0;
+  /* **页内多张岛卡的上下间距**（2026-11-30 用户："设置页右边的卡片上下
+     没有间距" → "间距太大了，10就行"）：`.set-section` 的 gap 只管节**内部**
+     （仍 16px），兄弟节之间 = 10px。改这里只动滚动区，不影响节内拼卡。 */
+  gap: 10px;
 }
 
 .set-section {
@@ -654,18 +662,23 @@
   border: 1px solid var(--stroke);
   border-radius: var(--radius-control);
   color: var(--text);
-  font-size: var(--font-sm);
-  height: 28px;
+  font-size: 12px;
+  height: 30px;
+  line-height: 16px;
   max-width: 100%;
   outline: none;
-  padding: 0 8px;
+  padding: 0 10px;
 }
 
 .set-select:focus { border-color: var(--fl-accent); }
 
-/* 结构化字段行（压缩/重试段）：等宽键名列 + 控件列 */
+/* 结构化字段行（压缩/重试段）：等宽键名列 + 控件列。
+   **标签必须按输入框的第一行对齐**（2026-11-30 用户："输入框文字的上下间距
+   对吗"）：旧值 align-items:center 把标签对齐到「输入框 + 说明」整列的中线，
+   有说明的行走查 ~16px，标签比输入框文字低半行。现在控件列顶部对齐，标签
+   用 30px 行高（= hermes control 高度）让自己的单行文字落在输入框文字中线。 */
 .set-field {
-  align-items: center;
+  align-items: flex-start;
   display: flex;
   gap: var(--space-inline);
 }
@@ -675,6 +688,7 @@
   flex: 0 0 var(--dialog-nav-item-w);
   font-family: Consolas, monospace;
   font-size: var(--font-caption);
+  line-height: 30px;
   word-break: break-all;
 }
 
@@ -694,18 +708,21 @@
   line-height: 1.5;
 }
 
-/* 数字输入（框形对齐 set-select；宽度吃满控件列） */
+/* 文本/数字输入（宽度吃满控件列）。几何对齐 hermes `controlVariants`
+   （2026-11-30）：30px 高（16px 行高 + 6px 上下 + 1px 描边）、左右 10px、
+   12px/16px 文字——同一设置窗里宿主输入框与移植页输入框不再一个 28 一个 30。 */
 .set-input {
   background: var(--surface);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-control);
   box-sizing: border-box;
   color: var(--text);
-  font-size: var(--font-sm);
-  height: 28px;
+  font-size: 12px;
+  height: 30px;
+  line-height: 16px;
   min-width: 0;
   outline: none;
-  padding: 0 8px;
+  padding: 0 10px;
   width: 100%;
 }
 
@@ -1089,21 +1106,61 @@
   font-size: var(--font-sm);
 }
 
+/* 按钮组默认靠右（2026-11-29 用户："设置页的好多内容的按钮都没在右边"）：
+   纯按钮组右对齐；组里带标题（h4.set-sub-title）时变成"标题左 / 按钮右"。
+   行内的 .set-actions（.set-row 的 flex 子项）由 margin-left:auto 顶到右缘。 */
 .set-actions {
   align-items: center;
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   gap: var(--space-inline);
+  justify-content: flex-end;
 }
 
+.set-actions:has(> .set-sub-title) {
+  justify-content: space-between;
+  width: 100%;
+}
+
+/* .set-row 是 flex-wrap 行：状态/说明文字在前，操作组吃到剩余空间贴右缘。 */
+.set-row > .set-actions {
+  align-self: center;
+  margin-left: auto;
+}
+
+/* inline-flex + gap：Tailwind preflight 把 svg 设成 block，按钮不是 flex
+   时图标会换行到文字上面（用户实报"图标放在了按钮的文字上面"）。 */
 .set-btn {
+  align-items: center;
   background: transparent;
   border: 1px solid var(--stroke);
   border-radius: var(--radius-control);
   color: var(--text-2);
   cursor: pointer;
+  display: inline-flex;
   font-size: var(--font-sm);
+  gap: 6px;
   padding: 5px 10px;
+}
+
+/* 宿主里真正在用的两个变体名（persona 等页面），此前只有单词形
+   `.set-btn-primary`，双横线写法没有定义 → 样式被静默丢弃。 */
+.set-btn--ghost {
+  border-color: transparent;
+}
+
+.set-btn--primary {
+  background: var(--fl-accent);
+  border-color: var(--fl-accent);
+  color: var(--surface);
+}
+
+.set-btn--primary:hover {
+  background: var(--fl-accent);
+  border-color: var(--fl-accent);
+  color: var(--surface);
+  opacity: 0.9;
 }
 
 .set-btn:hover {
@@ -1239,14 +1296,22 @@
   font-weight: var(--weight-semibold);
 }
 
+/* 说明与标题的间距 = hermes ListRow `mt-1`（4px）；旧值 2px 让描述贴住标题
+   （2026-11-30 "输入框文字的上下间距对吗"）。 */
 .set-acct-field-desc {
   color: var(--text-4);
   font-size: var(--settings-desc-size);
   line-height: 1.5;
-  margin: 2px 0 0;
+  margin: 4px 0 0;
 }
 
-.set-acct-field-control { flex: 0 0 auto; }
+/* margin-left:auto：字段在窄卡/长描述下会换行（flex-wrap），换行后的控件
+   若没有 auto margin 会落在**左缘**（用户报"按钮都没在右边"）；auto margin
+   在两种行内都把它顶到右缘，且不影响 space-between 的正常行。 */
+.set-acct-field-control {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
 
 /* 资料行（上游 Card 无 title 的头部块）：名字 16px 半粗 + 副行弱色。 */
 .set-acct-profile-row {
@@ -2077,4 +2142,12 @@
 ::highlight(mirach-conversation-find-active) {
   background-color: #facc15;
   color: #1f2328;
+}
+
+/* ── 设置内容区控件与宿主统一（2026-11-30 二轮）────────────────────────
+   移植的 hermes 控件是 2.5px 圆角（上游 `controlVariants`），宿主控件是
+   `--radius-control`(8px)。同一设置窗两种圆角肉眼可见（用户实拍对比）。
+   只改圆角，几何/字号保持上游值（30px 高、12/16 文字）。 */
+.set-content .desktop-input-chrome {
+  border-radius: var(--radius-control);
 }

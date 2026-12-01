@@ -80,17 +80,70 @@ export interface TitleBackfillOptions {
  * 只处理空名（Bot Chat/档案名污染是显示层降级，见 backfillSessionTitles
  * 头注）。返回是否真的落了名（调用方 refreshThreads）。
  */
+/** LLM 标题段的去重键（每会话每页面生命周期只调一次模型）。 */
+const llmAttempted = new Set<string>()
+
+/**
+ * **LLM 标题段**（hermes `title_generator` 两段式的第二段，2026-11-30）：
+ * 规则标题（deriveTitle，文件首条 user）落名后异步调一次模型拿更贴题的标题
+ * 覆盖——只在「仍是那条规则标题」时覆盖（用户手动改名/别的路径改过都不动），
+ * 且引擎活动会话必须仍是被命名的那条（`pi_generate_title` 自带防串台，
+ * 这里再查一次 `pi_get_state` 防切换竞态）。
+ *
+ * **失败一律保留规则标题**：模型错误/空输出/会话切走都 console 可见、不改名
+ * （不静默降级成空名，也不吞成假成功）。
+ */
+export async function upgradeSessionTitleWithLlm(
+  sessionId: string,
+  rulesTitle: string,
+): Promise<void> {
+  if (llmAttempted.has(sessionId)) return
+  llmAttempted.add(sessionId)
+  try {
+    const generated = await invoke<string | null>('pi_generate_title', { sessionId })
+    if (!generated) {
+      console.info('[session-title] LLM 段无输出（保留规则标题）', sessionId)
+      return
+    }
+    if (generated === rulesTitle) return
+    const st = await invoke<{ sessionId: string | null }>('pi_get_state')
+    if (st?.sessionId !== sessionId) {
+      console.info('[session-title] LLM 段：会话已切走——不覆盖标题', sessionId)
+      return
+    }
+    const entry = sessionCatalog.getState().entries[sessionId]
+    const current = (entry?.piName ?? '').trim() || entry?.derivedTitle || ''
+    if (current && current !== rulesTitle) {
+      console.info('[session-title] LLM 段：标题已被改动——不覆盖', { current, rulesTitle })
+      return
+    }
+    sessionCatalog.getState().setDerivedTitle(sessionId, generated)
+    await invoke('pi_rename_session', { name: generated })
+  } catch (e) {
+    console.error('[session-title] LLM 段失败（保留规则标题）', sessionId, e)
+  }
+}
+
 export async function nameFocusedSessionIfUnnamed(sessionId: string): Promise<boolean> {
   const entry = sessionCatalog.getState().entries[sessionId]
-  if (!entry) return false
+  if (!entry) {
+    console.info('[session-title] 焦点命名跳过：会话不在目录投影里', sessionId)
+    return false
+  }
   if ((entry.piName ?? '').trim().length > 0) return false
   const path = entry.path
-  if (!path) return false
+  if (!path) {
+    console.info('[session-title] 焦点命名跳过：目录行没有 path', sessionId)
+    return false
+  }
   if (attempted.has(path)) return false
   attempted.add(path)
   try {
     const text = await invoke<string | null>('pi_session_first_user', { path })
-    if (!text) return false
+    if (!text) {
+      console.info('[session-title] 焦点命名跳过：文件里没有首条 user 文本', sessionId)
+      return false
+    }
     const derived = deriveTitle(text)
     if (!derived) return false
     const existingTitles: string[] = Object.values(sessionCatalog.getState().entries)
@@ -100,6 +153,8 @@ export async function nameFocusedSessionIfUnnamed(sessionId: string): Promise<bo
     // 先落显示层（落名失败也不停 New Chat），再走 live 改名。
     sessionCatalog.getState().setDerivedTitle(sessionId, title)
     await invoke('pi_rename_session', { name: title })
+    // LLM 段旁路（不 await：命名不是发送链路的一部分）
+    void upgradeSessionTitleWithLlm(sessionId, title)
     return true
   } catch (e) {
     console.error('[session-title] 焦点会话标题补齐失败（保持默认名）', sessionId, e)

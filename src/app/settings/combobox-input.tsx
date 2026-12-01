@@ -62,7 +62,10 @@ export function ComboboxInput({
             aria-controls={expanded ? listId : undefined}
             aria-expanded={expanded}
             aria-label={ariaLabel}
-            className="w-full pr-7"
+            // 高度对齐设置页控件（2026-11-30）：共享 Input 默认 h-9（根字体
+            // 15px 下 = 34px），与 `.set-input/.set-select` 的 30px 同排时
+            // 高出一截。twMerge 让 h-[30px] 覆盖 h-9。
+            className="h-[30px] w-full pr-7"
             disabled={disabled}
             onChange={(e) => {
               onChange(e.target.value)

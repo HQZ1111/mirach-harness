@@ -6,10 +6,20 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 
-import { reduceAguiEvent, stabilizeMessages, turnMachine, type TurnContext, type TurnMessage } from './turn-actor'
+import {
+  applyRunPartial,
+  reduceAguiEvent,
+  stabilizeMessages,
+  turnMachine,
+  type TurnContext,
+  type TurnMessage,
+} from './turn-actor'
 
 const ctx = (): TurnContext => ({
   messages: [],
+  optimistic: [],
+  runRows: [],
+  runEntryIds: [],
   currentRunId: null,
   lastEventId: 0,
   error: null,
@@ -834,5 +844,241 @@ describe('HYDRATE 与在途 run（长会话慢开竞态）', () => {
     const last = actor.getSnapshot().context.messages.at(-1)
     expect(last?.role).toBe('assistant')
     expect(last?.content).toBe('继续写')
+  })
+})
+
+describe('RUN_CONTENT 权威整段（自愈锚点）', () => {
+  it('用 agentEnd 的完整消息重建 run 段：补齐丢失的 delta、保留工具结果', () => {
+    let c = send(ctx(), 'RUN_STARTED', { runId: 'r1' })
+    // 流式只到一半（模拟丢了一段 delta）+ 一个工具行（结果只存在于增量侧）
+    c = send(c, 'TEXT_MESSAGE_CONTENT', { delta: '前半' })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'start', toolCallId: 'tc-1', toolName: 'read', args: { path: 'a.ts' } },
+    })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'end', toolCallId: 'tc-1', result: 'file body', isError: false },
+    })
+    // run 收尾：引擎下发本 run 的全部 assistant 消息（含工具调用参数）
+    const authoritative = {
+      type: 'RUN_CONTENT',
+      messages: [
+        {
+          content: [
+            { type: 'thinking', thinking: '想一想' },
+            { type: 'text', text: '前半后半' },
+            { type: 'toolCall', id: 'tc-1', name: 'read', arguments: { path: 'a.ts' } },
+            { type: 'text', text: '结论' },
+          ],
+        },
+      ],
+    }
+    c = send(c, 'RUN_CONTENT', { messages: authoritative.messages })
+    const parts = c.messages[0].content as Array<Record<string, unknown>>
+    expect(parts.map((p) => p.type)).toEqual(['thinking', 'text', 'tool-call', 'text'])
+    // 丢失的 "后半" 被权威整段补齐
+    expect(parts[1].text).toBe('前半后半')
+    // 工具结果来自增量侧，按 toolCallId 并回，不丢
+    expect(parts[2]).toMatchObject({ toolCallId: 'tc-1', result: 'file body', isError: false })
+    // 消息标记完成（工作段时长边界）
+    expect(typeof c.messages[0].completedAt).toBe('number')
+  })
+
+  it('空/非数组 messages 丢弃（不静默清空投影）', () => {
+    let c = send(ctx(), 'RUN_STARTED', { runId: 'r1' })
+    c = send(c, 'TEXT_MESSAGE_CONTENT', { delta: '保留' })
+    const before = c.messages[0].content
+    c = send(c, 'RUN_CONTENT', { messages: 'nope' })
+    expect(c.messages[0].content).toBe(before)
+  })
+})
+
+describe('乐观 overlay（ZCode optimisticCommands 对偶）', () => {
+  it('提交只进 optimistic；水合出现同文本权威 user 行即消解', () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    actor.send({ type: 'USER_SUBMIT', text: '你好', messageId: 'user-1' })
+    let snap = actor.getSnapshot().context
+    expect(snap.optimistic.map((m) => m.id)).toEqual(['user-1'])
+    expect(snap.messages.map((m) => m.id)).toEqual(['user-1'])
+    // 权威快照带上同一条（不同 id）→ overlay 消解，只留文件行
+    actor.send({
+      type: 'HYDRATE',
+      messages: [{ id: 'msg-abc-user', role: 'user', content: '你好' }],
+    })
+    snap = actor.getSnapshot().context
+    expect(snap.optimistic).toEqual([])
+    expect(snap.messages.map((m) => m.id)).toEqual(['msg-abc-user'])
+  })
+
+  it('durable 整段替换：快照里没有的非 run 行不再靠 createdAt 侥幸存活', () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    // 旧实现会把「比页尾新」的残留行保留下来；现在不是 run 段就丢弃
+    actor.send({
+      type: 'HYDRATE',
+      messages: [{ id: 'old-a', role: 'user', content: '旧' }],
+    })
+    actor.send({
+      type: 'HYDRATE',
+      messages: [
+        { id: 'old-a', role: 'user', content: '旧' },
+        { id: 'old-b', role: 'assistant', content: '新答复', createdAt: new Date() },
+      ],
+    })
+    const snap = actor.getSnapshot().context
+    expect(snap.messages.map((m) => m.id)).toEqual(['old-a', 'old-b'])
+  })
+})
+
+describe('MESSAGE_START 回执（确定性消解）', () => {
+  it('回填 confirmedEntryId；水合按 id 消解，不靠文本', () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    actor.send({ type: 'USER_SUBMIT', text: '你好', messageId: 'user-1' })
+    // 引擎回执：user 行落盘（entryId=01abc）
+    actor.send({
+      type: 'AGUI_EVENT',
+      event: { type: 'MESSAGE_START', role: 'user', entryId: '01abc', text: '你好' },
+      id: 1,
+    })
+    let snap = actor.getSnapshot().context
+    expect(snap.optimistic[0]?.confirmedEntryId).toBe('01abc')
+    // 水合的 durable 行 id 与回执一致 → 精确消解（哪怕文本被引擎改写也不误留）
+    actor.send({
+      type: 'HYDRATE',
+      messages: [{ id: '01abc', role: 'user', content: '你好（引擎改写）' }],
+    })
+    snap = actor.getSnapshot().context
+    expect(snap.optimistic).toEqual([])
+    expect(snap.messages.map((m) => m.id)).toEqual(['01abc'])
+  })
+})
+
+describe('行身份（方案A：conversation-rows upsert / RUN_CONTENT 整表替换）', () => {
+  it('带 entryId+contentIndex 的增量按行落位：thinking 0 后到也插到 text 1 之前', () => {
+    let c = ctx()
+    c = send(c, 'RUN_STARTED', { runId: 'r1' })
+    c = send(c, 'MESSAGE_START', { role: 'assistant', entryId: 'e1' })
+    c = send(c, 'TEXT_MESSAGE_CONTENT', { delta: '正文', entryId: 'e1', contentIndex: 1 })
+    c = send(c, 'THINKING_TEXT_MESSAGE_START', { entryId: 'e1', contentIndex: 0 })
+    c = send(c, 'THINKING_TEXT_MESSAGE_CONTENT', { delta: '想', entryId: 'e1', contentIndex: 0 })
+    const parts = c.messages[0]!.content
+    expect(Array.isArray(parts)).toBe(true)
+    expect((parts as { type: string; text?: string; rowId?: string }[]).map((p) => [
+      p.type,
+      p.text,
+      p.rowId,
+    ])).toEqual([
+      ['thinking', '想', 'e1:0'],
+      ['text', '正文', 'e1:1'],
+    ])
+  })
+
+  it('TOOL_CALL_START 先落行、CUSTOM start 只补 args（同一 toolCallId 不重复）', () => {
+    let c = ctx()
+    c = send(c, 'RUN_STARTED', { runId: 'r1' })
+    c = send(c, 'MESSAGE_START', { role: 'assistant', entryId: 'e1' })
+    c = send(c, 'TOOL_CALL_START', { entryId: 'e1', contentIndex: 0, toolCallId: 'c1', toolName: 'bash' })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'start', toolCallId: 'c1', toolName: 'bash', args: { cmd: 'ls' } },
+    })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'end', toolCallId: 'c1', result: { ok: true }, isError: false },
+    })
+    const parts = c.messages[0]!.content as { type: string; toolCallId?: string; args?: unknown; result?: unknown; rowId?: string }[]
+    expect(parts).toHaveLength(1)
+    expect(parts[0]).toMatchObject({
+      type: 'tool-call',
+      toolCallId: 'c1',
+      toolName: 'bash',
+      args: { cmd: 'ls' },
+      result: { ok: true },
+      rowId: 'e1:0',
+    })
+  })
+
+  it('RUN_CONTENT 按 MessageStart 的 entryId 对齐行身份，工具结果保留', () => {
+    let c = ctx()
+    c = send(c, 'RUN_STARTED', { runId: 'r1' })
+    c = send(c, 'MESSAGE_START', { role: 'assistant', entryId: 'e1' })
+    c = send(c, 'MESSAGE_START', { role: 'assistant', entryId: 'e2' })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'start', toolCallId: 'c1', toolName: 'read', args: { path: 'a' } },
+    })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'end', toolCallId: 'c1', result: { text: 'x' }, isError: false },
+    })
+    c = send(c, 'RUN_CONTENT', {
+      messages: [
+        { content: [{ type: 'toolCall', id: 'c1', name: 'read', arguments: { path: 'a' } }] },
+        { content: [{ type: 'text', text: '最终' }] },
+      ],
+    })
+    const parts = c.messages[0]!.content as { type: string; text?: string; result?: unknown; rowId?: string }[]
+    expect(parts.map((p) => [p.type, p.rowId])).toEqual([
+      ['tool-call', 'e1:0'],
+      ['text', 'e2:0'],
+    ])
+    expect(parts[0]!.result).toEqual({ text: 'x' })
+  })
+
+  it('无身份旧事件不回填 rowId（不冒充 durable；视图 key 退回下标）', () => {
+    let c = ctx()
+    c = send(c, 'RUN_STARTED', { runId: 'r1' })
+    c = send(c, 'THINKING_TEXT_MESSAGE_START', {})
+    c = send(c, 'THINKING_TEXT_MESSAGE_CONTENT', { delta: '想' })
+    c = send(c, 'TEXT_MESSAGE_CONTENT', { delta: 'hi' })
+    const parts = c.messages[0]!.content as { type: string; text?: string; rowId?: string }[]
+    expect(parts.map((p) => [p.type, p.text])).toEqual([
+      ['thinking', '想'],
+      ['text', 'hi'],
+    ])
+    expect(parts.every((p) => !('rowId' in p))).toBe(true)
+  })
+})
+
+describe('RUN_PARTIAL 在途快照修复（2026-11-30）', () => {
+  it('断档后按 entryId 重建该条消息的行；其他 entry 的行保留', () => {
+    let c = ctx()
+    c = send(c, 'RUN_STARTED', { runId: 'r1' })
+    // 第一条 assistant 消息（已有工具调用 + 结果）
+    c = send(c, 'MESSAGE_START', { role: 'assistant', entryId: 'e1' })
+    c = send(c, 'TOOL_CALL_START', { entryId: 'e1', contentIndex: 0, toolCallId: 'c1', toolName: 'bash' })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'start', toolCallId: 'c1', toolName: 'bash', args: { cmd: 'ls' } },
+    })
+    c = send(c, 'CUSTOM', {
+      name: 'tool_execution',
+      value: { phase: 'end', toolCallId: 'c1', result: { ok: true }, isError: false },
+    })
+    // 第二条 assistant 消息流到一半断档（只有半句）
+    c = send(c, 'MESSAGE_START', { role: 'assistant', entryId: 'e2' })
+    c = send(c, 'TEXT_MESSAGE_CONTENT', { delta: '半句', entryId: 'e2', contentIndex: 0 })
+    // 重水合后拿到 e2 的权威在途快照（完整内容）——经机器事件归约
+    c = applyRunPartial(c, 'e2', [
+      { type: 'thinking', thinking: '想' },
+      { type: 'text', text: '完整的第一段正文' },
+    ])
+    const parts = c.messages[0]!.content as { type: string; text?: string; toolCallId?: string; rowId?: string; result?: unknown }[]
+    expect(parts.map((p) => [p.type, p.rowId])).toEqual([
+      ['tool-call', 'e1:0'],
+      ['thinking', 'e2:0'],
+      ['text', 'e2:1'],
+    ])
+    expect(parts[0]!.result).toEqual({ ok: true })
+    expect(parts[2]!.text).toBe('完整的第一段正文')
+  })
+
+  it('run 外到达（快照过期/竞态）→ 丢弃不动投影', () => {
+    const before = ctx()
+    const after = applyRunPartial(before, 'e1', [{ type: 'text', text: 'x' }])
+    expect(after).toBe(before)
   })
 })

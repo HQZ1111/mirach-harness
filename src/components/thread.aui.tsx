@@ -1,12 +1,9 @@
 "use client";
 
 import { ComposerWired } from '@/components/panes/hermes-sidebar/composer-wired';
+import { ConversationStatusPanel } from '@/components/assistant-ui/conversation-status-panel';
 import { ComposerStatsLine } from '@/components/assistant-ui/composer-stats-line';
 import { WorkspaceComposerMenu } from '@/components/panes/hermes-sidebar/workspace-composer-menu';
-import {
-  resolveStatusPanelShift,
-  statusPanelStore,
-} from '@/components/assistant-ui/status-panel-store';
 import { VoiceLivePanel } from '@/components/assistant-ui/voice-live-panel';
 import { VoiceLiveConversationDrive } from '@/components/assistant-ui/voice-live-conversation';
 import { ThreadSessionIdProvider } from '@/components/assistant-ui/thread-session-id';
@@ -1362,17 +1359,11 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   // **让位必须以"面板真的在场"为前提**（2026-11-02 修）：override 只记录显示
   // 偏好；面板在无内容/draft 时根本不渲染——只看 override 会让"面板没渲染"的
   // 会话把整列推走（用户："对话区怎么靠左边了，间距也没有了"）。
-  const statusPanelVariant = useStore(statusPanelStore, (s) => s.override ?? "auto");
-  const statusPanelPresent = useStore(statusPanelStore, (s) => s.mounted);
-  const statusPanelShift = useMemo(
-    () =>
-      resolveStatusPanelShift({
-        scoped,
-        present: statusPanelPresent,
-        variant: statusPanelVariant,
-      }),
-    [scoped, statusPanelPresent, statusPanelVariant],
-  );
+  // **2026-11-30：状态面板移到输入框上方（composer 栈内）**——不再是右上角
+  // 浮层，正文列不再让位、不再留顶部余隙。resolveStatusPanelShift 的浮层
+  // 形态（offset/topClearance）随之停用；panelStore 仍保留显示策略与 mounted
+  // （列头按钮 / composer 徽标展开请求仍消费）。
+  const statusPanelShift = { offset: false, topClearance: 'none' as const };
   const sessionIdRef = useRef<string | null>(null);
   // 采样归属 = 当前活动会话（**2026-11-28 审查 P1**：此前只在 restore 请求
   // 到达时更新，切换后 300ms 去抖窗口内到达的滚动事件会把新会话的滚动位置
@@ -1551,8 +1542,6 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
             // 顶部余隙：胶囊（mini 恒为胶囊；auto 在 <1280 收胶囊）需要，
             // 展开面板不需要。值 = 上游 `pt-14`（conversationLayout.ts 的
             // TOP_CLEARANCE，胶囊底边 ~50px 之上）。
-            statusPanelShift.topClearance === "below-wide" && "@max-[1279px]/thread:pt-14",
-            statusPanelShift.topClearance === "always" && "pt-14",
             isEmpty && "justify-center",
           )}
           data-column-shift={statusPanelShift.offset ? "wide" : undefined}
@@ -1660,18 +1649,22 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                 <QueuedMessagesPanel />
               </>
             )}
-            <ComposerWired />
-            {/* 会话统计条（DSH StatsPills 的宿主形态，2026-11-27；2026-11-28
-                迁到此处）：用户「第几轮组件不要占用间距，在输入框和栏底中间
-                的间距里放就好」——绝对定位到输入卡下方的 pb 区（footer 的
-                pb-6 = 24px，行高 ~22px），**不进文档流**，对话区高度/输入卡
-                位置都不再被它顶动。inset-x-4 与卡片内缩对齐；无数据时组件
-                自身返回 null。 */}
-            {/* 2026-11-29 用户："会话条你压根没动啊，大小位置截了图对比后就没动"
-                ——改回**文档流**，跟在输入卡下方（DSH 的 dock 同形态：统计条是
-                composer 之下的一条，不是覆盖在卡的边距里），行内居中由组件自己
-                的 justify-center 负责。 */}
-            <ComposerStatsLine className="pt-1.5" />
+            {/* 状态面板（2026-11-30 新版位置：输入框上方；内容为空/draft 时组件自我裁剪） */}
+            <ConversationStatusPanel />
+            {/* composer + 统计条是**一个组**（DSH InputBar 的结构：`.dock`
+                紧跟卡片，只有 4px 上距；外面 footer 的 `gap-4` 只在组与
+                上方内容之间生效，不得插进输入卡与统计条之间——2026-11-30
+                用户："这一条的位置也没在中间" = 16px 组内间隙把它压到栏底）。 */}
+            <div className="flex flex-col" data-slot="aui_composer-stats-group">
+              <ComposerWired />
+              {/* 统计条（DSH StatsPills/ContextMeter 的宿主形态）：文档流里
+                  composer 之下的一行（活动药丸 / token 药丸 / 上下文环 + %），
+                  居中、gap 12px、上间距 4px、预留 22px 行高——都在组件内实现
+                  （DSH InputBar `.dock`），外面不要再加 pt。底部间距由
+                  panes.css 的 `:has([data-slot='composer-stats-line'])` 收成
+                  4px（DSH `.root:has([data-composer-stats])` 同规则）。 */}
+              <ComposerStatsLine />
+            </div>
             <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
               <ThreadSuggestions />
             </AuiIf>

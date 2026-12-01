@@ -46,6 +46,9 @@ export function useThreadChatRuntime({ threadId, sessionPath }: ThreadChatRuntim
   const actorRef = useActorRef(turnMachine, {
     input: {
       messages: [],
+      optimistic: [],
+      runRows: [],
+      runEntryIds: [],
       currentRunId: null,
       lastEventId: 0,
       error: null,

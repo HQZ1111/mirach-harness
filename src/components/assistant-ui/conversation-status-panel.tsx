@@ -116,7 +116,12 @@ import {
 } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { openPagePanel } from '@/components/layout/open-page-actions'
+import { desktopGit } from '@/lib/desktop-git'
+import { openFilePreview } from '@/components/panes/hermes-sidebar/preview-opener'
+import { resolveWorkspaceFilePath } from '@/components/assistant-ui/open-file'
+import type { ReviewFile } from '@/components/panes/review-store'
 import { gitBridge, useGitBridge } from '@/components/assistant-ui/git-store'
+import { taskChangesBridge, useTaskChanges, isTaskPath } from '@/components/assistant-ui/task-changes-store'
 import { flatTasks, todoBridge, useTodoBridge } from '@/components/assistant-ui/todo-store'
 import { sessionThreadKey } from '@/components/assistant-ui/session-thread-key'
 import { jobsBridge, useJobsBridge } from '@/components/assistant-ui/jobs-store'
@@ -1680,6 +1685,163 @@ const statusPanelApi = (): DockviewApi | null => {
   return a ?? null
 }
 
+/** git 胶囊 popover（ZCode 4.0 `status-git-files` / `status-git-view-all`
+ *  的宿主投影）：改动文件列表（每行可点开预览）+ 查看所有更改。 */
+function GitCapsuleContent({
+  cwd,
+  onOpenGitReview,
+  taskPaths,
+}: {
+  cwd: string | null
+  onOpenGitReview: () => void
+  /** 本任务改动路径（rpi #489 task change summary，归一化）——行上打「本任务」。 */
+  taskPaths: ReadonlySet<string>
+}) {
+  const [files, setFiles] = useState<ReviewFile[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    const repo = cwd?.trim() ? cwd : null
+    setFiles(null)
+    setError(null)
+    if (repo === null) {
+      setFiles([])
+      return
+    }
+    let dead = false
+    const bridge = desktopGit()
+    if (!bridge) {
+      setFiles([])
+      return
+    }
+    void bridge.review
+      .list(repo, 'uncommitted', null)
+      .then((result) => {
+        if (!dead) setFiles(result.files)
+      })
+      .catch((e) => {
+        if (!dead) {
+          console.error('[status-panel] git 改动文件列表读取失败', e)
+          setError(e instanceof Error ? e.message : String(e))
+        }
+      })
+    return () => {
+      dead = true
+    }
+  }, [cwd])
+  return (
+    <div className="flex flex-col">
+      {error !== null ? (
+        <p className="text-muted-foreground px-2 py-1 text-[12px]">读取改动文件失败：{error}</p>
+      ) : null}
+      {files === null ? (
+        <p className="text-muted-foreground px-2 py-1 text-[12px]">读取中…</p>
+      ) : files.length === 0 ? (
+        <p className="text-muted-foreground px-2 py-1 text-[12px]">没有未提交的改动</p>
+      ) : (
+        <div className="max-h-64 overflow-y-auto overscroll-y-contain">
+          {files.map((file) => {
+            const abs = resolveWorkspaceFilePath(file.path, cwd ?? null)
+            const name = file.path.split(String.fromCharCode(92)).join('/').split('/').pop() ?? file.path
+            return (
+              <button
+                key={file.path}
+                type="button"
+                title={file.path}
+                disabled={abs === null}
+                onClick={() => {
+                  if (abs !== null) openFilePreview(abs, name)
+                }}
+                className="hover:bg-(--hover-wash) flex w-full items-center gap-2 rounded-lg p-2 text-left text-[13px] disabled:opacity-60"
+              >
+                <span className="min-w-0 flex-1 truncate">{name}</span>
+                {isTaskPath(taskPaths, file.path) ? (
+                  <span className="border-(--stroke-soft) text-(--brand) shrink-0 rounded-full border-[0.5px] px-1.5 text-[10px] leading-4">
+                    本任务
+                  </span>
+                ) : null}
+                {file.added + file.removed > 0 ? (
+                  <span className="shrink-0 tabular-nums">
+                    <span className="text-emerald-600 dark:text-emerald-400">+{file.added}</span>{' '}
+                    <span className="text-rose-600 dark:text-rose-400">-{file.removed}</span>
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <div className="border-(--stroke-soft) my-1 border-t-[0.5px]" aria-hidden />
+      <button
+        type="button"
+        data-testid="status-git-view-all"
+        onClick={onOpenGitReview}
+        className="hover:bg-(--hover-wash) flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px]"
+      >
+        <FileDiffIcon className="size-4" />
+        <span className="min-w-0 flex-1 text-left">查看所有更改</span>
+        <span className="text-muted-foreground shrink-0 text-[11px] tabular-nums">
+          {files?.length ?? 0}
+        </span>
+      </button>
+    </div>
+  )
+}
+
+/** 状态胶囊（ZCode 4.0 `LU` 的宿主投影）：图标 + 标签 + 次要读数，
+ *  点开在**上方**弹 popover（w-80，限高滚动）。样式按新版胶囊口径：
+ *  h-8 全圆角、0.5px 描边、输入面背景 + 轻微模糊。 */
+function StatusCapsule({
+  id,
+  icon,
+  label,
+  secondary,
+  compact = false,
+  children,
+}: {
+  id: string
+  icon: ReactNode
+  label: ReactNode
+  secondary?: ReactNode
+  /** 行溢出（新版的 hiddenLabels）：todo/git/activity 收成纯图标。 */
+  compact?: boolean
+  children: ReactNode
+}) {
+  return (
+    <Popover side="top" align="center" sideOffset={8}>
+      <PopoverTrigger>
+        <button
+          type="button"
+          data-status-capsule={id}
+          className={cn(
+            'bg-(--surface) border-(--stroke-soft) relative grid h-8 min-w-min max-w-64 shrink items-center gap-1.5 rounded-full border-[0.5px] bg-clip-border pl-2 pr-2.5 text-[13px] shadow-sm backdrop-blur-md transition-colors hover:bg-(--hover-wash)',
+            compact ? 'grid-cols-[auto] shrink-0' : 'grid-cols-[auto_minmax(0,1fr)_auto]',
+          )}
+        >
+          <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>
+          <span
+            data-capsule-label
+            aria-label={compact && typeof label === 'string' ? label : undefined}
+            className={cn(
+              'min-w-0 text-left whitespace-nowrap',
+              compact ? 'pointer-events-none invisible absolute w-max' : 'overflow-hidden',
+            )}
+          >
+            {label}
+          </span>
+          {secondary !== undefined ? (
+            <span data-status-capsule-secondary className="text-muted-foreground flex shrink-0 items-center gap-1 text-[11px] tabular-nums">
+              {secondary}
+            </span>
+          ) : null}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="composer-status-popover max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl p-2">
+        {children}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 function ConversationStatusPanelImpl() {
   // **draft 态不挂**（上游同款：SessionPane 只在有会话时渲染本面板）——
   // New Chat / 启动无会话时没有工作区可查，面包屑也还不存在。
@@ -1688,6 +1850,7 @@ function ConversationStatusPanelImpl() {
   const activeId = useStore(sessionCatalog, (s) => s.activeId)
   const { todo } = useTodoBridge()
   const { stat: gitStat } = useGitBridge()
+  const { paths: taskChangePaths } = useTaskChanges()
   const { jobs } = useJobsBridge()
   const { agents: childAgents } = useChildAgentsBridge()
   const { entries: planEntries } = usePlanEntriesBridge()
@@ -1699,6 +1862,20 @@ function ConversationStatusPanelImpl() {
   )
 
   const override = useStore(statusPanelStore, (s) => s.override)
+  // 行溢出检测（新版 hiddenLabels 语义）：胶囊总宽超过行宽 → todo/git/activity
+  // 收成纯图标（目标胶囊是主标识，不收）。
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [compactRow, setCompactRow] = useState(false)
+  useEffect(() => {
+    const el = rowRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const check = () => setCompactRow(el.scrollWidth > el.clientWidth + 1)
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    check()
+    return () => ro.disconnect()
+  }, [])
+
 
   const variant: StatusPanelVariant = override ?? 'auto'
   useEffect(() => {
@@ -1711,6 +1888,7 @@ function ConversationStatusPanelImpl() {
   useEffect(() => {
     void todoBridge.getState().refresh()
     void gitBridge.getState().refresh(cwd ?? null)
+    void taskChangesBridge.getState().refresh()
     void planEntriesBridge.getState().refresh()
     void jobsBridge.getState().refresh()
     void childAgentsBridge.getState().refresh()
@@ -1979,135 +2157,116 @@ function ConversationStatusPanelImpl() {
   // 轮推翻了 2026-11-15 的"常驻空态"宿主选择）。
   if (!model.hasContent) return null
 
+    // **2026-11-30：按 ZCode 4.0（桌面版 bundle）重新移植**——状态面板不再是
+  // 右上角浮层，而是 composer 上方的**状态胶囊行**（composer-status-row）：
+  // 每个胶囊 = 图标 + 标签 + 次要读数，点开向上弹 popover 显示详情分区。
+  // 胶囊：目标 / 待办(计划) / 更改(git) / 活动(终端+工作流+智能体)。
+  const goalStatusLabel =
+    model.goal === null
+      ? ''
+      : model.goal.verifying !== null
+        ? '验证中'
+        : model.goal.status === 'active'
+          ? '进行中'
+          : model.goal.status === 'paused'
+            ? '已暂停'
+            : model.goal.status === 'verified'
+              ? '已完成'
+              : '未达成'
+  const activityCount =
+    model.runningJobs.length + model.runningAgents.length + model.runningWorkflows.length
+  const activityHasEnded = model.endedAgentCount > 0 || model.endedWorkflowCount > 0
   return (
-    // 会话容器内 `top-0 right-4 pt-4`（上游 ConversationStatusPanelImpl 同款）。
-    // 列头在 assistant-conversation-area 之外（与上游 ConversationHeader
-    // 在 conversation 容器之外同构），因此不再需要 --logo-strip-h 特例。
-    <div className="pointer-events-none absolute top-0 right-4 z-20 pt-4">
-      <aside
-        aria-label={L.panelTitle}
-        data-state={variant === 'mini' ? 'collapsed' : 'expanded'}
-        data-display-mode={variant}
-        data-goal-status={
-          model.goal === null ? undefined : model.goal.verifying !== null ? 'verifying' : model.goal.status
-        }
-        data-goal-title={model.goal?.title}
-        data-running-terminal-count={model.runningJobs.length}
-        data-running-workflow-count={model.runningWorkflows.length}
-        data-ended-workflow-count={model.endedWorkflowCount}
-        data-running-agent-count={model.runningAgents.length}
-        data-ended-agent-count={model.endedAgentCount}
-        data-session-plan-count={model.sessionPlans?.items.length ?? 0}
-        className={cn(
-          paper,
-          'pointer-events-auto relative overflow-hidden rounded-2xl text-foreground shadow-md transition-[border-radius,padding,background-color,box-shadow] duration-300 ease-in-out',
-          // 胶囊宽度只由 CSS 决定：w-max 跟随摘要内容（上游同判——ResizeObserver
-          // 量宽会晚一帧，文字会落到胶囊外面）
-          variant === 'mini'
-            ? 'inline-flex max-h-8.5 w-max max-w-[min(320px,calc(100cqw-2rem))] flex-col'
-            : variant === 'panel'
-              ? 'flex max-h-[min(64dvh,32rem)] w-[320px] max-w-[calc(100cqw-2rem)] flex-col'
-              : 'inline-flex max-h-8.5 w-max max-w-[min(320px,calc(100cqw-2rem))] flex-col @min-[1280px]/thread:max-h-[min(64dvh,32rem)] @min-[1280px]/thread:w-[320px]',
-        )}
+    <div className="@container min-w-0 max-w-full px-3" data-slot="aui_composer-status-row">
+      <div
+        ref={rowRef}
+        data-testid="composer-status-row"
+        data-compact={compactRow ? '' : undefined}
+        className="flex min-w-0 max-w-full items-center justify-center gap-2 overflow-hidden pb-4 empty:hidden @max-[640px]:gap-1"
       >
-        {variant !== 'mini' ? (
-          <div
-            className={cn(
-              'absolute top-3 right-3 z-10 items-center gap-1',
-              variant === 'auto' ? 'hidden @min-[1280px]/thread:flex' : 'flex',
-            )}
+        {model.goal !== null ? (
+          <StatusCapsule
+            id="goal"
+            icon={<TargetIcon className="size-4" />}
+            label={model.goal.title || goalStatusLabel}
+            secondary={goalStatusLabel}
           >
-            <ContextMenu align="end" anchor="trigger" side="bottom" sideOffset={6}>
-              <ContextMenuAnchor>
-                <button
-                  type="button"
-                  aria-label={L.displayMode}
-                  className={cn(ghostButton, 'size-6')}
-                >
-                  <EllipsisIcon className="size-[var(--size-icon-sm)]" />
-                </button>
-              </ContextMenuAnchor>
-              <ContextMenuContent ariaLabel={L.displayMode} className="w-44">
-                <ContextMenuRadioGroup value={panelModeValue} onValueChange={handlePanelModeChange}>
-                  <ContextMenuRadioItem value="auto">{L.displayModeAuto}</ContextMenuRadioItem>
-                  {/* 上游菜单缺 panel/mini 两项（键与 handler 都在）——补全 */}
-                  <ContextMenuRadioItem value="panel">{L.displayModeExpanded}</ContextMenuRadioItem>
-                  <ContextMenuRadioItem value="mini">{L.displayModeCollapsed}</ContextMenuRadioItem>
-                </ContextMenuRadioGroup>
-              </ContextMenuContent>
-            </ContextMenu>
-            <button
-              type="button"
-              aria-label={L.showMini}
-              title={L.showMini}
-              onClick={handleCollapseToMini}
-              className={cn(ghostButton, 'size-6')}
-            >
-              <Minimize2Icon className="size-[var(--size-icon-sm)]" />
-            </button>
-          </div>
+            <GoalStatusSection
+              goal={model.goal}
+              separated={false}
+              onPauseGoal={() => void runGoalCommand('pause')}
+              onResumeGoal={() => void runGoalCommand('resume')}
+              actionPending={goalActionPending}
+              actionError={goalActionError}
+            />
+          </StatusCapsule>
         ) : null}
-        {variant !== 'mini' ? (
-          // 单区块限高之外的第二层兜底滚动：多区块同时展开仍可能超过 shell（上游同注）
-          <div
-            className={cn(
-              'min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto p-2',
-              variant === 'auto' ? 'hidden @min-[1280px]/thread:flex' : 'flex',
-            )}
+        {model.plan !== null || model.sessionPlans !== null ? (
+          <StatusCapsule
+            id="todo"
+            compact={compactRow}
+            icon={<ListChecksIcon className="size-4" />}
+            label={
+              model.plan === null
+                ? '计划'
+                : model.plan.items.some((item) => item.status === 'inProgress')
+                  ? '处理中'
+                  : model.plan.completedCount === model.plan.totalCount
+                    ? '已完成'
+                    : '待处理'
+            }
+            secondary={
+              model.plan !== null
+                ? `${model.plan.completedCount}/${model.plan.totalCount}`
+                : String(model.sessionPlans?.items.length ?? 0)
+            }
           >
-            {canRenderGit ? (
-              <GitStatusSection
-                model={model}
-                cwd={cwd ?? ''}
-                onOpenGitReview={onOpenGitReview}
-                separated={false}
-              />
+            {model.plan !== null ? <PlanStatusSection model={model} separated={false} /> : null}
+            {model.sessionPlans !== null ? (
+              <SessionPlansStatusSection model={model} separated={model.plan !== null} onOpenPlan={handleOpenPlan} />
             ) : null}
-            {canRenderGoal && model.goal !== null ? (
-              <GoalStatusSection
-                goal={model.goal}
-                separated={canRenderGit}
-                onPauseGoal={() => void runGoalCommand('pause')}
-                onResumeGoal={() => void runGoalCommand('resume')}
-                actionPending={goalActionPending}
-                actionError={goalActionError}
-              />
-            ) : null}
-            {canRenderSessionPlans ? (
-              <SessionPlansStatusSection
-                model={model}
-                separated={canRenderGit || canRenderGoal}
-                onOpenPlan={handleOpenPlan}
-              />
-            ) : null}
-            {canRenderPlan ? (
-              <PlanStatusSection
-                model={model}
-                separated={canRenderGit || canRenderGoal || canRenderSessionPlans}
-              />
-            ) : null}
+          </StatusCapsule>
+        ) : null}
+        {model.git !== null ? (
+          <StatusCapsule
+            id="git"
+            compact={compactRow}
+            icon={<FileDiffIcon className="size-4" />}
+            label={`${model.git.dirtyFileCount} 个文件变更`}
+            secondary={
+              <span>
+                <span className="text-emerald-600 dark:text-emerald-400">+{model.git.added}</span>{' '}
+                <span className="text-rose-600 dark:text-rose-400">−{model.git.removed}</span>
+              </span>
+            }
+          >
+            <GitCapsuleContent cwd={cwd ?? null} onOpenGitReview={onOpenGitReview} taskPaths={taskChangePaths} />
+          </StatusCapsule>
+        ) : null}
+        {activityCount > 0 || activityHasEnded ? (
+          <StatusCapsule
+            id="activity"
+            compact={compactRow}
+            icon={<ActivityIcon className="size-4" />}
+            label={activityCount > 0 ? '活跃中' : '活跃'}
+            secondary={activityHasEnded ? '已结束' : undefined}
+          >
             {canRenderTerminals ? (
               <TerminalStatusSection
                 model={model}
-                separated={canRenderGit || canRenderGoal || canRenderSessionPlans || canRenderPlan}
-                open={terminalOpen}
-                onOpenChange={setTerminalOpen}
+                separated={false}
+                open
+                onOpenChange={() => {}}
                 onCancelJob={onCancelJob}
               />
             ) : null}
             {canRenderWorkflows ? (
               <WorkflowStatusSection
                 model={model}
-                separated={
-                  canRenderGit ||
-                  canRenderGoal ||
-                  canRenderSessionPlans ||
-                  canRenderPlan ||
-                  canRenderTerminals
-                }
+                separated={canRenderTerminals}
                 key={activeId}
-                open={workflowOpen}
-                onOpenChange={setWorkflowOpen}
+                open
+                onOpenChange={() => {}}
                 onOpenRun={onOpenWorkflowRun}
                 onOpenDirectory={onOpenWorkflowDirectory}
                 onCancelRun={onCancelWorkflowRun}
@@ -2116,37 +2275,17 @@ function ConversationStatusPanelImpl() {
             {canRenderAgents ? (
               <AgentStatusSection
                 model={model}
-                separated={
-                  canRenderGit ||
-                  canRenderGoal ||
-                  canRenderSessionPlans ||
-                  canRenderPlan ||
-                  canRenderTerminals ||
-                  canRenderWorkflows
-                }
-                open={agentOpen}
-                onOpenChange={setAgentOpen}
+                separated={canRenderTerminals || canRenderWorkflows}
+                open
+                onOpenChange={() => {}}
                 onOpenAgent={openAgentDetail}
                 onOpenDirectory={() => openAgentDirectory()}
                 onStopAgent={onStopAgent}
               />
             ) : null}
-          </div>
+          </StatusCapsule>
         ) : null}
-        <div
-          aria-hidden={variant === 'panel'}
-          className={cn(
-            'w-max max-w-full transition-opacity duration-150',
-            variant === 'mini'
-              ? 'pointer-events-auto relative visible opacity-100'
-              : variant === 'panel'
-                ? 'pointer-events-none invisible absolute top-0 left-0 opacity-0'
-                : 'pointer-events-auto relative visible opacity-100 @min-[1280px]/thread:hidden',
-          )}
-        >
-          <StatusSummaryRow model={model} onVariantChange={handlePanelModeChange} />
-        </div>
-      </aside>
+      </div>
     </div>
   )
 }

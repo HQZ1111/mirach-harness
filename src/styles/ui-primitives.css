@@ -384,3 +384,10 @@
 }
 
 
+
+/* @mention / directive chip（2026-11-30 用户："还有@之类的命令"）：
+   消息里的 @ 引用与可点击文件 chip 用同一主题色口径（--brand），
+   让"可引用/可打开"的 token 一眼可辨。 */
+.aui-directive-chip {
+  color: var(--brand);
+}

@@ -100,7 +100,7 @@ function userBlocksToParts(content: unknown): TurnPart[] {
  * assistant 内容块 → 投影部件。`startedAt` 是该消息的 timestamp：
  * 每个部件都带上（文本/思考的 completedAt 由后续消息补齐，见 mergeAssistant）。
  */
-function assistantBlocksToParts(content: unknown, startedAt: number | undefined): TurnPart[] {
+export function assistantBlocksToParts(content: unknown, startedAt: number | undefined): TurnPart[] {
   const blocks = Array.isArray(content) ? content : []
   const parts: TurnPart[] = []
   for (const b of blocks) {
@@ -337,6 +337,17 @@ export function hydratePiMessages(
     }
   }
   closePendingTurn()
+  // 稳定行身份（conversation-rows 方案A）：历史块行 id = `<messageId>:<partIndex>`。
+  // 快照内下标稳定；跨页 prepend 时 messageId 来自 entryIds（已稳定），故
+  // 视图分组/预览 key 不因重读同一文件而漂移。已有 rowId（实时行）不覆盖。
+  for (const message of out) {
+    if (message.role !== 'assistant' || typeof message.content === 'string') continue
+    message.content = (message.content as TurnPart[]).map((part, index) =>
+      part.rowId !== undefined
+        ? part
+        : { ...part, rowId: `${message.id}:${index}` },
+    )
+  }
   return out
 }
 
@@ -397,6 +408,9 @@ export function convertTurnMessage(m: TurnMessage): ThreadMessageLike {
                 ...rest,
                 args: rest.args as never,
                 result: rest.result as never,
+                // 行身份（方案A）：分组/预览 key 用；spread 已带 rowId，
+                // 这里显式写出防未来重构丢字段。
+                ...(rest.rowId !== undefined ? { rowId: rest.rowId } : {}),
                 ...(startedAt === undefined
                   ? {}
                   : {
@@ -412,6 +426,7 @@ export function convertTurnMessage(m: TurnMessage): ThreadMessageLike {
               return {
                 type: 'reasoning' as const,
                 text: rest.text,
+                ...(rest.rowId !== undefined ? { rowId: rest.rowId } : {}),
                 ...(startedAt === undefined
                   ? {}
                   : { providerMetadata: { mirach: { startedAt, ...(completedAt === undefined ? {} : { completedAt }) } } }),
@@ -420,7 +435,11 @@ export function convertTurnMessage(m: TurnMessage): ThreadMessageLike {
             if (p.type === 'text') {
               // text 部件不参与工具计时；时间只留在 TurnPart 投影里（assistant-ui
               // 的 TextMessagePart 没有 timing 字段），故此处不额外携带。
-              return { type: 'text' as const, text: p.text }
+              return {
+                type: 'text' as const,
+                text: p.text,
+                ...(p.rowId !== undefined ? { rowId: p.rowId } : {}),
+              }
             }
             return p
           }),

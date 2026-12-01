@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CONTEXT_MENU_EDITABLE_SELECTOR,
+  CONTEXT_MENU_LAYER_SELECTOR,
   CONTEXT_MENU_OWNER_SELECTOR,
   resolveContextMenuScope,
   type ContextMenuScopeTarget,
@@ -71,5 +72,27 @@ describe('resolveContextMenuScope', () => {
 
   it('editable wins over owned (a field inside an owned surface stays native)', () => {
     expect(resolveContextMenuScope(stubEl(CONTEXT_MENU_EDITABLE_SELECTOR, false))).toBe('editable')
+  })
+
+  it('已打开的菜单层（2026-11-30）：右键落在 role=menu/菜单 portal → layer', () => {
+    // 实机：机器人行菜单开着时在菜单上再右键，全局监听走 app 分支又叠了
+    // 一个应用菜单（两个 role=menu 交叠）。layer = 只压原生菜单，不叠菜单。
+    expect(resolveContextMenuScope(stubEl(CONTEXT_MENU_LAYER_SELECTOR))).toBe('layer')
+  })
+
+  it('layer 优先于 owned（菜单内容 portal 到 body，不在行根内也要命中）', () => {
+    expect(
+      resolveContextMenuScope(
+        stubElMatching([CONTEXT_MENU_LAYER_SELECTOR, '[data-roster-key]']),
+      ),
+    ).toBe('layer')
+  })
+
+  it('菜单里的输入框仍是 editable（原生编辑菜单优先于菜单层）', () => {
+    expect(
+      resolveContextMenuScope(
+        stubElMatching([CONTEXT_MENU_EDITABLE_SELECTOR, CONTEXT_MENU_LAYER_SELECTOR]),
+      ),
+    ).toBe('editable')
   })
 })
