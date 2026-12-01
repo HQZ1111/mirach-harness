@@ -17,6 +17,7 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": ["./src/*"],
+      "react-router": ["./src/hermes-shim/react-router.ts"],
       "@hermes/plugin-sdk": ["./src/sdk/index.ts"],
       "@hermes/shared": ["./src/shared/index.ts"],
       "@hermes/shared/*": ["./src/shared/*"]

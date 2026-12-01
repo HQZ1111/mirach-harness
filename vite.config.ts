@@ -22,6 +22,7 @@ export default defineConfig({
       // 在 vite 里解析失败。宿主用 curated shim（sdk/index.ts）作为唯一 SDK 面。
       '@hermes/plugin-sdk': fileURLToPath(new URL('./src/sdk/index.ts', import.meta.url)),
       '@hermes/shared': fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)),
+      'react-router': fileURLToPath(new URL('./src/hermes-shim/react-router.ts', import.meta.url)),
       '@hermes/shared/': fileURLToPath(new URL('./src/shared/', import.meta.url))
     }
   },

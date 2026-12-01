@@ -541,8 +541,11 @@ export function installHostBridge(): void {
       remove: async (id: string) => ({ registry: await removeConnection(id) }),
       setPrimary: async (id: string) => ({ registry: await selectConnection(id) }),
       test: async (id: string) => testRegistryConnection(id),
-      onChanged: (cb: () => void) => {
-        const handler = () => cb()
+      onChanged: (cb: (payload: { connectionId?: string; reason?: string }) => void) => {
+        const handler = (event: Event) => {
+          const detail = (event as CustomEvent<{ connectionId?: string; reason?: string }>).detail ?? {}
+          cb(detail)
+        }
         window.addEventListener('mirach:connections-changed', handler)
         return () => window.removeEventListener('mirach:connections-changed', handler)
       }

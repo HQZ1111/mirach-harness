@@ -231,7 +231,13 @@ export interface HermesDesktopBridge {
   getAgentRoster?: () => Promise<{ agents: DesktopRosterAgent[] }>
   getConnection?: (profile?: null | string) => Promise<HermesConnection>
   getConnectionFor?: (payload: { connectionId?: null | string; profile?: null | string }) => Promise<HermesConnection>
-  cloud?: { status: (payload?: Record<string, unknown>) => Promise<DesktopCloudStatus> }
+  cloud: {
+    status: () => Promise<DesktopCloudStatus>
+    login: () => Promise<DesktopCloudStatus & { ok: boolean }>
+    logout: () => Promise<DesktopCloudStatus & { ok: boolean }>
+    discover: (org?: string) => Promise<DesktopCloudDiscoverResult>
+    agentSignIn: (dashboardUrl: string) => Promise<DesktopCloudAgentSignInResult>
+  }
   fetchLinkTitle?: (url: string) => Promise<string>
   getMachineProfile?: () => Promise<DesktopMachineProfile>
   glassSupported?: () => boolean
@@ -243,26 +249,32 @@ export interface HermesDesktopBridge {
     start: (payload: Record<string, unknown>) => Promise<unknown>
     wait: (id: string, timeoutMs?: number) => Promise<{ code: null | string; error: null | string; iss: null | string; state: null | string }>
   }
-  openBrowserWindow?: (url: string) => Promise<void>
-  openSessionInTerminal?: (payload: Record<string, unknown>) => Promise<void>
-  openSessionWindow?: (payload: Record<string, unknown>) => Promise<void>
-  openWindow?: (payload: Record<string, unknown>) => Promise<void>
+  openBrowserWindow?: (tabId: string) => Promise<{ ok: boolean; error?: string }>
+  openSessionInTerminal?: (
+    sessionId: string,
+    opts?: { cwd?: string; profile?: string }
+  ) => Promise<{ ok: boolean; error?: string }>
+  openSessionWindow: (
+    sessionId: string,
+    opts?: { connectionId?: null | string; profile?: null | string; watch?: boolean }
+  ) => Promise<{ ok: boolean; error?: string }>
+  openWindow: (options?: DesktopProfileRoute) => Promise<{ ok: boolean; error?: string }>
   resolveFavicon?: (url: string) => Promise<string>
-  revealLogs?: () => Promise<void>
+  revealLogs: () => Promise<{ ok: boolean; path: string; error?: string }>
   saveImageFromUrl?: (url: string, name?: string) => Promise<{ error?: string; ok: boolean }>
   setNativeTheme?: (theme: 'dark' | 'light' | 'system') => void
-  setTitleBarTheme?: (theme: unknown) => void
-  setTranslucency?: (state: unknown) => Promise<void>
+  setTitleBarTheme?: (payload: HermesTitleBarTheme) => void
+  setTranslucency?: (payload: TranslucencyState) => void
   settings?: unknown
-  stopPreviewFileWatch?: (payload: Record<string, unknown>) => Promise<void>
+  stopPreviewFileWatch: (id: string) => Promise<boolean>
   translucencySupported?: () => boolean
   updates?: unknown
   writeClipboard?: (text: string) => Promise<{ error?: string; ok: boolean }>
   openDir?: (path: string) => Promise<{ error?: string; ok: boolean }>
   openExternal: (url: string) => Promise<void>
-  reconcileDesktopPlugins?: () => Promise<void>
+  reconcileDesktopPlugins?: () => Promise<string[]>
   removeDesktopPlugin?: (id: string) => Promise<{ error?: string; ok: boolean }>
-  revealPath?: (path: string) => Promise<void>
+  revealPath?: (path: string) => Promise<boolean>
   sanitizeWorkspaceCwd?: (cwd: string) => Promise<string>
 
   // ── Members the copied shim modules reference ────────────────────────────
