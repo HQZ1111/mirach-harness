@@ -149,12 +149,16 @@ pub fn pi_generate_title(
             // 没有则留 None 让 provider 走 env 回退（anthropic 等）。
             let api_key = crate::pi_login::stored_api_key(&home, resolved.provider.id())
                 .map_err(|e| format!("自动命名：凭据读取失败（{e}）"))?;
-            // 显式关思考 + 给足预算：推理型模型（deepseek-v4.1 等）在
-            // 64 token 预算下会把整段预算烧在 thinking 块上（实机 stop=Length、
-            // blocks=["thinking"] → 无文本标题）。标题是一次小补全，不需要思考。
+            // 显式关思考 + 给足预算。**预算为什么是 2048**：models.json 里没给
+            // 这些自定义 provider 配 `thinkingFormat`，引擎映射不到 DeepSeek 的
+            // `thinking:{type:disabled}`（openai_completions.rs 只在
+            // `thinking_format == Deepseek` 时才发禁用体）——`reasoning: Off`
+            // 对这类端点等于"不加参数"，服务端默认思考照样烧预算（实机：
+            // 512 全被 thinking 块吃掉，stop=Length、无文本）。标题是一次小
+            // 补全，2048 让思考完还能落标题；真没文本仍报错可见。
             let options = rpi_ai::provider::SimpleStreamOptions {
                 api_key,
-                max_tokens: Some(512),
+                max_tokens: Some(2048),
                 temperature: Some(0.2),
                 reasoning: Some(rpi_ai::types::ThinkingLevel::Off),
                 ..Default::default()

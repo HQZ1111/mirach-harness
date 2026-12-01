@@ -547,8 +547,14 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   }, [currentThreadId])
 
   // 派生标题（首条用户消息——侧栏/双行块/页签名同源的"自动命名"）：pi
-  // 无名时前端即时显示，消息流变化即重算写入 catalog。
-  const firstUserText = firstUserMessageText(messages)
+  // 无名时前端即时显示，消息流变化即重算写入 catalog。**新建会话的首条
+  // user 只进 actor 的 optimistic 显示层**（durable 投影要等下一次 HYDRATE）
+  // ——只读 durable 会把最常见的命名时机整体漏掉（2026-12-01 实机：新会话
+  // 跑完首轮后 pi 名仍为空且命名被跳过）。
+  const firstUserText = useSelector(
+    actorRef,
+    (s) => firstUserMessageText(s.context.messages) ?? firstUserMessageText(s.context.optimistic),
+  )
   const derivedTitle = currentThreadId && firstUserText ? deriveTitle(firstUserText) : undefined
   useEffect(() => {
     if (!currentThreadId || !derivedTitle) return
@@ -1230,7 +1236,16 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         console.info('[pi] 自动命名：历史未全量水合（尾页模式）——跳过，可手动重命名')
         return
       }
-      const firstUser = firstUserMessageText(actorRef.getSnapshot().context.messages)
+      // 命名原料 = **按 sessionId 从注册表取 actor** 的投影 + optimistic 显示层。
+      // 不读闭包捕获的 actorRef：new chat 流程里发送用的 actor（sendKey 派生）
+      // 与渲染期 actorRef 可能不是同一绑定，闭包拿到旧键 actor 会让新会话的
+      // 命名恒跳过（2026-12-01 实机：pi 名永远为空，直到下次 reload 由文件
+      // 回填路径补名字）。新建会话跑首轮时首条 user 只进 overlay（durable 要
+      // 等下一次 HYDRATE），所以 messages 与 optimistic 都要看。
+      const namedActor = actorRegistry.get(sessionThreadKey(sessionId)) ?? actorRef
+      const namingCtx = namedActor.getSnapshot().context
+      const firstUser =
+        firstUserMessageText(namingCtx.messages) ?? firstUserMessageText(namingCtx.optimistic)
       if (!firstUser) {
         console.error('[pi] 自动命名：没有可派生文本的首条 user 消息——跳过', sessionId)
         return
