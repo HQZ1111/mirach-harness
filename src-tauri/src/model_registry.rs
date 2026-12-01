@@ -2,12 +2,15 @@
 //!
 //! **不改引擎**：rpi 的 `Model.context_window` 只来自 models.json 的
 //! `providers.*.models[].contextWindow`（缺省 0）。这里在宿主补一份公开
-//! 目录（https://models.dev/api.json 的 `limit.context`），并在两个消费点
-//! 生效：
+//! 目录（https://models.dev/api.json 的 `limit.context` 与
+//! `modalities.input`），并在两个消费点生效：
 //! 1. `pi_list_models` 响应：`contextWindow == 0` 时回填 → 设置页/模型
 //!    选择器/上下文环拿到真实总量；
 //! 2. `build_harness_with` 的 `resolved.model.context_window`：会话构建时
-//!    回填 → 引擎的压缩阈值（`should_compact` 只看 >0）也吃到真实窗口。
+//!    回填 → 引擎的压缩阈值（`should_compact` 只看 >0）也吃到真实窗口；
+//!    同一处按 `image_support` 补 `model.input` 的 Image 模态——引擎只在
+//!    `input` 含 Image 时才把工具结果里的图片附件下发（read 图片会退化成
+//!    「Read image file [image/png]」占位文本，模型看不到像素）。
 //!
 //! 优先级：models.json 的显式值**永远优先**（用户配置是真相）；目录只补 0。
 //! 目录里没有的模型保持"窗口未知"（UI 叠 `?`，不编默认值）。
@@ -31,6 +34,10 @@ struct RegistryFile {
     fetched_at: u64,
     /// 归一化 model id（小写、去掉 `provider/` 前缀）→ 上下文窗口（tokens）
     contexts: HashMap<String, u64>,
+    /// 归一化 model id → 是否支持图像输入（models.dev `modalities.input`
+    /// 含 `"image"` 或 `attachment == true`）。缺省 = 目录未覆盖。
+    #[serde(default)]
+    images: HashMap<String, bool>,
 }
 
 fn state() -> &'static RwLock<RegistryFile> {
@@ -105,6 +112,44 @@ fn contexts_from_catalog(catalog: &serde_json::Value) -> HashMap<String, u64> {
         .collect()
 }
 
+/// 把 models.dev 目录压平成 id → 是否支持图像输入。同一 id 在多个 provider
+/// 下出现时取**多数派**；平票按 false（保守：对不支持视觉的代理宣称支持会让
+/// 请求带图直接报错，反过来只是图片不下发）。
+fn images_from_catalog(catalog: &serde_json::Value) -> HashMap<String, bool> {
+    let mut votes: HashMap<String, (u32, u32)> = HashMap::new(); // (支持, 不支持)
+    let Some(providers) = catalog.as_object() else {
+        return HashMap::new();
+    };
+    for provider in providers.values() {
+        let Some(models) = provider.get("models").and_then(|m| m.as_object()) else {
+            continue;
+        };
+        for (raw_id, model) in models {
+            let id = normalize_model_id(raw_id);
+            if id.is_empty() {
+                continue;
+            }
+            let supports = model
+                .get("modalities")
+                .and_then(|m| m.get("input"))
+                .and_then(|i| i.as_array())
+                .map(|inputs| inputs.iter().any(|v| v.as_str() == Some("image")))
+                .unwrap_or(false)
+                || model.get("attachment").and_then(|a| a.as_bool()) == Some(true);
+            let entry = votes.entry(id).or_insert((0, 0));
+            if supports {
+                entry.0 += 1;
+            } else {
+                entry.1 += 1;
+            }
+        }
+    }
+    votes
+        .into_iter()
+        .map(|(id, (yes, no))| (id, yes > no))
+        .collect()
+}
+
 /// 启动时载入磁盘缓存（同步、无网络）。缓存损坏 = 记日志后按空目录处理
 /// （派生数据，不是用户配置——不因缓存坏了拖死启动）。
 pub fn init(app: &AppHandle) {
@@ -141,6 +186,9 @@ pub async fn refresh(app: &AppHandle, force: bool) -> Result<usize, String> {
             .map_err(|_| "模型目录锁中毒".to_string())?;
         if !force
             && !guard.contexts.is_empty()
+            // 旧格式缓存（只存 contexts）没有图像表——升级后强制重拉一次，
+            // 否则 TTL 内 image_support 恒 None（能力回填静默不生效）。
+            && !guard.images.is_empty()
             && now_secs().saturating_sub(guard.fetched_at) < TTL_SECS
         {
             return Ok(guard.contexts.len());
@@ -170,9 +218,11 @@ pub async fn refresh(app: &AppHandle, force: bool) -> Result<usize, String> {
     let catalog: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("模型目录解析失败: {e}"))?;
     let contexts = contexts_from_catalog(&catalog);
+    let images = images_from_catalog(&catalog);
     let file = RegistryFile {
         fetched_at: now_secs(),
         contexts,
+        images,
     };
     let count = file.contexts.len();
     {
@@ -196,6 +246,14 @@ pub fn lookup(model_id: &str) -> Option<u64> {
     let id = normalize_model_id(model_id);
     let guard = state().read().ok()?;
     guard.contexts.get(&id).copied()
+}
+
+/// 图像输入能力（归一化后精确查表）。None = 目录未覆盖该 id——调用方保持
+/// 引擎默认（models.json 未声明 input 即 [text]）。
+pub fn image_support(model_id: &str) -> Option<bool> {
+    let id = normalize_model_id(model_id);
+    let guard = state().read().ok()?;
+    guard.images.get(&id).copied()
 }
 
 /// 当前缓存状态（fetched_at 秒级 unix；count）。
@@ -239,6 +297,41 @@ mod tests {
             "b": { "models": { "m": { "limit": { "context": 1_000_000 } } } }
         });
         assert_eq!(contexts_from_catalog(&catalog).get("m"), Some(&200_000));
+    }
+
+    #[test]
+    fn image_support_uses_majority_and_attachment() {
+        let catalog = json!({
+            "a": { "models": {
+                "p/deepseek-v4.1-flash": { "modalities": { "input": ["text", "image"] } },
+                "only-attachment": { "attachment": true, "modalities": { "input": ["text"] } },
+                "text-only": { "modalities": { "input": ["text"] }, "attachment": false }
+            }},
+            "b": { "models": {
+                "deepseek-v4.1-flash": { "modalities": { "input": ["text", "image"] } },
+                "DeepSeek-V4.1-Flash": { "modalities": { "input": ["text", "image"] } },
+                "text-only": { "modalities": { "input": ["text"] } }
+            }},
+            "c": { "models": {
+                "text-only": { "modalities": { "input": ["text"] } }
+            }}
+        });
+        let map = images_from_catalog(&catalog);
+        // 大小写/前缀归一后合并投票：3 支持 > 0 反对
+        assert_eq!(map.get("deepseek-v4.1-flash"), Some(&true));
+        // attachment 单独成立
+        assert_eq!(map.get("only-attachment"), Some(&true));
+        // 0 支持 vs 3 反对
+        assert_eq!(map.get("text-only"), Some(&false));
+    }
+
+    #[test]
+    fn image_support_ties_to_false() {
+        let catalog = json!({
+            "a": { "models": { "m": { "modalities": { "input": ["text", "image"] } } } },
+            "b": { "models": { "m": { "modalities": { "input": ["text"] } } } }
+        });
+        assert_eq!(images_from_catalog(&catalog).get("m"), Some(&false));
     }
 
     #[test]

@@ -860,6 +860,19 @@ pub(crate) fn build_harness_impl(
                 resolved.model.context_window = context_window;
             }
         }
+        // 输入模态回填（同款目录补缺）：引擎只在 `model.input` 含 Image 时
+        // 把工具结果里的图片附件下发（否则 read 图片退化成
+        // 「Read image file [image/png]」占位文本，模型看不到像素）。
+        // models.json 没声明 input 时引擎默认 [text]——目录多数派认支持才补；
+        // 目录未覆盖保持原样（不猜）。
+        if !resolved
+            .model
+            .input
+            .contains(&rpi_ai::types::InputModality::Image)
+            && crate::model_registry::image_support(&resolved.model.id) == Some(true)
+        {
+            resolved.model.input.push(rpi_ai::types::InputModality::Image);
+        }
         let mut args = rpi_cli::args::Args::default();
         if !skill_exclusions.is_empty() {
             args.exclude_skills = skill_exclusions.clone();
