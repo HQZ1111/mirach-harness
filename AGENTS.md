@@ -6935,7 +6935,17 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
 - **工具真数据形状 + 审批链路**：bash 的 toolCall 参数完整、Git Bash 真输出
   （UTF-8 中英混排正常）、审批卡「允许一次」可答后 run 续跑；#460 之后模型
   探索确实走 bash（上游意图如此）。
-- **未验**：图片理解、压缩真触发（要长会话场景）。
+- **图片理解（commit `d3dbcd0`，抓到真断点并修掉）**：实机 read 一张 PNG，
+  模型只收到「Read image file [image/png]」占位文本——引擎按 `model.input`
+  门控（不含 Image 就不下发图片附件），而 models.json 只写 id/contextWindow
+  时 input 默认 `[text]`。**宿主的模型目录回填再补一列**：解析 models.dev 的
+  `modalities.input`（含 image）与 `attachment` → `images` 表（同 id 多
+  provider 取多数派，平票 false；旧格式缓存在 TTL 内也强制重拉一次），
+  `build_harness_with` 与 context_window 同款补缺。实机复验：read 的
+  tool_result 现在带 `image/png:17556B` 图像块。**后端是否真喂像素取决于
+  provider/代理**——BBT deepseek-v4.1-flash 的表现像拿不到视觉（改走 bash/
+  powershell 像素分析作答），换真视觉模型即可。
+- **未验**：压缩真触发（要长会话场景）。
 - 测试会话 4 条已清理；**删除活动会话会被引擎拒绝（"先切走"）**——换会话
   后再删。
 
