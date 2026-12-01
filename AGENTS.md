@@ -7015,6 +7015,33 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
   上游模块（同本轮做法）；④ `@/global`(31) = 上游 app 级全局，需查上游
   真实位置后定（可能是 electron preload 注入）。
 
+#### 继续清残余（2026-12-01 深夜，commit `af8acdd`）：类型宇宙合并 + @/global 断链
+
+**配方沉淀（清残余就按这个来）**：
+- 镜像文件（src/hermes-mirror/**）= 上游真身：缺模块 → vendor；指了宿主子集模块
+  → **显式改指 mirror**（静态与动态 import 都要）。
+- 宿主对偶（src/contrib、src/types/hermes-connections、src/hermes-shim/global、
+  src/lib/platform…）= **按上游语义补全**（补类型体/函数体，不做壳）。
+- 一条导入只有一个显式目标；**候选列表 [host, mirror] 是兜底，禁止**。
+- 数错误用 tsc 聚合，但注意：**语法错会让 tsc 提前收工**（数字假性变好——本轮
+  一次 431→1 的假象就是这么来的）。
+- 大轮后**必跑 vitest + 实机 reload**：hermes-shim/store/translucency 依赖镜像
+  storage——镜像并非全休眠，缺模块会挂活体链（本轮 vitest 挂 1 文件即此）。
+
+本轮：33 处 `@/global` 断链 → 新桶 `src/hermes-mirror/global.ts`（11 类型逐字
+上游 + 7 类型 re-export 宿主对偶）；宿主对偶 7 个类型声明体换上游全量
+（HermesApiRequest 补 upload、HermesConnection 补 nativeOverlayWidth 等）；
+`@hermes/shared/*` 子路径映射（tsconfig+vite）；sdk-upstream 纳入显式改写；
+补 vendor 48 文件。**tsc 477 → 400**；vitest 103/1224 绿；实机绿。
+
+**残余 400 的分类（下一轮）**：
+- **HermesDesktopBridge 缺上游桥方法（63 处）**：宿主桥**实现面**问题，不是类型
+  问题——逐条判定"能真做的就做"（如 stageFileForAttach 映射宿主附件流）、
+  "宿主没有的"（如 getPluginWsUrl：宿主无插件 ws 通道）如实记录不实现，镜像
+  调用点保留可见错误。
+- lib/desktop-git(41)、lib/desktop-fs(16)、use-composer-actions(14)、
+  bots-i18n(14，基线既有)、sdk-upstream(13+，参考副本) 等下钻。
+
 #### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
 
 `src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
