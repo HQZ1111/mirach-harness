@@ -6916,6 +6916,29 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
 - **宿主前端门禁**：`npx vitest run` = **103 文件 / 1224 用例全绿**（能力目录
   清理后）。
 
+#### 真模型专项（2026-12-01 晚，部分完成；凭据可用：BBT / deepseek-v4.1-flash，thinking=max）
+
+- **自动命名两段修好（commit `dca90b5`，实机双 bug）**：
+  ① `maybeAutoNameSession` 读闭包捕获的 `actorRef`——new chat 流程里发送
+  用的 actor（sendKey 派生）与渲染期 actorRef 不是同一绑定，闭包拿到旧键
+  actor → 新会话命名**恒跳过**（pi 名一直到下次 reload 才由文件回填补上）。
+  改为按 `sessionThreadKey(sessionId)` 从 `actorRegistry` 取 + optimistic
+  显示层回退（新会话首条 user 只进 overlay）；派生标题（runtime.tsx:551）
+  同改。② `pi_title` 预算 512 被服务端默认思考烧光（models.json 没给自定义
+  provider 配 `thinkingFormat`，引擎只在 Deepseek 格式下才发
+  `thinking:{type:disabled}`）→ **2048**。实机：发送后 4s 出规则名（含谱系
+  `#3`）→ LLM 段升级为「Rust所有权移动拷贝区别」。
+- **thinking 落盘 + UI**：assistant content = `["thinking","text"]`，对话里
+  「思考 / 持续了几秒」折叠块正常。
+- **usage 真数字**：input/output/cacheRead/reasoning/totalTokens 全真
+  （27.2K、缓存命中 99%）；自定义端点无价目 → cost 全 0（如实，不造假）。
+- **工具真数据形状 + 审批链路**：bash 的 toolCall 参数完整、Git Bash 真输出
+  （UTF-8 中英混排正常）、审批卡「允许一次」可答后 run 续跑；#460 之后模型
+  探索确实走 bash（上游意图如此）。
+- **未验**：图片理解、压缩真触发（要长会话场景）。
+- 测试会话 4 条已清理；**删除活动会话会被引擎拒绝（"先切走"）**——换会话
+  后再删。
+
 #### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
 
 `src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
