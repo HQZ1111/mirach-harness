@@ -17,11 +17,11 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef } from 'react'
 
-import { reloadPersistedDrafts, requestComposerDraftSync } from '@/store/composer'
-import { reportHudSession, watchHudState } from '@/store/hud'
-import { $selectedStoredSessionId } from '@/store/session'
-import { focusOpenSession, sessionTileDelegate } from '@/store/session-states'
-import { isHudWindow } from '@/store/windows'
+import { reloadPersistedDrafts, requestComposerDraftSync } from '@/hermes-mirror/store/composer'
+import { reportHudSession, watchHudState } from '@/hermes-mirror/store/hud'
+import { $selectedStoredSessionId } from '@/hermes-mirror/store/session'
+import { focusOpenSession, sessionTileDelegate } from '@/hermes-mirror/store/session-states'
+import { isHudWindow } from '@/hermes-mirror/store/windows'
 
 import { getActiveComposer, requestComposerFocus } from '../chat/composer/focus'
 import { openSession, type OpenSessionNavigate } from '../open-session'

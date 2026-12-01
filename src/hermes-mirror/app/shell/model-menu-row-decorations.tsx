@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode, useMemo } from 'react'
 
-import { ErrorBoundary } from '@/components/error-boundary'
-import { useContributions } from '@/contrib/react/use-contributions'
+import { ErrorBoundary } from '@/hermes-mirror/components/error-boundary'
+import { useContributions } from '@/hermes-mirror/contrib/react/use-contributions'
 
 /**
  * Model menu row decorations — a plugin's per-model mark inside the native

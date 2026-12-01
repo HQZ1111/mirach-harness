@@ -1,15 +1,15 @@
 import { useCallback } from 'react'
 
-import { requestComposerFocus, requestComposerInsert, requestComposerInsertRefs } from '@/app/chat/composer/focus'
-import { droppedFileInlineRef } from '@/app/chat/composer/inline-refs'
-import { LARGE_PASTE_MAX_BYTES, LARGE_PASTE_TITLE_PREVIEW_CHARS, pasteSizeLabel } from '@/app/chat/composer/large-paste'
-import { formatRefValue } from '@/components/assistant-ui/directive-text'
+import { requestComposerFocus, requestComposerInsert, requestComposerInsertRefs } from '@/hermes-mirror/app/chat/composer/focus'
+import { droppedFileInlineRef } from '@/hermes-mirror/app/chat/composer/inline-refs'
+import { LARGE_PASTE_MAX_BYTES, LARGE_PASTE_TITLE_PREVIEW_CHARS, pasteSizeLabel } from '@/hermes-mirror/app/chat/composer/large-paste'
+import { formatRefValue } from '@/hermes-mirror/components/assistant-ui/directive-text'
 import { useI18n } from '@/i18n'
-import { attachmentPathNeedsUpload } from '@/lib/attachment-upload-policy'
-import { attachmentId, contextPath, pathLabel } from '@/lib/chat-runtime'
-import { readDesktopFileDataUrlLocalFirst, selectDesktopPaths } from '@/lib/desktop-fs'
-import { downscaleDataUrlForPreview } from '@/lib/image-resize'
-import { isMessagingSource } from '@/lib/session-source'
+import { attachmentPathNeedsUpload } from '@/hermes-mirror/lib/attachment-upload-policy'
+import { attachmentId, contextPath, pathLabel } from '@/hermes-mirror/lib/chat-runtime'
+import { readDesktopFileDataUrlLocalFirst, selectDesktopPaths } from '@/hermes-mirror/lib/desktop-fs'
+import { downscaleDataUrlForPreview } from '@/hermes-mirror/lib/image-resize'
+import { isMessagingSource } from '@/hermes-mirror/lib/session-source'
 import { normalize } from '@/lib/text'
 import {
   addComposerAttachment,
@@ -20,9 +20,9 @@ import {
   removeComposerAttachment,
   setComposerTerminalSelection,
   updateComposerAttachment
-} from '@/store/composer'
-import { notify, notifyError, readableError } from '@/store/notifications'
-import { $messagingSessions, $selectedStoredSessionId, sessionMatchesStoredId } from '@/store/session'
+} from '@/hermes-mirror/store/composer'
+import { notify, notifyError, readableError } from '@/hermes-mirror/store/notifications'
+import { $messagingSessions, $selectedStoredSessionId, sessionMatchesStoredId } from '@/hermes-mirror/store/session'
 
 import type { ImageDetachResponse } from '../../types'
 

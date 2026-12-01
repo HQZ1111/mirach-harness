@@ -1,8 +1,8 @@
 import { atom, computed } from 'nanostores'
 
 import { translateNow } from '@/i18n'
-import { stableArray } from '@/lib/stable-array'
-import { type TodoItem, type TodoStatus, todoTree } from '@/lib/todos'
+import { stableArray } from '@/hermes-mirror/lib/stable-array'
+import { type TodoItem, type TodoStatus, todoTree } from '@/hermes-mirror/lib/todos'
 
 import { $gateway } from './gateway'
 import { $goalsBySession, type GoalStatus } from './goals'

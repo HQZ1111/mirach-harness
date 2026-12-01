@@ -14,8 +14,8 @@ import {
   refChipLabel,
   type SlashChipKind,
   slashIconElement
-} from '@/components/assistant-ui/directive-text'
-import { referenceKind, referenceRe, unwrapReferenceValue } from '@/components/assistant-ui/reference-kinds'
+} from '@/hermes-mirror/components/assistant-ui/directive-text'
+import { referenceKind, referenceRe, unwrapReferenceValue } from '@/hermes-mirror/components/assistant-ui/reference-kinds'
 
 import { slashCommandMatches, type SlashCommandScanOptions } from './slash-refs'
 

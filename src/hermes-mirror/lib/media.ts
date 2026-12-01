@@ -1,14 +1,14 @@
 import { fileUrlToNativePath, LOCAL_CONNECTION_ID } from '@hermes/shared'
 
-import { capabilityScoped, hermesApi, type OwnerScope, sessionFileOwnerScope } from '@/api/client'
+import { capabilityScoped, hermesApi, type OwnerScope, sessionFileOwnerScope } from '@/hermes-mirror/api/client'
 import type { HermesConnection } from '@/global'
 import { translateNow } from '@/i18n'
-import { desktopFsCacheKey, isReadFileErrorResult, readDesktopFileDataUrl } from '@/lib/desktop-fs'
-import { hostHas } from '@/lib/host-capabilities'
-import { LruCache } from '@/lib/lru-cache'
+import { desktopFsCacheKey, isReadFileErrorResult, readDesktopFileDataUrl } from '@/hermes-mirror/lib/desktop-fs'
+import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
+import { LruCache } from '@/hermes-mirror/lib/lru-cache'
 import { capitalize } from '@/lib/text'
-import { notify, notifyError } from '@/store/notifications'
-import { $connection } from '@/store/session'
+import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { $connection } from '@/hermes-mirror/store/session'
 
 export type MediaKind = 'audio' | 'image' | 'video' | 'file'
 

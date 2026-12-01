@@ -1,9 +1,9 @@
 import type { ThreadMessageLike } from '@assistant-ui/react'
 import { type BillingBlock, type MessageCompletePayload, type PersistedTurn, type ToolLabel } from '@hermes/shared'
 
-import type { ErrorSurface } from '@/lib/error-surface'
-import type { ToolResultMetadata } from '@/lib/tool-result-metadata'
-import type { MessageReaction, SessionMessage, UsageStats } from '@/types/hermes'
+import type { ErrorSurface } from '@/hermes-mirror/lib/error-surface'
+import type { ToolResultMetadata } from '@/hermes-mirror/lib/tool-result-metadata'
+import type { MessageReaction, SessionMessage, UsageStats } from '@/hermes-mirror/types/hermes'
 
 export interface TimelinePartMetadata {
   toolResultMetadata?: ToolResultMetadata

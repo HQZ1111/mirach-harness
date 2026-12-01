@@ -31,7 +31,7 @@
  *
  * Wire it in via `createMemoizedMathPlugin`:
  *
- *   import { createMemoizedMathPlugin } from '@/lib/katex-memo'
+ *   import { createMemoizedMathPlugin } from '@/hermes-mirror/lib/katex-memo'
  *   const math = createMemoizedMathPlugin({ singleDollarTextMath: true })
  *   <Streamdown plugins={{ math }} ... />
  */
@@ -45,7 +45,7 @@ import type { Pluggable } from 'unified'
 import { SKIP, visitParents } from 'unist-util-visit-parents'
 import type { VFile } from 'vfile'
 
-import { LruCache } from '@/lib/lru-cache'
+import { LruCache } from '@/hermes-mirror/lib/lru-cache'
 
 interface KatexMemoOptions {
   /**

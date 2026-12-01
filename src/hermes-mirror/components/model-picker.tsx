@@ -14,22 +14,22 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactElement, useMemo, useRef, useState } from 'react'
 
 import { useI18n } from '@/i18n'
-import { catalogProviderMatches, modelOptionsQueryKey, requestModelOptions } from '@/lib/model-options'
-import { currentPickerSelection } from '@/lib/model-status-label'
-import { accountResetMs, formatReset, modelResetMs } from '@/lib/provider-limit'
+import { catalogProviderMatches, modelOptionsQueryKey, requestModelOptions } from '@/hermes-mirror/lib/model-options'
+import { currentPickerSelection } from '@/hermes-mirror/lib/model-status-label'
+import { accountResetMs, formatReset, modelResetMs } from '@/hermes-mirror/lib/provider-limit'
 import { foldIncludes, normalize } from '@/lib/text'
-import { formatPercentUsed, formatResetsIn } from '@/lib/usage-percent'
+import { formatPercentUsed, formatResetsIn } from '@/hermes-mirror/lib/usage-percent'
 import { cn } from '@/lib/utils'
-import { $customModels, addCustomModel, customModelCandidate, withCustomModels } from '@/store/custom-models'
-import { $localModelsEnabled } from '@/store/local-models-flag'
+import { $customModels, addCustomModel, customModelCandidate, withCustomModels } from '@/hermes-mirror/store/custom-models'
+import { $localModelsEnabled } from '@/hermes-mirror/store/local-models-flag'
 import {
   type LocalModelsOwner,
   runningModelDownloads,
   useLocalModelsOwner,
   useLocalModelsStatus,
   useLocalRuntimeJobs
-} from '@/store/local-runtime-jobs'
-import type { LocalModelLoadProgress, LocalRuntimeJob } from '@/types/hermes'
+} from '@/hermes-mirror/store/local-runtime-jobs'
+import type { LocalModelLoadProgress, LocalRuntimeJob } from '@/hermes-mirror/types/hermes'
 
 import type { HermesGateway } from '../hermes'
 import { startManualOnboarding } from '../store/onboarding'

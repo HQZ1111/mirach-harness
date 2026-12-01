@@ -1,7 +1,7 @@
-import { $gateway } from '@/store/gateway'
-import { $activeSessionId } from '@/store/session'
-import { ambientRequestFor } from '@/store/session-gone-latch'
-import { requestForOwnedSession } from '@/store/session-states'
+import { $gateway } from '@/hermes-mirror/store/gateway'
+import { $activeSessionId } from '@/hermes-mirror/store/session'
+import { ambientRequestFor } from '@/hermes-mirror/store/session-gone-latch'
+import { requestForOwnedSession } from '@/hermes-mirror/store/session-states'
 
 // Shared client for one-off ("one-shot") LLM requests: a single stateless model
 // call that runs OUTSIDE the conversation. It never appends to session history,

@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@/lib/chat-messages'
+import type { ChatMessage } from '@/hermes-mirror/lib/chat-messages'
 
 export type ThreadLoadingState = 'response' | 'session'
 

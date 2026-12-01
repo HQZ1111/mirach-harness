@@ -23,8 +23,8 @@ import { bundledLanguages, getSingletonHighlighter } from 'shiki'
 import type { BundledLanguage, BundledTheme, Highlighter } from 'shiki'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 
-import { SHIKI_HIGHLIGHT_SCOPE, SHIKI_THEME } from '@/components/chat/shiki-config'
-import { highlightCache, highlightCacheKey } from '@/components/chat/shiki-highlight-cache'
+import { SHIKI_HIGHLIGHT_SCOPE, SHIKI_THEME } from '@/hermes-mirror/components/chat/shiki-config'
+import { highlightCache, highlightCacheKey } from '@/hermes-mirror/components/chat/shiki-highlight-cache'
 
 import { PlainShiki } from './shiki-plain'
 

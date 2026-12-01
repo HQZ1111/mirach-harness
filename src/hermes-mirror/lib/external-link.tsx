@@ -1,10 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { hostHas } from '@/lib/host-capabilities'
+import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { ArrowUpRight } from '@/lib/icons'
 import { IS_MAC } from '@/lib/keybinds/combo'
-import { $alwaysExternalLinks } from '@/store/external-links'
+import { $alwaysExternalLinks } from '@/hermes-mirror/store/external-links'
 
 import { resolveBrandIcon } from './brand-icon'
 import { cn } from './utils'
@@ -285,7 +285,7 @@ export function openLink(href: string, options: { native?: boolean } = {}): void
   // pulls the layout/session graph behind it. A static edge would make one
   // link helper drag that whole tree into anything that renders a link. The
   // tab lands a microtask later, which is invisible.
-  void import('@/store/preview').then(({ openPreview }) =>
+  void import('@/hermes-mirror/store/preview').then(({ openPreview }) =>
     openPreview({ kind: 'url', label: hostPathLabel(target), source: target, url: target })
   )
 }

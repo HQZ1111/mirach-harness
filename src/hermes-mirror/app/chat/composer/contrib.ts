@@ -23,11 +23,11 @@
 
 import { useMemo } from 'react'
 
-import { useContributions } from '@/contrib/react/use-contributions'
-import { registry } from '@/contrib/registry'
-import type { TodoItem } from '@/lib/todos'
-import type { ComposerAttachment } from '@/store/composer'
-import type { ComposerAction } from '@/store/composer-actions'
+import { useContributions } from '@/hermes-mirror/contrib/react/use-contributions'
+import { registry } from '@/hermes-mirror/contrib/registry'
+import type { TodoItem } from '@/hermes-mirror/lib/todos'
+import type { ComposerAttachment } from '@/hermes-mirror/store/composer'
+import type { ComposerAction } from '@/hermes-mirror/store/composer-actions'
 
 export const COMPOSER_AREAS = {
   top: 'composer.top',

@@ -14,7 +14,7 @@
 // halves in one bundle.
 import { atom } from 'nanostores'
 
-import { $gateway } from '@/store/gateway'
+import { $gateway } from '@/hermes-mirror/store/gateway'
 
 export interface SendDiagnosticsResult {
   expiresAt?: string

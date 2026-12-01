@@ -3,25 +3,25 @@ import { useStore } from '@nanostores/react'
 import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { hudTargetSessionId } from '@/app/hud/handoff'
-import { PANE_TOGGLE_REVEAL_EVENT } from '@/components/pane-shell'
-import { toggleLayoutEditMode } from '@/components/pane-shell/edit-mode'
-import { $narrowOverlayPaneIds } from '@/components/pane-shell/narrow-overlay-state'
-import { $narrowViewport } from '@/components/pane-shell/tree/store'
-import { resetLayoutTree } from '@/components/pane-shell/tree/store'
+import { hudTargetSessionId } from '@/hermes-mirror/app/hud/handoff'
+import { PANE_TOGGLE_REVEAL_EVENT } from '@/hermes-mirror/components/pane-shell'
+import { toggleLayoutEditMode } from '@/hermes-mirror/components/pane-shell/edit-mode'
+import { $narrowOverlayPaneIds } from '@/hermes-mirror/components/pane-shell/narrow-overlay-state'
+import { $narrowViewport } from '@/hermes-mirror/components/pane-shell/tree/store'
+import { resetLayoutTree } from '@/hermes-mirror/components/pane-shell/tree/store'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
-import { Slot } from '@/contrib/react/slot'
-import { useContributions } from '@/contrib/react/use-contributions'
+import { Slot } from '@/hermes-mirror/contrib/react/slot'
+import { useContributions } from '@/hermes-mirror/contrib/react/use-contributions'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
-import { hostHas } from '@/lib/host-capabilities'
+import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { formatModifierToken } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
-import { recordAction } from '@/store/desktop-metrics'
-import { canUseHud, toggleHud } from '@/store/hud'
-import { $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
+import { recordAction } from '@/hermes-mirror/store/desktop-metrics'
+import { canUseHud, toggleHud } from '@/hermes-mirror/store/hud'
+import { $interfaceMode, shownInMode, type Tiered } from '@/hermes-mirror/store/interface-mode'
 import {
   $fileBrowserOpen,
   $leftSideOpen,
@@ -31,10 +31,10 @@ import {
   toggleLeftSide,
   togglePanesFlipped,
   toggleRightSide
-} from '@/store/layout'
-import { REVIEW_PANE_ID } from '@/store/review'
-import { $unreadSessionCount } from '@/store/session-dot-state'
-import { $titlebarAppActionsSide, TITLEBAR_FIXED_TOOLS } from '@/store/titlebar-app-actions'
+} from '@/hermes-mirror/store/layout'
+import { REVIEW_PANE_ID } from '@/hermes-mirror/store/review'
+import { $unreadSessionCount } from '@/hermes-mirror/store/session-dot-state'
+import { $titlebarAppActionsSide, TITLEBAR_FIXED_TOOLS } from '@/hermes-mirror/store/titlebar-app-actions'
 
 import { appViewForPath, hidesFixedTitlebarClusters, isOverlayView } from '../routes'
 

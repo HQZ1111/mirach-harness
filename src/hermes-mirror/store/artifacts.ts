@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { artifactContentHash, type ArtifactDetection, type ArtifactKind, artifactSlug } from '@/lib/artifact-detect'
+import { artifactContentHash, type ArtifactDetection, type ArtifactKind, artifactSlug } from '@/hermes-mirror/lib/artifact-detect'
 
 import { closeArtifactPreviewTabs, openPreview, type PreviewTarget } from './preview'
 

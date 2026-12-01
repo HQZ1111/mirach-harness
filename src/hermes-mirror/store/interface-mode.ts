@@ -1,10 +1,10 @@
 import { atom, computed, type ReadableAtom, type WritableAtom } from 'nanostores'
 
-import { createLayoutPersistence } from '@/lib/layout-persistence'
-import { type Codec, persistentAtom } from '@/lib/persisted'
-import type { SidebarRowMeta } from '@/store/layout'
-import type { ToolViewMode } from '@/store/tool-view'
-import { isBrowserWindow, isHudWindow, isSecondaryWindow } from '@/store/windows'
+import { createLayoutPersistence } from '@/hermes-mirror/lib/layout-persistence'
+import { type Codec, persistentAtom } from '@/hermes-mirror/lib/persisted'
+import type { SidebarRowMeta } from '@/hermes-mirror/store/layout'
+import type { ToolViewMode } from '@/hermes-mirror/store/tool-view'
+import { isBrowserWindow, isHudWindow, isSecondaryWindow } from '@/hermes-mirror/store/windows'
 
 // Interface mode: does this window show the machinery, or just the
 // conversation? Two answers. ADVANCED is the app as it has always been — every

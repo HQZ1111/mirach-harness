@@ -1,8 +1,8 @@
 import { computed, type ReadableAtom } from 'nanostores'
 import { createContext, useContext } from 'react'
 
-import type { ClientSessionState } from '@/app/types'
-import type { ChatMessage } from '@/lib/chat-messages'
+import type { ClientSessionState } from '@/hermes-mirror/app/types'
+import type { ChatMessage } from '@/hermes-mirror/lib/chat-messages'
 import {
   $activeSessionId,
   $awaitingResponse,
@@ -17,8 +17,8 @@ import {
   $messages,
   $selectedStoredSessionId,
   $turnStartedAt
-} from '@/store/session'
-import { $sessionStates } from '@/store/session-states'
+} from '@/hermes-mirror/store/session'
+import { $sessionStates } from '@/hermes-mirror/store/session-states'
 
 import { lastVisibleMessageIsUser } from './thread-loading'
 

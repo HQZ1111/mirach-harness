@@ -1,4 +1,4 @@
-import { mediaDisplayLabel, mediaMarkdownHref } from '@/lib/media'
+import { mediaDisplayLabel, mediaMarkdownHref } from '@/hermes-mirror/lib/media'
 
 import type { ChatMessage, ChatMessagePart } from './types'
 

@@ -1,8 +1,8 @@
 import { atom, computed, onStop, type ReadableAtom } from 'nanostores'
 
-import { persistStore } from '@/lib/persist-store'
-import { persistBoolean, storedBoolean } from '@/lib/storage'
-import { modeBound } from '@/store/interface-mode'
+import { persistStore } from '@/hermes-mirror/lib/persist-store'
+import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
+import { modeBound } from '@/hermes-mirror/store/interface-mode'
 
 export type ToolViewMode = 'product' | 'technical'
 

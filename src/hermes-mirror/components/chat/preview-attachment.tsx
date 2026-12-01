@@ -1,15 +1,15 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { useSessionView } from '@/app/chat/session-view'
+import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
 import { useI18n } from '@/i18n'
-import { isDesktopFsRemoteMode } from '@/lib/desktop-fs'
+import { isDesktopFsRemoteMode } from '@/hermes-mirror/lib/desktop-fs'
 import { Download, FolderOpen, MonitorPlay } from '@/lib/icons'
-import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
-import { downloadGatewayMediaFile } from '@/lib/media'
-import { previewName } from '@/lib/preview-targets'
-import { notifyError } from '@/store/notifications'
-import { $previewTabSources, closePreviewForSource, openPreview } from '@/store/preview'
+import { normalizeOrLocalPreviewTarget } from '@/hermes-mirror/lib/local-preview'
+import { downloadGatewayMediaFile } from '@/hermes-mirror/lib/media'
+import { previewName } from '@/hermes-mirror/lib/preview-targets'
+import { notifyError } from '@/hermes-mirror/store/notifications'
+import { $previewTabSources, closePreviewForSource, openPreview } from '@/hermes-mirror/store/preview'
 
 /** What the Electron main process said about this target's LOCAL filesystem
  * state (#101683). `null` keeps the stock card — remote-backend targets keep

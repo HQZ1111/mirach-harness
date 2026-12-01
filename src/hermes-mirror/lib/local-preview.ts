@@ -6,9 +6,9 @@ import {
   isDesktopFsRemoteMode,
   readDesktopFileDataUrl,
   readDesktopFileText
-} from '@/lib/desktop-fs'
-import { isWindowsAbsolutePath } from '@/lib/path-compare'
-import type { PreviewTarget } from '@/store/preview'
+} from '@/hermes-mirror/lib/desktop-fs'
+import { isWindowsAbsolutePath } from '@/hermes-mirror/lib/path-compare'
+import type { PreviewTarget } from '@/hermes-mirror/store/preview'
 
 const HTML_EXTENSIONS = new Set(['.htm', '.html'])
 const IMAGE_EXTENSIONS = new Set(['.bmp', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp'])

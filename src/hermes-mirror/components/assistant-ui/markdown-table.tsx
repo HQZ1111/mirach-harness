@@ -8,7 +8,7 @@ import {
   useState
 } from 'react'
 
-import { clearTableWidths, markdownTableKey, readTableWidths, writeTableWidths } from '@/lib/markdown-table-widths'
+import { clearTableWidths, markdownTableKey, readTableWidths, writeTableWidths } from '@/hermes-mirror/lib/markdown-table-widths'
 import { cn } from '@/lib/utils'
 
 /**

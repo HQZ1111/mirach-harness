@@ -8,9 +8,9 @@
  * never throws, so an older shell reads as `{ ok: false, error: 'unavailable' }`.
  */
 
-import { translateNow } from '@/i18n/runtime'
-import { queryClient } from '@/lib/query-client'
-import { notify } from '@/store/notifications'
+import { translateNow } from '@/hermes-mirror/i18n/runtime'
+import { queryClient } from '@/hermes-mirror/lib/query-client'
+import { notify } from '@/hermes-mirror/store/notifications'
 
 import { $pluginRecords } from './plugins-store'
 

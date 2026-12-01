@@ -9,7 +9,7 @@
 // a shell, opens native dialogs, or touches app lifecycle (update, quit,
 // reload) — those stay user-initiated.
 
-import { runtimeTranslations } from '@/i18n/runtime'
+import { runtimeTranslations } from '@/hermes-mirror/i18n/runtime'
 
 import {
   KEYBIND_ACTION_IDS,

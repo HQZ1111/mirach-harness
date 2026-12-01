@@ -1,8 +1,8 @@
 import { atom } from 'nanostores'
 
 import { translateNow } from '@/i18n'
-import { type HermesOpenTarget, resolveHermesOpenPath } from '@/lib/hermes-open-target'
-import { persistString, storedString } from '@/lib/storage'
+import { type HermesOpenTarget, resolveHermesOpenPath } from '@/hermes-mirror/lib/hermes-open-target'
+import { persistString, storedString } from '@/hermes-mirror/lib/storage'
 
 import { recordFeatureToggle } from './desktop-metrics'
 import { $gateway } from './gateway'

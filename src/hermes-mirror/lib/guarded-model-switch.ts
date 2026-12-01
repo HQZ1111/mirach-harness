@@ -1,6 +1,6 @@
 import { translateNow } from '@/i18n'
-import { confirm } from '@/store/confirm'
-import { notify, notifyError } from '@/store/notifications'
+import { confirm } from '@/hermes-mirror/store/confirm'
+import { notify, notifyError } from '@/hermes-mirror/store/notifications'
 
 /** The gateway's model-switch handshake shape — shared by `config.set model`
  *  and `profiles.configure` (Bots editor). `confirm_required: true` means the

@@ -1,11 +1,11 @@
 import { useStore } from '@nanostores/react'
 
 import { type Translations, useI18n } from '@/i18n'
-import { useStoreSelector } from '@/lib/use-session-slice'
+import { useStoreSelector } from '@/hermes-mirror/lib/use-session-slice'
 import { cn } from '@/lib/utils'
-import { $sessionColorById, sessionColorFor } from '@/store/session-color'
-import { $sessionDotStateById, type SessionDotState } from '@/store/session-dot-state'
-import type { SessionInfo } from '@/types/hermes'
+import { $sessionColorById, sessionColorFor } from '@/hermes-mirror/store/session-color'
+import { $sessionDotStateById, type SessionDotState } from '@/hermes-mirror/store/session-dot-state'
+import type { SessionInfo } from '@/hermes-mirror/types/hermes'
 
 // A pure lookup table: each state maps to its className, aria-label, and title.
 // No priority resolution here — $sessionDotStateById already picked one.

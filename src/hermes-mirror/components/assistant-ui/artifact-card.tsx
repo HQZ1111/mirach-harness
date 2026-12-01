@@ -3,14 +3,14 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo } from 'react'
 
-import { useSessionView } from '@/app/chat/session-view'
-import { CodeCardIcon } from '@/components/chat/code-card'
+import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
+import { CodeCardIcon } from '@/hermes-mirror/components/chat/code-card'
 import { WIDGET_SHELL_CLASS } from '@/components/chat/widget-shell'
 import { useI18n } from '@/i18n'
-import type { ArtifactDetection } from '@/lib/artifact-detect'
+import type { ArtifactDetection } from '@/hermes-mirror/lib/artifact-detect'
 import { codiconForLanguage } from '@/lib/markdown-code'
 import { cn } from '@/lib/utils'
-import { $artifactRegistry, artifactsForSession, openArtifact, upsertArtifact } from '@/store/artifacts'
+import { $artifactRegistry, artifactsForSession, openArtifact, upsertArtifact } from '@/hermes-mirror/store/artifacts'
 
 interface ArtifactCardProps {
   code: string

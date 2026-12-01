@@ -3,8 +3,8 @@
 import { useStore } from '@nanostores/react'
 import { type CSSProperties, lazy, Suspense, useState } from 'react'
 
-import { PrettyLink } from '@/lib/external-link'
-import { $embedAllowed, $embedMode } from '@/store/embed-consent'
+import { PrettyLink } from '@/hermes-mirror/lib/external-link'
+import { $embedAllowed, $embedMode } from '@/hermes-mirror/store/embed-consent'
 
 import { EmbedFacade } from './embed-consent'
 import { EMBED_DEFAULT_H, EMBED_MAX_H } from './embed-size'

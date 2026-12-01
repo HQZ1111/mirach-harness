@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { persistStringArray, storedStringArray } from '@/lib/storage'
+import { persistStringArray, storedStringArray } from '@/hermes-mirror/lib/storage'
 
 import { modelVisibilityKey } from './model-visibility'
 

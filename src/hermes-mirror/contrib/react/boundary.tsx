@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from 'react'
 
-import { ErrorBoundary } from '@/components/error-boundary'
+import { ErrorBoundary } from '@/hermes-mirror/components/error-boundary'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ErrorState } from '@/components/ui/error-state'

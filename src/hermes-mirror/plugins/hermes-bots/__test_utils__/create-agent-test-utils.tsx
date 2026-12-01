@@ -100,7 +100,7 @@ export function controlUnder(caption: string) {
 
 /** Dismisses every store notice, persistent ones included (timers and onDismiss too). */
 export async function dismissAllNotifications() {
-  const { $notifications, dismissNotification } = await import('@/store/notifications')
+  const { $notifications, dismissNotification } = await import('@/hermes-mirror/store/notifications')
 
   for (const notice of $notifications.get()) {
     dismissNotification(notice.id)

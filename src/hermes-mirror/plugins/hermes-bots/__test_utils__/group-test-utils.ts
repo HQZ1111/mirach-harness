@@ -458,11 +458,11 @@ export async function pluginSdkMock(host: Record<string, unknown>) {
   const { Textarea } = await import('@/components/ui/textarea')
   const { cn } = await import('@/lib/utils')
   const { randomUuid } = await import('@hermes/shared')
-  const { LruCache } = await import('@/lib/lru-cache')
+  const { LruCache } = await import('@/hermes-mirror/lib/lru-cache')
 
   // The gateway Group Chat row's right-click menu (#143571) renders the real one.
   const { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } =
-    await import('@/components/ui/context-menu')
+    await import('@/hermes-mirror/components/ui/context-menu')
 
   return {
     Textarea,

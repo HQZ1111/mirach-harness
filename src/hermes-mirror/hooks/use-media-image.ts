@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useComposerScope } from '@/app/chat/composer/scope'
+import { useComposerScope } from '@/hermes-mirror/app/chat/composer/scope'
 import {
   gatewayImageProxyDataUrl,
   getMediaImageDimensions,
@@ -12,8 +12,8 @@ import {
   rememberMediaImageDimensions,
   rememberMediaImageFailure,
   resolveMediaDisplaySrc
-} from '@/lib/media'
-import { $connection } from '@/store/session'
+} from '@/hermes-mirror/lib/media'
+import { $connection } from '@/hermes-mirror/store/session'
 
 /** Keep a frame for one source/owner for its mounted lifetime. Hints are not
  * intrinsic dimensions: a cold image is contained in that frame, not allowed

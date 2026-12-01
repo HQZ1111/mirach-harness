@@ -1,5 +1,5 @@
-import { type Codec, persistentAtom } from '@/lib/persisted'
-import { DEFAULT_INTERFACE_MODE, type InterfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
+import { type Codec, persistentAtom } from '@/hermes-mirror/lib/persisted'
+import { DEFAULT_INTERFACE_MODE, type InterfaceMode, shownInMode, type Tiered } from '@/hermes-mirror/store/interface-mode'
 
 export type TitlebarAppActionsSide = 'left' | 'right'
 

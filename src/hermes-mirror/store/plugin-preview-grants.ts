@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { readKey, writeKey } from '@/lib/storage'
+import { readKey, writeKey } from '@/hermes-mirror/lib/storage'
 
 /**
  * USER GRANTS FOR `ctx.preview.executeJavaScript` — which plugin may run

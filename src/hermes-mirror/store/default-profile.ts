@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
 import type { DesktopProfileRoute } from '@/global'
-import { withTimeout } from '@/lib/with-timeout'
+import { withTimeout } from '@/hermes-mirror/lib/with-timeout'
 
 // Electron owns persistence and cross-window changes. This atom is only a
 // mirror: changing the preference must not re-home an existing conversation.

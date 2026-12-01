@@ -1,5 +1,5 @@
-import type { ChatMessage } from '@/lib/chat-messages'
-import { chatMessageText } from '@/lib/chat-messages/parts'
+import type { ChatMessage } from '@/hermes-mirror/lib/chat-messages'
+import { chatMessageText } from '@/hermes-mirror/lib/chat-messages/parts'
 
 /**
  * Attachment-rewrite tolerance for pasted attachments (#120978, follow-up to

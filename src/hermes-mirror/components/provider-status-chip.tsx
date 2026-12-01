@@ -2,7 +2,7 @@ import type { ModelOptionProvider } from '@hermes/shared'
 import type { ReactElement, ReactNode } from 'react'
 
 import { useI18n } from '@/i18n'
-import type { ModelMenuTranslations } from '@/i18n/types_model_menu'
+import type { ModelMenuTranslations } from '@/hermes-mirror/i18n/types_model_menu'
 import {
   accountResetMs,
   formatReset,
@@ -11,7 +11,7 @@ import {
   USAGE_NOTICE_PERCENT,
   USAGE_WARN_PERCENT,
   usageWindows
-} from '@/lib/provider-limit'
+} from '@/hermes-mirror/lib/provider-limit'
 import { cn } from '@/lib/utils'
 
 import { Badge } from './ui/badge'

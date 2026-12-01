@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { MediaKind } from '@/lib/media'
+import type { MediaKind } from '@/hermes-mirror/lib/media'
 
 /**
  * TOOL MEDIA RENDERERS — a plugin draws the media ITS OWN tools produced.

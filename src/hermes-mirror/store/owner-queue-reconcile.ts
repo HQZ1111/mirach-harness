@@ -1,10 +1,10 @@
 import { computed } from 'nanostores'
 
-import { singleFlightSessionResume } from '@/app/session/hooks/use-prompt-actions/single-flight-resume'
-import { primaryResumeParams } from '@/app/session/hooks/use-session-actions/resume-owner'
-import { mapPool } from '@/lib/pool'
-import { stableArray } from '@/lib/stable-array'
-import type { SessionResumeResult } from '@/types/hermes'
+import { singleFlightSessionResume } from '@/hermes-mirror/app/session/hooks/use-prompt-actions/single-flight-resume'
+import { primaryResumeParams } from '@/hermes-mirror/app/session/hooks/use-session-actions/resume-owner'
+import { mapPool } from '@/hermes-mirror/lib/pool'
+import { stableArray } from '@/hermes-mirror/lib/stable-array'
+import type { SessionResumeResult } from '@/hermes-mirror/types/hermes'
 
 import { $queuedPromptsBySession, serverOwnsComposerQueue } from './composer-queue'
 import { journaledPendingSessions, pendingSnapshotFence, reconcilePendingSubmissions } from './pending-submissions'

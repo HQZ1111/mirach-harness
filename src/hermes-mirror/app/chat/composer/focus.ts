@@ -11,9 +11,9 @@
  */
 
 import { isElementInHiddenPane, queryAllVisible, queryVisible } from '@/components/pane-shell/pane-visibility'
-import { $hoveredTreeGroup } from '@/components/pane-shell/tree/store'
-import { subscribePreviewAnnotateHandoff } from '@/lib/preview-annotate/handoff'
-import { dataUrlToBlob } from '@/lib/preview-annotate/pack'
+import { $hoveredTreeGroup } from '@/hermes-mirror/components/pane-shell/tree/store'
+import { subscribePreviewAnnotateHandoff } from '@/hermes-mirror/lib/preview-annotate/handoff'
+import { dataUrlToBlob } from '@/hermes-mirror/lib/preview-annotate/pack'
 
 import { $floatingComposerOwner } from './floating-state'
 import type { InlineRefInput } from './inline-refs'

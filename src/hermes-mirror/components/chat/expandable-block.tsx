@@ -3,7 +3,7 @@
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 
 import { useResizeObserver } from '@/hooks/use-resize-observer'
-import { hostHas } from '@/lib/host-capabilities'
+import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { ChevronDown } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 

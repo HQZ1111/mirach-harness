@@ -1,27 +1,27 @@
 /**
- * `@/store/session-owner-resolution` shim（2026-10-29）。
+ * Fail-closed owner resolution for session-scoped RPCs.
  *
- * 上游 83 行，解决的是**多后端拓扑**下的路由问题：Electron 可能连多个
- * hermes backend（registry topology），一个带 `session_id` 的 RPC 只在
- * 拥有该会话的后端上才有意义，owner 解析不出来时必须 fail-closed 而不是
- * 悄悄走 ambient socket。
+ * A request that carries a `session_id` only means anything on the backend
+ * that OWNS that session. When every rung of the owner ladder (tile route →
+ * exact owner hint → connection-tagged / profiled row → cross-profile REST
+ * probe) misses, the request must NOT quietly ride the ambient presentation
+ * gateway: "active" is presentation state with no routing authority, and an
+ * ambient fallback turns missing ownership metadata into a misleading backend
+ * "session not found" (or, worse, an answer from a backend that merely happens
+ * to know a same-named session). Surface an explicit owner-resolution error
+ * instead — the caller's error UX shows it, and the runtime that minted the
+ * session is left untouched for the next correctly-routed attempt.
  *
- * **宿主没有这个问题**：只有一个进程内引擎（`PiEngine`），没有连接注册表，
- * 没有 profile 池，"哪个后端持有这个会话"恒有唯一答案。所以这里只需要
- * 保留**类型与判定函数的形状**，让镜像来的 `store/read-only-transcript.ts`
- * 能编译、且语义仍然正确：
- *
- * - `isSessionOwnerResolutionError` 保留（上游 `read-only-transcript.ts:148`
- *   用它决定是否降级成只读视图；宿主永远走不到这个分支，因为不抛这个错）。
- * - `ambientGatewayOwnsEverySession()` 恒 `true`——这就是宿主的真相：
- *   唯一引擎拥有所有会话。
- *
- * **不要**为了"完整性"把上游的 `connection-registry-state` /
- * `session-request-router` / `$profiles` 一并搬进来：那三件是拓扑状态机，
- * 宿主没有拓扑可管，搬进来会得到一堆永远返回同一个值的假状态机。
+ * The ONE case where the ambient gateway is not a fallback but the owner by
+ * construction: no registry topology exists (legacy v1 primary) AND at most
+ * one profile exists — a single backend serves every session, so there is
+ * nothing to misroute to. Older single-profile backends omit `profile` on
+ * their rows entirely; those users keep working unchanged.
  */
+import { hasRegistryTopology } from './connection-registry-state'
+import { $profiles } from './profile'
+import { isSessionOwnerRoute, type SessionOwnerScope } from './session-request-router'
 
-/** 上游的错误类型（保留形状；宿主不抛它，但判定函数要认得出）。 */
 export class SessionOwnerResolutionError extends Error {
   constructor(
     readonly sessionId: string,
@@ -43,34 +43,40 @@ export function isSessionOwnerResolutionError(error: unknown): error is SessionO
   )
 }
 
-/**
- * 宿主恒 `true`：只有一个进程内引擎，ambient gateway 就是唯一后端。
- *
- * 上游这个函数是"legacy 单后端 Desktop"的判定（无注册表拓扑 且 profile ≤ 1）。
- * 宿主两个条件都恒成立，所以直接返回 true——这是宿主的真实语义，不是兜底。
- */
+/** True when the ambient gateway is provably the only backend any session
+ *  can live on (legacy single-backend Desktop): Electron has published no
+ *  connection registry and there is at most one profile. The active route is
+ *  presentation state; a null active connection does not prove sole topology. */
 export function ambientGatewayOwnsEverySession(): boolean {
-  return true
+  return !hasRegistryTopology() && $profiles.get().length <= 1
 }
 
-/** 上游的 owner 作用域（宿主恒 `null`，但类型要存在）。 */
-export type SessionOwnerScope = null | string | { connectionId?: string; profile?: string }
+/** True when `owner` names a backend: an exact connection route, or a bare
+ *  profile. A bare profile stays an owner in registry topology too — a profile
+ *  pick on the primary or the explicit `local` source takes the legacy
+ *  profile-only door (store/profile activateOnCurrentSource, so a per-profile
+ *  remote override resolves), and a session minted there is owned by that
+ *  profile's pool socket, which requestForSessionProfile dials by name. */
+export function sessionOwnerIsKnown(owner: SessionOwnerScope): boolean {
+  if (isSessionOwnerRoute(owner)) {
+    return Boolean(owner.connectionId.trim())
+  }
 
-/** owner 是否已知。宿主唯一引擎 → 恒 `true`（见上）。 */
-export function sessionOwnerIsKnown(_owner: SessionOwnerScope): boolean {
-  return true
+  return owner != null && Boolean(String(owner).trim())
 }
 
 /**
- * session RPC 前的 owner 闸门。宿主恒放行（唯一引擎）。
- *
- * 上游在没有 owner 且 ambient 不是唯一后端时抛 `SessionOwnerResolutionError`；
- * 宿主两个前提都不成立，所以这个函数是空操作——**不是兜底**，是"条件不成立
- * 所以不抛"。
+ * Gate before a session-scoped RPC falls to the ambient dispatcher. Throws
+ * SessionOwnerResolutionError when the session's owner is unknown and the
+ * ambient gateway is not the sole backend; otherwise returns normally.
  */
 export function assertSessionOwnerResolved(
-  _owner: SessionOwnerScope,
-  _context: { method: string; sessionId: null | string | undefined }
+  owner: SessionOwnerScope,
+  context: { method: string; sessionId: null | string | undefined }
 ): void {
-  // 唯一引擎拥有所有会话，无需闸门。
+  if (!context.sessionId || sessionOwnerIsKnown(owner) || ambientGatewayOwnsEverySession()) {
+    return
+  }
+
+  throw new SessionOwnerResolutionError(context.sessionId, context.method)
 }

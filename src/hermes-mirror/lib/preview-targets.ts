@@ -1,6 +1,6 @@
 import { fileUrlToNativePath } from '@hermes/shared'
 
-import { isWindowsAbsolutePath } from '@/lib/path-compare'
+import { isWindowsAbsolutePath } from '@/hermes-mirror/lib/path-compare'
 
 const PREVIEW_MARKDOWN_RE = /\[Preview:[^\]]+\]\((?<href>#preview[:/][^)]+)\)/gi
 

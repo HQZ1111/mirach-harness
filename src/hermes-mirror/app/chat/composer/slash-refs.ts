@@ -9,12 +9,12 @@
  * typed path would have used, or hydration invents pills the popover would
  * never have committed.
  */
-import type { SlashChipKind } from '@/components/assistant-ui/directive-text'
+import type { SlashChipKind } from '@/hermes-mirror/components/assistant-ui/directive-text'
 import {
   desktopSlashCommandArgumentMode,
   isDesktopSlashCommand,
   resolveDesktopCommand
-} from '@/lib/desktop-slash-commands'
+} from '@/hermes-mirror/lib/desktop-slash-commands'
 
 // A command token starts a word and doesn't continue into a path: `/usr/local`
 // is a path, not a `/usr` command. Same shape the sent message uses to decide

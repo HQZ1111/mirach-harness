@@ -1,6 +1,6 @@
 import type { ModelOptionProvider, ProviderLimit, ProviderUsageAccount, ProviderUsageWindow } from '@hermes/shared'
 
-import { DAY, fmtClock, fmtDayTime, startOfLocalDay } from '@/lib/time'
+import { DAY, fmtClock, fmtDayTime, startOfLocalDay } from '@/hermes-mirror/lib/time'
 
 function parseMs(value: null | string | undefined): null | number {
   const ms = value ? Date.parse(value) : NaN

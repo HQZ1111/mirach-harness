@@ -25,7 +25,7 @@
 
 import { computed } from 'nanostores'
 
-import { stableArray, stableRecord } from '@/lib/stable-array'
+import { stableArray, stableRecord } from '@/hermes-mirror/lib/stable-array'
 
 import { $backgroundRunningSessionIds } from './composer-status'
 import { $liveWorkRoster, noteEventFed, rosterLiveIds, rosterSaysIdle } from './live-work-roster'

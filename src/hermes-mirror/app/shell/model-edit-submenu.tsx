@@ -9,10 +9,10 @@ import {
   dropdownMenuSectionLabel,
   DropdownMenuSeparator,
   DropdownMenuSubContent
-} from '@/components/ui/dropdown-menu'
+} from '@/hermes-mirror/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
-import { isThinkingEnabled, reasoningEffortClamp, resolveReasoningEffort } from '@/lib/reasoning-effort'
+import { isThinkingEnabled, reasoningEffortClamp, resolveReasoningEffort } from '@/hermes-mirror/lib/reasoning-effort'
 
 // Hermes' real reasoning levels live in lib/reasoning-effort; `none` is owned
 // by the Thinking toggle, not the radio.

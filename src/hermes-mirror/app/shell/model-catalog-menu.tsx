@@ -21,11 +21,11 @@ import {
   useState
 } from 'react'
 
-import { PlanLimitLine, UsageLevelTag } from '@/components/model-picker'
-import { ProviderStatusChip } from '@/components/provider-status-chip'
+import { PlanLimitLine, UsageLevelTag } from '@/hermes-mirror/components/model-picker'
+import { ProviderStatusChip } from '@/hermes-mirror/components/provider-status-chip'
 import { Badge } from '@/components/ui/badge'
 import { Codicon } from '@/components/ui/codicon'
-import { DisclosureCaret } from '@/components/ui/disclosure-caret'
+import { DisclosureCaret } from '@/hermes-mirror/components/ui/disclosure-caret'
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -36,31 +36,31 @@ import {
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubTrigger
-} from '@/components/ui/dropdown-menu'
-import { HighlightMatches } from '@/components/ui/highlight-matches'
+} from '@/hermes-mirror/components/ui/dropdown-menu'
+import { HighlightMatches } from '@/hermes-mirror/components/ui/highlight-matches'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tip, TipHintLabel } from '@/components/ui/tooltip'
-import type { HermesGateway } from '@/hermes'
+import type { HermesGateway } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
-import { isSubmitEnter } from '@/lib/ime'
-import { catalogProviderMatches, modelOptionsQueryKey, requestModelOptions } from '@/lib/model-options'
-import { displayModelName, modelDisplayParts } from '@/lib/model-status-label'
-import { accountResetMs, formatReset, modelResetMs } from '@/lib/provider-limit'
-import { reasoningEffortLabel } from '@/lib/reasoning-effort'
+import { isSubmitEnter } from '@/hermes-mirror/lib/ime'
+import { catalogProviderMatches, modelOptionsQueryKey, requestModelOptions } from '@/hermes-mirror/lib/model-options'
+import { displayModelName, modelDisplayParts } from '@/hermes-mirror/lib/model-status-label'
+import { accountResetMs, formatReset, modelResetMs } from '@/hermes-mirror/lib/provider-limit'
+import { reasoningEffortLabel } from '@/hermes-mirror/lib/reasoning-effort'
 import { foldIncludes, normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
-import { $customModels, addCustomModel, customModelCandidate, withCustomModels } from '@/store/custom-models'
-import { $favoriteModels, favoriteModelKey, toggleFavoriteModel } from '@/store/favorite-models'
-import { $localModelsEnabled } from '@/store/local-models-flag'
+import { $customModels, addCustomModel, customModelCandidate, withCustomModels } from '@/hermes-mirror/store/custom-models'
+import { $favoriteModels, favoriteModelKey, toggleFavoriteModel } from '@/hermes-mirror/store/favorite-models'
+import { $localModelsEnabled } from '@/hermes-mirror/store/local-models-flag'
 import {
   type LocalModelsOwner,
   runningModelDownloads,
   useLocalModelsOwner,
   useLocalModelsStatus,
   useLocalRuntimeJobs
-} from '@/store/local-runtime-jobs'
-import { $showModelPricing } from '@/store/model-pricing'
+} from '@/hermes-mirror/store/local-runtime-jobs'
+import { $showModelPricing } from '@/hermes-mirror/store/model-pricing'
 import {
   $visibleModels,
   collapseModelFamilies,
@@ -70,10 +70,10 @@ import {
   modelVisibilityKey,
   seedKnownModels,
   setModelVisibilityOpen
-} from '@/store/model-visibility'
-import { $collapsedProviders, toggleCollapsedProvider } from '@/store/provider-collapse'
-import { $defaultReasoningEffort } from '@/store/session'
-import type { LocalModelLoadProgress, LocalRuntimeJob } from '@/types/hermes'
+} from '@/hermes-mirror/store/model-visibility'
+import { $collapsedProviders, toggleCollapsedProvider } from '@/hermes-mirror/store/provider-collapse'
+import { $defaultReasoningEffort } from '@/hermes-mirror/store/session'
+import type { LocalModelLoadProgress, LocalRuntimeJob } from '@/hermes-mirror/types/hermes'
 
 import { type DaybreakControl, type FastControl, ModelEditSubmenu, resolveFastControl } from './model-edit-submenu'
 import { ModelMenuRowIcon, useModelMenuRowDecoration } from './model-menu-row-decorations'

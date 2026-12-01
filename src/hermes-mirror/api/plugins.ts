@@ -1,8 +1,8 @@
 import { isStableOpen, reconnectBackoffDelayMs } from '@hermes/shared'
 
 import type { HermesConnection } from '@/global'
-import { hostHas } from '@/lib/host-capabilities'
-import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
+import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
+import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/hermes-mirror/lib/with-timeout'
 
 import { $apiRequestScope, getApiRequestConnection, getApiRequestProfile, hermesApi, profileScoped } from './client'
 

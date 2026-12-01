@@ -263,7 +263,7 @@ export function captureGroupRequests(request: ProfileRequest) {
  *  render, since the plugin's bundle imports this module) and `host` overrides. */
 export async function localGatewaySdkMock(sdk: typeof HermesSdk, request: ProfileRequest, translate: () => unknown,
   host: Record<string, unknown> = {}) {
-  const { en } = await import('@/i18n/en')
+  const { en } = await import('@/hermes-mirror/i18n/en')
 
   return {
     ...sdk,

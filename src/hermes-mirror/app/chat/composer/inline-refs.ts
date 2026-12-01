@@ -1,6 +1,6 @@
-import { formatRefValue } from '@/components/assistant-ui/directive-text'
+import { formatRefValue } from '@/hermes-mirror/components/assistant-ui/directive-text'
 import { translateNow } from '@/i18n'
-import { contextPath } from '@/lib/chat-runtime'
+import { contextPath } from '@/hermes-mirror/lib/chat-runtime'
 
 import type { DroppedFile } from '../hooks/use-composer-actions'
 

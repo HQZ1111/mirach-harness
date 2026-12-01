@@ -1,4 +1,4 @@
-import type { McpCatalogResponse, McpServerSummary } from '@/types/hermes'
+import type { McpCatalogResponse, McpServerSummary } from '@/hermes-mirror/types/hermes'
 
 import { capabilityScoped, hermesApi, type ProfileScope, profileScoped } from './client'
 
@@ -55,7 +55,7 @@ export function mcpOAuthRpc(scope?: ProfileScope) {
   const { connectionId = null, profile = 'default' } = capabilityScoped(scope)
 
   return async <T>(action: 'start' | 'poll' | 'callback' | 'cancel', params: Record<string, unknown>): Promise<T> => {
-    const { requestGatewayForAgent } = await import('@/store/gateway')
+    const { requestGatewayForAgent } = await import('@/hermes-mirror/store/gateway')
 
     return requestGatewayForAgent<T>(connectionId, profile, `mcp.servers.oauth.${action}`, params, 60_000)
   }

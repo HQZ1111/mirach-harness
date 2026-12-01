@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { persistBoolean, storedBoolean } from '@/lib/storage'
+import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
 
 const KEY = 'hermes.desktop.model-pricing.v1'
 

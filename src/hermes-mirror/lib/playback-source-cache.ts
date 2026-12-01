@@ -9,7 +9,7 @@
 // (the server's stream tickets last an hour). A URL that fails anyway is
 // re-resolved by its player, which replaces the entry.
 
-import { LruCache } from '@/lib/lru-cache'
+import { LruCache } from '@/hermes-mirror/lib/lru-cache'
 
 const PLAYBACK_TTL_MS = 20 * 60_000
 

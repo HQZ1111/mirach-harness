@@ -1,7 +1,7 @@
 import type { ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import { invalidateAllConnectors } from '@/app/capabilities/connectors/data/keys'
+import { invalidateAllConnectors } from '@/hermes-mirror/app/capabilities/connectors/data/keys'
 import {
   cancelOAuthSession,
   getGlobalModelOptions,
@@ -14,30 +14,30 @@ import {
   startOAuthLogin,
   submitOAuthCode,
   validateProviderCredential
-} from '@/hermes'
+} from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { writeClipboardText } from '@/lib/clipboard'
-import { restOfLongPollGap } from '@/lib/long-poll'
-import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
-import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
-import { readKey, writeKey } from '@/lib/storage'
+import { restOfLongPollGap } from '@/hermes-mirror/lib/long-poll'
+import { isProviderSetupErrorMessage } from '@/hermes-mirror/lib/provider-setup-errors'
+import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/hermes-mirror/lib/runtime-readiness'
+import { readKey, writeKey } from '@/hermes-mirror/lib/storage'
 import {
   $freeTierStatus,
   ackFreeTierNotice,
   freeTierReadyPending,
   refreshFreeTierStatus,
   setFreeTierRoute
-} from '@/store/free-tier'
-import { followHandoff, handoffStillMoving } from '@/store/free-tier-sign-in'
-import { $gatewayBootGeneration } from '@/store/live-sync'
-import { $localModelsEnabled } from '@/store/local-models-flag'
-import { setMainModelAssignment } from '@/store/model-assignment'
-import { dismissNotification, notify, notifyError } from '@/store/notifications'
-import { afterOnboardingSurfaceClear, onboardingSurfaceOpen } from '@/store/onboarding-presence'
-import { captureOnboardingScope, type OnboardingScope } from '@/store/onboarding-scope'
-import { requestRoute } from '@/store/recovery-requests'
-import { setModelPickerOpen } from '@/store/session'
-import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/types/hermes'
+} from '@/hermes-mirror/store/free-tier'
+import { followHandoff, handoffStillMoving } from '@/hermes-mirror/store/free-tier-sign-in'
+import { $gatewayBootGeneration } from '@/hermes-mirror/store/live-sync'
+import { $localModelsEnabled } from '@/hermes-mirror/store/local-models-flag'
+import { setMainModelAssignment } from '@/hermes-mirror/store/model-assignment'
+import { dismissNotification, notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { afterOnboardingSurfaceClear, onboardingSurfaceOpen } from '@/hermes-mirror/store/onboarding-presence'
+import { captureOnboardingScope, type OnboardingScope } from '@/hermes-mirror/store/onboarding-scope'
+import { requestRoute } from '@/hermes-mirror/store/recovery-requests'
+import { setModelPickerOpen } from '@/hermes-mirror/store/session'
+import type { AppHandoffStatus, OAuthPollResponse, OAuthProvider, OAuthStartResponse } from '@/hermes-mirror/types/hermes'
 
 type PkceStart = Extract<OAuthStartResponse, { flow: 'pkce' }>
 type DeviceStart = Extract<OAuthStartResponse, { flow: 'device_code' }>

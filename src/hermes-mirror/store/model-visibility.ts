@@ -1,7 +1,7 @@
 import type { ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import { persistString, storedString } from '@/lib/storage'
+import { persistString, storedString } from '@/hermes-mirror/lib/storage'
 
 const STORAGE_KEY = 'hermes.desktop.visible-models'
 

@@ -10,7 +10,7 @@ import { atom, computed } from 'nanostores'
 import { useEffect } from 'react'
 
 import { ESCAPE_PRIORITY, isTopEscapeLayer, pushEscapeLayer } from '@/lib/escape-layers'
-import { $showsAdvancedChrome } from '@/store/interface-mode'
+import { $showsAdvancedChrome } from '@/hermes-mirror/store/interface-mode'
 
 export const $layoutEditMode = atom(false)
 

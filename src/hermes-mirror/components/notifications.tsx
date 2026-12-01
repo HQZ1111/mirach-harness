@@ -4,21 +4,21 @@ import { createPortal } from 'react-dom'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { CardStack, type CardStackAction } from '@/components/ui/card-stack'
+import { CardStack, type CardStackAction } from '@/hermes-mirror/components/ui/card-stack'
 import { Codicon } from '@/components/ui/codicon'
-import { CopyButton } from '@/components/ui/copy-button'
+import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { AlertCircle, AlertTriangle, CheckCircle2, type IconComponent, Info } from '@/lib/icons'
 import { cn } from '@/lib/utils'
-import { noticeIdForToast, recordFriction } from '@/store/desktop-metrics'
+import { noticeIdForToast, recordFriction } from '@/hermes-mirror/store/desktop-metrics'
 import {
   $notifications,
   type AppNotification,
   clearNotifications,
   dismissNotification,
   type NotificationKind
-} from '@/store/notifications'
+} from '@/hermes-mirror/store/notifications'
 
 type ToneVariant = 'default' | 'destructive' | 'warning' | 'success'
 

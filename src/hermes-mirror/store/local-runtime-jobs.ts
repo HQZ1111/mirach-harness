@@ -14,21 +14,21 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 
-import { $apiRequestScope, getApiRequestConnection, getApiRequestProfile } from '@/api/client'
-import type { LocalModelsScope } from '@/api/local-models'
+import { $apiRequestScope, getApiRequestConnection, getApiRequestProfile } from '@/hermes-mirror/api/client'
+import type { LocalModelsScope } from '@/hermes-mirror/api/local-models'
 import {
   getLocalCatalog,
   getLocalHardware,
   getLocalModelsJobs,
   getLocalModelsStatus,
   installLocalRuntime
-} from '@/hermes'
+} from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
-import { queryClient } from '@/lib/query-client'
-import { useStoresSelector } from '@/lib/use-session-slice'
-import { notify, notifyError } from '@/store/notifications'
-import { $connection } from '@/store/session'
-import type { LocalCatalogModel, LocalHardware, LocalModelsStatus, LocalRuntimeJob } from '@/types/hermes'
+import { queryClient } from '@/hermes-mirror/lib/query-client'
+import { useStoresSelector } from '@/hermes-mirror/lib/use-session-slice'
+import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { $connection } from '@/hermes-mirror/store/session'
+import type { LocalCatalogModel, LocalHardware, LocalModelsStatus, LocalRuntimeJob } from '@/hermes-mirror/types/hermes'
 
 export interface LocalModelsOwner extends LocalModelsScope {
   // Legacy primary routes have no registry pin. Fence them by endpoint instead.

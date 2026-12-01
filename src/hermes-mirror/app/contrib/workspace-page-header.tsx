@@ -8,7 +8,7 @@
 
 import { createContext, type ReactNode, useContext } from 'react'
 
-import { Contribute } from '@/contrib/react/contribute'
+import { Contribute } from '@/hermes-mirror/contrib/react/contribute'
 
 import { WORKSPACE_PAGE_HEADER_AREA } from '../routes'
 

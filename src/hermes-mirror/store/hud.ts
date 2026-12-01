@@ -15,10 +15,10 @@
 
 import { atom } from 'nanostores'
 
-import { requestComposerDraftSync } from '@/store/composer'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
-import { ownerLookupSessionRows, rememberedSessionProfile } from '@/store/session'
-import { isHudWindow } from '@/store/windows'
+import { requestComposerDraftSync } from '@/hermes-mirror/store/composer'
+import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { ownerLookupSessionRows, rememberedSessionProfile } from '@/hermes-mirror/store/session'
+import { isHudWindow } from '@/hermes-mirror/store/windows'
 
 /** Whether a HUD window is currently up. In the HUD's own renderer this is
  *  always true (it IS the HUD); in the main window it tracks the child so the

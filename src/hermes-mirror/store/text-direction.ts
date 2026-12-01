@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 
-import { type Codec, persistentAtom } from '@/lib/persisted'
+import { type Codec, persistentAtom } from '@/hermes-mirror/lib/persisted'
 
 /**
  * How chat prose and the composers pick their base direction.

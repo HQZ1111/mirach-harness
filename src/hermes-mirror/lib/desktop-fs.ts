@@ -1,4 +1,4 @@
-import { hermesApi, sessionFileOwnerScope } from '@/api/client'
+import { hermesApi, sessionFileOwnerScope } from '@/hermes-mirror/api/client'
 import type {
   HermesConnection,
   HermesReadDirResult,
@@ -7,8 +7,8 @@ import type {
   HermesSelectPathsOptions
 } from '@/global'
 import { translateNow } from '@/i18n'
-import { hostHas } from '@/lib/host-capabilities'
-import { $connection } from '@/store/session'
+import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
+import { $connection } from '@/hermes-mirror/store/session'
 
 export interface DesktopFsRemotePicker {
   selectPaths: (options?: HermesSelectPathsOptions) => Promise<string[]>

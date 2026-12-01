@@ -1,11 +1,11 @@
 import { useStore } from '@nanostores/react'
 import { type SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { useComposerScope } from '@/app/chat/composer/scope'
-import { useSessionView } from '@/app/chat/session-view'
-import { mediaKind, resolveMediaPlaybackSrc } from '@/lib/media'
-import { cachedPlaybackSrc, forgetPlaybackSrc, rememberPlaybackSrc } from '@/lib/playback-source-cache'
-import { $connection } from '@/store/session'
+import { useComposerScope } from '@/hermes-mirror/app/chat/composer/scope'
+import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
+import { mediaKind, resolveMediaPlaybackSrc } from '@/hermes-mirror/lib/media'
+import { cachedPlaybackSrc, forgetPlaybackSrc, rememberPlaybackSrc } from '@/hermes-mirror/lib/playback-source-cache'
+import { $connection } from '@/hermes-mirror/store/session'
 
 type PlaybackEvent = SyntheticEvent<HTMLAudioElement | HTMLVideoElement>
 

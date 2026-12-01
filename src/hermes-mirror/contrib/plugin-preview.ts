@@ -17,8 +17,8 @@
  *     the check and the run refuses instead of landing on another site.
  */
 
-import { activePreviewScriptRunner } from '@/app/chat/right-rail/preview-script-runner'
-import { ensurePreviewScriptConsent, isGrantableOrigin } from '@/store/plugin-preview-grants'
+import { activePreviewScriptRunner } from '@/hermes-mirror/app/chat/right-rail/preview-script-runner'
+import { ensurePreviewScriptConsent, isGrantableOrigin } from '@/hermes-mirror/store/plugin-preview-grants'
 
 import { $pluginRecords } from './plugins-store'
 

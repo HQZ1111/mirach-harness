@@ -2,12 +2,12 @@ import { useAuiState } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import { type FC, type ReactNode, useEffect, useMemo } from 'react'
 
-import { useComposerScope } from '@/app/chat/composer/scope'
-import { useSessionView } from '@/app/chat/session-view'
-import { ErrorBoundary } from '@/components/error-boundary'
-import { type Contribution, useContributions } from '@/contrib'
-import { $pluginRecords } from '@/contrib/plugins-store'
-import { mediaKind, mediaMime, mediaName, resolveMediaDisplaySrc, resolveMediaPlaybackSrc } from '@/lib/media'
+import { useComposerScope } from '@/hermes-mirror/app/chat/composer/scope'
+import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
+import { ErrorBoundary } from '@/hermes-mirror/components/error-boundary'
+import { type Contribution, useContributions } from '@/hermes-mirror/contrib'
+import { $pluginRecords } from '@/hermes-mirror/contrib/plugins-store'
+import { mediaKind, mediaMime, mediaName, resolveMediaDisplaySrc, resolveMediaPlaybackSrc } from '@/hermes-mirror/lib/media'
 import {
   claimPatternMatches,
   effectiveToolCall,
@@ -19,16 +19,16 @@ import {
   type ToolMediaFile,
   type ToolMediaRendererContribution,
   type ToolMediaRendererProps
-} from '@/lib/tool-media-renderers'
-import { $gateway } from '@/store/gateway'
-import { $connection } from '@/store/session'
+} from '@/hermes-mirror/lib/tool-media-renderers'
+import { $gateway } from '@/hermes-mirror/store/gateway'
+import { $connection } from '@/hermes-mirror/store/session'
 import {
   $toolMediaOwners,
   ensureToolMediaOwners,
   packageOfContributionSource,
   revalidateToolMediaOwners,
   toolMediaOwnerKey
-} from '@/store/tool-media-owners'
+} from '@/hermes-mirror/store/tool-media-owners'
 
 /**
  * Where a `MEDIA:` attachment meets the tool media renderer area. With no

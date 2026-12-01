@@ -1,8 +1,8 @@
 import type * as React from 'react'
 
-import type { ChatMessage } from '@/lib/chat-messages'
-import type { Tiered } from '@/store/interface-mode'
-import type { SessionMessage, UsageStats } from '@/types/hermes'
+import type { ChatMessage } from '@/hermes-mirror/lib/chat-messages'
+import type { Tiered } from '@/hermes-mirror/store/interface-mode'
+import type { SessionMessage, UsageStats } from '@/hermes-mirror/types/hermes'
 
 export interface ContextSuggestion {
   text: string

@@ -1,7 +1,7 @@
 import { randomUuid } from '@hermes/shared'
 
 import { queryAllVisible, queryVisible } from '@/components/pane-shell/pane-visibility'
-import { $workspaceOwnerKey } from '@/components/pane-shell/workspace-scope'
+import { $workspaceOwnerKey } from '@/hermes-mirror/components/pane-shell/workspace-scope'
 
 import { annotateFlushPrompt, packageAnnotateStack } from './pack'
 import type { AnnotatePin } from './stack'

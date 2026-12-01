@@ -3,22 +3,22 @@
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-streamdown'
 import { type FC, lazy, Suspense, useMemo } from 'react'
 
-import { hasHttpUrlHost } from '@/app/chat/composer/url-refs'
-import { referenceRe, unquoteReferenceValue } from '@/components/assistant-ui/reference-kinds'
-import { CodeCard, CodeCardBody } from '@/components/chat/code-card'
-import { ExpandableBlock } from '@/components/chat/expandable-block'
+import { hasHttpUrlHost } from '@/hermes-mirror/app/chat/composer/url-refs'
+import { referenceRe, unquoteReferenceValue } from '@/hermes-mirror/components/assistant-ui/reference-kinds'
+import { CodeCard, CodeCardBody } from '@/hermes-mirror/components/chat/code-card'
+import { ExpandableBlock } from '@/hermes-mirror/components/chat/expandable-block'
 // Theme constants live in shiki-config (dependency-free) so the lazy shiki
 // chunk can import them without pulling this module into the shiki bundle.
-import { SHIKI_COLOR_REPLACEMENTS } from '@/components/chat/shiki-config'
-import { CopyButton } from '@/components/ui/copy-button'
+import { SHIKI_COLOR_REPLACEMENTS } from '@/hermes-mirror/components/chat/shiki-config'
+import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'
 import { useI18n } from '@/i18n'
-import { hostHas } from '@/lib/host-capabilities'
+import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { isLikelyProseCodeBlock } from '@/lib/markdown-code'
 
 import type { CachedShikiBlockProps } from './shiki-block'
 import { isChunkLoadError, ShikiChunkBoundary } from './shiki-chunk-boundary'
 import { PlainShiki } from './shiki-plain'
-export { SHIKI_COLOR_REPLACEMENTS, SHIKI_THEME } from '@/components/chat/shiki-config'
+export { SHIKI_COLOR_REPLACEMENTS, SHIKI_THEME } from '@/hermes-mirror/components/chat/shiki-config'
 
 /**
  * Streamdown's code adapter renders header + body as inline siblings, so we

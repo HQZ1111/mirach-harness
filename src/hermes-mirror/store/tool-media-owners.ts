@@ -1,17 +1,17 @@
 import { atom } from 'nanostores'
 
-import { agentPackageName, desktopPackageName } from '@/app/capabilities/plugins/plugin-packages'
-import { $pluginRecords } from '@/contrib/plugins-store'
-import type { ToolOwnership } from '@/lib/tool-media-renderers'
-import { $agentPlugins, type AgentPluginRow } from '@/store/agent-plugins'
+import { agentPackageName, desktopPackageName } from '@/hermes-mirror/app/capabilities/plugins/plugin-packages'
+import { $pluginRecords } from '@/hermes-mirror/contrib/plugins-store'
+import type { ToolOwnership } from '@/hermes-mirror/lib/tool-media-renderers'
+import { $agentPlugins, type AgentPluginRow } from '@/hermes-mirror/store/agent-plugins'
 import {
   activeGateway,
   activeGatewayConnectionId,
   activeGatewayProfileKey,
   gatewayActivationEpoch
-} from '@/store/gateway'
-import { isSessionOwnerRoute, requestForSessionProfile, type SessionOwnerScope } from '@/store/session-request-router'
-import { knownOwnerForSession } from '@/store/session-states'
+} from '@/hermes-mirror/store/gateway'
+import { isSessionOwnerRoute, requestForSessionProfile, type SessionOwnerScope } from '@/hermes-mirror/store/session-request-router'
+import { knownOwnerForSession } from '@/hermes-mirror/store/session-states'
 
 /**
  * Which tools each installed package's own code registered, per chat owner

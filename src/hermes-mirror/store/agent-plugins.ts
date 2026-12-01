@@ -1,7 +1,7 @@
 import { jsonRpcErrorReason, JsonRpcGatewayError, type PluginsManageParams } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import { notifyError } from '@/store/notifications'
+import { notifyError } from '@/hermes-mirror/store/notifications'
 
 /**
  * Feature store for backend (agent) plugins — the native Hermes plugins plus

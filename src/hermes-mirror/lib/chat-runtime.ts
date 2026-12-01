@@ -2,15 +2,15 @@ import type { ThreadMessage } from '@assistant-ui/react'
 import type { ModelOptionsResult } from '@hermes/shared'
 import { SLASH_COMMAND_RE } from '@hermes/shared'
 
-import type { QuickModelOption } from '@/app/chat/composer/types'
-import type { ClientSessionState } from '@/app/types'
-import { formatRefValue } from '@/components/assistant-ui/directive-text'
-import { type ChatMessage, type ChatMessagePart, chatMessageText, textPart } from '@/lib/chat-messages'
-import { foldPersonalityName } from '@/lib/personalities'
-import type { ComposerAttachment } from '@/store/composer'
-import type { SessionInfo } from '@/types/hermes'
+import type { QuickModelOption } from '@/hermes-mirror/app/chat/composer/types'
+import type { ClientSessionState } from '@/hermes-mirror/app/types'
+import { formatRefValue } from '@/hermes-mirror/components/assistant-ui/directive-text'
+import { type ChatMessage, type ChatMessagePart, chatMessageText, textPart } from '@/hermes-mirror/lib/chat-messages'
+import { foldPersonalityName } from '@/hermes-mirror/lib/personalities'
+import type { ComposerAttachment } from '@/hermes-mirror/store/composer'
+import type { SessionInfo } from '@/hermes-mirror/types/hermes'
 
-export { BUILTIN_PERSONALITIES } from '@/lib/personalities'
+export { BUILTIN_PERSONALITIES } from '@/hermes-mirror/lib/personalities'
 
 const THINKING_STATUS_PREFIX_RE =
   /^\s*(?:(?:[^\s.]{1,16})\s+)?(?:processing|thinking|reasoning|analyzing|pondering|contemplating|musing|cogitating|ruminating|deliberating|mulling|reflecting|computing|synthesizing|formulating|brainstorming)\.\.\.\s*/i

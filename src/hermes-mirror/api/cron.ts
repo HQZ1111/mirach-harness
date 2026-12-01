@@ -1,4 +1,4 @@
-import { stampRowsWithOwningConnection } from '@/lib/session-owner-stamp'
+import { stampRowsWithOwningConnection } from '@/hermes-mirror/lib/session-owner-stamp'
 import type {
   AutomationBlueprint,
   CronCancelResult,
@@ -7,7 +7,7 @@ import type {
   CronJobCreatePayload,
   CronJobUpdates,
   SessionInfo
-} from '@/types/hermes'
+} from '@/hermes-mirror/types/hermes'
 
 import {
   connectionScoped,

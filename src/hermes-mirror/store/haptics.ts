@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
-import { persistStore } from '@/lib/persist-store'
-import { persistBoolean, storedBoolean } from '@/lib/storage'
+import { persistStore } from '@/hermes-mirror/lib/persist-store'
+import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
 
 const HAPTICS_MUTED_STORAGE_KEY = 'hermes.desktop.hapticsMuted'
 

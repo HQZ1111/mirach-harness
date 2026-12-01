@@ -1,8 +1,8 @@
 
-import { resolveSessionRpcOwner } from '@/app/contrib/wiring-routing'
-import { textWithoutReferenceLines } from '@/components/assistant-ui/reference-kinds'
-import { getSession } from '@/hermes'
-import { concatPartsByToolCall, sameAttachmentTurn, spliceOlderPreservedRows } from '@/lib/chat-messages'
+import { resolveSessionRpcOwner } from '@/hermes-mirror/app/contrib/wiring-routing'
+import { textWithoutReferenceLines } from '@/hermes-mirror/components/assistant-ui/reference-kinds'
+import { getSession } from '@/hermes-mirror/hermes'
+import { concatPartsByToolCall, sameAttachmentTurn, spliceOlderPreservedRows } from '@/hermes-mirror/lib/chat-messages'
 import {
   assistantTextPart,
   type ChatMessage,
@@ -10,16 +10,16 @@ import {
   preserveLocalAssistantErrors,
   textPart,
   toChatMessages
-} from '@/lib/chat-messages'
-import { normalizePersonalityValue } from '@/lib/chat-runtime'
-import { embeddedImageUrls, textWithoutEmbeddedImages } from '@/lib/embedded-images'
-import { parseErrorSurface } from '@/lib/error-surface'
-import { isMessagingSource, normalizeSessionSource } from '@/lib/session-source'
-import { isLiveTailReplyId } from '@/lib/spoken-reply'
-import { requestDesktopOnboardingForCredentialWarning } from '@/store/onboarding'
-import { pendingSnapshotFence, reconcilePendingSubmissions } from '@/store/pending-submissions'
-import { $activeGatewayProfile, $profiles, normalizeProfileKey } from '@/store/profile'
-import { $projectTree } from '@/store/projects'
+} from '@/hermes-mirror/lib/chat-messages'
+import { normalizePersonalityValue } from '@/hermes-mirror/lib/chat-runtime'
+import { embeddedImageUrls, textWithoutEmbeddedImages } from '@/hermes-mirror/lib/embedded-images'
+import { parseErrorSurface } from '@/hermes-mirror/lib/error-surface'
+import { isMessagingSource, normalizeSessionSource } from '@/hermes-mirror/lib/session-source'
+import { isLiveTailReplyId } from '@/hermes-mirror/lib/spoken-reply'
+import { requestDesktopOnboardingForCredentialWarning } from '@/hermes-mirror/store/onboarding'
+import { pendingSnapshotFence, reconcilePendingSubmissions } from '@/hermes-mirror/store/pending-submissions'
+import { $activeGatewayProfile, $profiles, normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { $projectTree } from '@/hermes-mirror/store/projects'
 import {
   $cronSessions,
   $currentCwd,
@@ -48,22 +48,22 @@ import {
   setUnlistedSessionOwnerRows,
   setWorkspaceCwdOwner,
   setYoloActive
-} from '@/store/session'
+} from '@/hermes-mirror/store/session'
 import {
   $removedSessionIds,
   captureSessionTombstoneGenerations,
   type SessionTombstoneGenerationSnapshot,
   tombstoneLifecycleChanged
-} from '@/store/session-removal'
-import type { SessionProfileRoute } from '@/store/session-request-router'
-import { runtimeSessionOwner, sessionTileOwnerRoute } from '@/store/session-states'
+} from '@/hermes-mirror/store/session-removal'
+import type { SessionProfileRoute } from '@/hermes-mirror/store/session-request-router'
+import { runtimeSessionOwner, sessionTileOwnerRoute } from '@/hermes-mirror/store/session-states'
 
 // Re-exported for the many session-actions/tile call sites that already import
 // it from here; the canonical definition lives in @/store/session.
 export { sessionMatchesStoredId }
-import { sessionOwnerRouteFromRow, type SessionOwnerScope } from '@/store/session-request-router'
-import { reportBackendContract, reportInstallMethodWarning } from '@/store/updates'
-import type { SessionCreateResponse, SessionInfo, SessionResumeResult, SessionRuntimeInfo } from '@/types/hermes'
+import { sessionOwnerRouteFromRow, type SessionOwnerScope } from '@/hermes-mirror/store/session-request-router'
+import { reportBackendContract, reportInstallMethodWarning } from '@/hermes-mirror/store/updates'
+import type { SessionCreateResponse, SessionInfo, SessionResumeResult, SessionRuntimeInfo } from '@/hermes-mirror/types/hermes'
 
 import type { ClientSessionState } from '../../../types'
 

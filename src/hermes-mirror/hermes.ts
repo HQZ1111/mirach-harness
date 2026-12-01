@@ -78,6 +78,8 @@ export type {
   MemoryProviderConfig,
   MemoryProviderOAuthStatus,
   MemoryStatusResponse,
+  MessagingCatalogInstallResponse,
+  MessagingCatalogPlatform,
   MessagingEnvVarInfo,
   MessagingHomeChannel,
   MessagingPlatformInfo,
@@ -131,7 +133,7 @@ export type {
   ToolsetInfo,
   ToolsetModel,
   ToolsetModelsResponse
-} from '@/types/hermes'
+} from '@/hermes-mirror/types/hermes'
 export type {
   WebhookCreatePayload,
   WebhookCreateResponse,
@@ -139,4 +141,4 @@ export type {
   WebhookRoute,
   WebhookSignature,
   WebhooksResponse
-} from '@/types/webhooks'
+} from '@/hermes-mirror/types/webhooks'

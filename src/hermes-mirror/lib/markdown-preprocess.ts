@@ -1,12 +1,12 @@
 import { normalizeMathDelimiters } from '@assistant-ui/react-streamdown'
 
 import { isLikelyProseFence, sanitizeLanguageTag } from '@/lib/markdown-code'
-import { clampHtmlNestingDepth } from '@/lib/markdown-html-depth'
-import { mediaKind, mediaMarkdownHref } from '@/lib/media'
-import { previewMarkdownHref } from '@/lib/preview-targets'
-import { stripPreviewTargets } from '@/lib/preview-targets'
-import { linkifySessionRefs } from '@/lib/session-refs'
-import { DIRECTIVE_WITH_BODY_RE } from '@/lib/transcript-directives'
+import { clampHtmlNestingDepth } from '@/hermes-mirror/lib/markdown-html-depth'
+import { mediaKind, mediaMarkdownHref } from '@/hermes-mirror/lib/media'
+import { previewMarkdownHref } from '@/hermes-mirror/lib/preview-targets'
+import { stripPreviewTargets } from '@/hermes-mirror/lib/preview-targets'
+import { linkifySessionRefs } from '@/hermes-mirror/lib/session-refs'
+import { DIRECTIVE_WITH_BODY_RE } from '@/hermes-mirror/lib/transcript-directives'
 
 // Same tag set as agent/think_scrubber.py THINK_TAG_NAMES, plus desktop-only
 // `scratchpad`/`analysis`.

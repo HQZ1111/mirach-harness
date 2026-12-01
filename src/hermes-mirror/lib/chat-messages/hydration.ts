@@ -1,12 +1,12 @@
 import { skillInvocationText } from '@hermes/shared'
 
-import { formatRefValue } from '@/components/assistant-ui/directive-text'
-import { splitLeadingAttachmentRefs } from '@/components/assistant-ui/reference-kinds'
-import { extractImageRefs } from '@/lib/embedded-images'
-import { parseErrorSurface } from '@/lib/error-surface'
-import { dedupeGeneratedImageEchoesInParts } from '@/lib/generated-images'
-import { isTodoToolName } from '@/lib/todos'
-import type { MessageReaction, SessionMessage } from '@/types/hermes'
+import { formatRefValue } from '@/hermes-mirror/components/assistant-ui/directive-text'
+import { splitLeadingAttachmentRefs } from '@/hermes-mirror/components/assistant-ui/reference-kinds'
+import { extractImageRefs } from '@/hermes-mirror/lib/embedded-images'
+import { parseErrorSurface } from '@/hermes-mirror/lib/error-surface'
+import { dedupeGeneratedImageEchoesInParts } from '@/hermes-mirror/lib/generated-images'
+import { isTodoToolName } from '@/hermes-mirror/lib/todos'
+import type { MessageReaction, SessionMessage } from '@/hermes-mirror/types/hermes'
 
 import {
   assistantTextPart,

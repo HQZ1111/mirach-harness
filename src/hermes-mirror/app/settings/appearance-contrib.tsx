@@ -1,5 +1,5 @@
-import { useContributions } from '@/contrib'
-import { ContribBoundary, ContribRender } from '@/contrib/react/boundary'
+import { useContributions } from '@/hermes-mirror/contrib'
+import { ContribBoundary, ContribRender } from '@/hermes-mirror/contrib/react/boundary'
 
 /**
  * Appearance settings' plugin seam — a render area at the END of the

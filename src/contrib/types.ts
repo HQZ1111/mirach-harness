@@ -16,6 +16,9 @@ export type ContributionSource = 'core' | (string & {})
 /** 贡献区 id。宿主首批两区；新增区在此扩。 */
 export type ContributionArea = 'settings.page' | 'bots.roster.grouping'
 
+/** 工作区模式（hermes `contrib/types.ts` 同定义）。 */
+export type WorkspaceMode = 'sessions' | 'bots'
+
 /** 插件贡献（hermes Contribution 同形）。 */
 export interface Contribution {
   /** 插件内唯一；重注册 = 替换。 */

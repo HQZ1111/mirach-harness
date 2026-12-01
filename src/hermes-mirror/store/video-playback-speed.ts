@@ -1,4 +1,4 @@
-import { persistentAtom } from '@/lib/persisted'
+import { persistentAtom } from '@/hermes-mirror/lib/persisted'
 
 // Device-level video playback speed. Choosing a speed in any transcript video
 // (via the native controls' rate menu) persists it as the rate every later

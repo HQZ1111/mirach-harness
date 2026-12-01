@@ -15,9 +15,9 @@
  *     the bridge has no session-window support.
  */
 import type { WorkspaceMode } from '@/contrib/types'
-import { $activeSessionId, $selectedStoredSessionId, markSessionRead, requestSessionResume } from '@/store/session'
-import { noteUserSessionOpen } from '@/store/session-open-intent'
-import type { SessionProfileRoute } from '@/store/session-request-router'
+import { $activeSessionId, $selectedStoredSessionId, markSessionRead, requestSessionResume } from '@/hermes-mirror/store/session'
+import { noteUserSessionOpen } from '@/hermes-mirror/store/session-open-intent'
+import type { SessionProfileRoute } from '@/hermes-mirror/store/session-request-router'
 import {
   focusedSessionNeedsRoute,
   focusedSessionWorkspaceScope,
@@ -26,8 +26,8 @@ import {
   openSessionTile,
   reuseBlankDraftTile,
   setSessionTileWorkspaceScope
-} from '@/store/session-states'
-import { canOpenSessionWindow, openSessionInNewWindow } from '@/store/windows'
+} from '@/hermes-mirror/store/session-states'
+import { canOpenSessionWindow, openSessionInNewWindow } from '@/hermes-mirror/store/windows'
 
 import { $workspaceIsPage, sessionRoute } from './routes'
 

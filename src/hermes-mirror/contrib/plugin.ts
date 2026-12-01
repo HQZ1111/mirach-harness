@@ -14,7 +14,7 @@
 
 import type { ReadableAtom } from 'nanostores'
 
-import { pluginRest, type PluginRestOptions, pluginSocket } from '@/hermes'
+import { pluginRest, type PluginRestOptions, pluginSocket } from '@/hermes-mirror/hermes'
 import { createPluginI18n, type PluginI18n } from '@/i18n'
 import {
   listPluginAppActions,
@@ -22,11 +22,11 @@ import {
   type PluginAppActionInfo,
   type PluginRunActionResult,
   runPluginAppAction
-} from '@/lib/keybinds/plugin-actions'
-import { readKey, writeKey } from '@/lib/storage'
-import { dispatchPluginNativeNotification, type PluginNativeNotificationInput } from '@/store/native-notifications'
-import { $petActive } from '@/store/pet'
-import { clearPetMessages, type PetSayOptions, sayPetMessage } from '@/store/pet-plugin-messages'
+} from '@/hermes-mirror/lib/keybinds/plugin-actions'
+import { readKey, writeKey } from '@/hermes-mirror/lib/storage'
+import { dispatchPluginNativeNotification, type PluginNativeNotificationInput } from '@/hermes-mirror/store/native-notifications'
+import { $petActive } from '@/hermes-mirror/store/pet'
+import { clearPetMessages, type PetSayOptions, sayPetMessage } from '@/hermes-mirror/store/pet-plugin-messages'
 
 import { type GatewayEventListener, onGatewayEvent } from './events'
 import { createPluginFiles, type PluginFiles } from './plugin-files'
@@ -40,11 +40,11 @@ export type { PluginPreview } from './plugin-preview'
 import type { Contribution } from './types'
 
 export type { PluginSettingsPage, PluginSettingsSubpage } from './settings-pages'
-export type { PluginRestOptions } from '@/hermes'
-export type { HermesOpenTarget } from '@/lib/hermes-open-target'
-export type { PluginAppActionId, PluginAppActionInfo, PluginRunActionResult } from '@/lib/keybinds/plugin-actions'
-export type { PluginNativeNotificationInput, PluginNotificationAction } from '@/store/native-notifications'
-export type { PetMessageTone, PetSayOptions } from '@/store/pet-plugin-messages'
+export type { PluginRestOptions } from '@/hermes-mirror/hermes'
+export type { HermesOpenTarget } from '@/hermes-mirror/lib/hermes-open-target'
+export type { PluginAppActionId, PluginAppActionInfo, PluginRunActionResult } from '@/hermes-mirror/lib/keybinds/plugin-actions'
+export type { PluginNativeNotificationInput, PluginNotificationAction } from '@/hermes-mirror/store/native-notifications'
+export type { PetMessageTone, PetSayOptions } from '@/hermes-mirror/store/pet-plugin-messages'
 
 /** A contribution as a plugin author writes it — provenance + id scoping are
  *  the host's job, so those fields are off-limits here. */

@@ -258,7 +258,7 @@ export async function openSessionInNewWindow(
   const [{ $activeGatewayProfile, normalizeProfileKey }, { resolveSessionOwner }, { isSessionOwnerRoute }] =
     await Promise.all([
       import('./profile'),
-      import('@/app/session/hooks/use-session-actions/utils'),
+      import('@/hermes-mirror/app/session/hooks/use-session-actions/utils'),
       import('./session-request-router')
     ])
 

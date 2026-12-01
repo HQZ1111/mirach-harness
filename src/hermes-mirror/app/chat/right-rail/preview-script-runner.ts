@@ -13,7 +13,7 @@
  * fills (preview-vault.ts) pin one document and refuse once it is replaced.
  */
 
-import type { PreviewOwner } from '@/store/preview-ownership'
+import type { PreviewOwner } from '@/hermes-mirror/store/preview-ownership'
 
 import { activePreviewTabFor } from './preview-active-tab'
 

@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { type ComponentProps, useCallback, useEffect, useRef } from 'react'
 
-import { $videoPlaybackSpeed, setVideoPlaybackSpeed } from '@/store/video-playback-speed'
+import { $videoPlaybackSpeed, setVideoPlaybackSpeed } from '@/hermes-mirror/store/video-playback-speed'
 
 // Playback position per source, remembered across remounts. Transcript rows
 // legitimately unmount while a turn streams (the render-budget slice recycles

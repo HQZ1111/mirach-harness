@@ -1,13 +1,13 @@
 import { randomUuid } from '@hermes/shared'
 import { atom, computed } from 'nanostores'
 
-import { dismissTreePane, isPaneVisible } from '@/components/pane-shell/tree/store'
+import { dismissTreePane, isPaneVisible } from '@/hermes-mirror/components/pane-shell/tree/store'
 import {
   capturePreviewAnnotateDestination,
   clearPreviewAnnotateDestination,
   rememberPreviewAnnotateDestination
-} from '@/lib/preview-annotate/handoff'
-import { readJson, writeKey } from '@/lib/storage'
+} from '@/hermes-mirror/lib/preview-annotate/handoff'
+import { readJson, writeKey } from '@/hermes-mirror/lib/storage'
 import { normalize } from '@/lib/text'
 
 import { recordFeatureUse } from './desktop-metrics'

@@ -1,4 +1,4 @@
-import { Codecs, persistentAtom } from '@/lib/persisted'
+import { Codecs, persistentAtom } from '@/hermes-mirror/lib/persisted'
 
 const STORAGE_KEY = 'hermes.desktop.collapsed-providers'
 

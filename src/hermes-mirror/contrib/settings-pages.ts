@@ -24,7 +24,7 @@
 
 import type { ReactNode } from 'react'
 
-import type { AgentPluginRow } from '@/store/agent-plugins'
+import type { AgentPluginRow } from '@/hermes-mirror/store/agent-plugins'
 
 import type { Contribution } from './types'
 

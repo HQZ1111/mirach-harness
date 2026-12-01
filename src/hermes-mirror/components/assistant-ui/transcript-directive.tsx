@@ -2,16 +2,16 @@ import { useStore } from '@nanostores/react'
 import type { FC, ReactNode } from 'react'
 import { useMemo } from 'react'
 
-import { useSessionView } from '@/app/chat/session-view'
-import { type Contribution, useContributions } from '@/contrib'
-import { ContribBoundary } from '@/contrib/react/boundary'
+import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
+import { type Contribution, useContributions } from '@/hermes-mirror/contrib'
+import { ContribBoundary } from '@/hermes-mirror/contrib/react/boundary'
 import {
   type ParsedTranscriptDirective,
   segmentTranscriptDirectives,
   TRANSCRIPT_DIRECTIVE_AREA,
   type TranscriptDirectiveContribution,
   type TranscriptParagraphSegment
-} from '@/lib/transcript-directives'
+} from '@/hermes-mirror/lib/transcript-directives'
 
 /**
  * The transcript's directive slot. Given text, renders the plugin component

@@ -1,8 +1,8 @@
 import { atom, computed } from 'nanostores'
 
-import { PRIMARY_SESSION_VIEW } from '@/app/chat/session-view'
-import { persistBoolean, storedBoolean } from '@/lib/storage'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
+import { PRIMARY_SESSION_VIEW } from '@/hermes-mirror/app/chat/session-view'
+import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
+import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-mirror/store/profile'
 
 /**
  * Petdex mascot state for the desktop floating pet.

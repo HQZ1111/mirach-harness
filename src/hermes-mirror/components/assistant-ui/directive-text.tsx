@@ -5,17 +5,17 @@ import type { TextMessagePartComponent, TextMessagePartProps } from '@assistant-
 import type { FC } from 'react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 
-import { isPastedContentPath } from '@/app/chat/composer/large-paste'
-import { ZoomableImage } from '@/components/chat/zoomable-image'
+import { isPastedContentPath } from '@/hermes-mirror/app/chat/composer/large-paste'
+import { ZoomableImage } from '@/hermes-mirror/components/chat/zoomable-image'
 import { type I18nContextValue, useI18n } from '@/i18n'
-import { isReadFileErrorResult } from '@/lib/desktop-fs'
-import { extractEmbeddedImages } from '@/lib/embedded-images'
-import { ExternalLink, openLink } from '@/lib/external-link'
+import { isReadFileErrorResult } from '@/hermes-mirror/lib/desktop-fs'
+import { extractEmbeddedImages } from '@/hermes-mirror/lib/embedded-images'
+import { ExternalLink, openLink } from '@/hermes-mirror/lib/external-link'
 import { triggerHaptic } from '@/lib/haptics'
-import { downscaleDataUrlForPreview, FALLBACK_PLACEHOLDER } from '@/lib/image-resize'
-import { gatewayMediaDataUrl, isRemoteGateway } from '@/lib/media'
-import { useSessionLinkTitle } from '@/lib/session-link-title'
-import { parseSessionRefValue, sessionRefFallbackLabel } from '@/lib/session-refs'
+import { downscaleDataUrlForPreview, FALLBACK_PLACEHOLDER } from '@/hermes-mirror/lib/image-resize'
+import { gatewayMediaDataUrl, isRemoteGateway } from '@/hermes-mirror/lib/media'
+import { useSessionLinkTitle } from '@/hermes-mirror/lib/session-link-title'
+import { parseSessionRefValue, sessionRefFallbackLabel } from '@/hermes-mirror/lib/session-refs'
 import { cn } from '@/lib/utils'
 
 import {
@@ -498,7 +498,7 @@ export function openSessionRef(value: string) {
 
   triggerHaptic('selection')
   // navigate is unused for the `tab` intent (focus-or-tile only).
-  void import('@/app/open-session').then(({ openSession }) => openSession(sessionId, () => undefined, 'tab'))
+  void import('@/hermes-mirror/app/open-session').then(({ openSession }) => openSession(sessionId, () => undefined, 'tab'))
 }
 
 /** What activating a directive of a given kind does. The single source of truth
