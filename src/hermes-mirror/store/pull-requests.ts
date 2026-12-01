@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import type { HermesBranchPullRequest } from '@/global'
+import type { HermesBranchPullRequest } from '@/hermes-mirror/global'
 import { scanSessionPullRequests, type SessionInfo } from '@/hermes-mirror/hermes'
 import { desktopGit } from '@/lib/desktop-git'
 import { Codecs, persistentAtom } from '@/hermes-mirror/lib/persisted'

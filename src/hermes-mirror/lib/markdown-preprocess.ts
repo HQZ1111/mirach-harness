@@ -1,6 +1,6 @@
 import { normalizeMathDelimiters } from '@assistant-ui/react-streamdown'
 
-import { isLikelyProseFence, sanitizeLanguageTag } from '@/lib/markdown-code'
+import { isLikelyProseFence, sanitizeLanguageTag } from '@/hermes-mirror/lib/markdown-code'
 import { clampHtmlNestingDepth } from '@/hermes-mirror/lib/markdown-html-depth'
 import { mediaKind, mediaMarkdownHref } from '@/hermes-mirror/lib/media'
 import { previewMarkdownHref } from '@/hermes-mirror/lib/preview-targets'

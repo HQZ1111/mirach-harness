@@ -11,7 +11,7 @@
 import { isHermesCloudUrl } from '@hermes/shared'
 import { computed } from 'nanostores'
 
-import type { HermesConnection } from '@/global'
+import type { HermesConnection } from '@/hermes-mirror/global'
 import { servedByHermesCloud } from '@/hermes-mirror/lib/hermes-cloud-host'
 import type { UpdateTarget } from '@/hermes-mirror/lib/update-copy'
 import { $connection } from '@/hermes-mirror/store/session'

@@ -1,6 +1,6 @@
 import { isStableOpen, reconnectBackoffDelayMs } from '@hermes/shared'
 
-import type { HermesConnection } from '@/global'
+import type { HermesConnection } from '@/hermes-mirror/global'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/hermes-mirror/lib/with-timeout'
 

@@ -1,4 +1,4 @@
-import type { DesktopAgentRoster } from '@/global'
+import type { DesktopAgentRoster } from '@/hermes-mirror/global'
 import type { ProfileInfo } from '@/hermes-mirror/types/hermes'
 
 /** The roster has reported the launch target down: the window has fallen back

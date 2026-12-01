@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import type { DesktopAgentRoster } from '@/global'
+import type { DesktopAgentRoster } from '@/hermes-mirror/global'
 
 // The union agent roster — every profile on every registered gateway — as
 // Electron enumerates it over REST/SSH (`hermes:agents:roster`). Bot Mode and

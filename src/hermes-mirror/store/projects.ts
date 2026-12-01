@@ -9,11 +9,11 @@ import {
   projectOwnerBySessionId,
   type SidebarProjectTree
 } from '@/hermes-mirror/app/chat/sidebar/projects/workspace-groups'
-import type { HermesGitBaseBranch, HermesGitBranch } from '@/global'
+import type { HermesGitBaseBranch, HermesGitBranch } from '@/hermes-mirror/global'
 import { getHermesConfig, hermesApi, type HermesGateway, type SessionInfo } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { desktopDefaultCwd, isDesktopFsRemoteMode, selectDesktopPaths, writeDesktopFileText } from '@/hermes-mirror/lib/desktop-fs'
-import { desktopGit, desktopGitFor, type GitOwnerRoute } from '@/lib/desktop-git'
+import { desktopGit, desktopGitFor, type GitOwnerRoute } from '@/hermes-mirror/lib/desktop-git'
 import { isMissingRestEndpoint, isMissingRpcMethod } from '@/hermes-mirror/lib/gateway-rpc'
 import { isUnderPath } from '@/hermes-mirror/lib/path-compare'
 import { stampRowsWithOwningConnection } from '@/hermes-mirror/lib/session-owner-stamp'

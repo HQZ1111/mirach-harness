@@ -46,9 +46,9 @@ import {
 import { onGatewayEvent } from '@/hermes-mirror/contrib/events'
 import { registry } from '@/hermes-mirror/contrib/registry'
 import type { WorkspaceMode } from '@/hermes-mirror/contrib/types'
-import { deleteProfile, getLogs, getStatus, hermesApi, type HermesGateway } from '@/hermes'
-import { traceIdentityChange } from '@/lib/identity-trace'
-import { completeMcpDesktopOAuth } from '@/lib/mcp-dashboard-oauth'
+import { deleteProfile, getLogs, getStatus, hermesApi, type HermesGateway } from '@/hermes-mirror/hermes'
+import { traceIdentityChange } from '@/hermes-mirror/lib/identity-trace'
+import { completeMcpDesktopOAuth } from '@/hermes-mirror/lib/mcp-dashboard-oauth'
 import {
   $gateway,
   activeGatewayConnectionId,
@@ -103,7 +103,7 @@ import {
   sessionTileDelegate
 } from '@/hermes-mirror/store/session-states'
 import { runGatewayRestart } from '@/hermes-mirror/store/system-actions'
-import type { PaginatedSessions, UsageStats } from '@/types/hermes'
+import type { PaginatedSessions, UsageStats } from '@/hermes-mirror/types/hermes'
 
 import type { SessionMutationSnapshot } from '../../../shared/src/session-http-mutations'
 
@@ -1783,10 +1783,10 @@ export { pluginSettingsHref, SETTINGS_PLUGINS_AREA } from '@/hermes-mirror/contr
 export type { Contribution } from '@/hermes-mirror/contrib/types'
 /** The live gateway instance type — for typing the `gateway` prop `ConnectorsTab`
  *  takes; obtain the instance from `host.getGateway()`. */
-export type { HermesGateway } from '@/hermes'
+export type { HermesGateway } from '@/hermes-mirror/hermes'
 /** Grab-to-pan for overflow containers (boards, timelines, wide tables) —
  *  the shared scrub primitive; don't hand-roll drag-to-scroll. */
-export { type GrabScroll, useGrabScroll } from '@/hooks/use-grab-scroll'
+export { type GrabScroll, useGrabScroll } from '@/hermes-mirror/hooks/use-grab-scroll'
 /** Localized copy. `useI18n` reuses the app's strings; `usePluginI18n(id)` +
  *  `ctx.i18n.register` let a plugin ship its OWN locale bundles, scoped like
  *  `ctx.storage` and resolved against the app's active locale — no core edit.
@@ -1815,10 +1815,10 @@ export {
  *  fps budget + hidden/minimized/unfocused pause + idle dormancy + teardown.
  *  Plugins must route animation clocks through this instead of raw rAF loops
  *  so a disabled plugin or an empty roster costs zero frames. */
-export { type BudgetedLoop, type BudgetedLoopOptions, createBudgetedLoop } from '@/lib/budgeted-loop'
+export { type BudgetedLoop, type BudgetedLoopOptions, createBudgetedLoop } from '@/hermes-mirror/lib/budgeted-loop'
 /** The blank transcript as a contribution area: claim the sessions you own and
  *  render what stands in the gap. Core's own splash keeps a fresh draft. */
-export { CHAT_EMPTY_AREA, type ChatEmptyContribution, type ChatEmptyProps } from '@/lib/chat-empty'
+export { CHAT_EMPTY_AREA, type ChatEmptyContribution, type ChatEmptyProps } from '@/hermes-mirror/lib/chat-empty'
 /** THE copy-to-clipboard path (CopyButton's): Electron's IPC first, the Clipboard API, and a
  *  selection copy where an insecure origin has no Clipboard API. Never call
  *  `navigator.clipboard.writeText` directly. */
@@ -1833,26 +1833,26 @@ export {
   type GuardedModelSwitchResult,
   surfaceModelSwitchConfirm,
   type SurfaceModelSwitchConfirmOptions
-} from '@/lib/guarded-model-switch'
+} from '@/hermes-mirror/lib/guarded-model-switch'
 export { triggerHaptic as haptic } from '@/lib/haptics'
-export type { HermesOpenTarget } from '@/lib/hermes-open-target'
+export type { HermesOpenTarget } from '@/hermes-mirror/lib/hermes-open-target'
 /** The app's lucide icon set (RefreshCw, LayoutDashboard, Activity, …). */
 export * as icons from '@/lib/icons'
 /** IME-aware Enter: true only for a real submit Enter, never a CJK composition
  *  commit (`isComposing` or the legacy keyCode 229). Use it on every plugin
  *  text field whose bare Enter performs an action. */
-export { isSubmitEnter } from '@/lib/ime'
-export { type KeybindContribution, KEYBINDS_AREA, PLUGIN_APP_ACTIONS } from '@/lib/keybinds/actions'
-export { formatModifierToken } from '@/lib/keybinds/combo'
+export { isSubmitEnter } from '@/hermes-mirror/lib/ime'
+export { type KeybindContribution, KEYBINDS_AREA, PLUGIN_APP_ACTIONS } from '@/hermes-mirror/lib/keybinds/actions'
+export { formatModifierToken } from '@/hermes-mirror/lib/keybinds/combo'
 /** A `Map` with a ceiling, for the module-level caches a plugin keeps across
  *  a renderer that stays open for days. Only for values that can be
  *  regenerated — eviction costs a recompute or a refetch, never correctness. */
-export { LruCache } from '@/lib/lru-cache'
+export { LruCache } from '@/hermes-mirror/lib/lru-cache'
 /** Capture a gateway file download alongside a REST read (see the SDK guide). */
-export { captureGatewayFileDownload } from '@/lib/media'
+export { captureGatewayFileDownload } from '@/hermes-mirror/lib/media'
 /** True when a saved provider id names this `model.options` row: its slug,
  *  display name, or a custom-provider alias (`custom:<key>` vs the bare key). */
-export { catalogProviderMatches } from '@/lib/model-options'
+export { catalogProviderMatches } from '@/hermes-mirror/lib/model-options'
 /** The app's deterministic identity color for a name (profiles, assignees,
  *  authors), its translucent tag fill, and the curated picker swatches — so
  *  plugin-rendered identities read the same hue as everywhere else. The
@@ -1863,37 +1863,37 @@ export { PROFILE_SWATCHES, profileColor, profileColorSoft } from '@/lib/profile-
 /** The shared client itself, for invalidation OUTSIDE React (e.g. a
  *  `ctx.socket` frame invalidating a query). Inside components keep using
  *  `useQueryClient`. */
-export { queryClient } from '@/lib/query-client'
+export { queryClient } from '@/hermes-mirror/lib/query-client'
 
 /** Compact labels for the reasoning levels exported from @hermes/shared, so a
  *  plugin surfacing a thinking depth uses the same spelling as the app. */
-export { reasoningEffortLabel } from '@/lib/reasoning-effort'
+export { reasoningEffortLabel } from '@/hermes-mirror/lib/reasoning-effort'
 
 /** The app's own gateway-readiness evaluation (setup.status +
  *  setup.runtime_check, reconciled) — pass `host.request`. Don't hand-roll
  *  readiness from raw RPC shapes. */
-export { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
+export { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/hermes-mirror/lib/runtime-readiness'
 /** Row-decoration slots: register a `data` contribution with a `render` for
  *  `SESSION_ROW_AREAS.leading` / `.trailing` to decorate sidebar session rows
  *  (the props carry the row's stored session id). */
-export { SESSION_ROW_AREAS, type SessionRowSlotContribution, type SessionRowSlotProps } from '@/lib/session-row-slots'
+export { SESSION_ROW_AREAS, type SessionRowSlotContribution, type SessionRowSlotProps } from '@/hermes-mirror/lib/session-row-slots'
 /** A sibling WebSocket beside the route's `/api/ws` (voice PCM, Bot Screen RFB):
  *  same origin, same auth resolution as chat. */
-export { resolveSiblingWsUrl, type SiblingWsRoute } from '@/lib/sibling-ws-url'
+export { resolveSiblingWsUrl, type SiblingWsRoute } from '@/hermes-mirror/lib/sibling-ws-url'
 /** Canonical time formatting — every surface pulls from here so timestamps read
  *  the same app-wide. For a row's AGE, bucket with `coarseElapsed` and render
  *  the compact suffixes (`t.sidebar.row.ageMin` → "52m"), which is what the
  *  session rows beside you do; `formatAgo` is the same buckets with an " ago"
  *  suffix. `relativeTime` is the bidirectional Intl form ("in 14 hr") — use it
  *  for a scheduled next-run, not for an age. */
-export { type AgoLabels, coarseElapsed, fmtDateTime, fmtDayTime, formatAgo, relativeTime } from '@/lib/time'
+export { type AgoLabels, coarseElapsed, fmtDateTime, fmtDayTime, formatAgo, relativeTime } from '@/hermes-mirror/lib/time'
 /** The transcript as a contribution area: register a named `::directive{...}`
  *  and the model can render your component inline in assistant messages. */
 export {
   TRANSCRIPT_DIRECTIVE_AREA,
   type TranscriptDirectiveContribution,
   type TranscriptDirectiveProps
-} from '@/lib/transcript-directives'
+} from '@/hermes-mirror/lib/transcript-directives'
 export { cn } from '@/lib/utils'
 export { gatewayActivationEpoch, useGatewayActivationEpoch } from '@/hermes-mirror/store/gateway'
 /** THE unread store behind `SessionStatusDot`'s emerald dot. A plugin that
@@ -1919,7 +1919,7 @@ export { SIDEBAR_NAV_PREFS_AREA, type SidebarNavPrefsContribution } from '@/herm
  *  accent family re-seeded from it (see `retintTheme`); `null` restores the
  *  authored palette. Deliberately not persisted: it is an authoring knob, not
  *  a setting, so a plugin that sets it must clear it on dispose. */
-export { $accentOverride, setAccentOverride } from '@/themes/accent-override'
+export { $accentOverride, setAccentOverride } from '@/hermes-mirror/themes/accent-override'
 /** OKLCH colour maths, for anything deriving a palette rather than hardcoding
  *  one: perceptual conversion, the sRGB gamut boundary, and hue-stable
  *  blending. `readableOn` is the SDK's public name for the desktop's ink pick
@@ -1934,19 +1934,19 @@ export {
   oklchToHex,
   oklchToSrgb255,
   readableInk as readableOn
-} from '@/themes/color'
+} from '@/hermes-mirror/themes/color'
 /** The painted theme, its name, and the appearance it resolved to — plus
  *  `setTheme` / `setMode` to change it from a component. */
-export { useTheme } from '@/themes/context'
+export { useTheme } from '@/hermes-mirror/themes/context'
 /** Switch the theme from outside React (a gateway event, a connection coming
  *  up, any callback with no component around it). Returns false and leaves the
  *  appearance alone when the name doesn't resolve, so it doubles as the "is
  *  this theme installed?" check. */
-export { requestTheme } from '@/themes/request'
-export { retintTheme, themeHue } from '@/themes/retint'
-export type { DesktopTheme, DesktopThemeColors } from '@/themes/types'
-export { THEMES_AREA } from '@/themes/user-themes'
-export type { StatusResponse } from '@/types/hermes'
+export { requestTheme } from '@/hermes-mirror/themes/request'
+export { retintTheme, themeHue } from '@/hermes-mirror/themes/retint'
+export type { DesktopTheme, DesktopThemeColors } from '@/hermes-mirror/themes/types'
+export { THEMES_AREA } from '@/hermes-mirror/themes/user-themes'
+export type { StatusResponse } from '@/hermes-mirror/types/hermes'
 /** Public SDK name for the shared gateway wire event; kept stable for plugins. */
 export type { GatewayEvent as RpcEvent } from '@hermes/shared'
 /** Bot Screen wire shapes, generated from `tui_gateway/contracts/display.py`. */

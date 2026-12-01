@@ -4,7 +4,7 @@ import { atom, computed } from 'nanostores'
 import { setApiRequestLocalMode } from '@/hermes-mirror/api/client'
 import { lastVisibleMessageIsUser } from '@/hermes-mirror/app/chat/thread-loading'
 import type { ContextSuggestion } from '@/hermes-mirror/app/types'
-import type { HermesConnection } from '@/global'
+import type { HermesConnection } from '@/hermes-mirror/global'
 import { browserFolderBasePath, readBrowserDefaultProjectDir } from '@/hermes-mirror/lib/browser-settings'
 import type { ChatMessage } from '@/hermes-mirror/lib/chat-messages'
 import {

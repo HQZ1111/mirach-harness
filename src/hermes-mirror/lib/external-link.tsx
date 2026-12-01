@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { ArrowUpRight } from '@/lib/icons'
-import { IS_MAC } from '@/lib/keybinds/combo'
+import { IS_MAC } from '@/hermes-mirror/lib/keybinds/combo'
 import { $alwaysExternalLinks } from '@/hermes-mirror/store/external-links'
 
 import { resolveBrandIcon } from './brand-icon'

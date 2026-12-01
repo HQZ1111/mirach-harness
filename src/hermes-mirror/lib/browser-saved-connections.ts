@@ -6,9 +6,9 @@ import type {
   DesktopRosterAgent,
   HermesApiRequest,
   HermesConnection
-} from '@/global'
+} from '@/hermes-mirror/global'
 import { createServedProfiles, SERVED_SET_READ_TIMEOUT_MS, type ServedProfiles } from '@/hermes-mirror/lib/browser-served-profiles'
-import { browserApi, type BrowserBootstrap, websocketUrl } from '@/lib/browser-transport'
+import { browserApi, type BrowserBootstrap, websocketUrl } from '@/hermes-mirror/lib/browser-transport'
 import { BACKEND_BOOT_WAIT_TIMEOUT_MS, withTimeout } from '@/hermes-mirror/lib/with-timeout'
 
 /**

@@ -1,7 +1,7 @@
 import { LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@hermes/shared'
 import { atom, batch, computed } from 'nanostores'
 
-import type { HermesConnection } from '@/global'
+import type { HermesConnection } from '@/hermes-mirror/global'
 import { getProfiles, hermesApi, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/hermes-mirror/hermes'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { persistStore } from '@/hermes-mirror/lib/persist-store'

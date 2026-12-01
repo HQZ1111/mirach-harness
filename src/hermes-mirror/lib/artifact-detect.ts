@@ -1,4 +1,4 @@
-import { isLikelyProseCodeBlock, sanitizeLanguageTag } from '@/lib/markdown-code'
+import { isLikelyProseCodeBlock, sanitizeLanguageTag } from '@/hermes-mirror/lib/markdown-code'
 
 /**
  * Artifact detection — decides when a fenced block in an assistant message is

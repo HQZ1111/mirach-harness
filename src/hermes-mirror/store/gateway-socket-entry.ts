@@ -1,4 +1,4 @@
-import type { HermesConnection } from '@/global'
+import type { HermesConnection } from '@/hermes-mirror/global'
 import type { HermesGateway } from '@/hermes-mirror/hermes'
 
 /** One secondary (pool) socket the gateway registry (store/gateway.ts) keeps. */

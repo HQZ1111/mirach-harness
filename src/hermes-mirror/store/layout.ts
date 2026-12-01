@@ -18,7 +18,7 @@ import {
   shownPanesInGroup,
   type TreeSide
 } from '@/hermes-mirror/components/pane-shell/tree/store'
-import { matchesQuery } from '@/hooks/use-media-query'
+import { matchesQuery } from '@/hermes-mirror/hooks/use-media-query'
 import { connectionScopedAtom } from '@/hermes-mirror/lib/connection-scoped'
 import { LAYOUT_KEYS } from '@/hermes-mirror/lib/layout-persistence'
 import { type Codec, Codecs, persistentAtom } from '@/hermes-mirror/lib/persisted'

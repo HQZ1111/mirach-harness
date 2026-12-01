@@ -1,4 +1,4 @@
-import type { DesktopRegistryConnection } from '@/global'
+import type { DesktopRegistryConnection } from '@/hermes-mirror/global'
 import { Cloud, Monitor, Network, Terminal } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 

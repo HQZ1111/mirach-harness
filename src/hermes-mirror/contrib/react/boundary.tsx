@@ -4,7 +4,7 @@ import { ErrorBoundary } from '@/hermes-mirror/components/error-boundary'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ErrorState } from '@/components/ui/error-state'
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 
 interface ContribBoundaryProps {
   children: ReactNode

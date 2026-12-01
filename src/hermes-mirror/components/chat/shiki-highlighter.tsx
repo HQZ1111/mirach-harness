@@ -13,7 +13,7 @@ import { SHIKI_COLOR_REPLACEMENTS } from '@/hermes-mirror/components/chat/shiki-
 import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'
 import { useI18n } from '@/i18n'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
-import { isLikelyProseCodeBlock } from '@/lib/markdown-code'
+import { isLikelyProseCodeBlock } from '@/hermes-mirror/lib/markdown-code'
 
 import type { CachedShikiBlockProps } from './shiki-block'
 import { isChunkLoadError, ShikiChunkBoundary } from './shiki-chunk-boundary'

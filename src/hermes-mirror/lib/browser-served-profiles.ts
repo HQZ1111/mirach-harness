@@ -1,4 +1,4 @@
-import type { HermesApiRequest } from '@/global'
+import type { HermesApiRequest } from '@/hermes-mirror/global'
 import { browserLaunchProfileOrDefault } from '@/lib/platform'
 import { isSignedOutStatus } from '@/hermes-mirror/lib/signed-out-status'
 

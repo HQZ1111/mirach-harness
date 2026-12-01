@@ -3,7 +3,7 @@
 
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 
-import { dropBrowserProfilePrefs } from '@/lib/browser-profile-prefs'
+import { dropBrowserProfilePrefs } from '@/hermes-mirror/lib/browser-profile-prefs'
 import { prewarmProfileBackend } from '@/hermes-mirror/store/profile'
 
 /** Pre-dial a profile's gateway socket in the background — pool-only, no

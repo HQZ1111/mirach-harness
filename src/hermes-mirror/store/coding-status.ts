@@ -1,6 +1,6 @@
 import { atom, computed, type ReadableAtom } from 'nanostores'
 
-import type { HermesGitWorktree, HermesRepoStatus } from '@/global'
+import type { HermesGitWorktree, HermesRepoStatus } from '@/hermes-mirror/global'
 import { desktopGit } from '@/lib/desktop-git'
 
 import { $projectScope, ALL_PROJECTS } from './project-scope'

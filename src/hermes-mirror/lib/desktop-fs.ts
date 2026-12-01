@@ -5,7 +5,7 @@ import type {
   HermesReadFileErrorResult,
   HermesReadFileTextResult,
   HermesSelectPathsOptions
-} from '@/global'
+} from '@/hermes-mirror/global'
 import { translateNow } from '@/i18n'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { $connection } from '@/hermes-mirror/store/session'

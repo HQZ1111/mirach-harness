@@ -1,4 +1,4 @@
-import type { DesktopProfileRoute } from '@/global'
+import type { DesktopProfileRoute } from '@/hermes-mirror/global'
 
 import { requireBrowserConnection } from './browser-connection'
 import { readJson, writeJson } from './storage'

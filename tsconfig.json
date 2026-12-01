@@ -18,7 +18,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@hermes/plugin-sdk": ["./src/sdk/index.ts"],
-      "@hermes/shared": ["./src/shared/index.ts"]
+      "@hermes/shared": ["./src/shared/index.ts"],
+      "@hermes/shared/*": ["./src/shared/*"]
     }
   },
   "include": ["src"],

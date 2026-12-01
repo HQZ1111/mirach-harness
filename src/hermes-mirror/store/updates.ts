@@ -16,7 +16,7 @@ import type {
   DesktopUpdateStatus,
   DesktopVersionInfo,
   HermesConnection
-} from '@/global'
+} from '@/hermes-mirror/global'
 import { checkHermesUpdate, getActionStatus, updateHermes } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/hermes-mirror/lib/storage'

@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import type { DesktopProfileRoute } from '@/global'
+import type { DesktopProfileRoute } from '@/hermes-mirror/global'
 import { withTimeout } from '@/hermes-mirror/lib/with-timeout'
 
 // Electron owns persistence and cross-window changes. This atom is only a

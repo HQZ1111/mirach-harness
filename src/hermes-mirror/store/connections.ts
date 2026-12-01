@@ -1,7 +1,7 @@
 import { atom, computed } from 'nanostores'
 
 import { getConnectionServedProfiles, getProfiles } from '@/hermes-mirror/api/profiles'
-import type { DesktopConnectionsRegistry } from '@/global'
+import type { DesktopConnectionsRegistry } from '@/hermes-mirror/global'
 import { traceIdentityChange } from '@/hermes-mirror/lib/identity-trace'
 import { invalidateProfileScopedQueries } from '@/hermes-mirror/lib/query-client'
 import { persistStringRecord, storedStringRecord } from '@/hermes-mirror/lib/storage'

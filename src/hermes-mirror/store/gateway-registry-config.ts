@@ -1,6 +1,6 @@
 import type { GatewayEvent } from '@hermes/shared'
 
-import type { HermesConnection } from '@/global'
+import type { HermesConnection } from '@/hermes-mirror/global'
 import type { ScopedServerRequest } from '@/hermes-mirror/store/gateway'
 
 /** Hooks the gateway registry (store/gateway.ts) calls into its host. */

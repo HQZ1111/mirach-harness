@@ -10,41 +10,33 @@
 
 export type DesktopConnectionKind = 'cloud' | 'local' | 'remote' | 'ssh'
 
-export interface DesktopConnectionConfigInput {
-  mode: 'local' | 'remote' | 'cloud' | 'ssh'
-  // When set, the save/apply/test targets this profile's per-profile remote
-  // override instead of the global connection.
-  profile?: null | string
-  remoteAuthMode?: 'oauth' | 'token'
-  remoteToken?: string
-  // When true and secure (OS-keychain) storage is unavailable, persist the
-  // remote token as plain text on disk instead of failing. Requires an explicit
-  // user opt-in from the renderer.
-  allowPlainTextToken?: boolean
-  remoteUrl?: string
-  // For a 'cloud' connection: the selected Hermes Cloud org (slug or id) to
-  // persist so Settings can reopen into it. Ignored for remote/local modes.
-  cloudOrg?: string
-  cloudName?: string
-  sshHost?: string
-  sshUser?: string
-  sshPort?: number | null
-  sshKeyPath?: string
-  sshRemoteHermesPath?: string
-  sshRemoteProfile?: string
-  // For a URL-remote/cloud per-profile override: the profile name on the remote
-  // host when it differs from this Desktop routing label.
+// A registered agent source as the renderer sees it: token bytes never cross
+// the IPC boundary (preview + set flag instead, like DesktopConnectionConfig).
+export interface DesktopRegistryConnection {
+  id: string
+  kind: DesktopConnectionKind
+  // Required, registry-unique device name ("Homelab", "Work laptop").
+  label: string
+  url?: string
+  authMode?: 'oauth' | 'token'
+  org?: string
+  host?: string
+  user?: string
+  port?: number
+  keyPath?: string
+  remoteHermesPath?: string
   remoteProfile?: string
-}
-
-export interface DesktopAuthProvider {
-  name: string
-  displayName: string
-  // True when this provider authenticates with a username + password
-  // (the gateway's /login page renders a credential form) rather than an
-  // OAuth redirect. The session/cookie/ws-ticket machinery is identical;
-  // only the login-page form and the desktop's button copy differ.
-  supportsPassword?: boolean
+  tokenSet: boolean
+  tokenPreview: null | string
+  // Names of the stored extra gateway headers (Cloudflare Access etc.);
+  // header VALUES are secrets and never cross the IPC boundary. Optional so
+  // fixtures/older payloads without the field remain valid.
+  headerNames?: string[]
+  // Last-known stable backend identity (the /api/status `install_id`).
+  // Present once a roster enumeration or connection test has seen it; two
+  // connections sharing it are one physical backend registered under two
+  // addresses (display-only "Same backend as …" hint in Settings).
+  installId?: string
 }
 
 export interface DesktopConnectionProbeResult {
@@ -231,10 +223,11 @@ export interface DesktopConnectionsRegistry {
   // Preserve old installs by defaulting to the explicit primary; users may
   // instead resume the last successfully opened source.
   launchMode?: 'last-used' | 'primary'
-  // Last source the Sessions workspace opened successfully.
+  // Last source the Sessions workspace opened successfully. Optional for
+  // compatibility with an older Electron main during a rolling app update.
   lastUsed?: string
-  // Whether OS-keychain-backed encryption is available; false drives the
-  // plain-text token opt-in on keyring-less machines.
+  // Whether OS-keychain-backed encryption (Electron safeStorage) is available;
+  // false drives the plain-text token opt-in on keyring-less Linux.
   secureTokenStorage: boolean
   connections: DesktopRegistryConnection[]
 }
@@ -262,3 +255,8 @@ export interface DesktopRegistryConnectionInput {
   remoteHermesPath?: string
   remoteProfile?: string
 }
+
+// ── hermes `global.d.ts` 类型逐字并入（2026-12-01，全量移植）───────────
+// 镜像文件（lib/desktop-git、browser-saved-connections、store/updates 等）从
+// 上游 `@/global` barrel 取这些型；宿主没有那个文件，对偶面就是本文件。
+

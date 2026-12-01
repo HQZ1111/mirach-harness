@@ -9,7 +9,7 @@ import {
 } from '@hermes/shared'
 import { map, type MapStore } from 'nanostores'
 
-import type { HermesApiRequest } from '@/global'
+import type { HermesApiRequest } from '@/hermes-mirror/global'
 import { desktopClientIdentity } from '@/hermes-mirror/lib/client-identity'
 
 import { CanonicalDesktopProtocol, canonicalProfile, canonicalPromptParams, canonicalSessionKey, openGatewaySocket, recordCanonicalOwner, splitRewindSubmit } from './canonical-protocol'

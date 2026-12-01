@@ -39,7 +39,7 @@ import {
 } from '@/hermes-mirror/components/ui/dropdown-menu'
 import { HighlightMatches } from '@/hermes-mirror/components/ui/highlight-matches'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tip, TipHintLabel } from '@/components/ui/tooltip'
+import { Tip, TipHintLabel } from '@/hermes-mirror/components/ui/tooltip'
 import type { HermesGateway } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'

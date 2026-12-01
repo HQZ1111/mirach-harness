@@ -1,6 +1,6 @@
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 
-import type { DesktopOauthLoginOptions, HermesApiRequest, HermesConnection } from '@/global'
+import type { DesktopOauthLoginOptions, HermesApiRequest, HermesConnection } from '@/hermes-mirror/global'
 import { webappSignInRequired } from '@/hermes-mirror/lib/browser-launch-session'
 import { signInSavedConnection, signOutSavedConnection } from '@/hermes-mirror/lib/browser-saved-connection-oauth'
 import type { BrowserSavedConnections } from '@/hermes-mirror/lib/browser-saved-connections'
@@ -13,7 +13,7 @@ import {
   gatewaySocketUrl,
   navigateToBrowserLogin,
   ticketedWebsocketUrl
-} from '@/lib/browser-transport'
+} from '@/hermes-mirror/lib/browser-transport'
 import { browserLaunchProfileOrDefault } from '@/lib/platform'
 import { withTimeout } from '@/hermes-mirror/lib/with-timeout'
 

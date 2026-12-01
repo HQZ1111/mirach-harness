@@ -1,4 +1,4 @@
-import type { HermesGitBranch, HermesGitWorktree } from '@/global'
+import type { HermesGitBranch, HermesGitWorktree } from '@/hermes-mirror/global'
 import type { ProjectInfo, SessionInfo } from '@/hermes-mirror/hermes'
 import { normalize } from '@/lib/text'
 

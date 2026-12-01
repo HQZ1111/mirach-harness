@@ -1,7 +1,7 @@
 import { randomUuid } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import type { HermesStagedUpload } from '@/global'
+import type { HermesStagedUpload } from '@/hermes-mirror/global'
 import { deriveDraftTitle } from '@/hermes-mirror/lib/draft-title'
 import { triggerHaptic } from '@/lib/haptics'
 import { persistString, storedString } from '@/hermes-mirror/lib/storage'

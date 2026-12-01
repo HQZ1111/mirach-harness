@@ -11,7 +11,7 @@ import {
 import { batch } from 'nanostores'
 
 import { canonicalOwnerProfile } from '@/hermes-mirror/api/canonical-protocol'
-import type { HermesConnection } from '@/global'
+import type { HermesConnection } from '@/hermes-mirror/global'
 import { HermesGateway } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { UnservedProfileError } from '@/hermes-mirror/lib/browser-served-profiles'

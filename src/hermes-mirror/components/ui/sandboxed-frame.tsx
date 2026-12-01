@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
-import { htmlFromDataUrl } from '@/lib/browser-guest-document'
+import { htmlFromDataUrl } from '@/hermes-mirror/lib/browser-guest-document'
 import { browserBootstrap, endpointUrl } from '@/lib/browser-transport'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 import { cn } from '@/lib/utils'

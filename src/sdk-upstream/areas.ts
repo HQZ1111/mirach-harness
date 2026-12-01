@@ -34,4 +34,4 @@ export {
   type ToolMediaFile,
   type ToolMediaRendererContribution,
   type ToolMediaRendererProps
-} from '@/lib/tool-media-renderers'
+} from '@/hermes-mirror/lib/tool-media-renderers'

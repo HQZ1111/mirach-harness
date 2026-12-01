@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import type { DesktopOauthLoginOptions, DesktopOauthLoginResult, HermesApiRequest } from '@/global'
+import type { DesktopOauthLoginOptions, DesktopOauthLoginResult, HermesApiRequest } from '@/hermes-mirror/global'
 import type { BrowserSavedConnections } from '@/hermes-mirror/lib/browser-saved-connections'
 
 /**
