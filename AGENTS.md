@@ -6979,6 +6979,42 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
 - 复盘产物：E:/Temp/hermes-tree-{main,base}.json、E:/Temp/hermes-main/**（51 个
   变更文件快照）。下次续盘直接用这两个树 diff。
 
+#### 会话管理全量移植（2026-12-01 夜，commit `7165aa6`）
+
+用户定稿：**不要最小对偶/简单版，能完整移植就完整移植；不允许"兜底"写法**
+（曾把 tsconfig 写成 [宿主, mirror] 候选列表——被否：每条导入只能有一个显式
+目标）。按此重做，镜像图从"按需子集"推到"可编译的完整图"：
+
+- **五个目标文件换上游 main 全量、零 tsc 错误**：session-states(3050 行，
+  卡片等待 `$sessionsWaitingOnCard` + `sessionNeedsInput` 接入驱逐/注意力点)、
+  session-focus(109，`$lastApprovalContentPane`/plugin-workspace 面)、
+  dead-session-prune(316，fresh draft scope 不驱逐)、prompts(704，
+  approval-kinds 重构)、session-card-wait(20，新)。
+- **依赖闭包 vendor ~215 文件**（session-tile-identity/order、provider-wait、
+  preview-ownership/status、project-tree、transcript-tail-cache、
+  session-owner-holds、composer-queue/outbox、session-pin-sync、clarify、
+  server-requests、lib/pool、lib/session-timer-since、app/session/hooks/**…）；
+  **`@hermes/shared` 包 50 文件整棵 vendor + index.ts 换上游版**。
+- **宿主对偶壳 → 上游全量（镜像内零宿主消费者，活体零影响）**：
+  store/profile(67→1285)、store/session(67→~2600)、store/gateway(198→2341)、
+  store/composer、store/layout、api/client、api/* 18 个、desktop-metrics、
+  session-unread、session-owner-resolution、hermes.ts、mirror 版 platform/
+  notifications。**判据：镜像文件用上游真身；宿主 duel 只保留"宿主确实要提供
+  的那个实现"**。
+- **镜像导入显式化 ~700 条**：`@/x` 逐条判定（宿主有该文件且它是对偶实现 →
+  保持；否则改写为 `@/hermes-mirror/x`），**含动态 `import('@/x')`**
+  （漏动态导入曾在活体链上炸 vite："Failed to resolve import"）。宿主
+  `src/contrib/types.ts` 按上游语义补 `WorkspaceMode`；`src/lib/platform.ts`
+  并入上游 8 个函数（宿主自有 isMobilePlatform 保留）。
+- 门禁：tsc **1308 → 477（-64%）**；vitest 103/1224 全绿；实机 reload +
+  roster smoke 通过（无新增 console 错误）。353 文件 +116k/-964 行。
+- **残余 477 的分类与下一轮配方**：① sdk-upstream/index.ts(45) = 上游 SDK
+  参考副本自身；② hermes-bots/i18n.ts(14) 等 = 基线既有（非本轮引入）；
+  ③ 最大一类 = "宿主 duel 模块面不匹配"（browser-transport/desktop-fs/
+  browser-saved-connections 等）→ 配方：把该条导入改指 mirror + vendor
+  上游模块（同本轮做法）；④ `@/global`(31) = 上游 app 级全局，需查上游
+  真实位置后定（可能是 electron preload 注入）。
+
 #### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
 
 `src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
