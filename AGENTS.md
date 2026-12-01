@@ -6949,6 +6949,36 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
 - 测试会话 4 条已清理；**删除活动会话会被引擎拒绝（"先切走"）**——换会话
   后再删。
 
+#### hermes 更新盘点与移植（2026-12-01 晚；快照 0f602c5f → main 81bf0e95）
+
+上游 hermes 前进 3360 提交。按域盘点（树 diff，非 all-diff）：
+- **bots 插件**（plugins/hermes-bots/）：5 文件改动——canonical-chat.ts（+394，
+  注册表健壮性重写 #130980/#98383：exact-title 索引查询、旧网关全量扫描、
+  空表谎言的 live probe、ensureCanonicalChat/mountFreshCanonical）、
+  roster-actions.ts（+26：确认不了注册表就**抛错**，删 host.newChat 兜底）、
+  group-chat-view.tsx（+1：approvalScope:'per-profile'）、两个测试。
+  **已移植并实机验证**（commit `2438656`，点 bot 行落 canonical「Bot Chat」）。
+  连带把 SDK 面补齐：SessionListRow 计数键（bridge 早已回 message_count）、
+  ctx.i18n.t 必需、focusOpenWorkspaceSession 上游 3 参签名（宿主恒返 null =
+  没前置，插件落回权威打开）、notify=NotificationInput + action/secondaryAction
+  真渲染按钮（toast-host/animated-toast-stack）、ack/markUnread 补 profileHint、
+  host 去掉 as const（上游 host 可变更）。tsc 基线 1308 → 1289。
+- **会话管理面（已盘点，未动，按依赖分档）**：
+  - 不依赖新 RPC，可直接照抄：store/session-card-wait.ts（新，卡片等待的会话
+    不被驱逐 + 注意力点）、session-states/session-focus/dead-session-prune 的
+    相应小改、store/prompts.ts 的 approval-kinds 重构（152 行+新测试）、
+    thread/plugin-card.tsx + system-message 接入（ctx.post_card 卡片）、
+    composer-queue/agent-notices/model-presets/profile-dot-state/remote-override
+    小改、settings/constants+delegation-route-draft+settings-manifest。
+  - **依赖 hermes 侧 RPC/平台面，宿主暂无对偶**：presence 套件（client.activity
+    + electron 空闲时钟）、transitions 套件（host.setProfileBackend 计划内重启）、
+    inbox 套件（inbox.list/read，cron 完成箱）、gateway.ts+162 与
+    gateway-registry-state（HMR 全局态容器）。这些要先定宿主对偶再动，别硬抄。
+  - agent/*.py（runtime_session_store 等）= hermes 的 Python 后端，宿主无对偶，
+    不移植。
+- 复盘产物：E:/Temp/hermes-tree-{main,base}.json、E:/Temp/hermes-main/**（51 个
+  变更文件快照）。下次续盘直接用这两个树 diff。
+
 #### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
 
 `src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
