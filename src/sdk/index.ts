@@ -346,14 +346,18 @@ export function useGatewayActivationEpoch(): number {
   return 0
 }
 
-/** 上游 `ackStoredSessionId`：把某存储会话标记为已读。 */
-export function ackStoredSessionId(_sessionId: string): void {
+/** 上游 `ackStoredSessionId(storedSessionId, profileHint?)`：把某存储会话标记
+ *  为已读。profileHint = 行不在已加载名册时的归属环境（bot 未打开时文件名
+ *  是唯一来源）。 */
+export function ackStoredSessionId(_sessionId: null | string, _profileHint?: null | string): void {
+  if (!_sessionId) return
   // 宿主会话未读由 sessionCatalog 管理；这里用事件通知
   window.dispatchEvent(new CustomEvent('mirach:ack-session', { detail: _sessionId }))
 }
 
-/** 上游 `markSessionUnreadFinished`：会话的"进行中"标记结束。 */
-export function markSessionUnreadFinished(_sessionId: string): void {}
+/** 上游 `markSessionUnreadFinished(storedSessionId, profileHint?)`：会话的
+ *  "进行中"标记结束（宿主未读水位在 sessionCatalog；此对偶未接线）。 */
+export function markSessionUnreadFinished(_sessionId: string, _profileHint?: null | string): void {}
 
 /** 上游 `forgetSessionUnread`：忘掉某会话的未读状态。 */
 export function forgetSessionUnread(_sessionId: string): void {}

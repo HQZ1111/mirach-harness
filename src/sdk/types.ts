@@ -46,7 +46,9 @@ export interface PluginContext {
    */
   i18n?: {
     register: (bundles: Record<string, unknown>) => void
-    t?: (key: string, vars?: Record<string, unknown>) => string
+    /** 必需（宿主 `createPluginI18n` 恒提供）——canonical-chat 的
+     *  `ctx.i18n.t('bot.kickoff')` 等调用点把 t 当既有能力用。 */
+    t: (key: string, vars?: Record<string, unknown>) => string
   }
   /** OS 门（打开外链等）。 */
   os?: { openExternal: (url: string) => Promise<boolean> }
@@ -166,6 +168,12 @@ export interface SessionListRow {
   updatedAt?: number
   /** 是否进行中。 */
   running?: boolean
+  /** 落盘消息数（上游 gateway 行键；宿主 `session.list` bridge 已回填
+   *  `message_count`——canonical-chat 的「可绘制行数」判据读它）。 */
+  message_count?: number
+  /** 实时可绘制行数（上游新 gateway 才报；宿主缺省不提供 → 插件按注释
+   *  回退到 `message_count`）。 */
+  live_message_count?: number | null
 }
 
 /** 上游 `ProfileSessionPreview`：profile 下的会话预览。 */

@@ -39,6 +39,7 @@ import type { ReactNode } from 'react'
 
 import { queryClient } from '@/hermes-shim/lib/query-client'
 import { $pluginDecisions } from '@/hermes-shim/contrib/plugins-store'
+import type { NotificationInput } from '@/hermes-shim/store/notifications'
 import { openPluginWorkspace } from '@/components/layout/plugin-workspaces'
 import { pendingBotChatStore } from '@/lib/pending-bot-chat'
 import type { RpcEvent } from './types'
@@ -565,7 +566,7 @@ export const host = {
    * 权限允许时再叠一层系统 Notification。此前只落 console（或权限允许的
    * 浏览器通知）——"点了没反应"的主要来源之一（审计实锤）。
    */
-  notify: (input: { kind?: string; message: string; title?: string; detail?: string; persistent?: boolean }) => {
+  notify: (input: NotificationInput) => {
     const level = input.kind === 'error' ? 'error' : 'info'
     console[level === 'error' ? 'error' : 'log'](`[bots] ${input.message}`)
     if (typeof window !== 'undefined') {
@@ -577,6 +578,10 @@ export const host = {
             message: input.message,
             detail: input.detail,
             persistent: input.persistent,
+            // hermes NotificationAction（2026-12-01 canonical-chat 更新）：
+            // 本地对象闭包，不能只透传 label —— onClick 是唯一能力载体。
+            action: input.action,
+            secondaryAction: input.secondaryAction,
           },
         }),
       )
@@ -977,8 +982,21 @@ export const host = {
     })()
   },
 
-  /** 聚焦一个已打开的工作区会话。 */
-  focusOpenWorkspaceSession: (_args: unknown): void => {},
+  /**
+   * 聚焦一个已打开的工作区会话瓦片（上游 3 参：`(ownerKey, isStaleTile?,
+   * onlyStoredIds?) => null | string`，命中返回 storedSessionId）。
+   *
+   * 宿主语义（如实）：**不做瓦片前置**——dockview 标签没有与上游
+   * `focusWorkspaceOwnerSessionTile` 对偶的 owner 作用域探测，恒返回
+   * `null`（= 没有瓦片被前置）。插件据此落回权威打开路径；返回 null 不是
+   * 假装成功，是「没前置」的真实回答（canonical-chat 的注释：被 probe 否
+   * 掉的瓦片不该被前置，否则点页签会永远钉在过期的已结束会话上）。
+   */
+  focusOpenWorkspaceSession: (
+    _workspaceOwnerKey: string,
+    _isStaleTile?: (tile: { storedSessionId: string; workspaceTabTitle?: string }) => boolean,
+    _onlyStoredIds?: readonly string[],
+  ): null | string => null,
 
   /** 换工作区作用域。 */
   setWorkspaceScope: (_args: unknown): void => {},
@@ -1153,4 +1171,4 @@ export const host = {
   traceIdentityChange: (category: string, tag: string, detail?: string): void => {
     console.debug(`[bots] ${category} ${tag} ${detail ?? ''}`)
   },
-} as const
+}

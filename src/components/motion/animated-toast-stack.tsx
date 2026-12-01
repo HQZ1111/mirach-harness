@@ -50,6 +50,9 @@ export type AnimatedToast = {
   status?: ToastStatus;
   icon?: ReactNode;
   action?: AnimatedToastAction;
+  /** Second, quieter button beside `action` (hermes `secondaryAction`:
+   *  e.g. "Disable" next to "Sign in"). */
+  secondaryAction?: AnimatedToastAction;
   duration?: number;
   dismissible?: boolean;
   createdAt?: number;
@@ -471,17 +474,33 @@ const ToastItem = memo(function ToastItem({
                 </motion.div>
               </AnimatePresence>
 
-              {toast.action ? (
-                <button
-                  type="button"
-                  onClick={() => toast.action?.onClick(toast)}
-                  className={cn(
-                    "mt-2 inline-flex h-7 items-center rounded-full bg-muted/80 px-3 text-xs font-medium text-foreground transition-colors hover:bg-(--hover-wash)",
-                    classNames?.action,
-                  )}
-                >
-                  {toast.action.label}
-                </button>
+              {toast.action || toast.secondaryAction ? (
+                <div className="mt-2 flex items-center gap-2">
+                  {toast.action ? (
+                    <button
+                      type="button"
+                      onClick={() => toast.action?.onClick(toast)}
+                      className={cn(
+                        "inline-flex h-7 items-center rounded-full bg-muted/80 px-3 text-xs font-medium text-foreground transition-colors hover:bg-(--hover-wash)",
+                        classNames?.action,
+                      )}
+                    >
+                      {toast.action.label}
+                    </button>
+                  ) : null}
+                  {toast.secondaryAction ? (
+                    <button
+                      type="button"
+                      onClick={() => toast.secondaryAction?.onClick(toast)}
+                      className={cn(
+                        "inline-flex h-7 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-(--hover-wash) hover:text-foreground",
+                        classNames?.action,
+                      )}
+                    >
+                      {toast.secondaryAction.label}
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
 

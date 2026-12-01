@@ -135,11 +135,13 @@ export const focusWorkspaceOwnerSessionTile = (..._args: unknown[]): void => {}
 /** 上游 `sessionTileDelegate` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
 export const sessionTileDelegate = (..._args: unknown[]): null => null
 
-/** 上游 `ackStoredSessionId` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
-export const ackStoredSessionId = (_id: string): void => {}
+/** 上游 `ackStoredSessionId(storedSessionId, profileHint?)` 的宿主对偶
+ *  （未接线时为空实现，见文件头注释）。 */
+export const ackStoredSessionId = (_id: null | string, _profileHint?: null | string): void => {}
 
-/** 上游 `markSessionUnreadFinished` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
-export const markSessionUnreadFinished = (_id: string): void => {}
+/** 上游 `markSessionUnreadFinished(storedSessionId, profileHint?)` 的宿主对偶
+ *  （未接线时为空实现，见文件头注释）。 */
+export const markSessionUnreadFinished = (_id: string, _profileHint?: null | string): void => {}
 
 /** 上游 `randomUuid` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
 export const randomUuid = (): string => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()))

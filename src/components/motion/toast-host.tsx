@@ -7,12 +7,19 @@
  * 挂到应用根，host shim 经 `window` 自定义事件 `mirach:toast` 投递。
  *
  * 事件 detail（全部可选）：`{kind?: 'error'|'warning'|'info'|'success',
- * title?: string, message: string, detail?: string, persistent?: boolean}`
- * ——形状与 hermes `host.notify(input)` 的入参同源并集。
+ * title?: string, message: string, detail?: string, persistent?: boolean,
+ * action?: {label, onClick}, secondaryAction?: {label, onClick}}`
+ * ——形状与 hermes `host.notify(input)` 的入参同源并集（action 按钮 2026-12-01
+ * 随 hermes canonical-chat 更新补齐：失败 toast 带「打开网关设置」）。
  */
 import { useEffect } from 'react'
 
 import { AnimatedToastStack, useAnimatedToastStack, type ToastStatus } from './animated-toast-stack'
+
+export interface MirachToastAction {
+  label: string
+  onClick: () => void
+}
 
 export interface MirachToastDetail {
   kind?: string
@@ -20,6 +27,8 @@ export interface MirachToastDetail {
   message?: string
   detail?: string
   persistent?: boolean
+  action?: MirachToastAction
+  secondaryAction?: MirachToastAction
 }
 
 export function ToastHost() {
@@ -62,6 +71,19 @@ export function ToastHost() {
         status,
         // persistent = 不自动消失（hermes notify 的 persistent 语义）。
         ...(payload.persistent ? { duration: 0 } : {}),
+        // action / secondaryAction（hermes NotificationAction）：按钮点击后
+        // 由 action 自己导航（当前消费方 = bots 的「打开网关设置」）。
+        ...(payload.action
+          ? { action: { label: payload.action.label, onClick: () => payload.action?.onClick() } }
+          : {}),
+        ...(payload.secondaryAction
+          ? {
+              secondaryAction: {
+                label: payload.secondaryAction.label,
+                onClick: () => payload.secondaryAction?.onClick(),
+              },
+            }
+          : {}),
       })
     }
     window.addEventListener('mirach:toast', onToast)
