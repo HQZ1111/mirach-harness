@@ -933,8 +933,8 @@ cargo check 通过 / cargo test 747 过 1 ignored / npm test 1152 过（98 文
 
 ```
 npx tsc --noEmit                 # 注意：本分支 hermes-mirror 仍有历史缺模块错误（见 2026-11-22 节）
-npm test                         # 当前 1135 用例 / 97 文件
-cd src-tauri && cargo test       # 当前 742 用例（741 过 / 1 ignored）
+npm test                         # 当前 1224 用例 / 103 文件（2026-11-30）
+cd src-tauri && cargo test       # 当前 756 过 / 1 ignored（2026-11-30）
 cd src-tauri && cargo check      # 0 错误（既有 warning 是上游/未用代码 lint）
 ```
 
@@ -1016,11 +1016,20 @@ vault 条目（会话/设置/工作区属用户资产，**不清**，对话框�
 改写）。语言选择的生效范围如实标注：持久化 + 驱动 `<html lang>`/日期格式，
 界面文案仍是硬编码中文（i18n 未建，`src/i18n` 只有 .gitkeep）。
 
-### 3. 最后一波接线（可接件清零）
-checkpoint UI（命令面已通）、cost-meter、read-aloud（speechSynthesis）、
-regenerate-menu。~~message-queue~~ 与「通知派发」同域：通知设置已接线
-（2026-10-24），派发端（会话事件 → OS 通知）待专项；steer/follow_up 随
-pi 0.8.0 可用。
+### 3. 最后一波接线（**已清零，2026-11-30 复核**）
+- checkpoint UI / cost-bridge / read-aloud / regenerate-menu：全部在
+  thread.aui.tsx 接线（checkpointBridge、RegenerateMenuWired、朗读按钮、
+  cost-bridge）。
+- 「通知派发端」**已接线**（此前注释陈旧）：runtime.tsx:559 回合收尾 →
+  turnDone/turnError（启动静默窗 markNativeNotifyBaseline 在 :547）、
+  approval-cards.tsx → approval、ask-cards.tsx → input、jobs-store.ts →
+  backgroundDone。credits/plugin 两类无宿主来源（云端订阅/插件通知面
+  不存在），保留键位不造假。
+- steer/follow_up 随 pi 0.8.0 可用（未接线）。
+> 旧正文（供对照）：checkpoint UI（命令面已通）、cost-meter、read-aloud（speechSynthesis）、
+> regenerate-menu。~~message-queue~~ 与「通知派发」同域：通知设置已接线
+> （2026-10-24），派发端（会话事件 → OS 通知）待专项；steer/follow_up 随
+> pi 0.8.0 可用。
 
 ### 4. pi 升级（已完成 2026-10-24：0.5.1 → 0.8.0）
 原计划"等真模型端到端基线再升"，用户拍板直接升。要点（下次同步必读）：
@@ -1049,13 +1058,15 @@ pi 0.8.0 可用。
   nightly-2026-08-31 不变）；依赖树大版本跳动（fsqlite 0.4 / gix 0.8x /
   jsonschema 0.58 / ftui 0.9 / ast-grep 0.45）已随 Cargo.lock 更新。
 
-### 5. 谱系树嵌套
-`list_sessions` 透出 `branchedFrom`（Rust 小改）→ 接 hermes
-session-branch-tree 语义（├─/└─）。
+### 5. 谱系树嵌套（**已实现，2026-11-30 复核**）
+`pi_get_session_lineage`（branchedFrom = 父会话路径，main.rs:1637）+ 侧栏
+`branchDepths`/`branchStem`（├─/└─，thread-list.aui.tsx:367/1360）+ 对话区
+「谱系来源 / 回到父会话」条（thread.aui.tsx:401）都在。
 
-### 6. 终端已知限制
-同组内切页签会卸载隐藏窗格 →「卸载 = kill」语义下终端会话结束（独占分栏不受
-影响）。跨切换保活 = ZCode 式模块级 registry，独立一轮。
+### 6. 终端已知限制（**已解决，2026-11-30 复核**）
+终端面板以 `renderer: 'always'` 保持挂载（dockview-shell.tsx:1203-1207，
+"PTY 不中断（ZCode side pane terminal 的 keepalive 语义）"），切页签只走可见性
+（延迟 spawn/补 fit），不再卸载；关闭页签 = 显式关闭（kill 正确）。
 
 ### 7. 其余
 人工验收 + i18n + L5 移动端。
@@ -6218,3 +6229,734 @@ ellipsis），已被本节的逐段移植替换。
 - 移植 MSIX 需要的现实条件：受信任的代码签名证书（商店外 MSIX 必须签名，否则用户要手动信任
   自签证书）+ Windows SDK 的 `makeappx/signtool` + 一份 `AppxManifest.xml` + `.appinstaller`
   更新源。**开工前先确认证书来源**（没有证书时只能自签并写明"需手动信任"）。
+
+## 2026-11-30 v0.1.13：统计条/网关页/对话渲染按上游真源对齐（当前有效）
+
+用户四连：「统计条组件直接拿 dsh 的啊…上下文的环都大的出去了，这一条的位置也没在中间」
++「hermes 的设置网关页也不一样，我们比它多了很多的东西，也没做岛屿卡片的样式」
++「设置页的好多内容的按钮都没在右边，而且图标有的放在了按钮的文字上面」
++「对话流程用的 zcode 的，现在也不对了，对话显示全是乱的，思考内容也不显示了，
+对齐显示流程，状态管理，完整的全链对齐」。
+
+### 参考源更新（先做，再做实现）
+
+- **DSH 上游 master@841f76d（2026-11-28）**：`G:\dsh-master\packages\client\**`
+  （用 GitHub tree API + jsDelivr CDN 下载；`git fetch`/codeload 在本机被 reset，
+  **别再走 git 协议**）。安装版 `G:\dsh\resources\app.asar` 里也带未压缩源码
+  （`node_modules/@deepseek-ai/dsh-client-ui-*/src`），可作交叉核对。
+- **hermes**：`D:\hermes-agent-main` **本来就是上游 main 最新**（抽样 40 个 .tsx
+  与 jsDelivr 的 main 逐字节相同），不需要换。
+- **ZCode**：本地 `G:\ZCode-main` 是 v3.18.2（11-12），已更新为
+  **v4.0.0**（tag v4.0.0，2026-11-2x）→ `G:\ZCode-v4.0.0\packages\{ui,desktop,web}\src`
+  （3899 个文件；jsDelivr 对个别文件名 403 → 用 GitHub contents API 补）。
+  对话渲染的真源是 `packages/ui/src/v4/`（ConversationTurnGroup /
+  conversationAssistantWorkItems / conversationTurnRenderUnits / ToolCallBlocks/ToolSummaryRow）。
+
+### 统计条 = DSH `conversation.composer.dock` 逐字（ComposerStatsLine 重写）
+
+- **结构**：一行三组 = 仪表药丸（轮/步 + tok/s → 时间弹层）｜数据库药丸
+  （总数 tok + 缓存命中 → token 弹层）｜上下文环 + 百分比（→ 占用面板）。
+  上下文环**在统计行里**（DSH master `InputBar` 的 `.dock` 同时渲染
+  `renderSlot('conversation.composer.dock')` 与 `<ContextMeter/>`）——不是输入框
+  动作组。此前放在动作组再挪进来都算对了一半，2026-11-30 按上游定稿。
+- **尺寸（全部绝对 px，不写 rem 工具类）**：行 `justify-center; gap:12px;
+  padding-top:4px; min-height:22px`；药丸 `font 12px/20px`、`gap:6px`、
+  `padding:1px 8px`、`border-radius:8px`（DSH `--dsw-radius-sm`）、图标 14px、
+  透明底 + `--text-3`，hover/展开 `--hover-wash` + `--text-2`。
+  **宿主的 rem 基数 15px**：`gap-3/px-2/rounded-lg/gap-1.5` 会变成 11.25/7.5/
+  7.5/5.625px——统计条里一律 `gap-[12px]`/`px-[8px]`/`rounded-[8px]`/
+  `gap-[6px]`/`pt-[4px]`，实测 DOM 必须正好是 12/8/8/6/4。
+- **文案/格式（DSH token-format 等价）**：轮步=`{turns} 轮 {steps} 步`
+  （**中间没有分隔点**，步数后才有 `·` + tok/s）；token=`12.2K / 517K / 1.2M`
+  （**大写 K/M，≥100 取整、<100 一位小数**）；缓存命中按 DSH
+  `formatCacheHitPercent`（**部分命中绝不四舍五入成 100**，99.9/99.99…）；
+  时长=`45.2秒 / 2分42秒`；tok/s ≥10 取整、<10 一位小数。
+- **弹层**：皮肤按 `stat-dialog.module.css`（16px 内距 / 12px 文字 / 标题带
+  右侧读数 / 标题下 0.5px 线 / dl 两列 76px + 右对齐）。会话统计行 =
+  模型用时 / 工具调用用时 / 首 token 平均（TTFT）/ 输出速度（TPS），0 值行
+  不显示、没有一行时药丸退化成静态读数（DSH PlainPill）；Token 行 = 缓存命中 /
+  未缓存输入 / 缓存读取 / 缓存写入（非 0 才显示）/ 输出。**不再有「生成中…」、
+  口径脚注、会话跨度、成本、推理**（那些是宿主自造，DSH 没有）。
+- **上下文面板**：DSH 的 `上下文已用 {X}%` + `~已用 / 窗口` + 占用条；
+  宿主没有 `contextBreakdown` 的启发式三段数据，按 DSH 的"breakdown 缺席"
+  分支只画单色总条，不编造系统/工具/消息分布。窗口未知（models.json 缺
+  contextWindow）时药丸显示「窗口未知」，面板里保留唯一的设置入口
+  （`modelCatalogStore.setContextWindow`）——这是宿主必需的偏差。
+- **Rust `pi_session_stats`（`fold_stats_projection`）口径修正**：
+  · `totalTokens` = `input + cached + cacheWrite + output`（旧值漏了缓存两桶，
+    这就是"显示的内容不一样"的根因；与 DSH billedInput+output、pi
+    `total_tokens` 同式）；
+  · 新增 `llmMs`（逐步：步骤起点→末帧求和；步骤起点 = 首步
+    operation_started / 后续步上一条 tool_result）与 `toolMs`（步骤结束→
+    tool_result 落盘，逐结果相加，与 DSH `toolMs` 同口径）；
+  · `ttftMs` 改为**首帧 − 步骤起点**（旧实现用 assistant 条目时间戳 = 末帧，
+    实际是整步时长，冒充 TTFT）。
+- **位置**：composer 与统计条在 thread 里包成
+  `[data-slot='aui_composer-stats-group']`（组内无 gap，统计条自带 4px 上距）；
+  `panes.css` 的 `.aui-thread-viewport-footer:has([data-slot='composer-stats-line'])`
+  把底部间距收成 4px（DSH `.root:has([data-composer-stats])` 同规则）。
+  实机测量：card→stats 0 + 统计条 4px 内距、footer 底 4px、药丸高 22px。
+
+### 设置页
+
+- **核心连接 = 只有 hermes 原版 + 岛屿卡片**（用户实拍对比"我们比它多很多"）：
+  `src/app/settings/gateway-settings.tsx` 现在只渲染
+  `PortedGatewaySettings embedded`（一张 `.set-section` 岛卡）+ 连接注册表
+  （另一张）。宿主专属的「AG-UI 端点」「启动与连接」「引擎网络」**迁到新页
+  「基础设置 → 引擎」**（`src/app/settings/engine-settings.tsx` +
+  settings-overlay 的 `activeSection === 'engine'` 分支；引擎网络那段与安全页
+  共享 settings 文档状态，留在 overlay 里接）。导航新增 `engine`（ServerCog）。
+- **岛屿卡片**：镜像页 `SettingsContent flow` 不再自带 `px-5 pb-6`（宿主
+  `.set-section` 卡已有 16px 内距，两份叠加会变 36px 的"卡里缩一圈"）。
+- **按钮右对齐**：`.set-actions` 默认 `justify-content:flex-end` + `flex-wrap`；
+  带 `> .set-sub-title` 的标题行 `space-between`（标题左、按钮右）；
+  `.set-row > .set-actions` / `.set-acct-field-control` 加 `margin-left:auto`
+  （换行后也贴右缘——"打开目录/更改/恢复默认"原来掉在左缘就是这个）。
+- **图标不再压文字**：`.set-btn` 改 `inline-flex; align-items:center; gap:6px`
+  （preflight 把 svg 设 block，非 flex 按钮里图标会换行到文字上面）。
+  另补 `.set-btn--ghost` / `.set-btn--primary`（persona 在用的双横线写法此前
+  没有 CSS 定义，样式被静默丢弃）。
+
+### 对话渲染（ZCode v4.0.0 全链对齐的第一批结构修正）
+
+- **非空正文并进当前组，不打断折叠头**（2026-11-30 用户定稿，最终口径）：
+  用户："zcode 是一个折叠头，里面是思考、查阅、等工具，现在会被输出消息
+  打断；子智能体等出现的时候，可以被打断，这个 zcode 就是。" → 模型在两次
+  工具之间输出的说明文字属于**同一段过程**，随过程一起折叠；**子代理/委托
+  工具、未归类工具（submit_plan/MCP/工具目录查询…）、图片/文件部件仍是边界**
+  （可以打断）。空文本/空思考剔除且不断组。`buildWorkSummaryItems` 的 text
+  分支 = `current ? push : inline`——不要再改回"text 是边界"（那会产生多个
+  「已执行 N」头，正是用户报的"被打断"）。
+- **摘要组 <2 行摊平**（`work-parts.aui.tsx::WorkItems`）：ZCode
+  `ConversationAssistantWorkContent` 只在 `group.items.length >= 2` 时建
+  `ConsecutiveSummaryGroup`；单行直接渲染（单个思考行不被统计头藏掉）。
+  ≥2 行的组仍默认收起（ZCode `useState(false)` 同判据），运行中组头滚动当前项。
+  实机（2026-11-30）：一整轮工作段里只剩 **一个**「已执行 18 命令」组头，
+  展开按序是 思考/正文/工具…（此前是「已执行 4/2/2/…」多个头被正文切开）。
+- 实机（CDP）：展开末轮后 `reasoningRows=1→2`、组内思考行可见、8 个
+  「已执行 N 命令」组与正文行按原顺序交错；未展开时只有「已工作 4 分 36 秒」。
+- **未做的全链**：ZCode v4 的 protocol-rows（`ConversationRow`/turn render
+  units）是另一套数据层，宿主仍是 assistant-ui parts + XState 对账；
+  这次只对齐可观察的显示规则（正文边界/单组摊平/默认开合）。后续要"状态管理"
+  也逐字对齐需要迁移 row 模型，单独立项。
+
+### 追加：设置页间距/输入框几何（2026-11-30 二轮，用户问"卡片的上下间距/
+输入框文字的上下间距对吗"）
+
+实机（CDP）量的值与参照对照：
+
+| 项 | 改前 | 改后 | 参照 |
+|---|---|---|---|
+| 版本与更新 英雄区→首卡 | 40px（= pb8 + mb16 + gap16） | **24px**（pb8 + gap16） | hermes `pt-6 pb-2` + `mt-4` = 24 |
+| 卡片→卡片（同节内） | 16px（`.set-section` 的 gap） | 16px | hermes 网格 `gap-3` = 12（宿主节间距更大一点） |
+| **兄弟节卡片间距** | **0px（贴死）** | **16px** | `.set-scroll` 补 `gap: var(--settings-section-gap)`（2026-11-30 用户："设置页右边的卡片上下没有间距"——单节页面被节内 gap 掩盖，核心连接/引擎这类两卡页面直接贴住） |
+| 标题（未共卡）→上一卡 | 24px（gap16 + mt8） | 24px | hermes SectionHeading `pt-2` + 上一块 `mt-4` |
+| 共卡标题（岛屿头）→卡 | 0（同卡） | 0 | 宿主岛屿样式 |
+| 卡内行上下 padding | 12px | 12px | hermes `ListRow py-3` |
+| 标题→说明 | 2px | **4px** | hermes `mt-1` |
+| `.set-field` 标签垂直位置 | 对齐"输入框+说明"整列中线（有说明时低 ~16px） | **标签 line-height:30px 与输入框文字同线** | —（宿主 bug） |
+| `.set-input/.set-select` | 28px / padding 0 8px / 12px·18px | **30px / 0 10px / 12px·16px** | hermes `controlVariants` default（30px、12/16、左右 10px） |
+
+- 已知残留差异（未改，等用户定）：移植 hermes 页的输入框圆角 2.5px、宿主
+  输入框 8px（`--radius-control`）；「外观」字体选择框是 hermes `h-9 text-sm`
+  拷贝，在 15px 根下 = 34px/13.125px（hermes 本尊 36px/14px，比例一致）。
+
+## 2026-11-30（三）会话传输/状态层：单连接多路流 + 断档重水合 + 权威整段（当前有效）
+
+用户："全做，zcode 是整个显示，我这老是断开。" 根因与修复（照 ZCode
+`conversationProjectionStore` 的三条纪律：snapshot 整体替换、delta 只在序号
+衔接时应用、断档不猜不补偿）：
+
+- **根因 1（断开）**：前端每会话一条 EventSource（焦点 + 全部后台 streaming，
+  上限 ACTOR_CAP=12）。Chromium 同源 HTTP/1.1 只开 **6 条连接**，第 7 条起
+  永远 CONNECTING——"后台会话老是断开/不更新"。
+- **根因 2（静默丢事件）**：`reduceAguiEvent` 无条件 `lastEventId = id`，
+  SSE 缓冲淘汰/半开连接造成的跳号永远不可见（对话"少字/少段"）；per-thread
+  缓冲 cap 2000 对长 run 太小。
+- **根因 3（思考合并/行无身份）**：pi 的 `message_id`（durable entry id）在
+  映射器里被丢弃；ThinkingStart/End 未映射，多段思考并进一个 part。
+- **修复**：
+  1. 引擎新增 **`GET /ag-ui/stream/all`**（多路流）：全局日志
+     `GLOBAL_BUFFER_CAP=20000`，帧 = `{thread, seq, event}`，SSE id = 全局
+     序号；per-thread 缓冲 `BUFFER_CAP` 2000→8000。旧 `/ag-ui/stream` 保留
+     兼容（测试仍覆盖）。
+  2. 前端 **单条 EventSource**（模块级 `muxState`）：按 thread 分发给对应
+     actor；不再 per-session 开/关流（单个 actor 驱逐/删除也不关流）。
+     `closeMuxStream()` 只用于手动重连。
+  3. **断档纪律**：`seq > lastEventId + 1`（且 lastEventId>0）→ 丢弃该帧 +
+     `resyncThread(key)`：`pi_stream_cursor(thread)` 取水位 →
+     `hydrateTranscriptTail` → `SEEK` 到水位。**不要再写无条件推进游标**。
+  4. **事件身份**（`map_agent_event`）：`MessageStart → MESSAGE_START
+     {role, entryId, text}`；Text/ThinkingDelta 带 `entryId + contentIndex`；
+     `ThinkingStart/End → THINKING_TEXT_MESSAGE_START/END`；`ToolCallStart/
+     End` 带 `toolCallId/toolName/args`；`MessageEnd → TEXT_MESSAGE_END
+     {entryId}`。
+  5. **`RUN_CONTENT` 权威整段**（`AgentEnd` 时随 RUN_FINISHED 之前下发）：
+     本 run 全部 assistant 消息（含每次工具迭代）一次给全；前端
+     `turn-actor` 的 `RUN_CONTENT` 分支按 `toolCallId` 并回工具结果/计时后
+     **整段重建当前 run 段**——delta 丢了也在 run 收尾校准（ZCode
+     `row.upserted` 整行覆盖）。**不得改成按单条 MessageEnd 替换**（一个
+     run 有多条 assistant 消息，单条替换会抹掉前几步的文本/工具调用）。
+- **实机验证（2026-11-30）**：新会话流式回复中途 CDP 离线 4s 再恢复 →
+  最终显示文本与 session JSONL 的 assistant 文本逐字一致（287 字）；
+  整页 reload 后 2 turns 完整重新水合（含结尾总结句）。
+- **乐观 overlay 已分离（2026-11-30 三）：`TurnContext.optimistic`** = ZCode
+  `optimisticCommands` 的对偶：USER_SUBMIT 只写 overlay（`messages` 尾部
+  显示），**不写 durable**；HYDRATE 是**整段替换**（规则 1），只有
+  `id === currentRunId` 的在途 run 段按 run 身份保留，其余 incoming 之外的
+  行一律丢弃（旧 createdAt 插位 / 文本+5min 窗口对账已删除）。overlay 靠
+  权威 user 行同文本命中消解；显示排位按 createdAt（快照无时间戳 = 追加）。
+  回归测试 `turn-actor.test.ts` 的「乐观 overlay」两条锁住语义。
+- **仍未做**：rows/turn-units 仍是 assistant-ui parts 派生（ZCode v4 的
+  protocol-rows 是另一套数据层，迁移单独立项）。
+
+### 追加（2026-11-30 四）：确定性乐观消解 + 设置控件圆角统一
+
+- **MESSAGE_START 回执消费**（`turn-actor.ts`）：引擎的
+  `MessageStart{role:user, entryId, text}` 现在回填到 overlay 行的
+  `confirmedEntryId`；HYDRATE 时**按 id 精确消解**（不再依赖文本+时间窗），
+  文本匹配只作为没有回执时的回退。回归测试「MESSAGE_START 回执」一条。
+- **设置内容区控件圆角统一**：`.set-content .desktop-input-chrome {
+  border-radius: var(--radius-control) }`——移植页输入框（上游 2.5px）与宿主
+  输入框（8px）在同一设置窗里不再两种圆角；几何/字号保持上游（30px、12/16）。
+- 测试会话（我建的 `2026-11-30T05-29-04…jsonl`）已从用户数据目录删除。
+
+### 追加（2026-11-30 五）：行模型落地（方案A）+ 右键菜单叠层 + 设置卡间距 10
+
+> 上一节「仍未做：rows/turn-units 仍是 assistant-ui parts 派生」**已完成**。
+
+- **行模型 = `src/components/assistant-ui/conversation-rows.ts`**（纯函数）：
+  ZCode `ConversationRow` 的宿主投影。三条结构规则照抄：row 自包含 /
+  结构变化换整行、文本增长 append / turn 是 row 上的标签。`rowId` 口径 =
+  durable identity：实时块行 `<entryId>:<contentIndex>`（pi MessageStart/
+  Update 的 message_id + content_index），历史块行 `<messageId>:<partIndex>`。
+  **合成 id（`run:`/`rc:`）不冒充 durable**——`rowsToParts` 遇合成 entry
+  不产 rowId，视图 key 退回下标。
+  - `upsertRow`：同 rowId 整行替换；新行按「entry 首见序 + entry 内
+    contentIndex 升序」插入（thinking index 0 后到也插到 text 1 之前）。
+  - `replaceTurnRows` / `mergeRuntimeToolFacts`：RUN_CONTENT 整表替换按
+    toolCallId 并回工具 result/isError/计时。
+  - `splitTurnRows` / `buildTurnUnits`：ZCode `segmentHistoryRows` /
+    `segmentFollowingRows` 的投影（最后一条非空正文留在折叠区外）。
+    `work-segment.ts::splitWorkParts` **已删除**（work-parts 改消费
+    `rowsFromParts + buildTurnUnits`）。
+- **turn-actor 行表**（`TurnContext.runRows` + `runEntryIds`）：
+  - TEXT/THINKING/TOOL 增量全部走行 upsert；`MESSAGE_START`（assistant）
+    记录 entryId 到达序；`RUN_CONTENT` 按**同一 entryId** 重建行
+    （`<entryId>:<contentIndex>`），视图 key 不因整段替换漂移；行表投影回
+    `messages` 尾段（单 text 行仍保持字符串形状，旧测试/契约不变）。
+  - 无身份旧事件（测试/旧引擎）走与旧实现等价的启发式（当前答案段 =
+    最后一个工具行之后），并**不产 rowId**。
+  - `TOOL_CALL_START` 先落工具行（entryId+contentIndex），CUSTOM
+    tool_execution start 只补 args/计时（同 toolCallId 不重复）。
+- **视图消费**（`elements/work-parts.aui.tsx`）：部件 → `rowsFromParts`
+  （保序 1:1，reasoning→thinking）→ `buildTurnUnits` 取切分；分组/预览 key
+  全部改用 `rowId`（`work-summary.ts::summaryPartKey`、`previewKeyFor`、
+  `PartLeafAt`）。`pi-hydrate` 给历史部件补 `<messageId>:<partIndex>`，
+  `convertTurnMessage` 透传 rowId（text/reasoning/tool-call 三型）。
+- **实机（2026-11-30）**：整页 reload 后 70 条历史消息正常渲染（work
+  segment / reasoning / tool-summary 槽位齐全）；新消息真实 run 返回
+  「收到」、统计条正常、无错误卡（模型回复已落在当前会话里）。
+- **测试**：`conversation-rows.test.ts`（23 条）+ turn-actor 新增「行身份」
+  4 条（乱序块落位 / TOOL_CALL_START 身份 / RUN_CONTENT entryId 对齐 +
+  工具结果保留 / 旧事件不产 rowId）+ pi-hydrate 2 条（rowId 补全与透传）。
+
+### 追加（2026-11-30 六）：右键菜单叠层修复（机器人页实报）
+
+- **症状**（用户："机器人页的右键，和悬停人名的右键弹窗会重合"）：
+  机器人行菜单开着时在菜单上再右键 → 全局应用菜单（新建会话/命令面板/
+  隐藏左侧栏…）**叠在行菜单上**，两个 `role=menu` 同时在场且交叠（CDP
+  实拍两菜单矩形相交）。根因 = 菜单内容 portal 到 body，不在行根内，
+  `resolveContextMenuScope` 判成 `app`。
+- **修复**：`context-menu-scope.ts` 新增第四种 scope `layer` +
+  `CONTEXT_MENU_LAYER_SELECTOR = '[role="menu"], [data-menu-portal],
+  [data-radix-popper-content-wrapper]'`：右键落在已打开的菜单/弹层里 →
+  `preventDefault` 后**什么都不做**（不叠应用菜单，也不放行 WebView2 原生
+  菜单）。优先级 editable > layer > owned > app。main.tsx capture 监听加
+  `layer` 分支。回归测试 3 条（layer / layer>owned / editable>layer）。
+- 实机验证：行菜单上再右键 → 只剩行菜单；应用菜单上再右键 → 不叠不跳；
+  面板背景/聊天区右键 → 应用菜单照常。
+- **设置页卡片上下间距 = 10px**（用户："间距太大了，10就行"）：只改
+  `.set-scroll` 的 `gap`（10px）；`.set-section` 内部 gap 仍是
+  `--settings-section-gap`（16px，岛卡标题与正文拼卡依赖它）。实机
+  `.set-scroll` computed gap = 10px、相邻节矩形间距 = 10。
+
+### 追加（2026-11-30 七）：在途快照修复（item 3）+ 外观页 Combobox 高度
+
+- **断档 mid-run 自愈（引擎在途快照）**：此前断档重水合只能等 RUN_CONTENT
+  （run 收尾）才补齐在途那条 assistant 消息——文件里没有流式中的消息。
+  现在：
+  - 引擎（`agui.rs`）：POST 的事件循环在每条 `MessageUpdate` 上把
+    `{runId, entryId, message: assistant_json(partial)}` 存进
+    `AguiState.partials`（thread → 快照，最新一份）；`AgentEnd` 与起跑
+    失败分支清除。**不碰会话锁**（快照来自事件流，不是读 live session）。
+  - IPC：新命令 `pi_stream_partial(thread?)` → `{runId, entryId, message}`
+    或 `null`（无在跑消息）。
+  - 前端：`resyncThread`（断档重水合）在文件水合 + SEEK 之后取快照，
+    `RUN_PARTIAL {entryId, blocks}` 进轮次机——`applyRunPartial` 用
+    `assistantBlocksToRows` 按 entryId 重建该条消息的行（其余 entry 的
+    行保留、工具结果按 toolCallId 并回），**断档期间丢的增量立即补齐**。
+    run 外到达（快照过期/竞态）= 丢弃 + console.warn。
+    `conversation-rows.ts::replaceEntryRows` 是单 entry 的整表替换。
+  - 实机（2026-11-30）：测试会话发「数到 30」——流式期间
+    `pi_stream_partial` 返回 `{entryId, message.content}`（textLen 99），
+    run 收尾后返回 `null`（AgentEnd 清除）；测试会话文件已删除。
+  - 已知边界：**整页 reload 期间的在途消息**仍等 RUN_CONTENT 出现
+    （新 actor 的 `currentRunId === null`，RUN_PARTIAL 不猜测 run 身份）。
+- **外观页字体 Combobox 高度**（`app/settings/combobox-input.tsx`）：共享
+  `Input` 默认 `h-9`（宿主根字体 15px 下 = 34px），与 `.set-input` 30px
+  同排高出一截；输入框加 `h-[30px]`（twMerge 覆盖 h-9）。实机量：聊天字体
+  / 终端字体输入框 = 30px。
+- 门禁：`npm test` **1224 过（103 文件）** / `cargo test` **756 过 / 1
+  ignored** / 改动文件 tsc 0 新增错误。
+
+### 追加（2026-11-30 八）：状态管理审计 + accepted-input 宽限自愈 + 端到端核验
+
+- **ZCode 状态管理层对照审计**（用户问"状态管理抄完了吗"）——核心三条规则 +
+  行模型 + overlay + 多会话 actor 注册表**已抄完并实机验证**：
+  snapshot 整段替换（HYDRATE）/ delta 仅衔接时应用（mux seq 连续性 +
+  游标去重）/ 断档不猜（丢弃帧 + resyncThread 携水位重水合）/ 行模型
+  （conversation-rows + RUN_CONTENT 整表替换 + RUN_PARTIAL 在途快照）/
+  optimistic overlay（optimisticCommands 对偶）/ actor 注册表（ACTOR_CAP=12、
+  后台流、busy 不驱逐）。
+  **未抄的 ZCode 运维边角**（宿主已有部分对偶，其余 n/a）：
+  - per-session `status` 机（connecting/live/error/closed + retry()）+
+    lastError —— 宿主由 session-work store（actorStreaming/laneBusy/停浪探针）
+    + boot 启动页承担大部分；**没有**独立的会话级 status 条（分栏失败重连
+    静默，已有注释在案）。
+  - **accepted-input 宽限自愈（本次补齐）**：见下。
+  - recovery flight 的有界退避与起因分类（宿主 resyncThread 已有同键去重；
+    退避分类未抄）；runtime 换代重试 [250,1000,3000] —— 宿主 in-process
+    引擎无换代，不适用。
+  - snapshot 的 plan 目录 / turn navigator 失效代际 —— 宿主无对应功能。
+  - ConversationRowPool（行对象池）—— 宿主 stabilizeMessages 引用复用，
+    语义等价。
+- **accepted-input 宽限自愈**（`runtime.tsx::armAcceptedInputGrace`，ZCode
+  `ACCEPTED_INPUT_PROJECTION_GRACE_MS = 2000` 对偶）：POST 受理后 2s 内
+  无任何权威反馈（currentRunId 未变、游标未推进、session-work lastEventAt
+  未刷新）→ 携水位重订阅（resyncThread）；到 8s 仍无反馈且**没有其他会话
+  在跑** → 可见错误条「消息已发送，但引擎没有开始运行（连接可能半开）——
+  可重试」（别的会话在跑 = 排队等待，只 console.warn，不误报）。
+- **端到端核验（2026-11-30 实机）**：
+  - **图片理解 ✅**：新会话直接 POST `/ag-ui` 带截图（base64 PNG，212KB）→
+    回复准确描述 Mirach 界面（"三栏布局：左侧导航…中间机器人列表…右侧
+    WORK SPACE"）。注意：直接 POST 不经过 UI 时 mux 事件无处可投（该会话
+    actor 未建）——UI 路径的图片发送（composer 附件）未单独实测。
+  - **压缩真触发 ✅**：用户会话 JSONL 里 compaction 记录 217 处
+    （模型/引擎侧真实触发，横幅与 stats 面已接线）。
+  - **用量成本真数字 ⚠️**：会话 usage 的 `cost.total` 全为 0 —— **provider
+    （BBT 代理）不回传成本**，不是宿主丢字段；token 数字真实（407,916 input）。
+    成本页显示 0 是"如实"，不做假数。
+  - **自动命名**：入口 `maybeAutoNameSession`（POST 成功后、`titling.auto_title`
+    门控）+ 会话重命名 IPC 已接线；LLM 命名段未单独立项实测（需 UI 路径
+    新会话首条消息）。
+  - 测试会话（01a22c2f…、01a22bda…）已从用户数据目录删除。
+
+### 追加（2026-11-30 九）：状态面板移到输入框上方 + 文件/@ 引用主题色
+
+- **状态面板位置（用户："新版本的状态面板也更新了，对话右上角的，现在在输入框
+  上面，整个移过来"）**：`ConversationStatusPanel` 不再挂在
+  `assistant-thread-pane` 的会话容器右上角浮层，改为挂在
+  `thread.aui.tsx` 的 composer 栈内（`QueuedMessagesPanel` 之后、
+  composer+统计条组之前；`data-slot="aui_status-panel-row"`），
+  普通文档流、右对齐到内容列右缘——mini 胶囊/panel 卡片都在输入框上方，
+  展开即向上占位。
+  - 面板 wrapper 从 `absolute top-0 right-4 z-20 pt-4` 改成
+    `relative z-20 flex w-full justify-end`。
+  - `resolveStatusPanelShift` 的浮层让位停用（thread.aui 里 `statusPanelShift`
+    恒 `{offset:false, topClearance:'none'}`，顶部 `pt-14` 余隙类删除）：
+    正文列不再左移、首屏不再留胶囊余隙。`statusPanelStore` 保留显示策略与
+    mounted（列头隐藏按钮 / composer 徽标展开请求继续消费）。
+  - `assistant-thread-pane.tsx` 的挂载已移除（主窗与会话分栏都由 Thread 内部
+    渲染，不再重复）。
+- **对话里的可点击文件 = 主题色（2026-11-30 用户："可以点击打开的用主题色区分，
+  可点击态"）**：
+  - 工具行文件 chip（`tool-renderers.aui.tsx` 的 `aui_file_chip`，read/edit/
+    write 三型）→ `text-(--brand)` + hover 下划线；
+  - 回合文件清单行（`aui_turn-file-summary-row` 的路径）→ `text-(--brand)`；
+  - 折叠 change 摘要的文件名（`CollapsedChangeLabel`，仅 `onOpen` 可点击时）
+    → `text-(--brand)`；非可点击保持 `text-foreground`。
+- **@ 引用同口径**：消息里的 directive chip（`aui-directive-chip`，`@name`
+  提及）在 `ui-primitives.css` 统一 `color: var(--brand)`。
+- **状态管理（本轮）**：面板从浮层改流式后，让位状态机（offset/topClearance）
+  不再参与布局；accepted-input 宽限自愈已在上一节。**仍缺**：会话级
+  status 机（connecting/live/error/closed + retry 按钮面）与自动命名的
+  **LLM 总结段**（现只有规则段 deriveTitle；LLM 段需要一次性 provider 调用
+  面，单独立项）。
+- 门禁：`npm test` 1224 过（103 文件）/ 改动文件 tsc 0 新增错误。
+
+### 追加（2026-11-30 十）：状态面板按 ZCode 4.0 重新移植 = 输入框上方胶囊行
+
+- **真源**：公共 `zai-org/ZCode` main 停在 2026-11-23（a4b4445）**不含此新版**；
+  实际新版 = 本机 **ZCode 4.0 桌面版**（`D:\zcode\resources\app.asar` 解包后的
+  `out/renderer/assets/styles-*.js`）。新版的 `ConversationStatusPanel` 已整体
+  重写为 **composer 状态胶囊行**，不是旧的右上角浮层：
+  - 行：`data-testid="composer-status-row"`，`flex items-center justify-center
+    gap-2 pb-4 empty:hidden`，位于 **composer 上方**（`@container ... px-3`）；
+  - 胶囊（`data-status-capsule`）：`h-8` 全圆角、`border-[0.5px]`、输入面
+    背景 + backdrop-blur、`pl-2 pr-2.5 text-ui-base`；结构 = 图标 + 标签
+    （`data-capsule-label`，溢出 mask）+ 次要读数（`data-status-capsule-secondary`）；
+  - 点击 → `side=top align=center` 的 **popover**（w-80、限高滚动、rounded-xl
+    p-2）；胶囊 id = goal / todo / git / activity；行溢出时 todo/git/activity
+    收成纯图标（ResizeObserver）。
+- **宿主实现（2026-11-30）**：`conversation-status-panel.tsx` 的 `Impl` 渲染体
+  整体替换为胶囊行（`StatusCapsule` 组件 + 四个胶囊），数据仍走既有
+  `buildStatusPanelModel`（goal/sessionPlans/plan/jobs/agents/workflows/git），
+  popover 内容复用既有分区组件（Git/Goal/SessionPlans/Plan/Terminal/Workflow/
+  Agent）。旧的 auto/panel/mini 显示策略菜单、浮层 shell、让位机全部退役；
+  `statusPanelStore` 只保留 `hidden`（列头开关）与 mounted。
+  - 实机：胶囊行在输入框上方（git 胶囊 y=878 / 输入框 y=938），「37 个文件
+    +2941 −1179」点开 popover 正常。
+  - **与新版仍有差距（下一步）**：新版 git 胶囊 popover = 改动文件列表
+    （每行可点开预览 + 「查看所有更改」）；活动胶囊 popover = 运行中
+    bash/工作流/子代理行（停止按钮 + 计时 + 已结束结果行）。宿主当前复用
+    既有分区组件，内容等价但结构未逐项对齐。
+- 门禁：npm test 1224 过 / 改动文件 tsc 0 新增错误。
+
+### 追加（2026-11-30 十一）：状态胶囊行对齐新版 + rpi 侧缺概念已提 issue
+
+- **git 胶囊 popover 对齐新版**（`GitCapsuleContent`）：打开时经
+  `desktopGit().review.list(cwd,'uncommitted',null)`（`fs_git_review_list`）
+  拉改动文件列表——每行 = 文件名 + `+A −R`，点击走 `openFilePreview`
+  打开代码查看器；底部「查看所有更改」（`data-testid="status-git-view-all"`）
+  开审查面板。实机：胶囊「37 个文件 +3067 −1179」→ popover 列表
+  （AGENTS.md +407 −13 / agui.rs +393 −59 …）。
+- **rpi 侧缺的概念 → issue #489**（按仓库规矩"先 issue 后 PR"）：
+  `bigfish1913/pi-rust#489` = session 级 **workflow-run registry**
+  （runId/status/actors/取消面，ZCode 有 `snapshot.workflowRuns`，rpi 只能
+  从 plan/dispatch 工具调用猜）+ **task change summary**
+  （本会话/本任务改动文件摘要 `{files,additions,deletions}`，ZCode CLI 投影，
+  rpi 无此概念、宿主只能 `git diff --numstat HEAD` 看整个工作区）。
+  PR（rpi 实现两个查询面 + 测试）是该 issue 的下一步。
+
+### 追加（2026-11-30 十二）：胶囊溢出收图标 + 活动 popover 直接展开
+
+- 胶囊行溢出（新版 hiddenLabels 语义）：`composer-status-row` 上 ResizeObserver
+  量 `scrollWidth > clientWidth` → `data-compact`，todo/git/activity 胶囊自动收成
+  **纯图标**（标签 `invisible absolute w-max` 保留读数），goal 不收（主标识）。
+- 活动胶囊 popover：终端/工作流/智能体三分区改为**直接展开**（`open` 恒 true，
+  收起头不再挡行），与新版 popover 直接列运行行的结构一致。
+- rpi 侧 #489 的 **PR 仍未提**（issue 已提；引擎侧实现属于独立一轮：
+  会话级 workflow-run registry + task change summary 查询面 + 测试）。
+
+### 交接（2026-11-30 十三）：rpi #489（引擎侧）留给下一轮
+
+- **已完成（本机宿主侧，全部实机验证）**：ZCode 4.0 状态胶囊行（goal/todo/git/
+  activity + popover、git 改动文件列表、溢出收图标、活动分区直展）。
+- **待做（引擎侧，独立一轮）**：按 https://github.com/bigfish1913/pi-rust/issues/489
+  在 rpi 实现两个 session 级查询面——
+  1. `workflow_runs`（runId/status/startedAt/endedAt/actors/cancellable + 取消面；
+     现宿主只能从 plan/dispatch 工具调用猜）；
+  2. `task_change_summary`（本任务/本会话改动 `{files,additions,deletions}` +
+     逐文件 `{path,added,removed,status}`；现宿主只能 `git diff --numstat HEAD`
+     看整工作区）。
+  路径建议：汇总面放 `crates/rpi-cli/src/agent_session.rs`（session 持工具结果），
+  diff 计数复用 `rpi-tools::edit_diff::generate_diff_string`；查询面按 #489 的
+  JSON 形状导出，补单测；PR 走 GitHub API（与 #409/#414 同流程，凭据在
+  Windows Credential Manager，`E:\Temp\gh-auth-run.ps1` 可读；**不回显 token**）。
+- 宿主接入点（PR 合入后）：`pi_session.rs` 加读面 → `conversation-status-panel
+  -model.ts` 的 git 胶囊改用 task summary（本任务改动）并保留 worktree 作为
+  回退；活动胶囊的 workflow 行改用 registry。
+
+### 追加（2026-11-30 十四）：rpi 侧 task change summary 已实现并提 PR
+
+- **引擎改动**（`G:\pi-rust-main`，本地已落）：新模块
+  `crates/rpi-agent/src/task_changes.rs` + `lib.rs` 导出——
+  `task_change_summary(&[AgentMessage]) -> TaskChangeSummary`
+  （`{files, additions, deletions, items:[{path,added,removed}]}`）：
+  遍历 assistant 的 `Content::ToolCall`（edit/hashline_edit/ast_edit/write/
+  multiedit）配对 toolResult，从 `details.diff`（`generate_diff_string` 产物）
+  数 `+/-` 行、按路径聚合（首见序、路径归一化）；`diff_skipped` 回退写入
+  content 行数、否则如实 0/0；失败结果与非变更工具不计。5 条单测
+  （`cargo test -p rpi-agent --lib task_changes` 全过）。
+- **PR**：https://github.com/bigfish1913/pi-rust/pull/490（branch
+  `feat/task-change-summary`，base main@`06a87fb`，走 GitHub API 发布；
+  首轮 CI 因 rustfmt 失败 → 已 rustfmt 重发 commit `ca862a3` 重跑）。
+  issue #489 已回帖标注 part A（workflow-run registry）另行 PR。
+- 宿主接入（PR 合入后）：`conversation-status-panel-model.ts` 的 git 胶囊改读
+  task summary（本任务改动），worktree diff 保留为回退。
+
+### 追加（2026-11-30 十五）：PR #490 CI 全绿 + 胶囊文案对齐
+
+- `bigfish1913/pi-rust#490`（task change summary）**全部检查通过**：Cargo test /
+  Cargo check（win+linux）/ tool-program（ubuntu/macos/windows）/ Rust 1.88 /
+  Platform startup（5 平台）/ Windows installer / extension compatibility /
+  Offline resource regression。首轮唯一失败 = `cargo fmt --check`（rustfmt
+  折行差异）→ 本地 rustfmt 重排（commit `ca862a3`）后全绿。
+- 状态胶囊文案对齐 ZCode 4.0 zh 目录：todo = 处理中/已完成/待处理（按 plan
+  状态）；git = `N 个文件变更`；activity = 活跃中/活跃；goal 状态词
+  已完成/验证中/已暂停/未达成。
+- **#489 part A（workflow-run registry）仍未实现**：需会话级 registry + 取消面
+  （orchestrator 扩展域），另起 PR。宿主接入 task summary 等 #490 合入后做
+  （git 弹窗的「本会话文件」预选/标记）。
+
+### 追加（2026-11-30 十六）：#489 part A 的归属查明（orchestrator 闭源）
+
+- `pi-rust/rpi-package` main 里**没有** `packages/rpi-orchestrator/`（公开树
+  packages 列表：rpi-acp…rpi-tts，唯独没有 orchestrator）——该扩展以二进制发布，
+  工作流 run 记录无法由本仓库 PR 暴露。已把该发现 + 核心侧 registry API 草案
+  （WorkflowRunRecord/WorkflowActor/upsert/list/request_cancel，挂 session、
+  事件流变更信号）回帖到 #489（issuecomment-7280160494），等维护者决定是否要
+  这个原语；**不先提投机 API PR**。
+- 因此 part A 的落地路径：核心原语（如维护者同意）→ 扩展侧接入（闭源侧）→
+  宿主读面接 `conversation-status-panel-model` 的 activity 胶囊。
+
+### 追加（2026-11-30 十七）：宿主接入 task summary（#489 part B 消费面）
+
+- **读面**：`pi_task_change_summary`（`pi_session.rs::task_change_summary`）——
+  引擎当前会话的全部消息（与 `pi_get_messages` 同源、命中同一派生缓存），
+  只取 `kind: "assistant"|"tool_result"`（wire 是 **snake_case**：`tool_result`，
+  不是 `toolResult`；`user/custom` 跳过不是兜底是投影范围），逐条
+  `from_value::<AssistantMessage|ToolResultMessage>` 后跑
+  `rpi_agent::task_change_summary`。实机：会话 01a1dda7 → 2 文件 +76 −32。
+- **桥**：`task-changes-store.ts`（strict parse + `normalizeTaskPath` +
+  `isTaskPath` 后缀匹配——工具路径常是绝对路径，git 列表是仓库相对路径）。
+- **消费**：git 胶囊 popover 的改动文件行打「本任务」徽标（ZCode
+  `activeTaskChangeSummary` 的宿主对偶）；刷新挂既有 `cwd/isRunning/activeId`
+  效应。
+- **踩坑（hooks 顺序）**：溢出检测的 `useRef/useState/useEffect` 最初放在
+  Impl 的早退之后（`if (!model.hasContent) return null`），`hasContent`
+  翻转时 hooks 数量变化 → 整页「Rendered more hooks than during the previous
+  render」。**所有 hook 必须在任何 return 之前**——这条在镜像组件上尤其容易犯
+  （组件里天然有多个早退闸门）。
+- 门禁：宿主 `cargo test` 756 过 / `npm test` 1224 过 / 改动文件 tsc 0 新增错误；
+  app 重建后实机验证徽标（runtime.tsx | 本任务 | +216 −105）。
+
+### 追加（2026-11-30 十八）：#489 part A 原语已实现并提 PR #491
+
+- **引擎改动**（`G:\pi-rust-main`，本地已落）：新模块
+  `crates/rpi-harness/src/workflow_runs.rs` + `lib.rs` 导出——
+  `WorkflowRunRegistry`（`upsert` 整条替换 / `list` 按 (started_at, run_id) 稳定序 /
+  `get` / `request_cancel` 仅记意图（幂等，非可取消/终态/未知拒绝）/
+  `take_cancel_requests` FIFO 排空 / `forget`）+ 记录形状
+  `WorkflowRunRecord{runId,title,status,startedAt,endedAt,resultPreview,actors,cancellable,cancelRequested}`
+  （camelCase + deny_unknown_fields）+ `WorkflowActor{sessionId,name,status}`；
+  上限 `MAX_RUNS=64`，先淘汰最老**终态**记录、活 run 永不淘汰。5 条单测本地全过
+  （`cargo test -p rpi-harness --lib workflow_runs`）。
+- **PR**：https://github.com/bigfish1913/pi-rust/pull/491（branch
+  `feat/workflow-run-registry`，base main@06a87fb，GitHub API 发布）。
+  **刻意没挂进 `AgentHarness`**——PR 里问了维护者 per-session 共享状态该挂哪里
+  （harness 字段 vs 扩展 host context），挂点定了再接 orchestrator（闭源侧）。
+- issue #489 已回帖（issuecomment-7281207567）。
+- 宿主接入（等合入）：activity 胶囊的 workflow 行改用 registry；当前仍是
+  plan/dispatch 工具调用派生。
+
+### 追加（2026-11-30 十九）：会话级 status 机其实已在场（审计更正）
+
+盘点「状态管理还剩什么」时发现宿主**已有**与 ZCode `conversationProjectionStore.status`
+对偶的完整四相机：`connection-store.ts`（online / reconnecting / connecting /
+dropped + attempts）+ 手动 Reconnect（`requestReconnect` → runtime 关掉多路流
+重开）+ thread.aui 顶部连接横幅消费同一 store。此前我说"没有独立的会话级
+status 条"是**错的**（把 `connectionBridge` 漏算了）。
+- 宿主只有**一条多路 SSE**（`/ag-ui/stream/all`），全局连接相位即会话相位；
+  ZCode 的 per-session status 是它"多网关连接"模型的产物，本宿主无对偶缺口
+  （单会话断档由 `resyncThread` + accepted-input 宽限自愈覆盖，失败
+  console.error 可见）。
+- 一度起草的 `session-connection-store.ts` 已删除（重复真相，违反单一真相）。
+
+### 追加（2026-11-30 二十）：LLM 标题段 + 一次文件误删与恢复（重要教训）
+
+- **LLM 标题段（hermes title_generator 第二段，本机新功能）**：
+  - 引擎读面 `pi_task_change_summary` 之外的 `pi_generate_title`（`src-tauri/
+    src/pi_title.rs`）：取首条 user + 首条 assistant 文本 → 复用引擎 provider 链
+    （`rpi_cli::provider::resolve` + `rpi_harness::compaction::
+    complete_simple_with_retries`，与压缩摘要同源）→ 返回 ≤48 字标题；
+    **显式带 api_key（models.json）+ max_tokens 512 + reasoning=Off**——
+    实机踩坑：deepseek-v4.1 在 64 token 预算下把整段烧在 thinking 块上
+    （stop=Length, blocks=["thinking"] → 空标题）。防串台：显式 sessionId 必须
+    等于引擎活动会话，否则 Err。4 条单测（摘录/清洗）。
+  - 前端：`session-title-backfill.ts::upgradeSessionTitleWithLlm`（llmAttempted
+    每会话一次；只在"仍是规则标题 + 活动会话未切走"时覆盖；失败保留规则标题并
+    console 可见）；两个命名路径都触发——`nameFocusedSessionIfUnnamed`（文件首条
+    user，覆盖新/历史会话）与 `maybeAutoNameSession`（POST 后，actor 有文本时）。
+    旁路不 await（不占提交闸）。
+  - 实机：`pi_generate_title` 直调返回「排查仓库构建脚本隐患」「查找仓库未完成
+    待办事项」；前端命名链的 gate 诊断日志已加（焦点命名跳过原因可见）。
+- **事故与恢复（2026-11-30 23:2x）**：用 node 脚本做「按 index 切片替换」改
+  `runtime.tsx` 时，`indexOf('void (async () => {')` 命中了**文件里更早的**
+  同名模式 + 注释搜索串未命中 → 切片起点算成 0，**删掉前 ~1350 行**（含整个
+  mux/SSE 重写）。Vite 无源码缓存；git 只有 HEAD（不含那批未提交改动）。
+  **恢复路径 = ZCode 自身的 Edit 工具产物**：
+  `C:\Users\Administrator\.zcode\cli\artifacts\sess_<id>\*.json` 里每次 Edit
+  都带 `files[].beforeContent`（完整旧文件）+ `structuredPatch`——取最新一条
+  runtime.tsx 的 beforeContent（19:28 版，已含 mux/RUN_PARTIAL/runRows/grace
+  助手），补上其后两次编辑（grace 调用 + LLM 段改共享 helper）即恢复。已核对：
+  tsc 0 错 / npm test 1224 过 / 实机消息流与回复正常。**教训：改大文件只用
+  Edit 工具或带唯一锚点的字符串替换；永远不要用"第一个 indexOf 切片"做整段
+  替换。**
+
+### 追加（2026-12-01 一）：按 ZCode/hermes 规范拆分 runtime.tsx（agent-stream.ts）
+
+- **规范依据（实测两家源码行数）**：ZCode/hermes **大组件可以大**（SessionPane
+  6964、ConversationComposer 3166、ConversationStatusPanel 2292、hermes
+  `app/chat/sidebar/index.tsx` 2075），但**逻辑层必须独立成模块**（ZCode
+  `conversationProjectionStore.ts` 1746 / `conversationTurnRenderUnits.ts` 759、
+  hermes `hooks/use-background-sync.ts` 1643 / `use-gateway-boot.ts` 1827）。
+  对照本仓：`thread.aui.tsx` 2696 < 上游同类、`conversation-status-panel.tsx`
+  2293 ≈ 上游 2292（**不动**）；只有 `runtime.tsx` 越界（组件 + 模块级设施混装）。
+- **本次拆分**：新建 `assistant-ui/agent-stream.ts`（254 行）——多会话 actor
+  注册表（`actorRegistry/getOrCreateActor/dropActor/freshTurnContext`）、单条
+  多路 SSE 模块态（`muxState/closeMuxStream`）、accepted-input 宽限自愈
+  （`armAcceptedInputGrace`）、断档重水合（`resyncThread`，含 `pi_stream_partial`
+  在途快照修复）。全部是**跨渲染生命周期**的模块级事实，搬出后 runtime.tsx
+  只留组件编排：**3419 → 3213 行**。
+- 验证：改动文件 tsc 0 错 / `npm test` 1224 过 / 应用 reload 正常（无渲染错误）。
+- **未拆（有意）**：组合根剩余 ~3200 行（useEffect/回调编排）不再硬切——继续
+  切会制造跨模块隐式依赖；若后续要动，按 hermes 的 hooks 目录式拆
+  （`use-send-pipeline` / `use-session-restore`），每步单独一轮、tsc+tests+实机收口。
+
+### 追加（2026-12-01 二）：#491 已合并（上游改进后）+ 上游 main 前进
+
+- **PR #491（workflow-run registry 原语）已 merged**（无评论，维护者直接合）；
+  **上游在合并时改进了语义**（已把本地树对齐到上游版本，
+  `crates/rpi-harness/src/workflow_runs.rs` 9.8KB → 11.5KB）：
+  - `upsert` 现在**保留待处理取消意图**：同 run 的活记录更新时
+    `cancel_requested` 由「旧记录已请求 ∧ 新记录 cancellable ∧ 非终态」重算；
+  - 新记录变**终态或不可取消**时，把该 runId 从 `cancel_queue` 里**撤回**
+    （避免对已结束的 run 派发停止）；
+  - 新增两条测试：`live_owner_updates_keep_a_cancel_request_deduplicated`、
+    `terminal_or_non_cancellable_updates_withdraw_queued_intents`。
+    本地全过（7/7：5 原有 + 2 上游）。
+- **#490（part B task change summary）仍 open/blocked**，等 review（无评论）。
+- **上游 main 已前进**：`06a87fb` → `51a0211`（含 #493 等）；本地树基准仍是
+  `301c98c` + 本地补丁层。**下一次引擎同步 = 301c98c → 51a0211 全量对账**
+  （按「pi 升级」节的流程：抓树 → robocopy /MIR → 重放 14 文件补丁层 → 冲突逐条
+  处理 → cargo check/test），单独立一轮。
+- part A 的**挂载点仍未定**（PR 里问过、维护者没答就合了）：下一步可在
+  `AgentHarness` 上挂 `Arc<WorkflowRunRegistry>` + 会话查询面，让扩展 host 能拿到
+  ——待维护者表态或作为 follow-up PR 提交。
+
+### 追加（2026-12-01 三）：引擎全量对账（6d69712 → 51a0211）——已侦察，待专轮执行
+
+**本轮只做了侦察与准备（不动树）**，因为这是 300+ 文件、含 5 处补丁层冲突的
+真合并，需要一整轮做完并 cargo check/test 收口：
+
+- 本地树基准 = `6d69712`（0.29.0）+ 补丁层；上游 main = `51a0211`（11-30，
+  含 #491/#493 等）。**95 个提交 / ≥300 文件**（compare API 单页封顶 300，
+  第 1 页 291 个在 `crates/rpi-agent|rpi-ai|rpi-cli|rpi-extensions|rpi-harness`，
+  **还有第 2 页**要拉）。
+- 侦察产物（已存）：`E:/Temp/upstream-compare-6d69712-51a0211.json`（第 1 页）。
+- **本地 git 镜像 `E:\Temp\pi-rust-upstream` 已失效**（main 停在 `0c6e713`，
+  比本地基准还旧；HTTPS fetch 到 GitHub 被 reset）→ 对账只能走 **GitHub API /
+  jsDelivr 逐文件下载**（`download-tree.mjs` 已具备 worker 池 + 前缀过滤）。
+- **补丁层冲突面（5 处，需手解）**：`crates/rpi-cli/src/{cdn.rs,
+  prebuilt_extensions.rs, session.rs, settings.rs}` +
+  `crates/rpi-extensions/src/loader.rs`（上游改 + 我们补丁改）。补丁档 =
+  `E:/Temp/rpi-local-patches-20261126.patch`（15 文件；另有未跟踪测试
+  `approval_gate` per-session / `rpi_plan_mode` 副本 / bash+powershell 描述等）。
+- **执行顺序（下一轮）**：① 拉 compare 第 2 页并合并列表 → ② 用 51a0211 的
+  tree JSON 只下 `crates/**` + 顶层 Cargo.toml/lock（跳过 docs/CI/skills）→
+  ③ 写进 G:\pi-rust-main（删 removed）→ ④ `git apply --3way` 补丁档并解 5 处
+  冲突 → ⑤ `cargo check -p rpi-cli --all-targets` + `cargo test`（含
+  `agent_dir_home`）+ 宿主 `cargo check`/`cargo test` → ⑥ 实机跑一轮对话。
+
+### 追加（2026-12-01 四）：引擎同步已执行（0.29.0/6d69712 → 0.34.0/33f7db5c）＋补丁层裁剪到 11 文件
+
+用户先拍板：**find/grep/ls 跟随上游删除**（#460 已整个移除，不改回）。
+同步流程与结论如下（树已落、check 过；测试/宿主收口中）：
+
+- **目标**：上游 main = `33f7db5c`（比侦察时的 51a0211 又前进：#505 mutation
+  preview 边界、#506 TUI、#507 revert）。引擎版本 0.29.0 → **0.34.0**。
+- **通道**：git HTTPS 到 GitHub 仍被 reset；**codeload tarball 可用**
+  （`https://codeload.github.com/bigfish1913/pi-rust/tar.gz/<sha>`，9.26MB，
+  单线程 ~15–35KB/s、**不支持 Range**（`curl -C -` → rc=33），一次拉完 ~5min）。
+  落树 = 解包 → `robocopy /MIR`（排除 `.git`/`target`/`.runtime-tests.tmp`；
+  **git-bash 里必须 `MSYS2_ARG_CONV_EXCL='*'`**，否则 `/MIR` 被 MSYS 当路径转成
+  `D:/Git/MIR`）→ 提交 `sync upstream main@33f7db5c`。
+- **上游三条破坏性变更（都已按口径处理）**：
+  - **#460 `fix(tools)!: remove standalone tool APIs`**：find/grep/ls/image
+    工具与 API 整体删除（"文件查找用执行环境或自定义工具"）。宿主 2026-11-19
+    的注册 + 描述补丁全部作废 → **跟随删除**；引擎内置 = `read/bash/edit/
+    write/docs`（Windows 另有 powershell）。宿主侧同步清理：能力目录
+    `pi_capabilities.rs` 的「文件」组去掉 ls/find、「搜索」组（只有 grep）整个
+    删除，`DEFAULT_ENABLED_TOOLS` 同步；tool-renderers 的 grep/find 分支保留
+    但不触发。
+  - **#507 revert #490**：task change summary（442a708c）合并后被
+    `revert(agent): remove session task change summary` 撤下。维护者口径 =
+    任务边界与改动聚合**归呈现它的客户端**。→ 聚合搬进宿主：
+    `src-tauri/src/task_changes.rs`（引擎版逐行移植 + 5 测试），
+    `pi_session.rs::task_change_summary` 改调本地模块，IPC wire 不变；引擎补丁
+    层删 `rpi-agent/src/task_changes.rs` + lib.rs export。
+  - **#491 已合并**：`rpi-harness/src/workflow_runs.rs` 上游自带（本地换成了
+    上游改进版）→ 补丁层删除。
+- **裁剪后补丁层（11 文件 +958/−81）**：`approval_gate.rs`（per-session 审批
+  模式）、`args.rs`（`exclude_skills`）、`session.rs`（两处 skills 过滤 +
+  `execution_env()` shellPath 接线 + 2 测试）、`settings.rs`（shellPath 文档
+  "已消费"）、`cdn.rs`（300s 每请求超时）、`prebuilt_extensions.rs`（60s 超时
+  挪进 `install_client()`；GC 警告移除保留）、`loader.rs`（`rpi_plan_mode`
+  每会话副本——上游已把 loader 重构成 open/register 两段并新增
+  `SessionImages`（Original/Staged/Shared，`load_session_mixed_staged` 注释
+  就是"同进程多会话独立插件全局"），副本挂在 `SessionImages::Original` 分支；
+  **上游的 staged/shared API 是这条需求的通用解，宿主以后可考虑改用**）、
+  `os_env.rs`（Windows shell 发现重建：`RPI_BASH_PATH`/拒绝 WSL/git 安装根/
+  UTF-8 子环境/Result 化 probe；**保留上游 CommandTransport 与 argv→
+  Stdio::null 的 stdin 处理**，不再拆上游机制；`ShellConfig`/`CommandTransport`
+  派生 Debug）、`tools/read.rs`（描述）、`tests/bash.rs`、
+  `tests/bash_windows_shell.rs`（新文件）。
+- **门禁口径更新**：新编译器对**上游** `rpi-cli/src/host/service.rs` 吐
+  `recursion-depth-exceeding-limit`（"previously accepted, being phased out"，
+  系编译器新 lint，非我们代码）→ 引擎 gate 改为
+  `RUSTFLAGS="-D warnings -A recursion-depth-exceeding-limit" cargo check -p rpi-cli --all-targets`。
+- **上游 PR 候选 → 已提**（2026-12-01 晚，base = main@c9da29f2）：
+  - issue **#513** + PR **#515**：`fix: honor shellPath and make Windows bash
+    discovery WSL-safe`（session.rs execution_env + os_env.rs 发现重建 +
+    两组测试；5 文件 +567/−61）。注意：上游 `with_shell_path` 的唯一消费方是
+    `host/bindings.rs` 的 host-profile 路径，普通 session 路径此前确实零消费
+    （settings doc "not consumed yet" 是实话）。
+  - issue **#514** + PR **#516**：`fix(cli): give archive downloads their own
+    timeout budget`（cdn 300s + install_client 60s，2 文件 +12/−1）。
+  - 发布事故两则：① `/git/commits/{sha}` 的 tree 在**顶层**（不是
+    `.commit.tree`，那是 REST `/commits/{sha}` 的形状）；② 生成 PR 文件的
+    JS 脚本里 raw string 转义少了一层 → `{"shellPath": "C:Windows..."}` 变成
+    单反斜杠 → JSON 解析失败 → 本地复验照样过不了（`exec("true")` 直接成功）。
+    **发 PR 前必须把 PR 变体在树里换装跑一遍 fmt+check+测试**（本轮就是这么
+
+- **引擎树已追到上游 head**：`sync upstream main@c9da29f2 (0.35.0 release prep + docs)`
+  （commit `3fca028`；仅 CHANGELOG/README/lock/embedded-docs 9 文件，版本 0.35.0）。
+- **宿主前端门禁**：`npx vitest run` = **103 文件 / 1224 用例全绿**（能力目录
+  清理后）。
+
+#### 下一步（宿主）：runtime.tsx hooks 拆分——已勘察，专门一轮再做
+
+`src/components/assistant-ui/runtime.tsx`（3213 行）还要拆
+`use-send-pipeline` / `use-session-restore`，本日拆到一半勘察清楚后**主动
+停手**（硬拆会留假边界，正是上次事故的文件）：
+
+- 发送管线候选簇 = 提交闸（`acquireSubmit/releaseSubmit/isSubmitInFlight`）+
+  `postRun`（1259-1406）+ `drainQueue`（2232-2318）+ `maybeAutoNameSession`
+  （1185-1257）+ `postRunRef`（1076）。
+- 卡点：2s 周期 effect（1106-1174）同时干三件事——`reconcileStreams()`、
+  每键 `pi_lane_busy` 轮询、后台 drain（含 `postRunRef` 前向引用）。拆 drain
+  必须先把这三个副作用拆成独立 effect/hook，否则边界是假的。
+- 验收路线：备份 → 新建 `send-pipeline.ts`（`useSendPipeline(deps)`）→
+  runtime.tsx 只留装配 → `npx tsc --noEmit`（改动文件无新增错误）→ `npm test`
+  （基线 103/1224）→ CDP 实机一发一收 + 后台 drain（A 发消息、切走 B，A 的排队
+  消息仍在 2s 对账里续发）。
+    抓到的）。
+
+#### 测试收口（同日）
+
+- 引擎：`cargo check -p rpi-cli --all-targets`（上面 RUSTFLAGS）**绿**；
+  `agent_dir_home` 5/5 绿；rpi-extensions 264/264+1 ignored 绿；
+  rpi-tools 165 过 / **1 失败**；rpi-cli lib 1418 过 / **6 失败**；
+  rpi-harness lib 564 过 / **10 失败**。
+- **17 条失败全部是上游的 Windows 平台缺口，与补丁层无关**（已做对照实验：
+  换回纯上游 `os_env.rs` 后 rpi-tools 那条同样失败）：
+  - rpi-harness 10 条（`agent_harness::host_admission::tests::*`）+
+    rpi-cli 1 条：`CommitUncertain("Failed to synchronize session history:
+    physical journal synchronization is unsupported on this platform")`
+    ——新的物理日志同步不支持 Windows；
+  - rpi-cli 5 条（`host::profile::tests::*`）：测试夹具硬编码
+    `"shell": "/bin/sh"`，Windows 上不是绝对路径 → `profile shell path must
+    be absolute`；
+  - rpi-tools 1 条（`stdin_transport_tests::
+    stdin_transport_drains_output_while_sending_the_script`）：Windows 管道下
+    3s 预算内喂不完 2MB stdin（直连 bash 实测 0.24s，管道/排空实现层面超时）。
+  - 根因清晰：上游 `Cargo test` CI **只在 ubuntu-latest 跑**
+    （`.github/workflows/ci.yml`），Windows 侧测试长期无人踩。
+- 宿主：`cargo check` 绿（两处 0.34 API 适配：`AgentEvent::MessageUpdate` 的
+  `assistant_message_event` 现在 `&Box<...>` → match 改 `&**`；测试构造改
+  `Box::new(ev)`）。`cargo test` **765 过 / 0 失败 / 1 ignored**；实机重建后
+  跑了一轮真模型对话（CDP 发「只回复：ok」→ 助手回 `ok`，messageCount 15→16、
+  busy 落回 false）——同步链路端到端可用。
+
