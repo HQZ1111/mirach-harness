@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+**✅ 2026-12-02（二十四）：语音收尾（tts-lease + 电平条）**
+
+- `/api/audio/tts-lease` 如实 noop（远端 TTS 无驻留表）；链式条补真实麦克风
+  电平（聆听时轨道 + 绿填充，实机随环境声变化）。无 key 也能验 UI。
+- 门禁：tsc 0 / vitest 1236。细节见 AGENTS「（二十四）」。
+
 **✅ 2026-12-02（二十三）：链式语音接通（缺 OpenAI key，诚实路径已验）**
 
 - `/api/audio/speak|transcribe|voice-config` 三个 gateway 端点接到 Rust

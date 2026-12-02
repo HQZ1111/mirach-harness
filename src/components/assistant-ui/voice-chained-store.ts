@@ -33,3 +33,9 @@ export const voiceChainedStore = createStore<ChainedVoiceState>((set) => ({
   setStatus: (status) => set({ status }),
   setMuted: (muted) => set({ muted }),
 }))
+
+// dev 实机验证口（CDP 直接翻开关；页面里再 import 会拿到另一个实例）。
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  ;(window as unknown as { __voiceChained?: typeof voiceChainedStore }).__voiceChained =
+    voiceChainedStore
+}

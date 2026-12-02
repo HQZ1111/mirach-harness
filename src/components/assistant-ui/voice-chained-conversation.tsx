@@ -24,6 +24,8 @@ import { useVoiceConversation } from '@/hermes-mirror/app/chat/composer/hooks/us
 import type { PendingVoiceResponse } from '@/hermes-mirror/app/chat/composer/hooks/voice-conversation-speech'
 import { invoke } from '@tauri-apps/api/core'
 import { MicIcon, MicOffIcon, PhoneOffIcon } from 'lucide-react'
+import { useStore as useNanoStore } from '@nanostores/react'
+import { atom, type WritableAtom } from 'nanostores'
 import { useStore } from 'zustand'
 
 import { voiceChainedStore } from './voice-chained-store'
@@ -62,6 +64,8 @@ const PHASE_LABEL: Record<string, string> = {
 }
 
 let toggleMuteImpl: (() => void) | null = null
+let levelImpl: WritableAtom<number> | null = null
+const SILENT_LEVEL = atom(0)
 
 export function toggleChainedMute(): void {
   toggleMuteImpl?.()
@@ -72,6 +76,7 @@ export function VoiceChainedPanel() {
   const status = useStore(voiceChainedStore, (s) => s.status)
   const muted = useStore(voiceChainedStore, (s) => s.muted)
   const error = useStore(voiceChainedStore, (s) => s.error)
+  const level = useNanoStore(levelImpl ?? SILENT_LEVEL)
   if (!active) return null
   return (
     <div
@@ -85,6 +90,18 @@ export function VoiceChainedPanel() {
       <span className="text-muted-foreground text-[0.625rem]">
         {error ?? PHASE_LABEL[status] ?? status}
       </span>
+      {status === 'listening' ? (
+        <span
+          aria-hidden
+          className="bg-foreground/10 h-1 w-16 overflow-hidden rounded-full"
+          data-slot="voice-chained-level"
+        >
+          <span
+            className="block h-full rounded-full bg-emerald-500 transition-[width] duration-75"
+            style={{ width: `${Math.round(Math.max(0, Math.min(1, level)) * 100)}%` }}
+          />
+        </span>
+      ) : null}
       <span className="flex-1" />
       <button
         aria-label={muted ? '解除静音' : '静音'}
@@ -137,6 +154,7 @@ export function VoiceChainedConversation() {
 
   // 状态镜像给字幕条（相位/静音）；错误同样转到 store（红显走字幕条）。
   toggleMuteImpl = conversation.toggleMute
+  levelImpl = conversation.levelStore
   const status = conversation.status
   useEffect(() => {
     voiceChainedStore.getState().setStatus(status)

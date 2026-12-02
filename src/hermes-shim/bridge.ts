@@ -278,6 +278,22 @@ const ROUTES: { pattern: RegExp; handle: RouteHandler }[] = [
     }
   },
   {
+    pattern: /^\/api\/audio\/tts-lease$/,
+    handle: async ctx => {
+      // 宿主 TTS 是远端 OpenAI（无本地模型加载/卸载）——如实 noop：
+      // 不假装有驻留表（leases null）。租约信号本身照收。
+      const body = ctx.body as { active?: boolean; lease?: string }
+      return {
+        ok: true,
+        lease: String(body?.lease ?? ''),
+        active: Boolean(body?.active),
+        leases: null,
+        action: 'noop',
+        provider: 'openai'
+      }
+    }
+  },
+  {
     pattern: /^\/api\/audio\/transcribe$/,
     handle: async ctx => {
       const body = ctx.body as { data_url?: string; mime_type?: string }

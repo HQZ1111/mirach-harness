@@ -7615,3 +7615,17 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   OpenAI key**，有 key 后的真语音往返还没跑；测试后 mode 已还原为
   moss-live（用户原有可用配置）。
 - 门禁：tsc 0 / vitest 1236 / cargo test 773 过 1 ignored。
+
+### 2026-12-02（二十四）语音收尾：tts-lease 端点 + 链式电平条
+
+- `/api/audio/tts-lease`（hermes `POST /api/audio/tts-lease` 的对偶）：宿主 TTS
+  是远端 OpenAI、没有本地模型驻留表 → 如实 `action:'noop'`、`leases:null`，
+  租约信号照收（镜像 `tts-lease.ts` 的去重/串行逻辑原样可用；宿主目前只有
+  镜像 composer 会调，未来接 read-aloud 时零改动）。
+- 链式字幕条补**麦克风电平**：`useVoiceConversation` 本来就返回
+  `levelStore`（AudioWorklet 电平），条上在 `status==='listening'` 时渲染
+  轨道 + 绿色填充（`data-slot="voice-chained-level"`）。实机：强制 active →
+  条出现、状态「聆听中」、电平随环境声在 1%~2% 间变化（真数据）。
+- dev 口 `window.__voiceChained`（CDP 翻开关；无 key 时也能验 UI——按钮的
+  就绪检查只在按钮分支里）。
+- 门禁：tsc 0 / vitest 1236。
