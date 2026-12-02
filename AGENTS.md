@@ -7466,3 +7466,17 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   走 `lib/voice-stream` / `lib/voice-playback` 的 `hermesApi`（gateway REST），
   宿主只有 Tauri IPC——挂载前需要一个 api 适配层（或给 host 端做 IPC 版
   STT/TTS）。不是纯 UI 挂载。
+
+### 2026-12-02（十七）Clarify 升级方案勘查（下一轮的施工图）
+
+- 目标：宿主 ask-cards（pi ask_user 数据面）换成 hermes 的 clarify 交互形态
+  （多问题块 + 选项字母快捷键 + 自由文本 + 确认）。
+- 可复用面：`clarify/core/question-block.tsx`（QuestionBlock）几乎纯组件——
+  props = ClarifyQuestion + 选择回调；依赖只有 Textarea/useI18n/cn/类型。
+  `clarify/parse.ts::readClarifyArgs/readClarifyResult` 可解析工具 args/result。
+- 耦合点（需适配，不走 mirror store）：pending.tsx 顶层绑
+  `$gateway`/gateway-reconnect/notifications；宿主用自身 askBridge 数据与
+  sdk/answer 通道，故采用"只搬 core 交互件 + host 薄壳"（不是整文件复制）。
+- 顺序：1) host ask-cards 内嵌 QuestionBlock（ask_user 的 questions 映射成
+  ClarifyQuestion）；2) 确认条用 clarify/core/confirm-bar 形态；3) 键盘快捷键
+  （submit-shortcut）接入。密而不繁，控制器仍是 ask-cards 现有状态机。
