@@ -29,29 +29,22 @@ import { I18nProvider } from '@/hermes-mirror/i18n'
 // 装齐（幂等；与 cron-pane 同一套 ensureCapabilitiesWiring）。
 ensureCapabilitiesWiring()
 
-/** 子页（hermes `gateway` 的 subpage）：主网关 = 连接表单，已保存的连接 =
- *  注册表恢复页。两页分开后与上游同构；注册表不再和表单同屏堆叠。 */
-export type GatewaySettingsView = 'connection' | 'devices'
-
-export function GatewaySettings({ view = 'connection' }: { view?: GatewaySettingsView }) {
+export function GatewaySettings() {
   return (
     <I18nProvider initialLocale={hostLocale()}>
-      {view === 'devices' ? (
-        /* hermes 子页 'devices'：只渲染注册表（recovery 页） */
-        <section className="set-section" id="gateway-connections-registry">
-          <ConnectionsRegistrySection />
-        </section>
-      ) : (
-        /* 岛卡：hermes 网关连接页本体（模式卡 / 远程 / SSH / 保存测试）。
-           I18nProvider = 镜像页 useI18n 的上下文；initialLocale 跟随宿主语言。
-           **embedded + subpage**：宿主的容器是设置页的流式滚动列（没有定高
-           父级），h-full 形态会塌成 35px 内滚动（2026-11-29 用户报"两个页面
-           叠加"）。外层 `.set-section` 提供岛屿卡片；subpage 让镜像页隐藏
-           自带标题/注册表（标题由设置右栏 inset 头显示）。 */
-        <section className="set-section" id="gateway-connection-page">
-          <PortedGatewaySettings embedded subpage="connection" />
-        </section>
-      )}
+      {/* 岛卡 1：hermes 网关连接页本体（模式卡 / 远程 / SSH / 保存测试）。
+          I18nProvider = 镜像页 useI18n 的上下文；initialLocale 跟随宿主语言。
+          **embedded + flow**：宿主的容器是设置页的流式滚动列（没有定高
+          父级），h-full 形态会塌成 35px 内滚动（2026-11-29 用户报"两个页面
+          叠加"）。外层 `.set-section` 提供岛屿卡片。 */}
+      <section className="set-section" id="gateway-connection-page">
+        <PortedGatewaySettings embedded />
+      </section>
+      {/* 岛卡 2：连接注册表（与上游同 id；宿主「管理连接」入口已随
+          启动块迁到「引擎」页，这里保留锚点给深链/测试用）。 */}
+      <section className="set-section" id="gateway-connections-registry">
+        <ConnectionsRegistrySection />
+      </section>
     </I18nProvider>
   )
 }

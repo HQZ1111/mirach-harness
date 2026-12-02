@@ -295,34 +295,3 @@ export interface DesktopAuthProvider {
   displayName: string
   supportsPassword?: boolean
 }
-
-/** 上游 `DesktopManagedUpdateReceipt`（托管 SSH 更新的回执；宿主暂未产出）。 */
-export interface DesktopManagedUpdateReceipt {
-  correlationId: string
-  outcome: string
-  startedAt?: string
-  finishedAt?: string
-  preSha?: string
-  postSha?: string
-  preVersion?: string
-  postVersion?: string
-  stopReason?: string
-  followups?: Array<{ step: string; reason: string }>
-  userAction?: { step: string; reason: string } | null
-}
-
-/** 上游 `DesktopManagedConnectionUpdateResult`（`connections.updateManaged` 的返回）。 */
-export interface DesktopManagedConnectionUpdateResult {
-  connectionId: string
-  correlationId: string
-  ok: boolean
-  updateOk: boolean
-  restoreOk: boolean
-  outcome: 'failed' | 'partial' | 'refused' | 'updated'
-  exitCode: number | null
-  receipt: DesktopManagedUpdateReceipt | null
-  scopes: Array<{ profile: string; restored: boolean; error?: string }>
-  owed?: Array<{ step: string; reason: string }>
-  error?: string
-  message?: string
-}
