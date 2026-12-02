@@ -7547,5 +7547,5 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **未移植（如实）**：hermes 的 CardStack 滑动拒绝、审批键位
   （approval-keys）、"本会话/永久允许"档位（引擎 gate 目前只回 allow/
   deny）。
-- 门禁：tsc 0 / vitest **1236**（新增 queue 5 条）/ cargo test 771 过
-  （新增 1 条）。
+- 门禁：tsc 0 / vitest **1236**（新增 queue 5 条）/ cargo test 770 过 / 1
+  ignored（新增 1 条 pi_engine_bridges 元数据用例）。
