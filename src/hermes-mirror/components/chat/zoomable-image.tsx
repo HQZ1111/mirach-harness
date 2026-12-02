@@ -1,17 +1,19 @@
 'use client'
 
 import { useStore } from '@nanostores/react'
-import { type ComponentProps, useEffect } from 'react'
+import { type ComponentProps, useEffect, useRef } from 'react'
 
 import { Dialog, DialogContent } from '@/hermes-mirror/components/ui/dialog'
 import { useZoomPan } from '@/hermes-mirror/components/ui/use-zoom-pan'
 import { useImageDownload } from '@/hermes-mirror/hooks/use-image-download'
-import { useI18n } from '@/hermes-mirror/i18n'
-import { Download, ZoomIn, ZoomOut } from '@/hermes-shim/lib/icons'
-import { cn } from '@/hermes-shim/lib/utils'
-import { $transcriptLightbox, closeTranscriptLightbox, openTranscriptLightbox } from '@/hermes-shim/store/transcript-lightbox'
+import { useI18n } from '@/i18n'
+import { Download, ZoomIn, ZoomOut } from '@/lib/icons'
+import { cn } from '@/lib/utils'
+import { $transcriptLightbox, closeTranscriptLightbox, openTranscriptLightbox } from '@/hermes-mirror/store/transcript-lightbox'
 
 export interface ZoomableImageProps extends ComponentProps<'img'> {
+  /** Classes for the click target around the image, e.g. a definite height inside a reserved frame. */
+  buttonClassName?: string
   containerClassName?: string
   slot?: string
   /** Full-resolution source for the lightbox and download. When set, the inline
@@ -30,6 +32,7 @@ export interface ImageActionCopy {
 }
 
 export function ZoomableImage({
+  buttonClassName,
   className,
   containerClassName,
   src,
@@ -62,7 +65,10 @@ export function ZoomableImage({
       >
         <button
           aria-label={canOpen ? copy.openImage : undefined}
-          className="contents"
+          className={cn(
+            'block max-w-full focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2',
+            buttonClassName
+          )}
           disabled={!canOpen}
           onClick={() => canOpen && openTranscriptLightbox(fullSrc)}
           type="button"
@@ -105,6 +111,8 @@ export function ImageLightbox({
   saving: boolean
   src: string
 }) {
+  const openerRef = useRef<HTMLElement | null>(null)
+
   // Shared pan/zoom mechanics (wheel zoom, drag pan, pinch) come from
   // useZoomPan — the same hook the diagram/artifact viewer uses, so there is a
   // single source of truth for this gesture math. `moved` lets us close the
@@ -180,6 +188,20 @@ export function ImageLightbox({
         // attribute selector out-specifies the plain utilities — hence the
         // important utilities and the data-variant opt-out in styles.css.
         data-variant="media-lightbox"
+        // These viewers open through state rather than DialogTrigger. Preserve
+        // the real opener instead of letting Radix's missing trigger lose focus.
+        onCloseAutoFocus={event => {
+          event.preventDefault()
+          const opener = openerRef.current
+
+          if (opener?.isConnected) {
+            opener.focus({ preventScroll: true })
+          }
+        }}
+        onOpenAutoFocus={() => {
+          const opener = globalThis.document.activeElement
+          openerRef.current = opener instanceof HTMLElement ? opener : null
+        }}
         overlayClassName="bg-black/60"
         showCloseButton={false}
       >

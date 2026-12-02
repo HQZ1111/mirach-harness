@@ -215,7 +215,7 @@ function blobMarkup(shape: null | string | undefined, name: string, size: number
 
   try {
     // The name goes in as escaped text, through a replacer so `$&`-style patterns in it stay literal.
-    return blobatarSvg(seed, opts).replace('<svg ', () => `<svg data-bot-face="${attributeText(name)}" `)
+    return blobatarSvg(seed, opts)?.replace('<svg ', () => `<svg data-bot-face="${attributeText(name)}" `) ?? null
   } catch {
     return null
   }

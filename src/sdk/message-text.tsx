@@ -127,7 +127,7 @@ export const MessageTextContent: FC<MessageTextContentProps> = ({
  *
  * 宿主用同一个独立渲染管线承担——群聊历史与流式成员回复都经这里。
  */
-export const Streamdown = MessageTextContent
+export { Streamdown } from 'streamdown'
 
 /**
  * 上游 `MarkdownTextContent`（低层形态）：`text` + `isRunning`。

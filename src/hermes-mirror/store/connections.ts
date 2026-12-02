@@ -98,7 +98,7 @@ $lastProfileByConnection.subscribe(value => persistStringRecord(LAST_PROFILE_STO
 // picks, so a whole-map push from an older window would erase newer ones.
 $lastProfileByConnection.listen((value, previous) => {
   for (const [connectionId, profile] of Object.entries(value)) {
-    if (previous[connectionId] !== profile) {
+    if (previous?.[connectionId] !== profile) {
       void window.hermesDesktop?.profile?.rememberConnection?.(connectionId, profile)?.catch(() => undefined)
     }
   }

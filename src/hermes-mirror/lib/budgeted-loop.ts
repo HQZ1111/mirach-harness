@@ -33,7 +33,7 @@
  * ```
  */
 
-import { createRendererLoopPauseController } from '@/lib/renderer-loop-pause'
+import { createRendererLoopPauseController } from '@/hermes-mirror/lib/renderer-loop-pause'
 
 export interface BudgetedLoopOptions {
   /** Paint budget in frames per second. Default 15 — visually smooth for

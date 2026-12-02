@@ -292,8 +292,10 @@ export class VoiceLiveSession {
   /** agent 正在回答的 delegation；旧 id 的迟到结果由会话钩子丢弃。 */
   activeDelegationId: null | string = null
 
-  constructor(handlers: VoiceLiveHandlers) {
+  constructor(handlers: VoiceLiveHandlers, owner: null | unknown = null) {
     this.handlers = handlers
+    // 上游第二参是 OwnerScope（语音代理的重连归属）；宿主实现不使用，保留形状。
+    void owner
     this.audio = new Audio()
     this.audio.autoplay = true
   }

@@ -128,7 +128,7 @@ export function useComposerDraft({
   sessionId
 }: UseComposerDraftArgs) {
   const aui = useAui()
-  const composerRuntime = useAui().composer
+  const composerRuntime = aui.composer
   const paneVisible = useComposerVisible()
   const visibleRef = useRef(paneVisible)
   visibleRef.current = paneVisible
@@ -653,7 +653,7 @@ export function useComposerDraft({
       scheduleDraftPersistRef.current(text)
     }
 
-    const unsubscribe = composerRuntime.subscribe(sync)
+    const unsubscribe = aui.subscribe(sync)
 
     return () => {
       unsubscribe()

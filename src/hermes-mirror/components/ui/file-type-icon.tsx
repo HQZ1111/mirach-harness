@@ -16,7 +16,7 @@ export interface FileTypeIconProps extends Omit<ToolIconProps, 'name'> {
  * for fenced code.
  */
 export function FileTypeIcon({ language, path, ...props }: FileTypeIconProps) {
-  const name = path ? codiconForFilename(path) : codiconForLanguage(language)
+  const name = path ? codiconForFilename(path) : codiconForLanguage(language ?? '')
 
   return <ToolIcon name={name} {...props} />
 }

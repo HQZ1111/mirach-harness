@@ -1,6 +1,6 @@
 import { type ComponentProps, useEffect, useRef } from 'react'
 
-import { createRendererLoopPauseController } from '@/lib/renderer-loop-pause'
+import { createRendererLoopPauseController } from '@/hermes-mirror/lib/renderer-loop-pause'
 
 const PULSE_DURATION_MS = 400
 const PULSE_PERIOD_MS = 5_000

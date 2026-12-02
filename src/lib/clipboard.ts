@@ -38,4 +38,6 @@ export async function readText(): Promise<string | null> {
 }
 
 /** 上游 `writeClipboardText`：copyText 的别名（上游用这个名字）。 */
-export const writeClipboardText = copyText
+export async function writeClipboardText(text: string): Promise<void> {
+  await copyText(text)
+}

@@ -282,7 +282,7 @@ export async function openNewWindow(route?: { connectionId: null | string; profi
     return
   }
 
-  await runWindowOpen(() => window.hermesDesktop.openWindow?.(route), 'Could not open a new window')
+  await runWindowOpen(async () => (await window.hermesDesktop.openWindow?.(route)) ?? { ok: false, error: '宿主未实现 openWindow' }, 'Could not open a new window')
 }
 
 /** Pop the in-app Browser into its own OS window. Returns whether the

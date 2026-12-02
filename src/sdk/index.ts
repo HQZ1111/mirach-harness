@@ -124,6 +124,11 @@ export function randomUuid(): string {
 
 /** 上游 `LruCache`：有界 LRU。宿主侧同一语义的最小实现。 */
 export class LruCache<K, V> {
+  /** Iterate keys in LRU order. */
+  keys(): IterableIterator<K> {
+    return this.map.keys()
+  }
+
   private readonly map = new Map<K, V>()
 
   constructor(private readonly capacity: number) {}
@@ -362,7 +367,10 @@ export function ackStoredSessionId(_sessionId: null | string, _profileHint?: nul
 export function markSessionUnreadFinished(_sessionId: string, _profileHint?: null | string): void {}
 
 /** 上游 `forgetSessionUnread`：忘掉某会话的未读状态。 */
-export function forgetSessionUnread(_sessionId: string): void {}
+export function forgetSessionUnread(
+  _candidateIds: readonly (null | string | undefined)[],
+  _profile?: null | string
+): void {}
 
 /**
  * 上游 `resolveSiblingWsUrl`：解析 sibling 窗口的 WebSocket URL。
@@ -395,14 +403,16 @@ async function displayWsPort(): Promise<number | null> {
 }
 
 export async function resolveSiblingWsUrl(
-  _args?: unknown,
+  _route?: null | { connectionId?: null | string; profile?: null | string },
   path?: string,
-): Promise<null | string> {
+  _options?: { stripGatewayCredential?: boolean },
+): Promise<string> {
   if (path === '/api/display/ws') {
     const port = await displayWsPort()
     if (port) return `ws://127.0.0.1:${port}/api/display/ws`
   }
-  return null
+  // 上游 sibling 窗口解析；宿主只有 display ws 一种 sibling。无端口 = 如实抛错（规矩 11）。
+  throw new Error(`宿主没有 sibling ws 端点（${path ?? ''}）`)
 }
 
 /** 上游 `surfaceModelSwitchConfirm`：切模型时的确认门。 */
@@ -459,7 +469,7 @@ export const blobatarSvg: undefined | ((seed: string, opts?: Record<string, unkn
  *
  * 宿主已有等价实现（`@/lib/budgeted-loop`，从 hermes 复制）。
  */
-export { createBudgetedLoop } from './budgeted-loop'
+export { createBudgetedLoop } from '@/hermes-mirror/lib/budgeted-loop'
 
 // ── 类型导出（编译期擦除；形态见 ./types.ts）─────────────────────────────────
 

@@ -7308,3 +7308,28 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
   types/hermes-connections；sdk-upstream 的 frozen ReadableAtom 补 eq；
   runtime-loader 的 os.notify 包装（string kind → NotificationKind 映射）。
 - 新基线：**tsc 28**（0 缺失模块），vitest 103/1224 绿。
+
+### 2026-12-02（八）**tsc 归零**：1308 → 0（全量移植批次完成）
+
+最后一公里（28 → 0）的关键修法与模板，后续遇到同类直接照做：
+
+- **宿主 SDK 面换真身**：`sdk/index.ts` 的 `createBudgetedLoop`/`LruCache` 直接
+  re-export 镜像实现（宿主旧副本缺 keys()/新签名）；`Streamdown` 从别名
+  MessageTextContent 换成真实 `streamdown` 包导出（0.15 的 props 兼容）；
+  `resolveSiblingWsUrl` 宿主桩升级为上游 3 参签名（无 sibling 端点 = 明确抛错）。
+- **组件 props 跟上上游新形状**：`ConnectionGlyph` 支持 `connection:{kind}` +
+  `cloud` 类型；`sdk/message-text` 的 `MessageTextContentProps` 已含
+  decorateText/media/previewOnly；`zoomable-image` 改指镜像 `dialog`（宿主
+  dialog 缺 bodyClassName/chrome/overlayClassName）。
+- **LruCache.keys()** / **composer-queue 的 LockManager 泛型显式 cast** /
+  **windows openWindow 守卫** / **browser-saved-connection-oauth 从 registry
+  回查 id**（宿主保存面只回 {registry}）。
+- **镜像文件新鲜度**：shared-metrics/model-presets/model-status-label/
+  sibling-ws-url/gateway-ws-url/renderer-loop-pause/lru-cache/zoomable-image/
+  confidence 全量换新；`@/lib/renderer-loop-pause` 等宿主 stub 一律改指镜像。
+- **i18n**：整目录同步后仅余单键补丁（skills.hub.picker*、plugins.enable/disable）。
+
+**门禁现状（2026-12-02 定稿）**：`npx tsc --noEmit` = **0 错误**（hermes-mirror
+历史基线 1308 已归零）；`npm test` = 103 文件 / 1224 全绿；`cargo test` 未动
+（756 过 / 1 ignored）；vite dev HTTP 200。此后任何新增镜像文件按同配方
+（缺失→vendor、漂移→指镜像真身、宿主缺→可选+feature-detect）维护。

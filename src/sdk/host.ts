@@ -711,6 +711,7 @@ export const host = {
     method: string,
     params: Record<string, unknown> = {},
     timeoutMs?: number,
+    _options?: { spawnPriority?: string },
   ): Promise<T> => {
     const r = route as null | {
       connectionId?: unknown
@@ -1027,10 +1028,10 @@ export const host = {
   ): null | string => null,
 
   /** 换工作区作用域。 */
-  setWorkspaceScope: (_args: unknown): void => {},
+  setWorkspaceScope: (..._args: unknown[]): void => {},
 
   /** 设置工作区 owner 标签。 */
-  setWorkspaceOwnerLabel: (_args: unknown): void => {},
+  setWorkspaceOwnerLabel: (..._args: unknown[]): void => {},
 
   // ── profile 预热 / socket 常驻 / 偏好清理（2026-11-25 校正：多 profile
   //    与多网关都已存在，这些方法不再是"概念不存在"的空实现）─────────────

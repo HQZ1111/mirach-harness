@@ -2,7 +2,7 @@ import type { TranslucencyState, GatewayWsUrlResult } from '@/shared'
 import type { PetOverlayBounds, PetOverlayControl, PetOverlayOpenRequest, PetOverlayStatePayload } from '@/hermes-mirror/store/pet-overlay'
 import type { ScreenshotApi } from './screenshot-api'
 import type { WakeIndicatorState } from '@/hermes-mirror/lib/wake-indicator'
-import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopAuthProvider, DesktopBootProgress, DesktopProfileBackendConfirm, DesktopProfileBackendInput, DesktopProfileBackendTarget, HermesTerminalExit, HermesTerminalState, UpdateHoldWire, WindowSizeMode, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
+import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopAuthProvider, DesktopBootProgress, DesktopProfileBackendConfirm, DesktopProfileBackendInput, DesktopProfileBackendTarget, HermesTerminalExit, HermesTerminalState, HermesWindowState, UpdateHoldWire, WindowSizeMode, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
 /**
  * `@/global` shim — the desktop types the capabilities tree imports.
  *
@@ -229,7 +229,7 @@ export interface HermesDesktopBridge {
     test: (id: string) => Promise<DesktopConnectionTestResult>
     /** 启动模式 / 舰队更新：宿主无对应 IPC，不实现（上游调用点皆为可选）。 */
     setLaunchMode?: (mode: 'last-used' | 'primary') => Promise<{ registry: DesktopConnectionsRegistry }>
-    updateAll?: () => Promise<{
+    updateAll?: (options?: { excludeIds?: string[] }) => Promise<{
       results: { detail?: string; error?: string; label: string; ok: boolean; reason?: string; skipped?: boolean }[]
     }>
     onChanged?: (handler: (payload: { connectionId?: string; reason?: string }) => void) => () => void
@@ -335,6 +335,8 @@ export interface HermesDesktopBridge {
   revalidateConnection?: () => Promise<{ ok: boolean; rebuilt: boolean }>
   /** 环境提示（ambient cue）认领：宿主无该提示面，运行时缺席。 */
   claimAmbientCue?: (key: string) => Promise<boolean>
+  /** 窗口状态变化（聚焦/最小化，上游主进程广播）：宿主监听面未建，运行时缺席。 */
+  onWindowStateChanged?: (callback: (payload: HermesWindowState) => void) => () => void
   /** 唤醒指示器（上游主进程）：宿主无该徽标，运行时缺席。 */
   wakeIndicator?: {
     getState: () => Promise<WakeIndicatorState>

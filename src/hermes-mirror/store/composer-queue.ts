@@ -381,7 +381,8 @@ export const withQueueDrainClaim = <T>(sid: string, task: (queue: QueuedPromptEn
   const run = () => task(current()[sid] ?? [])
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
 
-  return locks ? locks.request(`${STORAGE_KEY}.drain.${sid}`, run) : run()
+  // TS 的 LockManager.request 泛型在回调返回 Promise<T> 时会二次包裹；显式标注。
+  return locks ? (locks.request(`${STORAGE_KEY}.drain.${sid}`, run) as Promise<T>) : run()
 }
 
 export const enqueueQueuedPrompt = (

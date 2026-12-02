@@ -62,7 +62,17 @@ async function savedConnectionFor(
     url: remoteUrl
   })
 
-  return result.connection.id
+  // 宿主保存面返回 { registry }（无 connection 回执）：按 id/url 从注册表里取回。
+  const savedRow =
+    (known && result.registry.connections.find(row => row.id === known.id)) ||
+    result.registry.connections.find(row => sameUrl(row.url, remoteUrl)) ||
+    result.registry.connections.at(-1)
+
+  if (!savedRow) {
+    throw new Error('保存连接后注册表里找不到它')
+  }
+
+  return savedRow.id
 }
 
 async function waitForSignIn(api: Api, connectionId: string, expiresAt: number): Promise<boolean> {
