@@ -7697,3 +7697,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   Allow once / Deny"；切回 zh 恢复。（注入前确认已打开会话——草稿
   占位 id 下 stack 不渲染。）
 - 门禁：tsc 0 / vitest 1239。
+
+### 2026-12-03（三十）i18n 第五块：活动状态面板分区标题
+
+- 字典新增 10 键（状态 / 展开状态 / Git 工具 / 更改 / 进程 / 目标 /
+  会话计划 / 计划 / 终端 / 智能体）；`conversation-status-panel.tsx` 用
+  模块级 `T`（主组件每渲染同步 hostT）包住分区标题、胶囊文案与展开钮。
+- 注意：`L` 里既有字符串也有函数值（`goalIteration(n)` /
+  `agentsRunning(n)` 等）——`T(L.x)` 只适用于字符串，函数值保持
+  `L.x(n)` 调用（本批踩过一次，tsc 会抓 TS2349）。
+- 当前会话无 todo/git 数据时面板收成隐藏态，英文实测暂未取到（tsc +
+  vitest 覆盖）；有状态数据时分区标题走 T。
+- 门禁：tsc 0 / vitest 1239。

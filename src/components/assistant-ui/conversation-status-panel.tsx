@@ -164,8 +164,10 @@ import {
   type StatusPanelWorkflowRun,
 } from '@/components/assistant-ui/status-workflow-runs'
 import { formatWorkDuration } from '@/components/assistant-ui/work-segment'
+import { useHostT } from '@/i18n/host'
 
-// ── 文案（ZCode zh-CN 原文，硬编码——宿主无 i18n）───────────────────
+// ── 文案（ZCode zh-CN 原文；本批已覆盖分区标题等高频面，其余仍原文）───
+let T: (key: string) => string = (key) => key
 const L = {
   panelTitle: '状态',
   showMini: '收起为胶囊',
@@ -668,7 +670,7 @@ function GitStatusSection({
     <StatusSection
       section="environment"
       separated={separated}
-      title={L.environment}
+      title={T(L.environment)}
       trailing={(isOpen) =>
         isOpen ? null : (
           <span className="shrink-0 font-mono text-[12px] tabular-nums">
@@ -695,7 +697,7 @@ function GitStatusSection({
           onClick={onOpenGitReview}
         >
           <FileDiffIcon className="text-foreground size-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{L.changes}</span>
+          <span className="min-w-0 flex-1 truncate">{T(L.changes)}</span>
           <span className="shrink-0 font-mono tabular-nums">
             <span className="text-emerald-600 dark:text-emerald-400">+{git.added}</span>{' '}
             <span className="text-red-600 dark:text-red-400">-{git.removed}</span>
@@ -726,14 +728,14 @@ function GoalIterationRow({
   // 校验结论徽章（上游行里只有 `data-goal-verification-outcome` 属性；
   // 宿主把它渲染出来——结论词/颜色/提示语都来自真实结论，没有就不画）。
   const badge = verifying ? (
-    <span title={L.goalVerifying} aria-label={L.goalVerifying} className="flex shrink-0">
+    <span title={T(L.goalVerifying)} aria-label={T(L.goalVerifying)} className="flex shrink-0">
       <LoaderCircle className="text-foreground/45 size-[var(--size-icon-sm)] animate-spin" />
     </span>
   ) : row.verificationOutcome === 'pass' ? (
     <span
       role="img"
-      aria-label={L.goalVerified}
-      title={row.verificationReason ?? L.goalVerified}
+      aria-label={T(L.goalVerified)}
+      title={row.verificationReason ?? T(L.goalVerified)}
       className="flex shrink-0"
     >
       <CheckCircle2Icon className="text-emerald-600 dark:text-emerald-400 size-[var(--size-icon-sm)]" />
@@ -741,8 +743,8 @@ function GoalIterationRow({
   ) : row.verificationOutcome === 'notSatisfied' ? (
     <span
       role="img"
-      aria-label={L.goalNotSatisfied}
-      title={row.verificationReason ?? L.goalNotSatisfied}
+      aria-label={T(L.goalNotSatisfied)}
+      title={row.verificationReason ?? T(L.goalNotSatisfied)}
       className="flex shrink-0"
     >
       <CircleAlertIcon className="size-[var(--size-icon-sm)] text-amber-600 dark:text-amber-400" />
@@ -750,8 +752,8 @@ function GoalIterationRow({
   ) : row.verificationOutcome === 'failed' ? (
     <span
       role="img"
-      aria-label={L.goalFailed}
-      title={row.verificationReason ?? L.goalFailed}
+      aria-label={T(L.goalFailed)}
+      title={row.verificationReason ?? T(L.goalFailed)}
       className="flex shrink-0"
     >
       <XCircleIcon className="text-destructive size-[var(--size-icon-sm)]" />
@@ -759,8 +761,8 @@ function GoalIterationRow({
   ) : row.verificationOutcome === 'cancelled' ? (
     <span
       role="img"
-      aria-label={L.goalVerdictCancelled}
-      title={row.verificationReason ?? L.goalVerdictCancelled}
+      aria-label={T(L.goalVerdictCancelled)}
+      title={row.verificationReason ?? T(L.goalVerdictCancelled)}
       className="flex shrink-0"
     >
       <CircleAlertIcon className="text-foreground/45 size-[var(--size-icon-sm)]" />
@@ -828,24 +830,24 @@ function GoalStatusSection({
   const elapsedSeconds = goalElapsedSeconds(goal, now)
   const statusLabel =
     displayStatus === 'paused'
-      ? L.goalPaused
+      ? T(L.goalPaused)
       : displayStatus === 'verified'
-        ? L.goalComplete
+        ? T(L.goalComplete)
         : displayStatus === 'verifying'
-          ? L.goalVerifying
+          ? T(L.goalVerifying)
           : displayStatus === 'notSatisfied'
-            ? L.goalNotSatisfied
+            ? T(L.goalNotSatisfied)
             : displayStatus === 'failed'
-              ? L.goalFailed
+              ? T(L.goalFailed)
               : displayStatus === 'blocked'
-                ? L.goalBlocked
+                ? T(L.goalBlocked)
                 : displayStatus === 'waiting'
-                  ? L.goalWaiting
+                  ? T(L.goalWaiting)
                   : displayStatus === 'usageLimited'
-                    ? L.goalUsageLimited
+                    ? T(L.goalUsageLimited)
                     : displayStatus === 'budgetLimited'
-                      ? L.goalBudgetLimited
-                      : L.goalActive
+                      ? T(L.goalBudgetLimited)
+                      : T(L.goalActive)
   const iterationRows = useMemo(
     () => buildConversationGoalIterationSummaries(goal),
     [goal],
@@ -876,8 +878,8 @@ function GoalStatusSection({
         type="button"
         data-goal-action="pause"
         disabled={actionPending}
-        aria-label={L.goalPause}
-        title={L.goalPause}
+        aria-label={T(L.goalPause)}
+        title={T(L.goalPause)}
         onClick={onPauseGoal}
         className={cn(ghostButton, 'size-6 shrink-0', actionPending && 'opacity-40')}
       >
@@ -888,8 +890,8 @@ function GoalStatusSection({
         type="button"
         data-goal-action="resume"
         disabled={actionPending}
-        aria-label={L.goalResume}
-        title={L.goalResume}
+        aria-label={T(L.goalResume)}
+        title={T(L.goalResume)}
         onClick={onResumeGoal}
         className={cn(ghostButton, 'size-6 shrink-0', actionPending && 'opacity-40')}
       >
@@ -897,7 +899,7 @@ function GoalStatusSection({
       </button>
     ) : displayStatus === 'verified' ? (
       <CheckCircle2Icon
-        aria-label={L.goalComplete}
+        aria-label={T(L.goalComplete)}
         className="text-emerald-600 dark:text-emerald-400 size-4 shrink-0"
       />
     ) : null
@@ -907,7 +909,7 @@ function GoalStatusSection({
     <StatusSection
       section="goal"
       separated={separated}
-      title={L.goal}
+      title={T(L.goal)}
       trailing={() => (
         <>
           <span className="shrink-0 tabular-nums" data-goal-elapsed-seconds={elapsedSeconds ?? undefined}>
@@ -969,12 +971,12 @@ function SessionPlansStatusSection({
     <StatusSection
       section="sessionPlans"
       separated={separated}
-      title={L.sessionPlans}
+      title={T(L.sessionPlans)}
       trailing={() => <span className="tabular-nums">{sessionPlans.items.length}</span>}
     >
       <ul className="space-y-0">
         {sessionPlans.items.map((item) => {
-          const title = item.title ?? L.planFallback
+          const title = item.title ?? T(L.planFallback)
           const canOpen = Boolean(onOpenPlan)
           return (
             <li key={item.entryId}>
@@ -1121,7 +1123,7 @@ function PlanStatusSection({
     <StatusSection
       section="plan"
       separated={separated}
-      title={L.todo}
+      title={T(L.todo)}
       trailing={() => (
         <span
           className={cn(
@@ -1187,7 +1189,7 @@ function TerminalStatusSection({
       open={open}
       onOpenChange={onOpenChange}
       separated={separated}
-      title={L.terminals}
+      title={T(L.terminals)}
       trailing={(isOpen) =>
         isOpen ? (
           <span>{L.agentsRunning(works.length)}</span>
@@ -1286,7 +1288,7 @@ function AgentStatusSection({
       open={open}
       onOpenChange={onOpenChange}
       separated={separated}
-      title={L.agents}
+      title={T(L.agents)}
       trailing={(isOpen) =>
         agents.length === 0 ? null : isOpen ? (
           <span>{L.agentsRunning(agents.length)}</span>
@@ -1626,7 +1628,7 @@ function StatusSummaryRow({
     </StatusSummaryMetric>
   ) : hasGitMiniSummary ? (
     <StatusSummaryMetric icon={<FileDiffIcon className="text-foreground size-4" />}>
-      <span className="min-w-0 truncate">{L.changes}</span>
+      <span className="min-w-0 truncate">{T(L.changes)}</span>
       <span className="text-emerald-600 dark:text-emerald-400 shrink-0">+{added}</span>
       <span className="text-red-600 dark:text-red-400 shrink-0">-{removed}</span>
     </StatusSummaryMetric>
@@ -1640,14 +1642,14 @@ function StatusSummaryRow({
     </StatusSummaryMetric>
   ) : model.plan ? (
     <StatusSummaryMetric icon={<ListChecksIcon className="text-foreground/45 size-4" />}>
-      <span className="min-w-0 truncate">{L.todo}</span>
+      <span className="min-w-0 truncate">{T(L.todo)}</span>
       <span className="text-foreground/45 shrink-0">
         {model.plan.completedCount}/{model.plan.totalCount}
       </span>
     </StatusSummaryMetric>
   ) : latestSessionPlan ? (
     <StatusSummaryMetric icon={<ListChecksIcon className="text-foreground size-4" />}>
-      <span className="min-w-0 truncate">{latestSessionPlan.title ?? L.planFallback}</span>
+      <span className="min-w-0 truncate">{latestSessionPlan.title ?? T(L.planFallback)}</span>
     </StatusSummaryMetric>
   ) : runningCount > 0 ? (
     <StatusSummaryMetric icon={<RunningSummaryIcon className="text-foreground size-4" />}>
@@ -1666,8 +1668,8 @@ function StatusSummaryRow({
   return (
     <button
       type="button"
-      aria-label={L.showPanel}
-      title={L.showPanel}
+      aria-label={T(L.showPanel)}
+      title={T(L.showPanel)}
       className="hover:bg-foreground/[0.06] focus-visible:ring-foreground/20 group inline-flex w-max max-w-full cursor-pointer flex-col items-stretch rounded-2xl text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
       onClick={() => onVariantChange?.('panel')}
     >
@@ -1843,6 +1845,7 @@ function StatusCapsule({
 }
 
 function ConversationStatusPanelImpl() {
+  T = useHostT()
   // **draft 态不挂**（上游同款：SessionPane 只在有会话时渲染本面板）——
   // New Chat / 启动无会话时没有工作区可查，面包屑也还不存在。
   // panel 的卸载闸门在渲染处照抄上游（`!model.hasContent → null`；

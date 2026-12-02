@@ -87,6 +87,16 @@ const ZH = {
   '语音通话失败': '语音通话失败',
   '第': '第',
   '个': '个',
+  '状态': '状态',
+  '展开状态': '展开状态',
+  'Git 工具': 'Git 工具',
+  '更改': '更改',
+  '进程': '进程',
+  '目标': '目标',
+  '会话计划': '会话计划',
+  '计划': '计划',
+  '终端': '终端',
+  '智能体': '智能体',
 } as const
 
 export type HostKey = keyof typeof ZH
@@ -164,6 +174,16 @@ const EN: Record<HostKey, string> = {
   '语音通话失败': 'Voice call failed',
   '第': 'No.',
   '个': 'of',
+  '状态': 'Status',
+  '展开状态': 'Expand status',
+  'Git 工具': 'Git tools',
+  '更改': 'Changes',
+  '进程': 'Processes',
+  '目标': 'Goal',
+  '会话计划': 'Session plan',
+  '计划': 'Plan',
+  '终端': 'Terminals',
+  '智能体': 'Agents',
 }
 
 /** 当前语言下取文案（不在字典里的原文原样返回）。 */
