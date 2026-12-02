@@ -7207,3 +7207,27 @@ kinds）、`session-sweep`（sessions API hidden/profile）、`model-picker` 与
 pluginCard）、`connections`（setLastUsed）、`coding-status`（lib/desktop-git
 窄）、`sandboxed-frame`/`preview-document-frame`/`titlebar-controls`/`contrib/types`。
 同配方：抓上游真源 → 宿主对偶改全量或改指镜像真身。
+
+### 2026-12-02（三）镜像树补全波（覆盖翻倍，按 per-file 漂移继续）
+
+承接上一批（110）验完 `app/contrib/types.ts` 的 `'../chat'` 链后，把镜像缺的
+上游模块**整树补齐**（循环配方：tsc 日志 → vendor-abs（@/ 缺失 + 导入改指）／
+vendor-rel2（**相对缺失，已加 `../` 支持 + posix 归一化**）→ rewrite → 再 tsc，
+直到缺失归零）。本轮新增 ~160 个上游文件（chat/composer/thread 组件族、
+profiles 对话框、command-center、sdk/profile-backend 等）。
+
+- 工具增量：`E:\Temp\vendor-abs.mjs`（按 tsc 日志批量 vendor+改指）、
+  `vendor-rel2.mjs` 修了两处（candidates 需 statSync.isFile——目录会被
+  readFileSync EISDIR；`../` 支持）。
+- 新增依赖（上游同款）：`@xterm/addon-webgl@0.19.0`、`use-stick-to-bottom@1.1.6`、
+  `frimousse@0.4.0`。
+- **截图坑**：`apps/desktop/src/sdk/index.ts` 等文件里 `'../../../shared/src/x'`
+  这种越出 src 根的相对导入，vendor 后必须改指 `@hermes/shared/x`（上游的
+  apps/shared 已整包 vendor 到 src/shared）。
+- **删除历史脏文件**：`src/hermes-mirror/app/command-center`（一个 7165aa6
+  时期误存的 GitHub 目录清单 JSON，一直是文件不是目录）。
+- 教训传承：`@/components/ui/*` 在镜像文件里一律指 `@/hermes-mirror/...`；
+  `@/components/Backdrop` 大小写与宿主 `backdrop.tsx` 碰撞（TS1149）也用镜像
+  真身解决。
+- 新基线：**tsc 309**（缺失模块 0；新增文件带出各自的宿主对偶漂移，与 110
+  时期同配方逐文件清）。门禁 vitest 103/1224 绿。

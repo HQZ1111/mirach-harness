@@ -153,6 +153,8 @@ export interface DesktopConnectionConfig {
   sshKeyPath: string
   sshRemoteHermesPath: string
   sshRemoteProfile: string
+  // Per-profile scope only: the plugin that runs this profile's backend, or null.
+  launcher?: null | { plugin: string }
 }
 
 export interface DesktopConnectionTestResult {

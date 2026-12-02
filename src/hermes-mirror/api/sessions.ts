@@ -10,7 +10,7 @@ import type {
   SessionSearchResponse
 } from '@/hermes-mirror/types/hermes'
 
-import { createSessionMutationClient, type SessionMutationIdentity, type SessionMutationSnapshot } from '../../../shared/src/session-http-mutations'
+import { createSessionMutationClient, type SessionMutationIdentity, type SessionMutationSnapshot } from '@hermes/shared/session-http-mutations'
 
 import {
   ambientOwnerConnectionId,

@@ -414,10 +414,23 @@ export function installHostBridge(): void {
       }
     },
 
-    // 上游主进程 notify（native notification + 应用内 toast）。宿主真实现 =
-    // hermes-shim 的通知 store（应用内 toast + 权限允许时系统通知）。
-    notify: (input: import('./store/notifications').NotificationInput) =>
-      notify(input),
+    // 上游主进程 notify（Electron `Notification` + 应用内 toast 面，返回
+    // "是否已展示"）。宿主真实现 = hermes-shim 通知 store：上游 kind 是松
+    // 字符串（electron/notification-types.ts），这里映射到宿主 toast 的四档；
+    // 宿主 toast 无失败模式（恒展示并返回 id），`true` 是如实的"已展示"。
+    notify: async (payload: import('@/hermes-mirror/global').HermesNotification) => {
+      const rawKind = typeof payload?.kind === 'string' ? payload.kind : ''
+      const kind: 'error' | 'info' | 'success' | 'warning' =
+        rawKind === 'error' ? 'error' : rawKind === 'warn' || rawKind === 'warning' ? 'warning' : rawKind === 'success' ? 'success' : 'info'
+      notify({
+        detail: payload?.body,
+        icon: payload?.icon,
+        kind,
+        message: payload?.body ?? payload?.title ?? payload?.tag ?? '',
+        title: payload?.title
+      })
+      return true
+    },
 
     // 群聊发送日志：文件 + 进程级锁（pi_journal.rs）。上游要主进程原子性的
     // 原因（多窗口做不到原子读改写）在这里同样成立——宿主多窗口共用这个进程，

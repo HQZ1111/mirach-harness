@@ -3472,6 +3472,10 @@ catalog: CatalogTranslations
     limitThenWaitLarge: string
     percentUsed: (percent: string) => string
     resetsIn: (duration: string) => string
+    usageFree: string
+    usageBasis: (model: string) => string
+    usageMultiplierTip: (multiplier: string, model: string) => string
+    usageLessTip: (model: string) => string
     /** Window plans: the gateway's per-model word (free / low / medium / top_tier). */
     usageLevels: { free: string; top_tier: string }
     sectionRecommended: string
@@ -4244,7 +4248,9 @@ catalog: CatalogTranslations
     clipboard: string
     noClipboardImage: string
     clipboardPasteFailed: string
+    attachFailed: string
     dropFiles: string
+    dropFilesMore: (count: number) => string
     handoff: {
       pickPlatform: string
       success: (platform: string) => string

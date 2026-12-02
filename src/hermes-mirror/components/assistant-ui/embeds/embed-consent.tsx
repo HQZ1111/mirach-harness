@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useState } from 'react'
 
-import { SplitButton } from '@/components/ui/split-button'
+import { SplitButton } from '@/hermes-mirror/components/ui/split-button'
 import { Play } from '@/lib/icons'
 import { allowProvider } from '@/hermes-mirror/store/embed-consent'
 

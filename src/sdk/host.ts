@@ -42,7 +42,25 @@ import { $pluginDecisions } from '@/hermes-shim/contrib/plugins-store'
 import type { NotificationInput } from '@/hermes-shim/store/notifications'
 import { openPluginWorkspace } from '@/components/layout/plugin-workspaces'
 import { pendingBotChatStore } from '@/lib/pending-bot-chat'
+import type { PluginProfileRoute } from '@/sdk-upstream/profile-request'
 import type { RpcEvent } from './types'
+
+/** 上游 `PaginatedSessions` 的宿主行形状：`session.list` 口径 + 宿主附加
+ *  字段（path/name 供本机隐藏面解析；`storedSessionId` 与 id 同值供上游
+ *  消费方按老名字读）。session-sweep 的 `SweepSessionRow` 结构读它。 */
+export interface HostPersistedSessionRow {
+  id: string
+  storedSessionId: string
+  title: string
+  name: string
+  path: string
+  /** 秒级启动时间（上游口径；宿主用 lastModifiedMs 折算）。 */
+  started_at?: number
+}
+
+export interface HostPaginatedSessions {
+  sessions: HostPersistedSessionRow[]
+}
 
 /** 上游 `host.agents()` 的 UnionRoster 形状（单机 = 一个 local source）。
  *  source 字段名与上游一致：`connectionId`（插件按它建源索引）。 */
@@ -912,11 +930,14 @@ export const host = {
   },
 
   /**
-   * 列出已持久化的会话（上游扫描面：`{ sessions: [...] }`）。
-   *
-   * 形状对齐 `session.list`：插件按 `storedSessionId` / `title` 读。
+   * 列出已持久化的会话（上游签名：`(route, { profile, limit? })`，行形状 =
+   * `PaginatedSessions`）。宿主是单本机引擎：route/profile 只做签名对齐
+   * （本机 pi_list_sessions 本来就是当前工作区面），limit 真消费。
    */
-  listPersistedSessions: async (_route?: unknown, options?: { limit?: number }): Promise<{ sessions: unknown[] }> => {
+  listPersistedSessions: async (
+    _route?: null | PluginProfileRoute,
+    options?: { profile?: string; limit?: number }
+  ): Promise<HostPaginatedSessions> => {
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       const list = await invoke<
@@ -949,37 +970,44 @@ export const host = {
   },
 
   /** 把会话标记为持久隐藏（写入宿主 hidden-sessions 路径集，侧栏过滤）。
+   *  上游签名：`(route, { sessionId, profile, hidden }) → { ok, hidden }`。
    *  会话 id → 路径经 pi_list_sessions 解析；解析不到（id 在别的工作区）时
-   *  用 pi_sessions_index 兜一道，仍找不到 = console.error（不静默假装已藏）。 */
-  setPersistedSessionHidden: (_route: unknown, args?: { hidden?: boolean; sessionId?: string }): void => {
-    const sessionId = typeof args?.sessionId === 'string' ? args.sessionId.trim() : ''
-    if (!sessionId) return
-    void (async () => {
-      try {
-        const { invoke } = await import('@tauri-apps/api/core')
-        const merged = new Map<string, { id: string; path: string }>()
-        const index = await invoke<{ sessions?: { id: string; path: string }[] }>('pi_sessions_index')
-        for (const row of index?.sessions ?? []) {
-          if (row?.id && row?.path) merged.set(row.id, row)
-        }
-        if (!merged.has(sessionId)) {
-          const list = await invoke<{ id: string; path: string }[]>('pi_list_sessions')
-          for (const row of list ?? []) {
-            if (row?.id && row?.path && !merged.has(row.id)) merged.set(row.id, row)
-          }
-        }
-        const row = merged.get(sessionId)
-        if (!row) {
-          console.error(`[host] setPersistedSessionHidden: 会话 ${sessionId} 不在任何会话根——未隐藏`)
-          return
-        }
-        const { hiddenSessionsStore } = await import('@/components/panes/hub/hidden-sessions')
-        if (args?.hidden === false) hiddenSessionsStore.getState().show(row.path)
-        else hiddenSessionsStore.getState().hide(row.path)
-      } catch (e) {
-        console.error('[host] setPersistedSessionHidden 失败', e)
+   *  用 pi_sessions_index 兜一道，仍找不到 = console.error + `{ok:false}`
+   *  （不静默假装已藏，规矩 12）。 */
+  setPersistedSessionHidden: async (
+    _route: null | PluginProfileRoute,
+    options: { sessionId: string; profile: string; hidden: boolean }
+  ): Promise<{ ok: boolean; hidden: boolean }> => {
+    const sessionId = typeof options?.sessionId === 'string' ? options.sessionId.trim() : ''
+    if (!sessionId) {
+      throw new Error('Persisted session updates require a profile and session id')
+    }
+    try {
+      const { invoke } = await import('@tauri-apps/api/core')
+      const merged = new Map<string, { id: string; path: string }>()
+      const index = await invoke<{ sessions?: { id: string; path: string }[] }>('pi_sessions_index')
+      for (const row of index?.sessions ?? []) {
+        if (row?.id && row?.path) merged.set(row.id, row)
       }
-    })()
+      if (!merged.has(sessionId)) {
+        const list = await invoke<{ id: string; path: string }[]>('pi_list_sessions')
+        for (const row of list ?? []) {
+          if (row?.id && row?.path && !merged.has(row.id)) merged.set(row.id, row)
+        }
+      }
+      const row = merged.get(sessionId)
+      if (!row) {
+        console.error(`[host] setPersistedSessionHidden: 会话 ${sessionId} 不在任何会话根——未隐藏`)
+        return { ok: false, hidden: false }
+      }
+      const { hiddenSessionsStore } = await import('@/components/panes/hub/hidden-sessions')
+      if (options.hidden === false) hiddenSessionsStore.getState().show(row.path)
+      else hiddenSessionsStore.getState().hide(row.path)
+      return { ok: true, hidden: options.hidden !== false }
+    } catch (e) {
+      console.error('[host] setPersistedSessionHidden 失败', e)
+      return { ok: false, hidden: false }
+    }
   },
 
   /**

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { WIDGET_SHELL_CLASS } from '@/components/chat/widget-shell'
 import { ImageLightbox } from '@/hermes-mirror/components/chat/zoomable-image'
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useImageDownload } from '@/hermes-mirror/hooks/use-image-download'
 import { useI18n } from '@/i18n'

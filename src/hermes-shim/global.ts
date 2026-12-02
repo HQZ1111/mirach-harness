@@ -1,5 +1,5 @@
 import type { TranslucencyState, GatewayWsUrlResult } from '@/shared'
-import type { ChallengeOutcome, DesktopActiveProfile, DesktopAuthProvider, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
+import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopAuthProvider, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
 /**
  * `@/global` shim — the desktop types the capabilities tree imports.
  *
@@ -220,6 +220,9 @@ export interface HermesDesktopBridge {
     save: (payload: DesktopRegistryConnectionInput) => Promise<{ registry: DesktopConnectionsRegistry }>
     remove: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
     setPrimary: (id: string) => Promise<{ registry: DesktopConnectionsRegistry }>
+    /** 上游：记录某连接的"最后使用"档案（启动模式 last-used 用）。宿主消费方
+     *  = 镜像 store/connections；宿主 Rust 侧暂无对应写口，运行时缺席。 */
+    setLastUsed?: (id: string) => Promise<{ ok: boolean; registry: DesktopConnectionsRegistry }>
     test: (id: string) => Promise<DesktopConnectionTestResult>
     /** 启动模式 / 舰队更新：宿主无对应 IPC，不实现（上游调用点皆为可选）。 */
     setLaunchMode?: (mode: 'last-used' | 'primary') => Promise<{ registry: DesktopConnectionsRegistry }>
@@ -229,7 +232,7 @@ export interface HermesDesktopBridge {
     onChanged?: (handler: (payload: { connectionId?: string; reason?: string }) => void) => () => void
   }
   desktopPluginsRoot?: () => Promise<string>
-  getAgentRoster?: () => Promise<{ agents: DesktopRosterAgent[] }>
+  getAgentRoster?: () => Promise<DesktopAgentRoster>
   getConnection?: (profile?: null | string) => Promise<HermesConnection>
   getConnectionFor?: (payload: { connectionId?: null | string; profile?: null | string }) => Promise<HermesConnection>
   cloud: {
@@ -347,8 +350,10 @@ export interface HermesDesktopBridge {
    *  API（WebView2 = Chromium）取同一事实；API 不可用抛错，不假装"否"。 */
   getOnBattery?: () => Promise<boolean>
   onBatteryChanged?: (callback: (onBattery: boolean) => void) => () => void
-  /** 系统/应用内通知：宿主通知 store（应用内 toast + 权限允许时系统通知）。 */
-  notify?: (input: import('./store/notifications').NotificationInput) => void
+  /** 系统/应用内通知（上游主进程 `hermes:notify` → Electron `Notification`；
+   *  返回"是否已展示"）。宿主真实现 = 通知 store（应用内 toast + 权限允许时
+   *  系统通知），kind 词表经 bridge 映射到宿主四档。 */
+  notify: (payload: HermesNotification) => Promise<boolean>
   /** 群聊发送日志：上游主进程原子读改写（多窗口排序的唯一串行点）。宿主对偶 =
    *  Rust `pi_journal.rs`（进程级 Mutex + 临时文件 rename），语义一致。 */
   preparedSubmissions?: {

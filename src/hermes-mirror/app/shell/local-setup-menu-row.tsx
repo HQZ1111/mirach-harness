@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useEffect } from 'react'
 
 import { SETTINGS_ROUTE } from '@/hermes-mirror/app/routes'
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { DropdownMenuItem, dropdownMenuRow, DropdownMenuSeparator } from '@/hermes-mirror/components/ui/dropdown-menu'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'

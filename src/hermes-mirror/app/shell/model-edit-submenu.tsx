@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuSubContent
 } from '@/hermes-mirror/components/ui/dropdown-menu'
-import { Switch } from '@/components/ui/switch'
+import { Switch } from '@/hermes-mirror/components/ui/switch'
 import { useI18n } from '@/i18n'
 import { isThinkingEnabled, reasoningEffortClamp, resolveReasoningEffort } from '@/hermes-mirror/lib/reasoning-effort'
 

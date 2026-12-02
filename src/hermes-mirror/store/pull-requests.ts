@@ -2,7 +2,7 @@ import { atom } from 'nanostores'
 
 import type { HermesBranchPullRequest } from '@/hermes-mirror/global'
 import { scanSessionPullRequests, type SessionInfo } from '@/hermes-mirror/hermes'
-import { desktopGit } from '@/lib/desktop-git'
+import { desktopGit } from '@/hermes-mirror/lib/desktop-git'
 import { Codecs, persistentAtom } from '@/hermes-mirror/lib/persisted'
 
 /** How a row's PR reads at a glance — and what the sidebar filters on. A

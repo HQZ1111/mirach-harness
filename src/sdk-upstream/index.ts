@@ -105,7 +105,7 @@ import {
 import { runGatewayRestart } from '@/hermes-mirror/store/system-actions'
 import type { PaginatedSessions, UsageStats } from '@/hermes-mirror/types/hermes'
 
-import type { SessionMutationSnapshot } from '../../../shared/src/session-http-mutations'
+import type { SessionMutationSnapshot } from '@hermes/shared/session-http-mutations'
 
 import { logBotWake } from './bot-wake-log'
 import { pluginDecisions, profiles, skills, toolsets } from './bridge'
