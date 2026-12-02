@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+**✅ 2026-12-02（二十八）：i18n 第三块（侧栏段头/搜索/新建、时区项）**
+
+- Pinned / Chats / Search chats / New chat 等已随语言切换；HMR 中间态仍可能
+  报 t is not defined，touch+reload 恢复。
+- 门禁：tsc 0 / vitest 1239。细节见 AGENTS「（二十八）」。
+
 **✅ 2026-12-02（二十七）：i18n 第二块（输入框与开场）**
 
 - 输入占位、发送/停止/排队/附件 aria、两种空态开场接入宿主字典，en/zh

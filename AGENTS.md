@@ -7675,3 +7675,14 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   空态 = "Say something to get started."、发送/附件 aria = Send / Add
   attachment；切回 zh 恢复。
 - 门禁：tsc 0 / vitest 1239。
+
+### 2026-12-02（二十八）i18n 第三块：侧栏段头/搜索/新建 + 时区默认项
+
+- 字典新增：置顶 / 会话 / 结果 / 搜索会话 / 使用设备时区。迁移
+  `thread-list.aui.tsx` 三处段头（置顶、会话、结果）、搜索 aria+placeholder、
+  段头新建 aria/tooltip；常规页时区默认项文案。
+- 实机（en）：段头 = Pinned / Chats，搜索 aria/placeholder = Search chats，
+  新建按钮 aria = New chat；切回 zh 恢复。
+- 同一 HMR 中间态陷阱复现（`t is not defined`）：`touch` 源文件 + reload
+  即恢复（见（二十七））。
+- 门禁：tsc 0 / vitest 1239。

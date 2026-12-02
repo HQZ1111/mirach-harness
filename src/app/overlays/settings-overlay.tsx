@@ -3726,7 +3726,7 @@ export function SettingsOverlay({
                       }}
                       value={uiTimezone}
                     >
-                      <option value="device">使用设备时区（{deviceTimeZone()}）</option>
+                      <option value="device">{t('使用设备时区')}（{deviceTimeZone()}）</option>
                       {uiTimezoneOptions.map((tz) => (
                         <option key={tz} value={tz}>
                           {tz}

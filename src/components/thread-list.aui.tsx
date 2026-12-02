@@ -116,6 +116,7 @@ import {
 import { sessionUsageStore, useSessionUsage } from "@/components/panes/session-manage/session-usage";
 import { sessionWork } from '@/components/assistant-ui/session-work-store';
 import { approvalQueue } from '@/components/assistant-ui/approval-queue';
+import { useHostT } from '@/i18n/host';
 import { sessionThreadKey } from '@/components/assistant-ui/session-thread-key';
 import {
   sessionStatusBucket,
@@ -204,6 +205,7 @@ const SessionRowScope: FC<{
 // ── 顶部壳：搜索行（hermes SearchField 形制）───────────────────────────────
 
 export const ThreadList: FC = () => {
+  const t = useHostT();
   const [search, setSearch] = useState("");
   // 密度（侧栏选项钮）：data-density 是行几何令牌（--tl-row-min-h 等，
   // panes.css）的载体，行规则只引用变量。
@@ -219,7 +221,7 @@ export const ThreadList: FC = () => {
   return (
     <ThreadListRoot className="flex h-full min-h-0 flex-col bg-transparent" data-density={density}>
       <div className="shrink-0 pb-1 pt-1" style={{ paddingLeft: 'var(--rail-search-inset)', paddingRight: 'var(--rail-search-inset)' }}>
-        <ThreadListSearch aria-label="搜索会话" onValueChange={setSearch} value={search} />
+        <ThreadListSearch aria-label={t('搜索会话')} onValueChange={setSearch} value={search} />
       </div>
       {/* 左右边距 30px（用户 2026-10-14 改定）：容器槽位 = 30 − 行触发器
           内距 7.5px，行内文字线合成 30 —— hermes SidebarContent 同款分层。
@@ -249,6 +251,7 @@ export const ThreadListSearch = forwardRef<
     onValueChange: (value: string) => void;
   }
 >(({ className, value, onValueChange, ...props }, ref) => {
+  const t = useHostT();
   return (
     <div
       className={cn(
@@ -263,10 +266,10 @@ export const ThreadListSearch = forwardRef<
         data-slot="aui_thread-list-search-icon"
       />
       <input
-        aria-label="搜索会话"
+        aria-label={t('搜索会话')}
         className="placeholder:text-(--text-3) text-(--text) h-7 w-full min-w-0 bg-transparent text-xs focus:outline-none"
         onChange={(event) => onValueChange(event.target.value)}
-        placeholder="搜索会话…"
+        placeholder={t('搜索会话') + '…'}
         ref={ref}
         type="text"
         value={value}
@@ -1261,9 +1264,12 @@ const SortableRowBridge: FC<{ id: string; children: ReactNode }> = ({ children, 
 };
 
 const ThreadListSections: FC<{ searchQuery: string; dndSensors?: ReturnType<typeof useSensors> }> = ({
+  // eslint-disable-next-line
+
   dndSensors,
   searchQuery,
 }) => {
+  const t = useHostT();
   const { mode, threadIds, metas, display, search } = useThreadDisplay(searchQuery);
   const groupsCollapsed = useSessionManage((s) => s.groupsCollapsed);
   const collapsedPinned = useSessionManage((s) => s.groupsCollapsed.pinned === true);
@@ -1425,7 +1431,7 @@ const ThreadListSections: FC<{ searchQuery: string; dndSensors?: ReturnType<type
     const ids = search.resultIds;
     return (
       <>
-        <SectionHeader collapsible={false} collapsed={false} headerKey="results" label="结果" />
+        <SectionHeader collapsible={false} collapsed={false} headerKey="results" label={t('结果')} />
         {ids.length === 0 ? (
           <div
             className="text-(--text-3) grid min-h-16 place-items-center rounded-lg px-2 text-center text-xs"
@@ -1480,7 +1486,7 @@ const ThreadListSections: FC<{ searchQuery: string; dndSensors?: ReturnType<type
         className="pb-[var(--tl-head-pinned-gap,0.6rem)]"
         collapsed={collapsedPinned}
         headerKey="pinned"
-        label="置顶"
+        label={t('置顶')}
       />
       {!(collapsedPinned && !collapsing.has("pinned")) &&
         (pinnedIds.length > 0 ? (
@@ -1518,7 +1524,7 @@ const ThreadListSections: FC<{ searchQuery: string; dndSensors?: ReturnType<type
         }
         collapsed={collapsedRecent}
         headerKey="recent"
-        label="会话"
+        label={t('会话')}
       />
       {!(collapsedRecent && !collapsing.has("recent")) &&
         (sessionRows.length === 0 && rows.length === 0 ? (
@@ -1623,11 +1629,13 @@ const ThreadListSections: FC<{ searchQuery: string; dndSensors?: ReturnType<type
 /** 会话区段头的新建入口（hermes SidebarSectionAddButton：hover 显现 ＋）。
  *  悬停提示 = beUI Tooltip（2026-10-16：原生 title= 无动画——嵌套序
  *  Tooltip 在外、New asChild 在内，两层克隆链 Tooltip→New→button）。 */
-const ThreadListNewAria: FC = () => (
-  <Tooltip content="新建会话" side="bottom">
+const ThreadListNewAria: FC = () => {
+  const t = useHostT();
+  return (
+  <Tooltip content={t('新建会话')} side="bottom">
     <ThreadListPrimitive.New asChild>
       <button
-        aria-label="新建会话"
+        aria-label={t('新建会话')}
         // 盒子/图标分离（2026-10-26）：`size-7`(28) 命中区、图标 14——
         // 原 size-5 + display:block，实测命中盒仅 19×19、图标 14 贴边
         // （用户"左侧栏会话右边的新建按钮圆太小，不好点中"）。
@@ -1638,7 +1646,8 @@ const ThreadListNewAria: FC = () => (
       </button>
     </ThreadListPrimitive.New>
   </Tooltip>
-);
+  );
+};
 
 export const ThreadListNew = forwardRef<
   HTMLButtonElement,

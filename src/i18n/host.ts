@@ -65,6 +65,11 @@ const ZH = {
   '添加附件失败：': '添加附件失败：',
   '有什么可以帮你的？': '有什么可以帮你的？',
   '说点什么开始吧。': '说点什么开始吧。',
+  '置顶': '置顶',
+  '会话': '会话',
+  '结果': '结果',
+  '搜索会话': '搜索会话',
+  '使用设备时区': '使用设备时区',
 } as const
 
 export type HostKey = keyof typeof ZH
@@ -120,6 +125,11 @@ const EN: Record<HostKey, string> = {
   '添加附件失败：': 'Add attachment failed: ',
   '有什么可以帮你的？': 'What can I help you with?',
   '说点什么开始吧。': 'Say something to get started.',
+  '置顶': 'Pinned',
+  '会话': 'Chats',
+  '结果': 'Results',
+  '搜索会话': 'Search chats',
+  '使用设备时区': 'Use device timezone',
 }
 
 /** 当前语言下取文案（不在字典里的原文原样返回）。 */
