@@ -1,6 +1,7 @@
 import type { TranslucencyState, GatewayWsUrlResult } from '@/shared'
 import type { PetOverlayBounds, PetOverlayControl, PetOverlayOpenRequest, PetOverlayStatePayload } from '@/hermes-mirror/store/pet-overlay'
-import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopAuthProvider, DesktopBootProgress, DesktopProfileBackendConfirm, DesktopProfileBackendInput, DesktopProfileBackendTarget, UpdateHoldWire, WindowSizeMode, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
+import type { ScreenshotApi } from './screenshot-api'
+import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopAuthProvider, DesktopBootProgress, DesktopProfileBackendConfirm, DesktopProfileBackendInput, DesktopProfileBackendTarget, HermesTerminalExit, HermesTerminalState, UpdateHoldWire, WindowSizeMode, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
 /**
  * `@/global` shim — the desktop types the capabilities tree imports.
  *
@@ -192,14 +193,14 @@ export interface HermesDesktopBridge {
    * `DesktopConnectionTestResult`（可选带 sshError / 远端平台等分类字段），
    * 不是 probe 形状——宿主桥只填其中 reachable/baseUrl/version/error。
    */
-  probeConnectionConfig?: (url: string) => Promise<DesktopConnectionProbeResult>
-  testConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionTestResult>
+  probeConnectionConfig: (url: string) => Promise<DesktopConnectionProbeResult>
+  testConnectionConfig: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionTestResult>
   applyConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<{ ok: boolean; connectionId?: string }>
-  oauthLoginConnectionConfig?: (
+  oauthLoginConnectionConfig: (
     url: string,
     options?: DesktopOauthLoginOptions
   ) => Promise<DesktopOauthLoginResult>
-  oauthLogoutConnectionConfig?: (url: string) => Promise<DesktopOauthLogoutResult>
+  oauthLogoutConnectionConfig: (url: string) => Promise<DesktopOauthLogoutResult>
   /** 单连接配置读取/保存（「核心连接」页；宿主 = 注册表 primary 的投影）。 */
   getConnectionConfig?: (profile?: null | string) => Promise<DesktopConnectionConfig>
   saveConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionConfig>
@@ -314,6 +315,8 @@ export interface HermesDesktopBridge {
   onConnectionApplied?: (callback: (detail?: { profile?: string }) => void) => () => void
   /** 系统电源恢复事件（终端断线重连用）：宿主监听面未建，运行时缺席。 */
   onPowerResume?: (callback: () => void) => () => void
+  /** macOS 原生截图手势（上游主进程 IPC）：宿主无该手势，运行时缺席。 */
+  screenshot?: ScreenshotApi
   /** 终端 PTY 桥（上游主进程 node-pty）。宿主终端走自身 Rust PTY，此成员不实现。 */
   terminal: {
     attach: (id: string) => Promise<boolean>
@@ -345,7 +348,7 @@ export interface HermesDesktopBridge {
   logsRoot?: (profile?: string) => Promise<string>
   removeDesktopPlugin?: (id: string) => Promise<{ error?: string; ok: boolean }>
   revealPath?: (path: string) => Promise<boolean>
-  sanitizeWorkspaceCwd?: (cwd: string) => Promise<string>
+  sanitizeWorkspaceCwd?: (cwd?: null | string) => Promise<{ cwd: string; sanitized: boolean }>
 
   // ── Members the copied shim modules reference ────────────────────────────
   // Upstream these are Electron-main IPC (fs/git/terminal). pi exposes its own

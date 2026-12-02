@@ -18,7 +18,7 @@ import { atom } from 'nanostores'
  *  scoped query in the capabilities tree treats as the ambient profile. */
 export const $activeGatewayProfile = atom<null>(null)
 
-export type AgentProfileRoute = string
+export type { AgentProfileRoute } from '@/hermes-mirror/store/profile'
 
 /** Upstream normalizes profile names for cache keys; with one profile the key is
  *  a constant, but the signature is kept (call sites pass `null`, strings and

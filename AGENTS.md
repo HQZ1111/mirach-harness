@@ -7259,3 +7259,21 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
   镜像真身，每波 vendor 后跑）；`vendor-abs.mjs`（按 tsc 日志 @/ 缺失批量
   vendor+改指）；vendor-rel2 已支持 ../ + posix 归一化。
 - 新基线：**tsc 148**（0 缺失模块；单文件簇 ≤4），vitest 103/1224 绿。
+
+### 2026-12-02（五）残余 148 → 102：最后一公里的半边
+
+- assistant-ui 0.15 补充适配：`useComposerRuntime()` → `useAui().composer`（最后一处
+  0.14 legacy hook，use-composer-draft）。
+- ChatMessage 类型换新（PluginCard/storedTail/stoppedTurn 等上游新增字段）；
+  `lib/chat-messages` barrel 与 `plugin-card` 模块同步；transcript-directive 换新
+  （ClaimedDirective/useDirectiveClaimed）。
+- 桥面继续补：`screenshot`（ScreenshotApi 逐字存 hermes-shim/screenshot-api.ts）、
+  `oauthLogin/LogoutConnectionConfig` 转必选（上游 required 且宿主运行时存在）、
+  `sanitizeWorkspaceCwd` 返回 `{cwd, sanitized}`、probe/testConnectionConfig 必选。
+- i18n：webappHostTitle/debugShareConfirm+Desc 等补键；ErrorCardCopy 的
+  title/body 改 2 参签名（provider, model——上游 2026-12 的形态）。
+- 宿主对偶修：shim `AgentProfileRoute = string` → re-export 镜像真型
+  （SessionOwnerRoute 对象）；mirror routes.ts/native-notifications.ts 换新
+  （INBOX_ROUTE + 'inbox' 通知类别）；focus.ts 换新（takeUnclaimedTypedChars/claimed）；
+  browser-transport 两 frame 改指镜像真身。
+- 新基线：**tsc 102**（单文件簇 ≤2，0 缺失模块），vitest 103/1224 绿。

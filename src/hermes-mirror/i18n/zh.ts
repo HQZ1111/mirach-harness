@@ -1388,6 +1388,7 @@ export const zhOverrides = {
       unavailableDesc: '桌面 IPC 桥未暴露网关设置。',
       title: '网关连接',
       envOverride: '环境变量覆盖',
+      webappHostTitle: 'Hermes 主机',
       intro:
         'Mirach Harness 默认会启动自己的本地网关。当你希望此应用控制另一台机器上或可信代理后的现有 Mirach 后端时，可以使用远程网关。网关连接属于本机级设置；profile 是从所连接的网关中发现的。',
       envOverrideTitle: '环境变量正在控制此桌面会话。',
@@ -2379,6 +2380,9 @@ export const zhOverrides = {
       backupDesc: '打包配置、记忆、技能与会话',
       debugShare: '调试分享',
       debugShareDesc: '上传脱敏报告与日志，获取可分享链接（6 小时后自动删除）',
+      debugShareConfirm: '将调试报告上传到公开粘贴服务？',
+      debugShareConfirmDesc:
+        '将摘要上传到公开粘贴服务：Hermes、Python 和操作系统版本，已连接平台与工具集名称，配置键名（不含值），以及警告/错误计数。不包含任何日志行或消息文本。粘贴内容 6 小时后自动删除；若 paste.rs 不可用，备用的 dpaste.com 会将其公开保留 1 天，且无法提前删除。',
       debugShareRunning: '正在上传调试报告…',
       debugShareLinks: '分享链接',
       debugShareFailed: '调试分享失败',

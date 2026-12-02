@@ -476,6 +476,15 @@ export interface DesktopProfileBackendTarget {
   purpose?: string
 }
 
+// HermesTerminalExit
+export interface HermesTerminalExit {
+  code: number | null
+  signal: string | null
+}
+
+// HermesTerminalState
+export type HermesTerminalState = 'open' | 'reconnecting' | 'disconnected'
+
 // WindowSizeMode
 export type WindowSizeMode = 'normal' | 'onboarding'
 

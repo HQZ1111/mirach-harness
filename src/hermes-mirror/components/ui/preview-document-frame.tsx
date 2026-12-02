@@ -1,6 +1,6 @@
 import { type IframeHTMLAttributes, useCallback, useEffect, useRef } from 'react'
 
-import { browserBootstrap, endpointUrl } from '@/lib/browser-transport'
+import { browserBootstrap, endpointUrl } from '@/hermes-mirror/lib/browser-transport'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 
 interface PreviewDocumentFrameProps extends IframeHTMLAttributes<HTMLIFrameElement> {

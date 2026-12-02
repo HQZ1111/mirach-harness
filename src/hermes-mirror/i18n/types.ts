@@ -44,8 +44,9 @@ export type Locale = string
 /** One error-card entry: a short title and one plain sentence. Either may
  *  take the failing provider's display name (falls back to "the AI service"). */
 export interface ErrorCardCopy {
-  title: string | ((provider: string) => string)
-  body: string | ((provider: string) => string)
+  bodyNoRetry?: string | ((provider: string, model: string) => string)
+  title: string | ((provider: string, model: string) => string)
+  body: string | ((provider: string, model: string) => string)
 }
 
 export type ToolTitleKey =
@@ -1135,6 +1136,7 @@ catalog: CatalogTranslations
       unavailableDesc: string
       title: string
       envOverride: string
+      webappHostTitle: string
       intro: string
       envOverrideTitle: string
       envOverrideDesc: string
@@ -2225,6 +2227,8 @@ catalog: CatalogTranslations
       backupDesc: string
       debugShare: string
       debugShareDesc: string
+      debugShareConfirm: string
+      debugShareConfirmDesc: string
       debugShareRunning: string
       debugShareLinks: string
       debugShareFailed: string
