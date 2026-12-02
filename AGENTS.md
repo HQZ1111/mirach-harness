@@ -7549,3 +7549,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   deny）。
 - 门禁：tsc 0 / vitest **1236**（新增 queue 5 条）/ cargo test 770 过 / 1
   ignored（新增 1 条 pi_engine_bridges 元数据用例）。
+
+### 2026-12-02（二十一）网关子页撤回：核心连接保持一页、名字不变
+
+- 用户实测后定稿："还是改回之前的显示吧，名字不要变，在一页就行了。" 已
+  `git revert 14b8df0`：导航改回「核心连接」（无子项）、`GatewaySettings`
+  回到无 view 参数的单组件、连接表单与连接注册表同页（两张岛卡）。
+- 保留结论备查：hermes 的 `gateway` 确有 `connection` / `devices` /
+  `managed-updates` 三个子页（`other-subpages.ts`）；若以后恢复，直接把
+  `14b8df0` 的 `managed-updates-settings.tsx` / `store/managed-updates.ts`
+  拣回来即可（宿主仍缺 `connections.updateManaged` 引擎）。
+- 实机：导航只剩「核心连接」、header 同名、`#gateway-connection-page` 与
+  `#gateway-connections-registry` 同屏。门禁：tsc 0 / vitest 1236。
