@@ -11,7 +11,7 @@ import {
   modelPickKey,
   readReconciledPickRoute
 } from '@/hermes-mirror/app/session/hooks/model-pick-ledger'
-import type { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachGateway } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { modelOptionsQueryKey, requestModelOptions } from '@/hermes-mirror/lib/model-options'
 import { currentPickerSelection } from '@/hermes-mirror/lib/model-status-label'
@@ -51,7 +51,7 @@ export interface ModelSelection {
 }
 
 export interface ModelMenuHostProps {
-  gateway?: HermesGateway
+  gateway?: MirachGateway
   ownerConnectionId?: string
   onSelectModel: (selection: ModelSelection) => Promise<boolean> | void
   profile?: string

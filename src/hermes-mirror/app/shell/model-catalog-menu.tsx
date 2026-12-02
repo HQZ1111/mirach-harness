@@ -41,7 +41,7 @@ import {
 import { HighlightMatches } from '@/hermes-mirror/components/ui/highlight-matches'
 import { Skeleton } from '@/hermes-mirror/components/ui/skeleton'
 import { Tip, TipHintLabel } from '@/hermes-mirror/components/ui/tooltip'
-import type { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachGateway } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { isSubmitEnter } from '@/hermes-mirror/lib/ime'
@@ -189,7 +189,7 @@ interface ModelCatalogMenuProps {
   footer?: ReactNode
   /** Rows above the search, outside the keyboard list (the local-setup offer). */
   header?: ReactNode
-  gateway?: HermesGateway
+  gateway?: MirachGateway
   /** Owner-routed RPC for catalog reads. Preferred over `gateway.request` so
    *  a tile's menu queries the session owner's backend, not chrome's. */
   request?: <T>(method: string, params?: Record<string, unknown>) => Promise<T>

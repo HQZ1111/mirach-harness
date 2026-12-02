@@ -194,14 +194,14 @@ function profileScopeName(scope?: ProfileScope): string {
 }
 
 /** The gateway client type. Upstream `@/hermes` re-exports the real class from
- *  `api/client.ts` (`class HermesGateway extends JsonRpcGatewayClient`), and the
+ *  `api/client.ts` (`class MirachGateway extends JsonRpcGatewayClient`), and the
  *  mirrored consumers call `request()` / `on()` on it. The host has no socket, so
  *  the VALUE is always null — but the TYPE must be the real client, otherwise
  *  `gateway?.on(...)` narrows to `never` and the mirror's event handlers become
  *  unreachable code with an implicit-any payload (which is what tsc reported).
  *  **指向 api/client 的类本体**：镜像的 `@/hermes` barrel 与这里的类型必须解析
  *  到同一个类的标识——若在这边别名 base 类，两侧会因私有成员被判为不等价。 */
-export type { HermesGateway } from '@/hermes-mirror/api/client'
+export type { MirachGateway } from '@/hermes-mirror/api/client'
 
 /** Upstream `api/toolsets.ts` declares this response inline (it is not part of
  *  the shared type contract); aliased here for the same reason as McpTestResult. */

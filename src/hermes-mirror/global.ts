@@ -14,7 +14,7 @@ export type {
   DesktopOauthLoginResult,
   DesktopRegistryConnection
 } from '@/types/hermes-connections'
-export type { HermesApiRequest, HermesConnection } from '@/hermes-shim/global'
+export type { MirachApiRequest, MirachConnection } from '@/hermes-shim/global'
 import type { DesktopConnectionKind } from '@/types/hermes-connections'
 // HermesGitBranch
 export interface HermesGitBranch {

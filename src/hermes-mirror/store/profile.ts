@@ -1,7 +1,7 @@
 import { LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@hermes/shared'
 import { atom, batch, computed } from 'nanostores'
 
-import type { HermesConnection } from '@/hermes-mirror/global'
+import type { MirachConnection } from '@/hermes-mirror/global'
 import { getProfiles, hermesApi, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/hermes-mirror/hermes'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { persistStore } from '@/hermes-mirror/lib/persist-store'
@@ -80,7 +80,7 @@ export const $profilesByConnection = atom<ReadonlyMap<string, ProfileInfo[]>>(ne
 // setConnection), not a source. Every local backend is this computer, and so
 // is a plugin-run profile's backend (this host answers its profile list): one
 // source, so switching between them never blanks the rail.
-function profileListSource(connection: HermesConnection | null): null | string {
+function profileListSource(connection: MirachConnection | null): null | string {
   if (!connection) {
     return null
   }
@@ -641,7 +641,7 @@ const DESCRIPTOR_LOOKUP_TIMEOUT_MS = 20_000
 // and its decline path turned routine registry churn into dead profile
 // clicks (#89622) — reverted in #89785. Do not reintroduce fail-closed
 // switching at this seam.
-async function resolveConnectionForProfile(profile: string): Promise<HermesConnection | null> {
+async function resolveConnectionForProfile(profile: string): Promise<MirachConnection | null> {
   const getConnection = window.hermesDesktop?.getConnection
 
   if (!getConnection) {
@@ -809,7 +809,7 @@ export async function ensureGatewayProfile(
 // getConnection (the local pool). Same best-effort, fail-open contract as
 // resolveConnectionForProfile: a failed lookup resolves null and keeps the
 // previous descriptor.
-async function resolveConnectionForAgent(connectionId: string, profile: string): Promise<HermesConnection | null> {
+async function resolveConnectionForAgent(connectionId: string, profile: string): Promise<MirachConnection | null> {
   const getConnectionFor = window.hermesDesktop?.getConnectionFor
 
   if (!getConnectionFor) {

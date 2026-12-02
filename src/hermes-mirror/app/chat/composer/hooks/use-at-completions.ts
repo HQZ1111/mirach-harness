@@ -3,7 +3,7 @@ import { useCallback } from 'react'
 
 import { refChipLabel } from '@/hermes-mirror/components/assistant-ui/directive-text'
 import { useContributions } from '@/hermes-mirror/contrib/react/use-contributions'
-import type { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachGateway } from '@/hermes-mirror/hermes'
 import { cachedPathCompletion, hasCachedPathCompletion } from '@/hermes-mirror/lib/slash-completion-cache'
 import { normalize } from '@/lib/text'
 
@@ -125,7 +125,7 @@ function classify(entry: CompletionEntry): {
  *  contributed sources (composer.atCompletions — e.g. Bot Mode agent handles)
  *  merged ahead of the path results. */
 export function useAtCompletions(options: {
-  gateway: HermesGateway | null
+  gateway: MirachGateway | null
   sessionId: string | null
   cwd: string | null
 }): { adapter: Unstable_TriggerAdapter; loading: boolean } {

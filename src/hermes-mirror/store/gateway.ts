@@ -11,8 +11,8 @@ import {
 import { batch } from 'nanostores'
 
 import { canonicalOwnerProfile } from '@/hermes-mirror/api/canonical-protocol'
-import type { HermesConnection } from '@/hermes-mirror/global'
-import { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachConnection } from '@/hermes-mirror/global'
+import { MirachGateway } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { UnservedProfileError } from '@/hermes-mirror/lib/browser-served-profiles'
 import {
@@ -67,7 +67,7 @@ export type SpawnPriority = 'foreground' | 'background'
 
 // Read connection state through a call so TS control-flow analysis doesn't
 // narrow the getter to a constant across guards (it genuinely changes).
-const isOpen = (gateway: HermesGateway | null): boolean => gateway?.connectionState === 'open'
+const isOpen = (gateway: MirachGateway | null): boolean => gateway?.connectionState === 'open'
 
 // ── Secondary (pool) backends ──────────────────────────────────────────────
 // How long a mid-dial activation holds its prune lease: it must outlast every
@@ -116,7 +116,7 @@ export function activeGatewayProfileKey(): string {
 export function gatewayRouteState(
   connectionId: null | string,
   profile: string
-): { gateway: HermesGateway | null; key: string; open: boolean } {
+): { gateway: MirachGateway | null; key: string; open: boolean } {
   const key = normKey(profile)
   const scope = registryBackendScopeKey(connectionId, key)
   const onPrimary = key === g.primaryProfile && (scope === key || isPrimaryRegistryRoute(connectionId, key))
@@ -178,7 +178,7 @@ function primaryConnectionId(): null | string {
 // to the primary the route was resolved against.
 const primaryIdentity = (): PrimaryIdentity => ({ connectionId: primaryConnectionId(), gateway: g.primaryGateway })
 
-export function setPrimaryGateway(gateway: HermesGateway | null, profile = 'default'): void {
+export function setPrimaryGateway(gateway: MirachGateway | null, profile = 'default'): void {
   const next = normKey(profile)
 
   if (g.primaryGateway !== gateway) {
@@ -250,7 +250,7 @@ export function dialedGatewayModeFor(connectionId: null | string, profile: strin
 
 /** Publish the registry source owned by the window primary socket. */
 export function setPrimaryGatewayConnection(
-  connection: Pick<HermesConnection, 'connectionId' | 'mode'> | null,
+  connection: Pick<MirachConnection, 'connectionId' | 'mode'> | null,
   profile?: string
 ): void {
   setPrimaryGatewayConnectionId(connection?.connectionId, connection?.mode, profile)
@@ -347,7 +347,7 @@ export function gatewayActivationEpoch(): number {
   return Number.isFinite($gatewayActivationEpoch.get()) ? $gatewayActivationEpoch.get() : 0
 }
 
-export function activeGateway(): HermesGateway | null {
+export function activeGateway(): MirachGateway | null {
   if (g.activeKey === g.primaryProfile) {
     return g.primaryGateway
   }
@@ -512,7 +512,7 @@ function applyActive(profile: string, activationEpoch: number, shownProfile?: st
   return true
 }
 
-function publishActiveConnection(connection: HermesConnection): void {
+function publishActiveConnection(connection: MirachConnection): void {
   if (g.config?.onActiveConnectionChanged) {
     g.config.onActiveConnectionChanged(connection)
   } else {
@@ -857,7 +857,7 @@ async function reconnectSecondary(entry: Secondary): Promise<void> {
 }
 
 function createSecondary(profile: string, connectionId: null | string = null): Secondary {
-  const gateway = new HermesGateway()
+  const gateway = new MirachGateway()
   const scope = registryBackendScopeKey(connectionId, profile)
 
   const entry: Secondary = {
@@ -937,7 +937,7 @@ async function gatewayForProfile(
   profile: string,
   leaseRequest = false,
   spawnPriority: SpawnPriority = 'background'
-): Promise<{ gateway: HermesGateway | null; key: string; release: () => void; scopeProfile: boolean }> {
+): Promise<{ gateway: MirachGateway | null; key: string; release: () => void; scopeProfile: boolean }> {
   const key = normKey(profile)
   const noRelease = () => undefined
 
@@ -1813,7 +1813,7 @@ export async function ensureGatewayForProfile(profile: string, { keepShown = fal
 // retries; only a user gesture (`explicit`: the Reconnect action) may redial it.
 export async function ensureActiveGatewayOpen({
   explicit = false
-}: { explicit?: boolean } = {}): Promise<HermesGateway | null> {
+}: { explicit?: boolean } = {}): Promise<MirachGateway | null> {
   if (g.activeKey === g.primaryProfile) {
     return g.primaryGateway
   }

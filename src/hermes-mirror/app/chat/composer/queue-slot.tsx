@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachGateway } from '@/hermes-mirror/hermes'
 import type { Translations } from '@/i18n'
 import { useStoresSelector } from '@/hermes-mirror/lib/use-session-slice'
 import { type QueuedPromptEntry, removeQueuedPrompt, unparkQueuedPrompts } from '@/hermes-mirror/store/composer-queue'
@@ -18,7 +18,7 @@ export interface ComposerQueueSlotInputs {
   busy: boolean
   drainNextQueued: () => Promise<unknown>
   exitQueuedEdit: (action: 'cancel' | 'save') => unknown
-  gateway: HermesGateway | null | undefined
+  gateway: MirachGateway | null | undefined
   queueEdit: QueueEditState | null
   queueParked: boolean
   queuedPrompts: QueuedPromptEntry[]

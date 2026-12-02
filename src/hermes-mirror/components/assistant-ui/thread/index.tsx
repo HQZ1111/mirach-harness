@@ -13,7 +13,7 @@ import { UserEditComposer } from '@/hermes-mirror/components/assistant-ui/thread
 import { UserMessage } from '@/hermes-mirror/components/assistant-ui/thread/user-message'
 import { Intro, type IntroProps } from '@/hermes-mirror/components/chat/intro'
 import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
-import type { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachGateway } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { $webappSignedOut } from '@/hermes-mirror/store/boot'
 import { notifyError } from '@/hermes-mirror/store/notifications'
@@ -22,7 +22,7 @@ type ThreadLoadingState = 'response' | 'session'
 
 interface ThreadEditContextValue {
   cwd: string | null
-  gateway: HermesGateway | null
+  gateway: MirachGateway | null
   sessionId: string | null
 }
 
@@ -39,7 +39,7 @@ const ThreadEditContext = createContext<ThreadEditContextValue>({ cwd: null, gat
 interface ThreadProps {
   clampToComposer?: boolean
   cwd?: string | null
-  gateway?: HermesGateway | null
+  gateway?: MirachGateway | null
   intro?: IntroProps
   loading?: ThreadLoadingState
   onBranchInNewChat?: (messageId: string) => void

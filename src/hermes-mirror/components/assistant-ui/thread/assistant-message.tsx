@@ -1211,9 +1211,9 @@ const ERROR_ACTION_RENDERERS: Record<ErrorActionId, (ctx: ErrorActionContext) =>
             void openProfileDir(
               ownerProfile,
               root => root.replace(/[\\/]+logs[\\/]*$/, ''),
-              copy.errorOpenHermesFolderFailed
+              copy.errorOpenMirachFolderFailed
             ),
-          copy.errorOpenHermesFolder
+          copy.errorOpenMirachFolder
         )
       : null,
   continue: ({ className, copy, target }) =>

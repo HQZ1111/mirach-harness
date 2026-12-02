@@ -15,7 +15,7 @@ import type {
   DesktopUpdateStage,
   DesktopUpdateStatus,
   DesktopVersionInfo,
-  HermesConnection
+  MirachConnection
 } from '@/hermes-mirror/global'
 import { checkHermesUpdate, getActionStatus, updateHermes } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
@@ -1374,7 +1374,7 @@ let lastVersionScopeKey: string | undefined
 // the mode doesn't. Pooled profiles share a baseUrl, so the profile joins
 // the key: the update check is profile-scoped (per-profile overrides can
 // pin a different channel/branch).
-function connectionKey(conn: HermesConnection | null): string {
+function connectionKey(conn: MirachConnection | null): string {
   if (conn?.mode !== 'remote') {
     return String(conn?.mode)
   }
@@ -1419,7 +1419,7 @@ export function startUpdatePoller(): void {
   // backend check above sees mode≠remote and no-ops. Re-check once the
   // connection resolves to remote, and again whenever the remote target
   // itself changes (switching between two remote profiles).
-  connectionUnsub = $connection.subscribe((conn: HermesConnection | null): void => {
+  connectionUnsub = $connection.subscribe((conn: MirachConnection | null): void => {
     const key = connectionKey(conn)
 
     if (key === lastConnectionKey) {

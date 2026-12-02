@@ -21,12 +21,12 @@
 
 import { atom } from 'nanostores'
 
-import type { HermesGateway } from '@/hermes-shim/hermes'
+import type { MirachGateway } from '@/hermes-shim/hermes'
 
 /** No gateway socket exists in this host. Typed with the real client so mirrored
  *  consumers (`gateway?.on(...)`, `gateway?.request(...)`) typecheck against the
  *  methods they actually call; `null` is the honest value. */
-export const $gateway = atom<HermesGateway | null>(null)
+export const $gateway = atom<MirachGateway | null>(null)
 
 /** The active registry connection: always the local pool. */
 export function activeGatewayConnectionId(): null {

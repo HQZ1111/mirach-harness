@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from '@/hermes-shim/react-router'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
-import type { HermesGateway, ProfileScope } from '@/hermes-shim/hermes'
+import type { MirachGateway, ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { $freeTierStatus } from '@/hermes-shim/store/free-tier'
 import { notifyError } from '@/hermes-shim/store/notifications'
@@ -41,7 +41,7 @@ import type { AccountRow, ConnectorCardModel, ConnectorsFilter } from './types'
 const toolsListKey = (card: ConnectorCardModel) => (card.residency === 'local' ? localServerName(card) : card.slug)
 
 export interface ConnectorsTabProps {
-  gateway: HermesGateway | null
+  gateway: MirachGateway | null
   profile: ProfileScope
 }
 

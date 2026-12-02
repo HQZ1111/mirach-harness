@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import type { DesktopOauthLoginOptions, DesktopOauthLoginResult, HermesApiRequest } from '@/hermes-mirror/global'
+import type { DesktopOauthLoginOptions, DesktopOauthLoginResult, MirachApiRequest } from '@/hermes-mirror/global'
 import type { BrowserSavedConnections } from '@/hermes-mirror/lib/browser-saved-connections'
 
 /**
@@ -11,7 +11,7 @@ import type { BrowserSavedConnections } from '@/hermes-mirror/lib/browser-saved-
  * loopback, and the address it shows is pasted here (`$webappOauthPending`) to finish.
  */
 
-type Api = <T>(request: HermesApiRequest) => Promise<T>
+type Api = <T>(request: MirachApiRequest) => Promise<T>
 
 export interface WebappOauthPending {
   connectionId: string

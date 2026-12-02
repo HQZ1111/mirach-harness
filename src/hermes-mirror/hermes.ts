@@ -8,7 +8,7 @@ export {
   getApiRequestConnection,
   getApiRequestProfile,
   hermesApi,
-  HermesGateway,
+  MirachGateway,
   profileScopeKey,
   PROMPT_SUBMIT_REQUEST_TIMEOUT_MS,
   resolveOwnerNow,

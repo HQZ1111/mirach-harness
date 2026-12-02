@@ -12,7 +12,7 @@ import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, Deskto
  * must not copy (that tree is Electron; this host is Tauri/wry).
  *
  * The capabilities page touches the bridge in two ways:
- *   1. two types (`DesktopRosterAgent`, `HermesConnection`), declared below with
+ *   1. two types (`DesktopRosterAgent`, `MirachConnection`), declared below with
  *      upstream's field lists;
  *   2. a handful of methods, always through optional chaining
  *      (`window.hermesDesktop?.revealPath?.(…)`), because every call site must
@@ -86,7 +86,7 @@ export interface HermesReadDirResult {
 /** The renderer's resolved backend descriptor. The host has exactly one backend
  *  (the pi engine); the remote fields are declared because copied shim modules
  *  read them when describing a backend. */
-export interface HermesConnection {
+export interface MirachConnection {
   baseUrl: string
   customWindowControls?: boolean
   darwinMajor?: number
@@ -133,7 +133,7 @@ export interface HermesConnection {
 
 /** A REST-shaped request. Upstream the Electron main proxies it to the hermes
  *  backend; `bridge.ts` routes the routes pi can serve and rejects the rest. */
-export interface HermesApiRequest {
+export interface MirachApiRequest {
   path: string
   method?: string
   body?: unknown
@@ -168,7 +168,7 @@ export interface HermesApiRequest {
  *  absence is a real state (this host does not implement the Electron main), and
  *  every copied call site guards with `?.`. */
 export interface HermesDesktopBridge {
-  api: <T>(request: HermesApiRequest) => Promise<T>
+  api: <T>(request: MirachApiRequest) => Promise<T>
   /**
    * 首次安装（bootstrap）事件面 —— 应用内安装浮层（hermes
    * `desktop-install-overlay` 逐字移植）读的成员。
@@ -236,8 +236,8 @@ export interface HermesDesktopBridge {
   }
   desktopPluginsRoot?: () => Promise<string>
   getAgentRoster?: () => Promise<DesktopAgentRoster>
-  getConnection: (profile?: null | string) => Promise<HermesConnection>
-  getConnectionFor?: (payload: { connectionId?: null | string; profile?: null | string }) => Promise<HermesConnection>
+  getConnection: (profile?: null | string) => Promise<MirachConnection>
+  getConnectionFor?: (payload: { connectionId?: null | string; profile?: null | string }) => Promise<MirachConnection>
   cloud?: {
     status: () => Promise<DesktopCloudStatus>
     login: () => Promise<DesktopCloudStatus & { ok: boolean }>

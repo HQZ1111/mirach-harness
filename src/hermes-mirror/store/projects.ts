@@ -10,7 +10,7 @@ import {
   type SidebarProjectTree
 } from '@/hermes-mirror/app/chat/sidebar/projects/workspace-groups'
 import type { HermesGitBaseBranch, HermesGitBranch } from '@/hermes-mirror/global'
-import { getHermesConfig, hermesApi, type HermesGateway, type SessionInfo } from '@/hermes-mirror/hermes'
+import { getHermesConfig, hermesApi, type MirachGateway, type SessionInfo } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { desktopDefaultCwd, isDesktopFsRemoteMode, selectDesktopPaths, writeDesktopFileText } from '@/hermes-mirror/lib/desktop-fs'
 import { desktopGit, desktopGitFor, type GitOwnerRoute } from '@/hermes-mirror/lib/desktop-git'
@@ -348,7 +348,7 @@ function projectParams(
 }
 
 async function gatewayRequestOn<T>(
-  gateway: HermesGateway,
+  gateway: MirachGateway,
   method: string,
   params: Record<string, unknown> = {}
 ): Promise<T> {
@@ -369,7 +369,7 @@ interface ProjectRowOwner {
 }
 
 interface ActiveProjectsContext extends ProjectRowOwner {
-  gateway: HermesGateway
+  gateway: MirachGateway
   profile: string
 }
 
@@ -866,8 +866,8 @@ interface RepoScanState {
   runningSignature?: string
 }
 
-const repoScanStates = new WeakMap<HermesGateway, RepoScanState>()
-const scanningGatewayGenerations = new WeakMap<HermesGateway, number>()
+const repoScanStates = new WeakMap<MirachGateway, RepoScanState>()
+const scanningGatewayGenerations = new WeakMap<MirachGateway, number>()
 
 function syncReposScanning(): void {
   const gateway = activeGateway()

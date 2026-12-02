@@ -6,6 +6,13 @@
 
 ## 当前状态
 
+**✅ 2026-12-03（三十三）：UI 文案品牌收口（Hermes → Mirach）**
+
+- 镜像 i18n、相关键名/类型名、宿主可见串全部换成 Mirach；路径/目录/桥
+  标识（.hermes、hermes-mirror、hermesDesktop、HERMES_*）保留。网关页
+  实机确认「私有 Mirach 后端 / Mirach 会通过 SSH…」。
+- 门禁：tsc 0 / vitest 1239。细节见 AGENTS「（三十三）」。
+
 **✅ 2026-12-03（三十二）：i18n 第七块（设置小节标题 28 个）**
 
 - 设置各页小节标题与端点编辑/添加标题接入字典，英文实机验证。

@@ -175,7 +175,7 @@ export function EngineSettings() {
         )}
       </div>
 
-      {/* 宿主专属入口：重开启动页连接向导（向导本体 = hermes 安装浮层的
+      {/* 宿主专属入口：重开启动页连接向导（向导本体 = Mirach 安装浮层的
           setup-choice 屏）。 */}
       <div className="set-actions">
         <button

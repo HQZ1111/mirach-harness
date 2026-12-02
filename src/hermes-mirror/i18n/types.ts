@@ -449,7 +449,7 @@ export interface Translations extends NoticeTranslations {
     desktopOutOfDateMessage: string
     updateDesktopApp: string
     installMethodUnsupportedTitle: string
-    updateHermes: string
+    updateMirach: string
     updateReadyTitle: string
     updateReadyMessage: (count: number) => string
     updateReadyMessageUnknown: string
@@ -478,10 +478,10 @@ export interface Translations extends NoticeTranslations {
       openaiTtsNeedsKey: string
       codeSkewRestartRequired: string
       rpcOutOfSync: string
-      restartHermesFailed: string
+      restartMirachFailed: string
     }
     actions: {
-      restartHermes: string
+      restartMirach: string
       openKeys: string
       openGateways: string
       openMaintenance: string
@@ -1274,9 +1274,9 @@ export interface Translations extends NoticeTranslations {
       sshPortDesc: string
       sshKeyTitle: string
       sshKeyDesc: string
-      sshHermesPathTitle: string
-      sshHermesPathDesc: string
-      sshHermesPathPlaceholder: string
+      sshMirachPathTitle: string
+      sshMirachPathDesc: string
+      sshMirachPathPlaceholder: string
       sshTestConnection: string
       sshConnect: string
       sshButtonsHint: string
@@ -2235,7 +2235,7 @@ export interface Translations extends NoticeTranslations {
     sharedGatewayRestartDescription: (bots: string) => string
     sharedGatewayRestartConfirm: string
     sharedGatewayRestarted: (count: number) => string
-    updateHermes: string
+    updateMirach: string
     reloadWindow: string
     actionRunning: string
     actionDone: string
@@ -4083,8 +4083,8 @@ export interface Translations extends NoticeTranslations {
       /** Error card body when a Nous account is out of credits (its button opens Settings → Billing). */
       errorCompressConversation: string
       errorCompressFailed: string
-      errorOpenHermesFolder: string
-      errorOpenHermesFolderFailed: string
+      errorOpenMirachFolder: string
+      errorOpenMirachFolderFailed: string
       errorUpdateApiKey: string
       /** One-click recovery for an expired/revoked OAuth grant: re-runs that
        *  provider's sign-in flow (auth layer, authKind 'oauth'). */

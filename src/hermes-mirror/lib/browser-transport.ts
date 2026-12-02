@@ -1,6 +1,6 @@
 import { BROWSER_NATIVE_DIAL, buildHermesWebSocketUrl, normalizeBasePath } from '@hermes/shared'
 
-import type { HermesApiRequest } from '@/hermes-mirror/global'
+import type { MirachApiRequest } from '@/hermes-mirror/global'
 import { readWebappSession, webappSignInRequired } from '@/hermes-mirror/lib/browser-launch-session'
 import { type BrowserHostGlobals, hasBrowserHostBootstrap } from '@/lib/platform'
 
@@ -313,7 +313,7 @@ export async function browserFetchBlob(
 
 export async function browserApi<T>(
   bootstrap: BrowserBootstrap,
-  request: HermesApiRequest,
+  request: MirachApiRequest,
   options?: { signal?: AbortSignal }
 ): Promise<T> {
   const headers = new Headers()

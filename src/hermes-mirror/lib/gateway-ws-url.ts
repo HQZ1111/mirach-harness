@@ -1,14 +1,14 @@
 import { resolveGatewayWsUrl } from '@hermes/shared'
 
-import type { HermesConnection } from '@/hermes-mirror/global'
+import type { MirachConnection } from '@/hermes-mirror/global'
 
 export function resolveDesktopGatewayWsUrl(
   desktop: Window['hermesDesktop'],
-  connection: HermesConnection,
+  connection: MirachConnection,
   options?: { signal?: AbortSignal }
 ): Promise<string> {
   // Only a registry-scoped descriptor may use the *For bridge (see
-  // HermesConnection.registryScoped); an absent bridge fails closed rather
+  // MirachConnection.registryScoped); an absent bridge fails closed rather
   // than minting the peer's URL against the local pool.
   const { connectionId, profile, registryScoped } = connection
 

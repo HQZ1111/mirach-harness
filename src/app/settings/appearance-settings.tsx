@@ -107,7 +107,7 @@ const THEME_ZH: Record<string, { label: string; description: string }> = {
   everforest: { label: '常绿森林', description: '温暖低对比的森林绿' },
   solarized: { label: '日光', description: '固定对比度的明暗双色' },
   'nous-alt': { label: 'Nous 玻璃', description: '玻璃中性色，奶油字配任务蓝' },
-  classic: { label: '经典 Hermes', description: '海军蓝底配金色，CLI 最初的样子' },
+  classic: { label: '经典 Mirach', description: '海军蓝底配金色，CLI 最初的样子' },
   midnight: { label: '午夜', description: '深蓝紫与冷色强调' },
   ember: { label: '余烬', description: '暖绯红与青铜，锻造感' },
   mono: { label: '极简黑白', description: '干净灰阶，专注无干扰' },

@@ -791,7 +791,7 @@ interface NavItem {
       （真实节登记在 IMPLEMENTED_SECTIONS）。两者都缺 = 编码错误，右栏
       会显示红色错误条而不是空白——所以新增节必须二选一。 */
   placeholder?: string
-  /** 子项（hermes 的层级导航：如提供方的 账号/API 密钥/自定义端点）。
+  /** 子项（Mirach 的层级导航：如提供方的 账号/API 密钥/自定义端点）。
       选中节后子项展开（缩进渲染），点击 = 选中节 + 切子视图；
       页面按 activeSubView 渲染对应子视图。 */
   children?: readonly { id: string; label: string }[]
@@ -1088,8 +1088,8 @@ function SetPrefRow({
   )
 }
 
-/** 通知事件文案：逐条抄 hermes `i18n/zh.ts` 的 settings.notifications.kinds
-    （产品名 Hermes → Mirach）。与 NOTIFICATION_KINDS 同序同键。 */
+/** 通知事件文案：逐条抄 Mirach `i18n/zh.ts` 的 settings.notifications.kinds
+    （产品名 Mirach → Mirach）。与 NOTIFICATION_KINDS 同序同键。 */
 const NOTIFICATION_COPY: Record<NotificationKind, { label: string; desc: string }> = {
   approval: { label: '需要批准', desc: '有命令正在等待你批准或拒绝。' },
   input: { label: '需要输入', desc: 'Mirach 提出了问题，或需要密码或密钥。' },
@@ -1241,7 +1241,7 @@ export function SettingsOverlay({
     window.addEventListener('mirach:settings:section', onSection)
     return () => window.removeEventListener('mirach:settings:section', onSection)
   }, [activateSection])
-  /** 子视图（hermes 的 pview/kview 等价物）：有 children 的节选中后，
+  /** 子视图（Mirach 的 pview/kview 等价物）：有 children 的节选中后，
       子项点击切换此值；无 children 的节恒为 null。 */
   const [activeSubView, setActiveSubView] = useState<string | null>(null)
 
@@ -1865,7 +1865,7 @@ export function SettingsOverlay({
     }
   }, [activeSection, activeSubView])
 
-  /** 表单 → hermes buildSecret 同构的 secret 载荷（读取 + 清空表单）。 */
+  /** 表单 → Mirach buildSecret 同构的 secret 载荷（读取 + 清空表单）。 */
   const resetVaultForm = useCallback((): Record<string, unknown> => {
     setVaultLabel('')
     setVaultOrigin('')
@@ -2081,7 +2081,7 @@ export function SettingsOverlay({
             beui AnimatedSidebar 的骨架是两段各自带头：
               · 左栏 sidebar header  → 本文件左栏的「设置」标题
               · 右栏 inset header    → 下方 .set-inset-head（当前节名 + ✕）
-            hermes 那套 `grid-template-rows: auto …` + `grid-column: 1/-1`
+            Mirach 那套 `grid-template-rows: auto …` + `grid-column: 1/-1`
             的横跨带子已撤（`.set-card--split` 只覆盖设置页；bots-dialog 与
             pi-resources-dialog 仍是原样，它们有自己的标题需要横跨）。
             **左栏 head + nav 必须包在同一个 `.set-rail` 里**：分开放会让
@@ -2155,7 +2155,7 @@ export function SettingsOverlay({
                             >
                               {t(s.label)}
                             </AnimatedSidebarMenuButton>
-                            {/* 子项（hermes 的层级导航）：选中节展开，
+                            {/* 子项（Mirach 的层级导航）：选中节展开，
                                 缩进渲染——点击 = 选中节 + 切子视图。
                                 `data-sidebar-row` = 跨组滑动块的行标记。 */}
                             {submenuOpen && s.children !== undefined && (
@@ -2220,7 +2220,7 @@ export function SettingsOverlay({
           {/* ── 模型（Agent 控制 / 模型）：提供方三子视图 = 完整复刻组件
              （src/app/settings/providers-settings.tsx，2026-10-24 移植；
               账号/API 密钥/自定义端点 的全部字段与交互）。子视图**受控于
-              左栏子项**（= hermes 的 pview 侧栏子导航，唯一导航源）；
+              左栏子项**（= Mirach 的 pview 侧栏子导航，唯一导航源）；
               默认模型子视图仍是本文件的既有面板（目录 + default_* 写入
               + 重试段）。 ── */}
           {activeSection === 'model' && activeSubView !== 'defaults' && (
@@ -2514,8 +2514,8 @@ export function SettingsOverlay({
           </section>
           )}
 
-          {/* ── 记忆与上下文（Agent 控制）：hermes「Memory & Context」整节的
-              移植（2026-11-15 用户要求，结构/字段/默认值照抄 hermes
+          {/* ── 记忆与上下文（Agent 控制）：Mirach「Memory & Context」整节的
+              移植（2026-11-15 用户要求，结构/字段/默认值照抄 Mirach
               settings/constants.ts 的 memory 段与 memory/ 子目录）。
 
               映射真相（不造假）：
@@ -2529,7 +2529,7 @@ export function SettingsOverlay({
                 · 自动压缩 / 预留空间 / 保留近期 tokens / 摘要形态 —— rpi
                   compaction 真实字段，可写（原「压缩」节内容，保留在
                   「引擎实现」小节）。
-                · hermes 的百分比阈值 / target_ratio / protect_last_n /
+                · Mirach 的百分比阈值 / target_ratio / protect_last_n /
                   Codex 自动提高 / 压缩模型超时 —— rpi 用绝对 token 数表达
                   且无独立压缩模型，禁用并说明替代字段。 ── */}
           {activeSection === 'memory' && (
@@ -2540,7 +2540,7 @@ export function SettingsOverlay({
               （2026-11-24 已安装）：整段会话写入 append-only 日志，按 128 KB
               摘要树折成有界视图，模型可用 zoom / search 工具回看；profile
               存储（<span className="set-code">.rpi/optchat/&lt;profile&gt;.jsonl</span>）
-              跨会话保留。hermes 的 MEMORY.md / USER.md 与 mem0 等外部提供方
+              跨会话保留。Mirach 的 MEMORY.md / USER.md 与 mem0 等外部提供方
               协议 rpi 没有对偶，仍不可用。
             </p>
             {optchatError !== null && (
@@ -2572,7 +2572,7 @@ export function SettingsOverlay({
                 </SetPrefRow>
                 <SetPrefRow
                   label="内置层"
-                  desc="OptChat 的会话日志 / 摘要树 / profile 存储；不是 hermes 的 MEMORY.md / USER.md。"
+                  desc="OptChat 的会话日志 / 摘要树 / profile 存储；不是 Mirach 的 MEMORY.md / USER.md。"
                 >
                   <span className="set-code">会话日志 + 128 KB 摘要树</span>
                 </SetPrefRow>
@@ -2623,7 +2623,7 @@ export function SettingsOverlay({
               <div className="set-acct-card-body">
                 <SetPrefRow
                   label="上下文引擎"
-                  desc="hermes 可选 compressor / default / custom；rpi 只有压缩器一种实现。"
+                  desc="Mirach 可选 compressor / default / custom；rpi 只有压缩器一种实现。"
                 >
                   <span className="set-code">compressor（固定）</span>
                 </SetPrefRow>
@@ -2644,37 +2644,37 @@ export function SettingsOverlay({
                 <SetPrefRow
                   disabled
                   label="压缩阈值"
-                  desc="hermes 是上下文窗口百分比（默认 0.50）；rpi 用绝对 reserve_tokens 表达同一个触发点，见下方引擎字段。"
+                  desc="Mirach 是上下文窗口百分比（默认 0.50）；rpi 用绝对 reserve_tokens 表达同一个触发点，见下方引擎字段。"
                 >
-                  <span className="set-code">50%（hermes 默认）</span>
+                  <span className="set-code">50%（Mirach 默认）</span>
                 </SetPrefRow>
                 <SetPrefRow
                   disabled
                   label="压缩目标"
-                  desc="hermes target_ratio（默认 0.20，压低到窗口的 20%）；rpi 无该比例参数，摘要长度由模型预算决定。"
+                  desc="Mirach target_ratio（默认 0.20，压低到窗口的 20%）；rpi 无该比例参数，摘要长度由模型预算决定。"
                 >
-                  <span className="set-code">0.20（hermes 默认）</span>
+                  <span className="set-code">0.20（Mirach 默认）</span>
                 </SetPrefRow>
                 <SetPrefRow
                   disabled
                   label="保护近期消息"
-                  desc="hermes protect_last_n（默认 20 条）；rpi 用 keep_recent_tokens 保护近期内容（按 token 而非条数），见下方引擎字段。"
+                  desc="Mirach protect_last_n（默认 20 条）；rpi 用 keep_recent_tokens 保护近期内容（按 token 而非条数），见下方引擎字段。"
                 >
-                  <span className="set-code">20 条（hermes 默认）</span>
+                  <span className="set-code">20 条（Mirach 默认）</span>
                 </SetPrefRow>
                 <SetPrefRow
                   disabled
                   label="Codex 压缩自动提高"
-                  desc="仅 hermes 的 ChatGPT Codex OAuth 路由；rpi 无该路由与阈值自动提高逻辑。"
+                  desc="仅 Mirach 的 ChatGPT Codex OAuth 路由；rpi 无该路由与阈值自动提高逻辑。"
                 >
                   <Switch aria-label="Codex 压缩自动提高" disabled />
                 </SetPrefRow>
                 <SetPrefRow
                   disabled
                   label="压缩模型超时"
-                  desc="hermes 的辅助压缩模型调用超时（默认 120 秒）；rpi 压缩复用主模型，没有独立压缩模型与超时。"
+                  desc="Mirach 的辅助压缩模型调用超时（默认 120 秒）；rpi 压缩复用主模型，没有独立压缩模型与超时。"
                 >
-                  <span className="set-code">120 秒（hermes 默认）</span>
+                  <span className="set-code">120 秒（Mirach 默认）</span>
                 </SetPrefRow>
               </div>
             </div>
@@ -2699,7 +2699,7 @@ export function SettingsOverlay({
               )
             ) : settingsParsed !== null && !('error' in settingsParsed) ? (
               <>
-                <SetField name="reserve_tokens" note="压缩前预留的空间（tokens）——对应 hermes 的压缩阈值：触发点 = 上下文窗口 − 本值">
+                <SetField name="reserve_tokens" note="压缩前预留的空间（tokens）——对应 Mirach 的压缩阈值：触发点 = 上下文窗口 − 本值">
                   <SetNumField
                     {...numDraftFor('compaction.reserve_tokens')}
                     max={U32_MAX}
@@ -2709,7 +2709,7 @@ export function SettingsOverlay({
                     read={readField(settingsParsed.doc, 'compaction', K_RESERVE_TOKENS)}
                   />
                 </SetField>
-                <SetField name="keep_recent_tokens" note="压缩时保留的近期对话（tokens）——对应 hermes 的保护近期消息（按 token 而非条数）">
+                <SetField name="keep_recent_tokens" note="压缩时保留的近期对话（tokens）——对应 Mirach 的保护近期消息（按 token 而非条数）">
                   <SetNumField
                     {...numDraftFor('compaction.keep_recent_tokens')}
                     max={U32_MAX}
@@ -2742,7 +2742,7 @@ export function SettingsOverlay({
               组会让"看到问题 → 去修"的路径断成两次跳转。 ── */}
           {activeSection === 'security' && (
           <section className="set-section">
-            {/* 提供方凭据目录已随 hermes providers 的移植移到「Agent 控制 ·
+            {/* 提供方凭据目录已随 Mirach providers 的移植移到「Agent 控制 ·
                 模型」节（2026-10-24 用户映射）；本节保留原始配置编辑。 */}
             <p className="set-hint">
               提供方凭据的状态与写入见「Agent 控制 · 模型」节的「提供方凭据」；
@@ -2935,16 +2935,16 @@ export function SettingsOverlay({
 
           {/* ── 版本与更新：真更新（Tauri updater，GitHub Releases latest.json
               + minisign 签名校验）+ 运行信息 + 数据目录。2026-11-27 重做：
-              去掉 hermes 文案与禁用按钮。 ── */}
+              去掉 Mirach 文案与禁用按钮。 ── */}
           {activeSection === 'updates' && <UpdatesSettings />}
 
-          {/* ── 通知（基础设置 / 通知）：hermes notifications-settings 的
-              全链路复制（2026-11-24 用户："通知项移植的 hermes 的设置里的
+          {/* ── 通知（基础设置 / 通知）：Mirach notifications-settings 的
+              全链路复制（2026-11-24 用户："通知项移植的 Mirach 的设置里的
               通知，是不是全链路复制的"）。单页结构：说明 → 启用通知 →
               七类事件 ToggleRow → 完成提示音（选择 + 预览）→ 测试按钮 →
-              后台提示。开关是右侧 Switch，行内垂直居中（hermes
+              后台提示。开关是右侧 Switch，行内垂直居中（Mirach
               primitives.ToggleRow / ListRow 同构）。
-              偏好持久化在 localStorage（hermes 同语义，mirach: 前缀）；
+              偏好持久化在 localStorage（Mirach 同语义，mirach: 前缀）；
               派发端（会话事件 → 通知）在 message-queue 一轮接线。 ── */}
           {activeSection === 'notifications' && (
           <section className="set-section">
@@ -3026,20 +3026,20 @@ export function SettingsOverlay({
           </section>
           )}
 
-          {/* ── 密码与登录（安全与数据 / 密码与登录）：hermes keys-settings
+          {/* ── 密码与登录（安全与数据 / 密码与登录）：Mirach keys-settings
               的移植——provider 凭据目录 + 写入/清除。凭据落 pi 的
               auth.json（api_key 型）；内容永不回显（写入口令一次有效）。
-              hermes 的密码库（vault：登录/支付/地址，后端 RPC 加密存储）
+              Mirach 的密码库（vault：登录/支付/地址，后端 RPC 加密存储）
               是独立后端设施，宿主没有该服务——不伪造。 ── */}
           {activeSection === 'password-login' && activeSubView !== 'sources' && (
           <section className="set-section">
-            {/* ── hermes vault（密码與登入）的 local 源移植（2026-10-24）。
+            {/* ── Mirach vault（密码與登入）的 local 源移植（2026-10-24）。
                 条目元数据明文、secret 进 OS 凭据管理器（本机加密）。
-                hermes 的价值主张"代理代你登入"需要浏览器代填扩展——pi 没有
+                Mirach 的价值主张"代理代你登入"需要浏览器代填扩展——pi 没有
                 该机制，如实注明；存储/管理面本身是完整可用的。 ── */}
             <h4 className="set-sub-title">{t('密码库')}</h4>
             <p className="set-hint">
-              本机加密存储的登录信息（hermes「密码与登录」local 源同语义：
+              本机加密存储的登录信息（Mirach「密码与登录」local 源同语义：
               secret 进操作系统凭据管理器，本机加密）。内容只在条目创建时
               写入一次，之后只能删除——设置页永不回显。
             </p>
@@ -3078,9 +3078,9 @@ export function SettingsOverlay({
             )}
             <h4 className="set-sub-title">{t('新增条目')}</h4>
             <p className="set-hint">
-              加密保存在本机。代理永远不会看到密码。地址类条目按 hermes 的
+              加密保存在本机。代理永远不会看到密码。地址类条目按 Mirach 的
               完整字段集（两行地址/城市/省州/邮编/国家）——存储形状与
-              hermes buildSecret 同构。
+              Mirach buildSecret 同构。
             </p>
             <div className="set-rows">
               <SetField name="类型">
@@ -3279,7 +3279,7 @@ export function SettingsOverlay({
           </section>
           )}
 
-          {/* ── 通知 · 来源子页（hermes vault.sources 的移植面）：本宿主
+          {/* ── 通知 · 来源子页（Mirach vault.sources 的移植面）：本宿主
               只有 local 源（OS 凭据管理器）启用；Bitwarden / 1Password 的
               CLI 安装探测走 pi_vault_sources（spawn --version 真实探测），
               解锁/列条目集成是下一轮——状态如实标注。 ── */}
@@ -3287,7 +3287,7 @@ export function SettingsOverlay({
           <section className="set-section">
             <h4 className="set-sub-title">{t('密码管理器')}</h4>
             <p className="set-hint">
-              已安装的密码管理器会被自动识别（hermes 语义）。本宿主的存储
+              已安装的密码管理器会被自动识别（Mirach 语义）。本宿主的存储
               源 = 操作系统凭据管理器（本机加密、随用户账户）；外部管理器
               探测 CLI 是否安装（Bitwarden / 1Password），解锁与条目访问
               需要其会话令牌管理——尚未接线。
@@ -3320,9 +3320,9 @@ export function SettingsOverlay({
           </section>
           )}
 
-          {/* ── 键盘快捷键（安全与数据 / 键盘快捷键）：hermes
+          {/* ── 键盘快捷键（安全与数据 / 键盘快捷键）：Mirach
               keybind-settings 的移植——捕获式改键 + 清除 + 重置。
-              存储契约与 hermes 同语义（差分覆盖，localStorage）；派发器
+              存储契约与 Mirach 同语义（差分覆盖，localStorage）；派发器
               （全局 keydown → 动作）挂壳级 runtime 内，注册表只列宿主
               真有全局处理器的动作。 ── */}
           {activeSection === 'shortcuts' && (
@@ -3331,7 +3331,7 @@ export function SettingsOverlay({
             <p className="set-hint">
               点击「修改」后按下新组合（Ctrl/Cmd + 键，可加 Alt/Shift）；
               Esc 取消捕获，退格清除绑定。覆盖保存在本机（localStorage，
-              只存与默认不同的差分）。注册表 = hermes 全表（60 项）；标
+              只存与默认不同的差分）。注册表 = Mirach 全表（60 项）；标
               「未接线」的动作在 harness 还没有全局处理器——绑定与冲突
               检测真实生效，按下暂不触发行为。
             </p>
@@ -3429,14 +3429,14 @@ export function SettingsOverlay({
           </section>
           )}
 
-          {/* ── 核心连接（基础设置 / 核心连接）：hermes gateway-settings 的镜像
+          {/* ── 核心连接（基础设置 / 核心连接）：Mirach gateway-settings 的镜像
               移植页（src/hermes-mirror/app/settings/gateway-settings.tsx，
               2026-11-29）——本机 / 远程 / SSH 三张模式卡 + 远程表单 + SSH
               表单 + 保存/测试 + 诊断行 + 底部连接注册表
               （`ConnectionsRegistrySection`）。云 / 托管更新 / 钥匙串加密开关
               已裁剪（宿主无对应服务）。连接注册表的数据面 =
               pi_connections.rs + pi_gateway.rs + pi_ssh.rs。 ── */}
-          {/* 核心连接（2026-11-29 二轮）：只剩 hermes 网关页本体 + 连接注册表
+          {/* 核心连接（2026-11-29 二轮）：只剩 Mirach 网关页本体 + 连接注册表
               （都在 gateway-settings.tsx 里，各是一张岛卡）——用户实拍对比后
               "我们比它多了很多的东西"，宿主专属块全部迁到「引擎」页。 */}
           {activeSection === 'core-connection' && <GatewaySettings />}

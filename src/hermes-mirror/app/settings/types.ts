@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 
-import type { HermesGateway } from '@/hermes-shim/hermes'
+import type { MirachGateway } from '@/hermes-shim/hermes'
 import type { IconComponent } from '@/hermes-shim/lib/icons'
 import type { EnvVarInfo } from '@/hermes-mirror/types/hermes'
 
@@ -20,7 +20,7 @@ export type SettingsView =
 export type EnvPatch = Partial<Pick<EnvVarInfo, 'is_set' | 'redacted_value'>>
 
 export interface SettingsPageProps {
-  gateway?: HermesGateway | null
+  gateway?: MirachGateway | null
   onClose: () => void
   onConfigSaved?: () => void
   onMainModelChanged?: (provider: string, model: string) => void

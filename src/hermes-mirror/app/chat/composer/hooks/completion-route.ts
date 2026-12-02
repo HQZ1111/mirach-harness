@@ -1,4 +1,4 @@
-import type { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachGateway } from '@/hermes-mirror/hermes'
 import { ambientRequestFor } from '@/hermes-mirror/store/session-gone-latch'
 import { sessionOwnerIsKnown } from '@/hermes-mirror/store/session-owner-resolution'
 import { isSessionOwnerRoute, requestForSessionProfile, type SessionOwnerScope } from '@/hermes-mirror/store/session-request-router'
@@ -34,7 +34,7 @@ export function completionOwnerKey(owner: SessionOwnerScope): string {
 }
 
 export function requestCompletion<T>(
-  gateway: HermesGateway,
+  gateway: MirachGateway,
   owner: SessionOwnerScope,
   method: string,
   params: Record<string, unknown>

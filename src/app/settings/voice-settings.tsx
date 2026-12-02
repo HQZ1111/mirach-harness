@@ -89,7 +89,7 @@ export const VoiceSettings: FC = () => {
 
   return (
     <section className="set-section">
-      {/* 引擎模式（hermes voice.voice_chat_mode + 宿主扩的 moss-live；chained
+      {/* 引擎模式（Mirach voice.voice_chat_mode + 宿主扩的 moss-live；chained
           的 STT/TTS 链宿主无提供方——红显如实标注，选项本身是合法默认态） */}
       <div className="set-field">
         <label className="set-field-label">引擎模式</label>

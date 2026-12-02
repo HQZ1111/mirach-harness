@@ -1,6 +1,6 @@
 import { hermesApi, sessionFileOwnerScope } from '@/hermes-mirror/api/client'
 import type {
-  HermesConnection,
+  MirachConnection,
   HermesReadDirResult,
   HermesReadFileErrorResult,
   HermesReadFileTextResult,
@@ -20,7 +20,7 @@ export function setDesktopFsRemotePicker(next: DesktopFsRemotePicker | null) {
   remotePicker = next
 }
 
-function connectionCacheKey(connection: HermesConnection | null) {
+function connectionCacheKey(connection: MirachConnection | null) {
   if (!connection) {
     return 'local:'
   }
@@ -40,7 +40,7 @@ function connectionCacheKey(connection: HermesConnection | null) {
   return `${connection.mode || 'local'}:${connection.remoteKind || ''}:${connection.profile || ''}:${target}`
 }
 
-export function desktopFsCacheKey(connection: HermesConnection | null = $connection.get()) {
+export function desktopFsCacheKey(connection: MirachConnection | null = $connection.get()) {
   return connectionCacheKey(connection)
 }
 

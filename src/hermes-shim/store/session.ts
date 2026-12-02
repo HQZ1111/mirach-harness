@@ -19,7 +19,7 @@
 
 import { atom } from 'nanostores'
 
-import type { HermesConnection } from '@/hermes-shim/global'
+import type { MirachConnection } from '@/hermes-shim/global'
 
 // 会话目录（宿主真相源）：`ownerLookupSessionRows` / `sessionMatchesStoredId`
 // 是镜像 cron 页与侧栏区读取"哪些会话存在"的唯一入口。
@@ -34,12 +34,12 @@ type ConnectionState = import('@hermes/shared').ConnectionState
 export const $activeSessionId = atom<null | string>(null)
 
 /** The backend descriptor. One engine, so `null` until something asks. */
-export const $connection = atom<HermesConnection & { registryScoped?: boolean } | null>(null)
+export const $connection = atom<MirachConnection & { registryScoped?: boolean } | null>(null)
 
 /** pi is in-process: the connection is always open. */
 export const $gatewayState = atom<ConnectionState>('open')
 
-export function setConnection(connection: HermesConnection | null): void {
+export function setConnection(connection: MirachConnection | null): void {
   $connection.set(connection)
 }
 

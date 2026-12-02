@@ -373,7 +373,7 @@ export function installHostBridge(): void {
     // The route handler returns `unknown` (each route knows its own shape); the
     // generic is re-typed here once, at the boundary — the same cast upstream's
     // `window.hermesDesktop.api<T>` performs over IPC.
-    api: async <T,>(request: import('./global').HermesApiRequest): Promise<T> => {
+    api: async <T,>(request: import('./global').MirachApiRequest): Promise<T> => {
       const handled = route(request.method ?? 'GET', request.path, request.body)
       if (!handled) {
         throw new Error(`端点「${request.path}」在本宿主不存在：pi 没有这个后端实现`)

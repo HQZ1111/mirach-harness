@@ -1,6 +1,6 @@
 import type { GatewayEvent } from '@hermes/shared'
 
-import type { HermesConnection } from '@/hermes-mirror/global'
+import type { MirachConnection } from '@/hermes-mirror/global'
 import type { ScopedServerRequest } from '@/hermes-mirror/store/gateway'
 
 /** Hooks the gateway registry (store/gateway.ts) calls into its host. */
@@ -15,7 +15,7 @@ export interface RegistryConfig {
    *  `connectionId` tag the source the same way events are tagged. */
   onServerRequest?: (request: ScopedServerRequest) => void
   onActiveConnectionInvalidated?: (fallbackProfile: string, activationEpoch: number) => void
-  onActiveConnectionChanged?: (connection: HermesConnection) => void
+  onActiveConnectionChanged?: (connection: MirachConnection) => void
   /**
    * Fires whenever applyActive() moves the active route to a (possibly
    * different) profile — including registry-internal eviction fallbacks

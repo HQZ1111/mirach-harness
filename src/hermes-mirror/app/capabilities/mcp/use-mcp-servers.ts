@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   getMcpCatalog,
-  type HermesGateway,
+  type MirachGateway,
   type McpCatalogEntry,
   type McpCatalogResponse,
   type McpTestResult,
@@ -62,7 +62,7 @@ export interface McpServersController extends McpDraft, PublishedProbes {
 }
 
 export interface UseMcpServersOptions {
-  gateway: HermesGateway | null
+  gateway: MirachGateway | null
   profile?: ProfileScope
 }
 

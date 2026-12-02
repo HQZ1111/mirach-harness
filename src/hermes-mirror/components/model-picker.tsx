@@ -36,7 +36,7 @@ import {
 } from '@/hermes-mirror/store/local-runtime-jobs'
 import type { LocalModelLoadProgress, LocalRuntimeJob } from '@/hermes-mirror/types/hermes'
 
-import type { HermesGateway } from '../hermes'
+import type { MirachGateway } from '../hermes'
 import { startManualOnboarding } from '../store/onboarding'
 
 import { InlineNotice } from './notifications'
@@ -51,7 +51,7 @@ import { Skeleton } from './ui/skeleton'
 interface ModelPickerDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  gw?: HermesGateway
+  gw?: MirachGateway
   sessionId?: string | null
   currentModel: string
   currentProvider: string

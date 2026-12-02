@@ -46,7 +46,7 @@ import {
 import { onGatewayEvent } from '@/hermes-mirror/contrib/events'
 import { registry } from '@/hermes-mirror/contrib/registry'
 import type { WorkspaceMode } from '@/hermes-mirror/contrib/types'
-import { deleteProfile, getLogs, getStatus, hermesApi, type HermesGateway } from '@/hermes-mirror/hermes'
+import { deleteProfile, getLogs, getStatus, hermesApi, type MirachGateway } from '@/hermes-mirror/hermes'
 import { traceIdentityChange } from '@/hermes-mirror/lib/identity-trace'
 import { completeMcpDesktopOAuth } from '@/hermes-mirror/lib/mcp-dashboard-oauth'
 import {
@@ -500,7 +500,7 @@ function waitForFocusedSessionHydration({
 
 // Wait for a profile switch, but never longer than the wake budget.
 //
-// ensureGatewayProfile awaits the store's dial, and HermesGateway.connect() has
+// ensureGatewayProfile awaits the store's dial, and MirachGateway.connect() has
 // no dial timeout of its own: a backend that accepts the socket and then never
 // completes the handshake leaves this promise pending for the life of the
 // window. That is not merely a slow open. waitForFocusedSessionHydration arms
@@ -1516,10 +1516,10 @@ export const host = {
 
   /** The LIVE gateway instance for the active profile (null before the first
    *  socket opens). Most plugins want `host.request`; this exists for SDK
-   *  components that take a `HermesGateway` prop directly (e.g. `ConnectorsTab`),
+   *  components that take a `MirachGateway` prop directly (e.g. `ConnectorsTab`),
    *  which need the instance, not just a JSON-RPC door. Re-read per use — the
    *  active instance changes on a profile swap. */
-  getGateway: (): HermesGateway | null => $gateway.get(),
+  getGateway: (): MirachGateway | null => $gateway.get(),
 
   /** Change-only desktop.log line for multi-connection identity diagnostics
    *  (`[category win=…] tag detail`). Call as `host.traceIdentityChange?.(…)`. */
@@ -1783,7 +1783,7 @@ export { pluginSettingsHref, SETTINGS_PLUGINS_AREA } from '@/hermes-mirror/contr
 export type { Contribution } from '@/hermes-mirror/contrib/types'
 /** The live gateway instance type — for typing the `gateway` prop `ConnectorsTab`
  *  takes; obtain the instance from `host.getGateway()`. */
-export type { HermesGateway } from '@/hermes-mirror/hermes'
+export type { MirachGateway } from '@/hermes-mirror/hermes'
 /** Grab-to-pan for overflow containers (boards, timelines, wide tables) —
  *  the shared scrub primitive; don't hand-roll drag-to-scroll. */
 export { type GrabScroll, useGrabScroll } from '@/hermes-mirror/hooks/use-grab-scroll'

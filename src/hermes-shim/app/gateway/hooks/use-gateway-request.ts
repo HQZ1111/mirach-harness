@@ -18,10 +18,10 @@
 
 import { useCallback, useRef } from 'react'
 
-import type { HermesGateway } from '@/hermes-shim/hermes'
+import type { MirachGateway } from '@/hermes-shim/hermes'
 
 export function useGatewayRequest() {
-  const gatewayRef = useRef<HermesGateway | null>(null)
+  const gatewayRef = useRef<MirachGateway | null>(null)
   const connectionRef = useRef<null>(null)
 
   const requestGateway = useCallback(
@@ -39,5 +39,5 @@ export function useGatewayRequest() {
     []
   )
 
-  return { connectionRef, gateway: null as HermesGateway | null, gatewayRef, requestGateway }
+  return { connectionRef, gateway: null as MirachGateway | null, gatewayRef, requestGateway }
 }

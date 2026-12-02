@@ -7734,3 +7734,22 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   limits / Data storage；引擎页 = Engine network / Terminal execution。
   未覆盖：engine-settings 的 `G.endpointTitle`（AG-UI 端点，走组件常量）。
 - 门禁：tsc 0 / vitest 1239。
+
+### 2026-12-03（三十三）品牌收口：UI 文案里的 Hermes 全部换成 Mirach
+
+- 用户："把hermes都换成mirach啊"。替换范围 = **用户可见文案**，不动代码
+  标识与真实路径：
+  - 镜像 i18n 目录 `zh*/en*.ts` 的 `Hermes/HERMES` → `Mirach`（718 处）；
+    i18n 的键名同步（updateHermes / uninstallHermes / requiresHermes /
+    sshHermesPath* / historyHermes / startingHermesDesktop 等 12 个键连同
+    types*.ts 与调用点一起改名，避免 catalog/types 失配）。
+  - 类型 `HermesApiRequest` / `HermesConnection` / `HermesGateway` →
+    `Mirach*`（73 处 + 24 文件），shim/global 与 client 全链一致。
+  - 宿主可见串：`（hermes 默认）`×4、安装浮层日志路径
+    `%LOCALAPPDATA%\MirachHarness\logs\`、主题名「经典 Mirach」、镜像
+    constants/client 的错误文案。
+  - **保留**真实数据面名：`.hermes`/`~/.hermes` 路径、`hermes-mirror` /
+    `hermes-shim` 目录名、`window.hermesDesktop`、`HERMES_*` 环境变量名。
+- 实机（设置 → 核心连接）：本地网关「启动私有 Mirach 后端」、SSH
+  「Mirach 会通过 SSH…」、注册表「每个 Mirach 网关 / Mirach Cloud」。
+- 门禁：tsc 0 / vitest 1239。

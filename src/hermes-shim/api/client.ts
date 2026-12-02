@@ -2,7 +2,7 @@
  * `@/api/client` shim — the scope helpers the capabilities tree imports.
  *
  * Upstream `api/client.ts` (822 lines) is the REST client: `hermesApi` posts to
- * the Electron main which proxies to the hermes backend; `HermesGateway` is a
+ * the Electron main which proxies to the hermes backend; `MirachGateway` is a
  * JSON-RPC WebSocket client; `$apiRequestScope` routes requests to the active
  * (connection, profile).
  *

@@ -18,7 +18,7 @@ import { usePaneGroup, usePaneVisible } from '@/components/pane-shell/pane-visib
 import { $hoveredTreeGroup, $sessionTileDragging, $sessionTileEdgeHover } from '@/hermes-mirror/components/pane-shell/tree/store'
 import { PromptOverlays } from '@/hermes-mirror/components/prompt-overlays'
 import { TitleMenuTrigger } from '@/hermes-mirror/components/ui/title-menu-trigger'
-import { type HermesGateway, type ResolvedOwner } from '@/hermes-mirror/hermes'
+import { type MirachGateway, type ResolvedOwner } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import type { ChatMessage } from '@/hermes-mirror/lib/chat-messages'
 import { NEW_SESSION_TITLE, sessionTitle } from '@/hermes-mirror/lib/chat-runtime'
@@ -94,7 +94,7 @@ import { useChatBarState } from './use-chat-bar-state'
 import { useTranscriptRetention } from './use-transcript-retention'
 
 interface ChatViewProps extends Omit<React.ComponentProps<'div'>, 'onSubmit'> {
-  gateway: HermesGateway | null
+  gateway: MirachGateway | null
   modelOptionsOwnerConnectionId?: string
   modelOptionsProfile?: string
   modelMenuContent?: React.ReactNode

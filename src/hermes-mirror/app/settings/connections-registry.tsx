@@ -868,12 +868,12 @@ export function ConnectionsRegistrySection() {
                 action={
                   <Input
                     onChange={e => setEditor({ ...editor, remoteHermesPath: e.target.value })}
-                    placeholder={t.settings.gateway.sshHermesPathPlaceholder}
+                    placeholder={t.settings.gateway.sshMirachPathPlaceholder}
                     value={editor.remoteHermesPath}
                   />
                 }
-                description={t.settings.gateway.sshHermesPathDesc}
-                title={t.settings.gateway.sshHermesPathTitle}
+                description={t.settings.gateway.sshMirachPathDesc}
+                title={t.settings.gateway.sshMirachPathTitle}
               />
             </>
           )}

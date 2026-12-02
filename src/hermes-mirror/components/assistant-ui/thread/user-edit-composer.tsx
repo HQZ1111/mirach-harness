@@ -72,7 +72,7 @@ import {
   USER_BUBBLE_BASE_CLASS
 } from '@/hermes-mirror/components/assistant-ui/thread/user-message'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
-import type { HermesGateway } from '@/hermes-mirror/hermes'
+import type { MirachGateway } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { attachmentDisplayText, attachmentId, pathLabel } from '@/hermes-mirror/lib/chat-runtime'
 import { sanitizeComposerInput } from '@/hermes-mirror/lib/composer-input-sanitize'
@@ -91,7 +91,7 @@ import { notifyThreadEditClose } from '@/hermes-mirror/store/thread-scroll'
 
 interface UserEditComposerProps {
   cwd: string | null
-  gateway: HermesGateway | null
+  gateway: MirachGateway | null
   sessionId: string | null
 }
 
