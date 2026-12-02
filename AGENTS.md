@@ -7396,3 +7396,15 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
 **待做（下一批）**：语音增强 8 模块（speech-text/tts-lease/voice-barge-in/
 voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo）
 接入宿主 voice-live/auto-speak；Clarify 升级（hermes pending/settled 形态进 ask-cards）。
+
+### 2026-12-02（十二）语音增强第一批：朗读文本清洗（commit 见下）
+
+- `components/assistant-ui/speech-adapter.ts` 的 `speak(text)` 统一走上游
+  `lib/speech-text.ts::sanitizeTextForSpeech`（去掉代码围栏/URL/文件名/表格转
+  摘要），**自动朗读与手动朗读共用这一处**；清洗后为空 = 返回已结束 utterance
+  （不读占位词）。
+- 其余语音模块（tts-lease / voice-barge-in / voice-client-direct /
+  voice-level-meter / voice-playback / voice-stream / voice-tts-echo）已在上游
+  镜像里，待接线批次：需要和宿主 voice-live/auto-speak 的数据面逐项对齐
+  （barge-in 要接 VoiceLiveSession 的电平分析；tts-echo 要接听写流；tts-lease
+  要接朗读/对话互斥）。宿主现有 voice-live + stop-word 已覆盖基础实时对话。

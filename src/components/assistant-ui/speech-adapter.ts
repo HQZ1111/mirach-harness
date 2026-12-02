@@ -17,6 +17,8 @@ import { createStore, useStore } from 'zustand'
 
 import type { SpeechSynthesisAdapter } from '@assistant-ui/react'
 
+import { sanitizeTextForSpeech } from '@/hermes-mirror/lib/speech-text'
+
 /** 朗读速率（模块级——接口签名 speak(text) 不带速率参数，utterance 创建
  * 时从这里读取；Web Speech 的 rate 在创建后不可变，变速 = 重读） */
 let currentRate = 1
@@ -83,9 +85,26 @@ export class BoundarySpeechSynthesisAdapter implements SpeechSynthesisAdapter {
     if (!isSpeechSupported()) {
       throw new Error('[speech] speechSynthesis 不可用（无语音引擎环境）')
     }
-    const utterance = new SpeechSynthesisUtterance(text)
+    // 朗读前清洗（上游 speech-text 的 sanitizeTextForSpeech，2026-12-02）：
+    // 去掉代码围栏/URL/文件名等 TTS 毒物（"peyton-sample-20260922.wav" 会被
+    // 逐字符读出）、表格转可读摘要；清洗后为空 = 无可朗读文本，直接返回
+    // 已结束的 utterance（不读占位词、不静默报成功）。
+    const spoken = sanitizeTextForSpeech(text).trim()
+
+    if (!spoken) {
+      return {
+        status: endedStatus('finished'),
+        cancel: () => {},
+        subscribe: (callback) => {
+          queueMicrotask(callback)
+          return () => {}
+        }
+      }
+    }
+
+    const utterance = new SpeechSynthesisUtterance(spoken)
     utterance.rate = currentRate
-    speechProgressBridge.setState({ text, charIndex: 0, playing: true })
+    speechProgressBridge.setState({ text: spoken, charIndex: 0, playing: true })
 
     utterance.addEventListener('boundary', (e) => {
       const idx = (e as SpeechSynthesisEvent).charIndex
