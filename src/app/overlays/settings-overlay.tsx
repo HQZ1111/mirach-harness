@@ -99,6 +99,7 @@ import {
 import { inTauri } from '@/lib/tauri-window'
 import { EngineSettings } from '@/app/settings/engine-settings'
 import { GatewaySettings } from '@/app/settings/gateway-settings'
+import { ManagedUpdatesSettings } from '@/app/settings/managed-updates-settings'
 import { ProvidersSettings } from '@/app/settings/providers-settings'
 import { PersonaSettings } from '@/app/settings/persona-settings'
 import { AvatarSettings } from '@/app/settings/avatar-settings'
@@ -828,10 +829,18 @@ const NAV_GROUPS: readonly NavGroup[] = [
       // hermes 的通知页是单页（提醒开关 + 完成提示音同屏），没有
       // 「提醒 / 声音」子页——2026-11-24 用户要求全链路复制，子项删除。
       { icon: Bell, id: 'notifications', label: '通知' },
+      // 网关（hermes settings.nav.gateway = 「网关」）：宿主 id 保留
+      // core-connection（深链 `tab=gateway` 与既有测试键不动），子项按
+      // hermes `gateway` 子页照抄：主网关 / 已保存的连接 / 远程更新。
       {
         icon: Cable,
         id: 'core-connection',
-        label: '核心连接',
+        label: '网关',
+        children: [
+          { id: 'connection', label: '主网关' },
+          { id: 'devices', label: '已保存的连接' },
+          { id: 'managed-updates', label: '远程更新' },
+        ],
       },
       // 引擎（2026-11-29 拆页）：AG-UI 端点只读状态 + settings.json 的
       // HTTP 面（代理 / CDN / 超时）与终端执行（shell 路径 / 前缀）。
@@ -3424,17 +3433,26 @@ export function SettingsOverlay({
           </section>
           )}
 
-          {/* ── 核心连接（基础设置 / 核心连接）：hermes gateway-settings 的镜像
-              移植页（src/hermes-mirror/app/settings/gateway-settings.tsx，
-              2026-11-29）——本机 / 远程 / SSH 三张模式卡 + 远程表单 + SSH
-              表单 + 保存/测试 + 诊断行 + 底部连接注册表
-              （`ConnectionsRegistrySection`）。云 / 托管更新 / 钥匙串加密开关
-              已裁剪（宿主无对应服务）。连接注册表的数据面 =
-              pi_connections.rs + pi_gateway.rs + pi_ssh.rs。 ── */}
-          {/* 核心连接（2026-11-29 二轮）：只剩 hermes 网关页本体 + 连接注册表
-              （都在 gateway-settings.tsx 里，各是一张岛卡）——用户实拍对比后
-              "我们比它多了很多的东西"，宿主专属块全部迁到「引擎」页。 */}
-          {activeSection === 'core-connection' && <GatewaySettings />}
+          {/* ── 网关（基础设置 / 网关）：hermes gateway 子页逐项照搬
+              （2026-12-02 用户："网关连接还有几个子项，我这没有"）——
+              「主网关」= 连接表单（镜像移植页，本机/远程/SSH 模式卡 + 表单
+              + 保存/测试 + 诊断行），「已保存的连接」= 注册表恢复页
+              （`ConnectionsRegistrySection`；数据面 pi_connections.rs +
+              pi_gateway.rs + pi_ssh.rs），「远程更新」= 托管 SSH 更新页
+              （managed-updates-settings.tsx；宿主尚无 updateManaged 引擎，
+              如实显示不可用空态）。云 / 钥匙串加密开关仍裁剪（宿主无服务）。 */}
+          {activeSection === 'core-connection' &&
+            (activeSubView === null || activeSubView === 'connection') && (
+              <GatewaySettings view="connection" />
+            )}
+          {activeSection === 'core-connection' && activeSubView === 'devices' && (
+            <GatewaySettings view="devices" />
+          )}
+          {activeSection === 'core-connection' && activeSubView === 'managed-updates' && (
+            <section className="set-section" id="gateway-managed-updates-page">
+              <ManagedUpdatesSettings />
+            </section>
+          )}
 
           {/* 引擎（基础设置 / 引擎，2026-11-29 新增）：宿主引擎面——
               AG-UI 端点（engine-settings.tsx）+ 引擎网络 / 终端执行

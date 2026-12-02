@@ -33,6 +33,7 @@ import type {
   DesktopOauthLoginOptions,
   DesktopOauthLoginResult,
   DesktopOauthLogoutResult,
+  DesktopManagedConnectionUpdateResult,
   DesktopRegistryConnectionInput,
   DesktopSshHostsResult,
   DesktopSshResolveResult
@@ -232,6 +233,10 @@ export interface HermesDesktopBridge {
     updateAll?: (options?: { excludeIds?: string[] }) => Promise<{
       results: { detail?: string; error?: string; label: string; ok: boolean; reason?: string; skipped?: boolean }[]
     }>
+    /** 上游：Electron 主进程的事务式 SSH 托管更新（排空 → 更新 → 恢复
+     *  profile，回执关联一次运行）。宿主尚未接该引擎，调用点 feature-detect
+     *  （managed-updates store 的 supported() 即据此判 false）。 */
+    updateManaged?: (id: string) => Promise<DesktopManagedConnectionUpdateResult>
     onChanged?: (handler: (payload: { connectionId?: string; reason?: string }) => void) => () => void
   }
   desktopPluginsRoot?: () => Promise<string>
