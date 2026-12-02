@@ -5,8 +5,8 @@ import type {
   ConnectorErrorReason,
   RpcMethods,
   ToolsChange
-} from '@/hermes-mirror/shared'
-import { JsonRpcGatewayError } from '@/hermes-mirror/shared'
+} from '@hermes/shared'
+import { JsonRpcGatewayError } from '@hermes/shared'
 
 import type { ProfileScope } from '@/hermes-shim/hermes'
 import { requestGatewayForAgent } from '@/hermes-shim/store/gateway'

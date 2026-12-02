@@ -17,7 +17,7 @@ import type {
   ConnectionTargetKind,
   ConnectionTargetState,
   ConnectionOperationTarget
-} from '@/hermes-mirror/shared'
+} from '@hermes/shared'
 
 import type { SetupField } from '@/hermes-shim/components/ui/setup-field-list'
 

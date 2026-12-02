@@ -15,8 +15,8 @@
  * still picks `.dark` from the real background luminance.
  */
 
-import { ensureContrast, mix } from '@/hermes-mirror/shared/color'
-import type { HermesSkin, SkinColors } from '@/hermes-mirror/shared/skin'
+import { ensureContrast, mix } from '@hermes/shared/color'
+import type { HermesSkin, SkinColors } from '@hermes/shared/skin'
 
 import { luminance, normalizeHex, readableInk } from './color'
 import type { DesktopTheme, DesktopThemeColors } from './types'

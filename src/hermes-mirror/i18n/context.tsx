@@ -1,4 +1,4 @@
-import { applyDocumentLocale, isRecord } from '@/hermes-mirror/shared/i18n'
+import { applyDocumentLocale, isRecord } from '@hermes/shared/i18n'
 import { useStore } from '@nanostores/react'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 

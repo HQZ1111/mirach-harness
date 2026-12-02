@@ -1,4 +1,4 @@
-import type { ReloadMcpResult } from '@/hermes-mirror/shared'
+import type { ReloadMcpResult } from '@hermes/shared'
 
 import { translateNow } from '@/hermes-mirror/i18n'
 import { notify } from '@/hermes-shim/store/notifications'

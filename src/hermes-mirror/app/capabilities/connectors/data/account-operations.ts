@@ -3,7 +3,7 @@ import type {
   ConnectionSettleReason,
   ConnectionUpdatePayload,
   ConnectorsConnectResult
-} from '@/hermes-mirror/shared'
+} from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import type { ProfileScope } from '@/hermes-shim/hermes'

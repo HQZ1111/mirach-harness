@@ -1,4 +1,4 @@
-import { compactNumber } from '@/hermes-mirror/shared'
+import { compactNumber } from '@hermes/shared'
 import { useLocation, useNavigate } from '@/hermes-shim/react-router'
 
 import { PanelEmpty } from '@/hermes-mirror/app/overlays/panel'

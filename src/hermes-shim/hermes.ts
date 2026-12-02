@@ -95,9 +95,9 @@ export interface LearningNodeDetail {
 
 /** Upstream's model-options contract, from the mirrored shared package — the same
  *  type the components import from `@hermes/shared`, so the shapes cannot drift. */
-import type { ModelOptionsResult } from '@/hermes-mirror/shared'
+import type { ModelOptionsResult } from '@hermes/shared'
 
-export type { ModelOptionsResult, ModelOptionProvider } from '@/hermes-mirror/shared'
+export type { ModelOptionsResult, ModelOptionProvider } from '@hermes/shared'
 
 /** 定时任务的 IPC 数据面（`@/api/cron` 的宿主实现）。
  *
@@ -199,8 +199,9 @@ function profileScopeName(scope?: ProfileScope): string {
  *  the VALUE is always null — but the TYPE must be the real client, otherwise
  *  `gateway?.on(...)` narrows to `never` and the mirror's event handlers become
  *  unreachable code with an implicit-any payload (which is what tsc reported).
- *  Using the mirrored class keeps one source of truth. */
-export type { JsonRpcGatewayClient as HermesGateway } from '@/hermes-mirror/shared/json-rpc-gateway'
+ *  **指向 api/client 的类本体**：镜像的 `@/hermes` barrel 与这里的类型必须解析
+ *  到同一个类的标识——若在这边别名 base 类，两侧会因私有成员被判为不等价。 */
+export type { HermesGateway } from '@/hermes-mirror/api/client'
 
 /** Upstream `api/toolsets.ts` declares this response inline (it is not part of
  *  the shared type contract); aliased here for the same reason as McpTestResult. */

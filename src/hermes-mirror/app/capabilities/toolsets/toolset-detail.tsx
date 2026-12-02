@@ -1,4 +1,4 @@
-import { compactNumber } from '@/hermes-mirror/shared'
+import { compactNumber } from '@hermes/shared'
 import { useNavigate } from '@/hermes-shim/react-router'
 
 import { Button } from '@/hermes-mirror/components/ui/button'

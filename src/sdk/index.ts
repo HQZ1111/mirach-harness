@@ -313,9 +313,11 @@ export { usePluginI18n } from '@/hermes-mirror/i18n'
 /** 上游 `translateNow`：命令式翻译（不订阅）。 */
 export { translateNow } from '@/hermes-mirror/i18n'
 
-/** 上游 `PluginTranslate` / `PluginLocaleBundles`：类型别名，运行时不需要值。 */
-export type PluginTranslate = (key: string, vars?: Record<string, unknown>) => string
-export type PluginLocaleBundles = Record<string, Record<string, string>>
+/** 上游 `PluginTranslate` / `PluginLocaleBundles`：**单一类型宇宙**——
+ *  从镜像 plugin-i18n 真身 re-export（此前的窄别名 `vars?:
+ *  Record<string, unknown>` / `Record<string, Record<string, string>>` 会把
+ *  嵌套 + 插值函数语言包全部错判；bots 的 BOTS_LOCALES 是活体消费方）。 */
+export type { PluginTranslate, PluginLocaleBundles } from '@/hermes-mirror/i18n'
 
 // ── 能力面板（bots 编辑机器人对话框的门）──────────────────────────────────
 

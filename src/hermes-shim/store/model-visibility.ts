@@ -1,4 +1,4 @@
-import type { ModelOptionProvider } from '@/hermes-mirror/shared'
+import type { ModelOptionProvider } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { persistString, storedString } from '@/hermes-mirror/lib/storage'

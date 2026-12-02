@@ -8,7 +8,7 @@
  * tokens), flattening alpha over a backdrop so downstream math stays simple.
  */
 
-import { contrastRatio, parseColor, readableOn, relativeLuminance, toHex } from '@/hermes-mirror/shared/color'
+import { contrastRatio, parseColor, readableOn, relativeLuminance, toHex } from '@hermes/shared/color'
 
 /** The desktop's ink pair: its near-black text colour, not pure black. */
 const DESKTOP_INKS = ['#161616', '#ffffff'] as const

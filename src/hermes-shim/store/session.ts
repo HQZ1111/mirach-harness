@@ -28,7 +28,7 @@ import { sessionCatalog } from '@/components/panes/session-manage/session-catalo
 /** Upstream's connection state comes from the shared package
  *  (`ConnectionState`: 'check' | 'connecting' | 'error' | 'idle' | 'open' …).
  *  pi is in-process, so the honest value is 'open' — nothing to dial. */
-type ConnectionState = import('@/hermes-mirror/shared').ConnectionState
+type ConnectionState = import('@hermes/shared').ConnectionState
 
 /** The active chat's id, mirrored from the host's session catalog. */
 export const $activeSessionId = atom<null | string>(null)

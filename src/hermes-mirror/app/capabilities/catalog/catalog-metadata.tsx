@@ -1,4 +1,4 @@
-import { compactNumber } from '@/hermes-mirror/shared'
+import { compactNumber } from '@hermes/shared'
 import { useState } from 'react'
 
 import { Badge } from '@/hermes-mirror/components/ui/badge'

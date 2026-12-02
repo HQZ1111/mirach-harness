@@ -1,5 +1,18 @@
-/** hermes `store/session-list-density.ts` 的最小对偶（SDK 只取常量或类型）。 */
-import { atom } from 'nanostores'
+import { type Codec, persistentAtom } from '@/hermes-mirror/lib/persisted'
 
-/** 通用状态原子（宿主对应能力未接时为空）。 */
-export const $sessionListDensity = atom<Record<string, unknown>>({})
+export type SessionListDensity = 'compact' | 'comfortable' | 'detailed'
+
+const STORAGE_KEY = 'hermes.desktop.sessionListDensity'
+
+// Compact is the pre-density row exactly as it shipped, so existing users see
+// no change until they opt into a denser-information mode themselves (#68119).
+const densityCodec: Codec<SessionListDensity> = {
+  decode: raw => (raw === 'comfortable' || raw === 'detailed' ? raw : 'compact'),
+  encode: value => value
+}
+
+export const $sessionListDensity = persistentAtom<SessionListDensity>(STORAGE_KEY, 'compact', densityCodec)
+
+export function setSessionListDensity(density: SessionListDensity) {
+  $sessionListDensity.set(density)
+}

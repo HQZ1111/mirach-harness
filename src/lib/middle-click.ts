@@ -1,52 +1,64 @@
-/**
- * 中键点击辅助（hermes `lib/middle-click.ts` 的宿主对偶）。
- *
- * 上游除了 `isMiddleClick`，还导出：
- *
- * - `isMetaClose(event)` —— Cmd/Ctrl + 中键 = 「关闭」语义（标签页）
- * - `middleClickHandlers(onClose)` —— 生成一组可直接展开到元素的 handler
- *   （`pane-tab.tsx` 依赖它做「中键关闭标签」）
- */
+import type * as React from 'react'
 
-/** 是否是中键点击。 */
-export function isMiddleClick(event: MouseEvent): boolean {
-  return event.button === 1
-}
+/** `MouseEvent.button` for the middle (wheel) button. */
+const MIDDLE_BUTTON = 1
 
-/**
- * 是否「带修饰键的中键」= 关闭语义。
- *
- * 上游：macOS 上 Cmd+中键、其它平台 Ctrl+中键，都表示「关闭而不只是激活」。
- */
-export function isMetaClose(event: MouseEvent): boolean {
-  return isMiddleClick(event) && (event.metaKey || event.ctrlKey)
-}
+/** ⌘-click (metaKey + primary button) — the Mac has no middle button, so this
+ *  is the trackpad equivalent of middle-click-to-close. Guarded on metaKey so
+ *  it never collides with left-click (activate/drag) or ⌃-click (macOS context
+ *  menu). */
+export const isMetaClose = (event: { button: number; metaKey: boolean }) => event.button === 0 && event.metaKey
 
-/** 给元素挂中键处理（返回退订）。 */
-export function onMiddleClick(el: HTMLElement, handler: (event: MouseEvent) => void): () => void {
-  const listener = (event: MouseEvent) => {
-    if (!isMiddleClick(event)) return
-    event.preventDefault()
-    handler(event)
-  }
-  el.addEventListener('auxclick', listener)
-  return () => el.removeEventListener('auxclick', listener)
-}
+/** Where the current middle press started. One pointer holds one button, so a
+ *  single slot is the whole state, and it's only ever compared by identity in
+ *  the pointerup right after — a value left behind by a press released
+ *  elsewhere is inert, not stale. */
+let pressedOn: EventTarget | null = null
 
 /**
- * 生成可展开的 handler 集合（上游 `middleClickHandlers`）。
+ * Middle-click as a gesture that survives a real three-button mouse.
  *
- * 用法：`<button {...middleClickHandlers(close)} />`
+ * `auxclick` is the obvious event and the wrong one to build on. Windows and
+ * Linux Chromium answer a middle press inside a scroller by starting the
+ * AUTOSCROLL pan, and the mouseup that ends the pan is spent stopping it
+ * instead of completing a click — so `auxclick` never arrives. Every surface
+ * carrying this gesture (tab strips, the session list, the terminal rail) is a
+ * scroller, which is why it only ever worked on macOS, where autoscroll
+ * doesn't exist.
+ *
+ * Pointer events fire either way, so the gesture arms on pointerdown and is
+ * spent on the pointerup over the SAME element — press one tab, release on
+ * another and nothing happens (Chrome / VS Code semantics). mousedown's default
+ * dies on every middle press, action or not, so the pan widget can't appear on
+ * a surface that owns the button.
+ *
+ * A plain factory, not a hook: tab strips call it inside `map()`.
  */
-export function middleClickHandlers(onClose: () => void): {
-  onAuxClick: (event: React.MouseEvent) => void
-} {
+export function middleClickHandlers(action: (() => void) | undefined) {
   return {
-    onAuxClick: (event) => {
-      // React 的 SyntheticEvent 上 button=1 即中键
-      if (event.button !== 1) return
-      event.preventDefault()
-      onClose()
+    onMouseDown: (event: React.MouseEvent) => {
+      if (event.button === MIDDLE_BUTTON) {
+        event.preventDefault()
+      }
     },
+
+    onPointerDown: (event: React.PointerEvent) => {
+      if (event.button === MIDDLE_BUTTON) {
+        pressedOn = action ? event.currentTarget : null
+      }
+    },
+
+    onPointerUp: (event: React.PointerEvent) => {
+      if (event.button !== MIDDLE_BUTTON) {
+        return
+      }
+
+      const armed = pressedOn === event.currentTarget
+      pressedOn = null
+
+      if (armed) {
+        action?.()
+      }
+    }
   }
 }

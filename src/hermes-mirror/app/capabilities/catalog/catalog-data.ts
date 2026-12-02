@@ -1,4 +1,4 @@
-import { skillCatalogInstallIdentifier } from '@/hermes-mirror/shared'
+import { skillCatalogInstallIdentifier } from '@hermes/shared'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { CATALOG_ORIGIN } from '@/hermes-shim/lib/plugin-catalog'

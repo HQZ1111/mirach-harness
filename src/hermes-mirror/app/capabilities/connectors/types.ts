@@ -1,4 +1,4 @@
-import type { ConnectorAccountRow } from '@/hermes-mirror/shared'
+import type { ConnectorAccountRow } from '@hermes/shared'
 
 export type ConnectorResidency = 'hosted' | 'local'
 

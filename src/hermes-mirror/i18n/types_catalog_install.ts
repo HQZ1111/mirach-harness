@@ -1,4 +1,4 @@
-import type { InstallPhase } from '@/hermes-mirror/shared'
+import type { InstallPhase } from '@hermes/shared'
 
 /** Copy for the desktop catalog-install card (`manage_catalog`) and its Advanced dialog. */
 export interface CatalogInstallTranslations {

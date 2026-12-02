@@ -42,7 +42,7 @@ import {
   type TranslucencyMode,
   type TranslucencyState,
   type TranslucencyValues
-} from '@/hermes-mirror/shared/translucency'
+} from '@hermes/shared/translucency'
 import { atom, computed } from 'nanostores'
 
 import { isMacPlatform, isWindowsPlatform } from '@/hermes-mirror/lib/platform'

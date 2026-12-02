@@ -1,4 +1,4 @@
-import type { ModelCapabilities, ModelOptionProvider, ModelOptionsResult } from '@/hermes-mirror/shared'
+import type { ModelCapabilities, ModelOptionProvider, ModelOptionsResult } from '@hermes/shared'
 
 import { getGlobalModelOptions, type HermesGateway } from '@/hermes-shim/hermes'
 

@@ -1,4 +1,5 @@
-import type { DesktopAuthProvider, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, RuntimeSource, UpdaterMechanismClient } from '@/hermes-mirror/global'
+import type { TranslucencyState, GatewayWsUrlResult } from '@/shared'
+import type { ChallengeOutcome, DesktopActiveProfile, DesktopAuthProvider, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
 /**
  * `@/global` shim — the desktop types the capabilities tree imports.
  *
@@ -19,7 +20,7 @@ import type { DesktopAuthProvider, DesktopConnectionKind, DesktopPluginProfileRo
 
 /** Upstream's skin payload type (`apps/shared/src/skin.ts`), imported so
  *  `localSkin` keeps upstream's exact shape instead of an unknown-ish stand-in. */
-import type { HermesSkin } from '@/hermes-mirror/shared/skin'
+import type { HermesSkin } from '@hermes/shared/skin'
 import type {
   DesktopConnectionConfig,
   DesktopConnectionConfigInput,
@@ -265,10 +266,25 @@ export interface HermesDesktopBridge {
   setNativeTheme?: (theme: 'dark' | 'light' | 'system') => void
   setTitleBarTheme?: (payload: HermesTitleBarTheme) => void
   setTranslucency?: (payload: TranslucencyState) => void
-  settings?: unknown
+  settings: {
+    getDefaultProjectDir: () => Promise<{ defaultLabel: string; dir: null | string; resolvedCwd: string }>
+    pickDefaultProjectDir: () => Promise<{ canceled: boolean; dir: null | string }>
+    setDefaultProjectDir: (dir: null | string) => Promise<{ dir: null | string }>
+  }
   stopPreviewFileWatch: (id: string) => Promise<boolean>
   translucencySupported?: () => boolean
-  updates?: unknown
+  updates: {
+    check: (opts?: { force?: boolean }) => Promise<DesktopUpdateStatus>
+    apply: (opts?: DesktopUpdateApplyOptions) => Promise<DesktopUpdateApplyResult>
+    /** Persist this source install's update channel and return the fresh check. */
+    setChannel?: (name: 'main' | 'stable') => Promise<DesktopUpdateStatus>
+    onProgress: (callback: (payload: DesktopUpdateProgress) => void) => () => void
+    /** Claim the pending packaged self-update run (null when none or already claimed). */
+    takePendingRun?: () => Promise<UpdateRunReport | null>
+    /** `sent` deletes the claimed record; false keeps it for the next attach. */
+    ackPendingRun?: (sent: boolean) => Promise<void>
+    onPendingRun?: (callback: () => void) => () => void
+  }
   writeClipboard?: (text: string) => Promise<{ error?: string; ok: boolean }>
   openDir?: (path: string) => Promise<{ error?: string; ok: boolean }>
   openExternal: (url: string) => Promise<void>
@@ -284,7 +300,14 @@ export interface HermesDesktopBridge {
   // runtime (every copied call site guards with `?.` — absence is the honest
   // "this host does not implement it"). Wiring them to real pi IPC is per-feature
   // work, done where a feature actually lands.
-  freeTierChallenge?: unknown
+  freeTierChallenge?: {
+    run: (request: {
+      url: string
+      required: boolean
+      expiresIn?: number
+      attempt?: number
+    }) => Promise<ChallengeOutcome>
+  }
   getRecentLogs?: () => Promise<{ lines: string[]; path: string }>
   git?: HermesDesktopGit
   gitRoot?: (path: string) => Promise<null | string>
@@ -310,7 +333,10 @@ export interface HermesDesktopBridge {
   }>
   selectPaths: (options?: HermesSelectPathsOptions) => Promise<string[]>
   trashPath?: (path: string) => Promise<boolean>
-  windowRelay?: unknown
+  windowRelay?: {
+    send: (payload: unknown) => void
+    onMessage: (callback: (payload: unknown) => void) => () => void
+  }
   writeTextFile?: (path: string, content: string) => Promise<{ path: string }>
 
   // ── 2026-12-01 桥面补齐：宿主**真实现**（见 bridge.ts 同名成员）──────────
@@ -428,7 +454,26 @@ export interface HermesDesktopBridge {
     path: '/api/audio/speak-stream' | '/api/audio/transcribe-stream'
     profile?: null | string
   }) => Promise<string>
-  profile?: null | string
+  /** 上游 global.d.ts 的默认档案 IPC 块（宿主无此面：运行时成员缺席，
+   *  调用点全部 `?.` feature-detect——default-profile.ts / connections.ts /
+   *  profile.ts 的镜像消费方按"本宿主不实现"走诚实分支）。 */
+  profile: {
+    getDefault: () => Promise<DesktopProfileRoute | null>
+    setDefault: (route: DesktopProfileRoute) => Promise<DesktopProfileRoute>
+    onDefaultChanged: (callback: (route: DesktopProfileRoute | null) => void) => () => void
+    get: () => Promise<DesktopActiveProfile>
+    // Remembers last use without interrupting a live workspace switch or
+    // replacing an explicit default route.
+    remember: (name: string | null) => Promise<DesktopActiveProfile>
+    // Main keeps each connection's last-used profile so it boots a remote primary on it:
+    // one-time import of this window's earlier record, then one change at a time.
+    importConnections?: (record: Record<string, string>) => Promise<void>
+    rememberConnection?: (connectionId: string, profile: string) => Promise<void>
+    // Persists the desktop's profile choice and relaunches the local
+    // backend under the new HERMES_HOME (reloads the window). Pass null to
+    // clear the preference.
+    set: (name: string | null) => Promise<DesktopActiveProfile>
+  }
   spellcheckDictionary?: (op: 'add' | 'remove', word: string) => Promise<boolean>
 }
 

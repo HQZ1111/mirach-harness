@@ -1,4 +1,4 @@
-import { REASONING_EFFORTS } from '@/hermes-mirror/shared'
+import { REASONING_EFFORTS } from '@hermes/shared'
 
 import {
   Box,

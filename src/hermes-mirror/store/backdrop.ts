@@ -1,5 +1,18 @@
-/** hermes `store/backdrop.ts` 的最小对偶（SDK 只取常量或类型）。 */
 import { atom } from 'nanostores'
 
-/** 通用状态原子（宿主对应能力未接时为空）。 */
-export const $backdrop = atom<Record<string, unknown>>({})
+import { persistStore } from '@/hermes-mirror/lib/persist-store'
+import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
+
+import { recordFeatureToggle } from './desktop-metrics'
+
+const KEY = 'hermes.desktop.backdrop.v1'
+
+/** Whether the faint statue image renders behind the chat transcript. */
+export const $backdrop = atom(storedBoolean(KEY, false))
+
+persistStore($backdrop, (on, options) => persistBoolean(KEY, on, options), false)
+
+export function setBackdrop(on: boolean) {
+  recordFeatureToggle('backdrop', $backdrop.get(), on)
+  $backdrop.set(on)
+}

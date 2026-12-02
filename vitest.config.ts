@@ -3,7 +3,17 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') },
+    // 与 vite.config.ts 同表：漏掉 '@hermes/shared' 时镜像 i18n 的
+    // define-locale 链在测试环境下解析失败（2026-12-02 实测，1 个文件红）。
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+      '@hermes/plugin-sdk': path.resolve(__dirname, 'src/sdk/index.ts'),
+      // 子路径放前面：字符串 alias 是前缀匹配，'@hermes/shared' 会先吃掉
+      // '@hermes/shared/i18n'（2026-12-02 实测的解析失败根因）。
+      '@hermes/shared/': path.resolve(__dirname, 'src/shared') + '/',
+      '@hermes/shared': path.resolve(__dirname, 'src/shared/index.ts'),
+      'react-router': path.resolve(__dirname, 'src/hermes-shim/react-router.ts'),
+    },
   },
   test: {
     environment: 'node',

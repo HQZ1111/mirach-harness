@@ -1,4 +1,4 @@
-import type { PlanUsage } from '@/hermes-mirror/shared'
+import type { PlanUsage } from '@hermes/shared'
 import type {
   BillingAutoReload,
   BillingCardInfo,
@@ -15,7 +15,7 @@ import type {
   SubscriptionTierOption,
   UsageBarData,
   UsageModelData
-} from '@/hermes-mirror/shared/billing'
+} from '@hermes/shared'
 
 /**
  * The gateway's `billing.state` payload as THIS app reads it: the shared shape

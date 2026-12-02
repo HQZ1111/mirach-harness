@@ -1,4 +1,4 @@
-import { compactNumber } from '@/hermes-mirror/shared'
+import { compactNumber } from '@hermes/shared'
 
 import { getUsageAnalytics, type McpTestResult, type ProfileScope } from '@/hermes-shim/hermes'
 import type { Translations } from '@/hermes-mirror/i18n'

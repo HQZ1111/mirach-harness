@@ -1,4 +1,4 @@
-import type { ModelOptionProvider } from '@/hermes-mirror/shared'
+import type { ModelOptionProvider } from '@hermes/shared'
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/hermes-mirror/components/ui/button'

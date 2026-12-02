@@ -7,7 +7,7 @@ import type {
   McpRuntimeStatus,
   McpServerRuntimeRow,
   McpServerSummary
-} from '@/hermes-mirror/shared'
+} from '@hermes/shared'
 
 import type { McpCatalogEntry } from '@/hermes-shim/hermes'
 import { connectorTitle } from '@/hermes-shim/lib/connector-tools'

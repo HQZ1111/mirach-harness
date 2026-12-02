@@ -1,23 +1,44 @@
-/** hermes `store/reasoning-disclosure.ts` 的最小对偶（SDK 只取常量或类型）。 */
 import { atom } from 'nanostores'
 
-/** 通用状态原子（宿主对应能力未接时为空）。 */
-export const $reasoningDisclosure = atom<Record<string, unknown>>({})
+import { persistStore } from '@/hermes-mirror/lib/persist-store'
+import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
+import { modeBound } from '@/hermes-mirror/store/interface-mode'
+import type { HermesConfig } from '@/hermes-mirror/types/hermes'
 
-/** 上游 `$reasoningCollapsedByDefault` 的宿主对偶（无对应能力时为空）。 */
-export const $reasoningCollapsedByDefault = atom<unknown>(null)
+const REASONING_COLLAPSED_BY_DEFAULT_STORAGE_KEY = 'hermes.desktop.reasoning.collapsedByDefault'
 
-/** 上游 `setReasoningCollapsedByDefault` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
-export const setReasoningCollapsedByDefault = (_v: boolean): void => {}
+/** Desktop-local presentation preference; shared backend config must not be changed by a single window.
+ *  Simple mode rests reasoning collapsed without touching this preference. */
+const $reasoningCollapsedByDefaultPref = atom(storedBoolean(REASONING_COLLAPSED_BY_DEFAULT_STORAGE_KEY, false))
 
-/** 上游 `DEFAULT_REASONING_EFFORT` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
-export const DEFAULT_REASONING_EFFORT: string = "medium"
+persistStore(
+  $reasoningCollapsedByDefaultPref,
+  (value, options) => persistBoolean(REASONING_COLLAPSED_BY_DEFAULT_STORAGE_KEY, value, options),
+  false
+)
 
-/** 上游 `REASONING_EFFORTS` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
-export const REASONING_EFFORTS: readonly string[] = ["off","low","medium","high","xhigh","max"]
+export const $reasoningCollapsedByDefault = modeBound(
+  'reasoningCollapsedByDefault',
+  $reasoningCollapsedByDefaultPref,
+  value => $reasoningCollapsedByDefaultPref.set(value)
+)
 
-/** 上游 `REASONING_EFFORT_VALUES` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
-export const REASONING_EFFORT_VALUES: readonly string[] = ["off","low","medium","high","xhigh","max"]
+export function setReasoningCollapsedByDefault(value: boolean) {
+  $reasoningCollapsedByDefault.set(value)
+}
 
-/** 上游 `ReasoningEffort` 的宿主对偶（未接线时为空实现，见文件头注释）。 */
-export const ReasoningEffort: string = "medium"
+// Mirrors `display.show_reasoning` (Settings → Chat → Reasoning Blocks). On
+// by default like DEFAULT_CONFIG; a quoted "false" in config.yaml still
+// means off (sibling: display-timestamps.ts).
+export const $showReasoning = atom(true)
+
+export function setShowReasoningFromConfig(value: unknown): void {
+  $showReasoning.set(!(value === false || value === 'false' || value === 0))
+}
+
+/** The `display.show_reasoning` a local surface uses: a local session's `/reasoning show|hide` saves the
+ *  per-platform `display.platforms.cli` key (the gateway's key for local sessions), which wins over the
+ *  global one, as the gateway and the other local clients resolve it. */
+export function localShowReasoning(display: HermesConfig['display']): boolean | string | undefined {
+  return display?.platforms?.cli?.show_reasoning ?? display?.show_reasoning
+}

@@ -7152,3 +7152,58 @@ screen-pane/use-model-menu-controller/default-profile/pane-tab…，全部 <15 �
   跑了一轮真模型对话（CDP 发「只回复：ok」→ 助手回 `ok`，messageCount 15→16、
   busy 落回 false）——同步链路端到端可用。
 
+
+## 2026-12-02（二）残余清到 110：单一类型宇宙全面收口（本批要点，下一会话必读）
+
+> 承接 cdef9ee（251）之后：本批从 222 一路清到 **110**（0 语法错），门禁
+> vitest 103/1224 绿、cargo 未动、实机 vite 200。commits 见本批。
+
+### 六条"单一宇宙"收口（都是同一类病的不同面）
+
+1. **`@hermes/shared` 整包重同步 + 拍平**：上游真源是 `apps/shared/src/**`
+   （GitHub trees API 拉 81 个文件）。落盘必须**拍平 `src/` 一层**到
+   `src/shared/*`（第一次没拍平写进 `src/shared/src/` 导致新导出找不到）。
+   包元数据（package.json/.npmrc/eslint/tsconfig）不要落。
+2. **镜像内重复共享包删除**：`src/hermes-mirror/shared/`（33 文件的旧副本）
+   与 `src/shared` 是两个类标识 → 别处 base 别名就会静默不等价
+   （`JsonRpcGatewayClient` 私有成员判等）。已全量改指 `@hermes/shared`
+   并删目录。**shim/hermes.ts 的 HermesGateway 也要指 api/client 的真身类**。
+3. **mirror 的 UI 文件导入要指镜像真身**：`@/components/ui/{badge,tooltip,…}`
+   宿主也有替身（54 行的 Radix 精简版 vs 上游 425 行带 Tip/TipHintLabel）——
+   镜子文件一律 `@/hermes-mirror/components/ui/*`（镜像早就有逐字真身）。
+4. **宿主 SDK 类型面（`src/sdk/types.ts`）全部改 re-export**：
+   RpcEvent=`GatewayEvent as RpcEvent`(shared)、PluginContext/PetSayOptions/
+   PluginNativeNotificationInput=`@/hermes-mirror/contrib/plugin`、
+   ChatEmptyProps=`@/hermes-mirror/lib/chat-empty`（带 sessionId）、
+   PluginProfileRoute=`@/sdk-upstream/profile-request`、
+   Plugin*Options=`@/sdk-upstream`、SessionListRow 等=`gateway-contract.generated`。
+   **不要手写"只保留 bots 用到字段"的近似体**——上游字段一多就逐条漂移。
+5. **i18n 三件套缺键**：上游会加键（daybreak 族、chat.attachFailed/
+   dropFilesMore、modelPicker.usage* 族）。补法 = types.ts 契约 + en + zh 三处；
+   zh 文案照抄上游 zh.ts（Daybreak 上游自己就没翻）。
+6. **alias 前缀匹配顺序**：字符串 alias 是 prefix 匹配，`'@hermes/shared'`
+   会先吃掉 `'@hermes/shared/i18n'` → 解析失败（vitest 实测 1 文件红）。
+   子路径条目必须排在裸名**前面**；vitest.config.ts 曾整缺 @hermes/shared 表。
+   漏配的症状 = "Cannot find package '@hermes/shared/i18n'"。
+
+### 其它已做
+
+- 宿主 `lib/middle-click.ts` 换上游全量手势实现（auxclick 精简版在 Windows
+  的滚动容器里永远收不到 auxclick；`isMetaClose` 上游语义是**左键+metaKey**）。
+- `tsconfig.json` lib → ES2024（`Promise.withResolvers`）。
+- 依赖新增（上游 desktop 同款）：`streamdown@2.7.0`、`@streamdown/code@1.1.1`、
+  `pele@1.13.0`、`@assistant-ui/react-streamdown@0.3.23`（**0.3.23 而非上游钉的
+  0.3.7**——0.3.7 peer 要 assistant-ui ^0.14，宿主是 0.15 线；0.3.23 peer
+  正是 ^0.15.0）。
+- `regen-barrel.mjs` 加固：EXTRA_UP（electron 类型源）、单行 type 别名快路径、
+  `}` 终止、宿主对偶名自动 import、闭包扫描剥注释、wanted 名合法性过滤。
+  **教训重放**：heredoc 写 JS 一律纯字符串/正则字面量，别写 `\s`。
+
+### 残余 110 的下一批形状（下会话直接继续）
+
+per-file 3-5 条，全部是宿主对偶类型窄：`store/native-notifications`（notify
+kinds）、`session-sweep`（sessions API hidden/profile）、`model-picker` 与
+`use-composer-actions`（i18n 缺键）、`message-equivalence`（ChatMessage
+pluginCard）、`connections`（setLastUsed）、`coding-status`（lib/desktop-git
+窄）、`sandboxed-frame`/`preview-document-frame`/`titlebar-controls`/`contrib/types`。
+同配方：抓上游真源 → 宿主对偶改全量或改指镜像真身。

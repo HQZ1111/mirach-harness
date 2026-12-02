@@ -1,5 +1,17 @@
-/** hermes `store/intro-splash.ts` 的最小对偶（SDK 只取常量或类型）。 */
 import { atom } from 'nanostores'
 
-/** 通用状态原子（宿主对应能力未接时为空）。 */
-export const $introSplash = atom<Record<string, unknown>>({})
+import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
+
+import { recordFeatureToggle } from './desktop-metrics'
+
+const KEY = 'hermes.desktop.intro-splash.v1'
+
+/** Whether the wordmark + tagline splash renders on an empty chat. */
+export const $introSplash = atom(storedBoolean(KEY, true))
+
+$introSplash.subscribe(on => persistBoolean(KEY, on))
+
+export function setIntroSplash(on: boolean) {
+  recordFeatureToggle('intro_splash', $introSplash.get(), on)
+  $introSplash.set(on)
+}

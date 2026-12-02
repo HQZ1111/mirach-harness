@@ -1,4 +1,4 @@
-import { compactNumber } from '@/hermes-mirror/shared'
+import { compactNumber } from '@hermes/shared'
 import type { ReactNode } from 'react'
 
 import { SidebarDateDivider, SidebarSectionMeta } from '@/hermes-mirror/app/chat/sidebar/chrome'

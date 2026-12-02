@@ -1,4 +1,4 @@
-import { createCronTriggerController, type CronTriggerController } from '@/hermes-mirror/shared'
+import { createCronTriggerController, type CronTriggerController } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 

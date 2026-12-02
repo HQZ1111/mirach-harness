@@ -15,7 +15,7 @@ export type {
   DesktopRegistryConnection
 } from '@/types/hermes-connections'
 export type { HermesApiRequest, HermesConnection } from '@/hermes-shim/global'
-
+import type { DesktopConnectionKind } from '@/types/hermes-connections'
 // HermesGitBranch
 export interface HermesGitBranch {
   name: string
@@ -188,8 +188,6 @@ export interface HermesReviewFile {
 // HermesReviewScope
 export type HermesReviewScope = 'branch' | 'lastTurn' | 'uncommitted'
 
-// One changed file in the review pane (status letter, +/- lines, staged flag).
-
 // DesktopUpdateApplyOptions
 export interface DesktopUpdateApplyOptions {
   dirtyStrategy?: DesktopUpdateDirtyStrategy
@@ -357,6 +355,9 @@ export interface DesktopVersionInfo {
   bundleSwapPending?: boolean
 }
 
+// ChallengeOutcome
+export type ChallengeOutcome = 'done' | 'failed' | 'closed' | 'timeout' | 'refused' | 'error'
+
 // DesktopAuthProvider
 export interface DesktopAuthProvider {
   name: string
@@ -367,6 +368,22 @@ export interface DesktopAuthProvider {
   // only the login-page form and the desktop's button copy differ.
   supportsPassword?: boolean
 }
+
+// DesktopCloudAgentSignInResult
+export interface DesktopCloudAgentSignInResult {
+  // The agent gateway base URL the silent sign-in targeted.
+  baseUrl: string
+  // Whether the agent's gateway session cookie landed (silent cascade done).
+  connected: boolean
+  // The saved connection the sign-in authenticated, when the sign-in itself saved one (Webapp).
+  connectionId?: string
+}
+
+// DesktopCloudDiscoverResult
+export type DesktopCloudDiscoverResult =
+  | { agents: DesktopCloudAgent[]; org?: DesktopCloudOrg | null; needsOrgSelection?: false }
+  | { needsOrgSelection: true; orgs: DesktopCloudOrg[] }
+
 
 // DesktopPluginProfileRoute
 export interface DesktopPluginProfileRoute {
@@ -390,6 +407,10 @@ export interface DesktopUpdateCommit {
 
 // DesktopUpdateDirtyStrategy
 export type DesktopUpdateDirtyStrategy = 'abort' | 'stash' | 'force'
+
+// HermesPluginFilesResult
+export type HermesPluginFilesResult<T extends object = Record<string, unknown>> =
+  ({ ok: true } & T) | { ok: false; error: string; message: string }
 
 
 // HermesPluginFolderGrant
@@ -416,6 +437,12 @@ export interface HermesPreviewTarget {
   url: string
 }
 
+// HermesTitleBarTheme
+export interface HermesTitleBarTheme {
+  background: string
+  foreground: string
+}
+
 // RuntimeSource
 export type RuntimeSource =
   | { type: 'hermes-root'; root: string } // HERMES_DESKTOP_HERMES_ROOT — explicit developer override
@@ -430,6 +457,15 @@ export type RuntimeSource =
   | { type: 'system-python'; command: string } // pip-installed hermes_cli on system Python
   | { type: 'bootstrap' } // nothing usable yet; the first-launch installer runs
 
+
+// UpdateRunReport
+export interface UpdateRunReport {
+  outcome: UpdateRunOutcome
+  mechanism: string
+  duration_ms: number
+  failed_stage?: UpdateFailedStage
+  from_commit_date?: number
+}
 
 // UpdaterMechanismClient
 export type UpdaterMechanismClient =
@@ -458,3 +494,30 @@ export interface HermesReviewPr {
   state: string
   number: number
 }
+
+// DesktopCloudAgent
+export interface DesktopCloudAgent {
+  id: string
+  name: string
+  status: string
+  // null until the agent has a provisioned dashboard (show "provisioning…").
+  dashboardUrl: string | null
+  // "active" | "degraded" | "down" | "unknown".
+  dashboardGatewayState: string
+}
+
+// DesktopCloudOrg
+export interface DesktopCloudOrg {
+  id: string
+  slug: string | null
+  name: string
+  isPersonal: boolean
+  // "OWNER" | "MEMBER".
+  role: string
+}
+
+// UpdateRunOutcome
+export type UpdateRunOutcome = 'success' | 'failed' | 'noop' | 'refused'
+
+// UpdateFailedStage
+export type UpdateFailedStage = 'download' | 'verify' | 'apply' | 'restart' | 'other'
