@@ -7480,3 +7480,36 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 顺序：1) host ask-cards 内嵌 QuestionBlock（ask_user 的 questions 映射成
   ClarifyQuestion）；2) 确认条用 clarify/core/confirm-bar 形态；3) 键盘快捷键
   （submit-shortcut）接入。密而不繁，控制器仍是 ask-cards 现有状态机。
+
+### 2026-12-02（十八）Clarify 卡落地：ask-cards 换 clarify core 交互件（施工图执行）
+
+- **施工图（十七）已执行**：`src/components/assistant-ui/ask-cards.tsx` 重写为
+  薄壳——交互件逐字用镜像 `clarify/core/*`（`QuestionBlock` / `ChoiceButton` /
+  `ClarifyConfirmBar` / `useClarifyKeys` / `submit-shortcut`），控制器仍是
+  原 ask-cards 状态机（per-question `{choices, draft}`、selected 与 other
+  各自独立、取消 = `dismissed:true`）。**不是**整文件复制 pending.tsx：它绑
+  `$gateway`/gateway-reconnect/notifications，宿主没有。
+- **映射抽成纯函数** `ask-map.ts`（node 可测）：pi 选项
+  `{label, description?}` → clarify 展示串 `label\n描述 (+ (Recommended))`，
+  `labelByDisplay` 在提交时映射回**原始 label**（plugin 的 selected 必须是
+  标题，不能带描述）；`multi` 只在有选项时成立；缺 id 合成 `q0…`。
+- **键盘语义**（上游同款）：A.. 字母/1..N 选中、方向键移动（单选移走即清
+  选择）、Enter 提交（有未答单选时跳过去）、Cmd/Ctrl+Enter 强制提交；
+  `data-clarify-choices` 恒输出（含 0），`visibleClarifyCard` 能解析到卡片，
+  输入框聚焦时 hook 让路（`isForeignKeystroke`）。
+- **i18n 上下文**：AskCards 在自身子树挂 `I18nProvider configClient={null}`
+  （语言 = `hostLocale()`，与 plugin-pane/cron-pane 同一份 `mirach:locale`
+  判定）；主 thread 根没有 Provider，不挂会 `useI18n` 返回 undefined 崩。
+- **令牌**：补 `--conversation-base-line-height: 1.375rem` /
+  `--conversation-line-height`（上游 formulas）到 `hermes-tokens.css`——
+  QuestionBlock 用 `leading-(--conversation-line-height)`，宿主此前没有。
+- **dev 调试入口**：`ask-bridge.ts` 在 DEV 且 `typeof window !== 'undefined'`
+  时挂 `window.__askBridge`（HMR 后模块 URL 带 `?t=`，页面里再 import 会拿到
+  另一个 store，注入不可见；vitest node 环境靠 typeof 守卫）。
+- **实机（CDP 9223，主窗真实 DOM）**：注入挂起项 → 卡渲染 1 题/2 选项/
+  A·B 徽标/自由文本行/确认条（`E:\Temp\bootstrap-choice.png` 同目录的
+  `ask-card.png`）；按 `A` 选中第一项、`Enter` 提交 → `pi_ask_response`
+  收到的 selected = `["前端"]`（裸 label，非展示串）；多选卡两行
+  `aria-pressed=true`、确认钮解禁、跳过发 `dismissed:true`。
+- 门禁：tsc 0 / vitest **1231**（新增 `ask-map.test.ts` 4 条 +
+  `ask-cards.render.test.tsx` 3 条 SSR 冒烟 / 共 105 文件）。

@@ -141,3 +141,10 @@ export const askBridge = createStore<AskBridgeState>((set) => ({
 }))
 
 export const useAskBridge = () => useStore(askBridge)
+
+// dev 期调试/实机验证入口：HMR 后模块 URL 带 `?t=…`，在页面里再
+// `import('/src/…/ask-bridge.ts')` 会拿到**另一个** store 实例，注入不可见。
+// 挂到 window 上保证拿到的是应用正在用的这份（node 单测无 window）。
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  ;(window as unknown as { __askBridge?: typeof askBridge }).__askBridge = askBridge
+}
