@@ -6,6 +6,14 @@
 
 ## 当前状态
 
+**✅ 2026-12-02（二十三）：链式语音接通（缺 OpenAI key，诚实路径已验）**
+
+- `/api/audio/speak|transcribe|voice-config` 三个 gateway 端点接到 Rust
+  OpenAI 音频 API；镜像 `useVoiceConversation` 挂载（打断/回声/VAD 全复用）；
+  无 key 时红卡明说。顺手补回被裁剪的 AudioWorklet（缺它整页白屏）。
+- **待办**：填 `voice.gpt_live.api_key`（设置 → 语音）后跑真语音往返。
+- 门禁：tsc 0 / vitest 1236 / cargo 773 过 1 ignored。细节见 AGENTS「（二十三）」。
+
 **✅ 2026-12-02（二十二）：真模型端到端补测（工具/图片/压缩/成本）**
 
 - 真模型验证：bash 工具结果卡真数据、图片理解（logo 描述准确）、长会话

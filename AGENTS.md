@@ -7585,3 +7585,33 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `model_not_found (No available channel …)`，BBT 该分组没有这个模型。要验
   thinking 需换一个真推理模型并更新 models.json。
 - 门禁：tsc 0 / vitest 1236。
+
+### 2026-12-02（二十三）链式语音（chained）接通：音频 REST 适配 + hook 挂载
+
+- 施工前置（AGENTS 十六：chained 挂载要 gateway REST 适配层）已做：
+  - Rust `pi_voice_chained.rs`：`/api/audio/speak`（OpenAI `audio/speech`
+    → data URL）与 `/api/audio/transcribe`（multipart → `audio/transcriptions`
+    → text）。凭据链与 GPT-Live 相同（`voice.gpt_live.api_key` →
+    `OPENAI_API_KEY`，base_url 同源），key 不进前端；模型/音色可用
+    `voice.chained.{stt_model,tts_model,tts_voice}` 覆盖（缺省
+    gpt-4o-mini-transcribe / gpt-4o-mini-tts / marin）。失败 Err 带状态码与
+    响应片段；3 条单测（data URL 解析 ×2 / 配置默认值）。
+  - 桥 `ROUTES`：`GET /api/audio/voice-config` 如实回 relay（不再 404
+    触发「端点不存在」），speak/transcribe 转 IPC。
+- 前端：`voice-chained-store` + `voice-chained-conversation`（镜像
+  `useVoiceConversation` 真身挂载——打断/回声抑制/转写清洗/VAD 全在镜像里；
+  onSubmit = `aui.thread.append`，STT = blob→dataURL→IPC，回复驱动 =
+  `pendingResponse`）。列头语音钮 chained 分支先查
+  `pi_voice_chained_status`，无 key 时红卡明说；字幕条
+  `VoiceChainedPanel`（相位/静音/结束）挂 composer 上方。
+- **顺手修真 bug**：`hermes-mirror/lib/voice-level-meter.ts` 引用的
+  `voice-level-processor.ts`（AudioWorklet）在裁剪时丢了——一挂
+  `useMicRecorder`，Vite import-analysis 直接 500，整页白屏
+  （vite-overlay: "Failed to resolve import …?worker&url"）。已从上游逐字
+  拷回。
+- **实机（诚实路径）**：`pi_voice_chained_status` = unavailable + reason；
+  speak 路由到达 Rust 并回「需要 OpenAI API key」；点语音钮（mode=chained）
+  出现红卡「链式语音需要 OpenAI API key（设置 → 语音）」。**本机没有
+  OpenAI key**，有 key 后的真语音往返还没跑；测试后 mode 已还原为
+  moss-live（用户原有可用配置）。
+- 门禁：tsc 0 / vitest 1236 / cargo test 773 过 1 ignored。

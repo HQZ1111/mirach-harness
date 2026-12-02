@@ -16,6 +16,7 @@
  * voice-live-conversation.tsx（provider 内常驻），两个传输共用。
  */
 import { FC, useEffect, useRef, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { CircleAlertIcon, MicIcon, MicOffIcon, PhoneIcon, PhoneOffIcon, SquareIcon } from 'lucide-react'
 import { useAui } from '@assistant-ui/react'
 
@@ -25,6 +26,9 @@ import { executeVoiceTool, MOSS_VOICE_TOOLS } from '@/lib/moss-tools'
 import { VoiceLiveSession, delegationPrompt, toLiveHistory } from '@/lib/voice-live'
 import { isVoiceStopCommand } from '@/lib/voice-stop-word'
 import { cn } from '@/lib/utils'
+import { useStore } from 'zustand'
+
+import { voiceChainedStore } from './voice-chained-store'
 
 import { foldTranscriptForSeed } from './voice-live-conversation'
 import {
@@ -39,6 +43,7 @@ import { notifyUserSpeech } from './voice-live-conversation'
  *  → 错误可见），不提前隐藏——hermes 的隐藏规则针对引擎选择菜单，宿主单引擎。 */
 export const VoiceLiveButton: FC = () => {
   const sessionUp = useVoiceLive((s) => s.sessionUp)
+  const chainedActive = useStore(voiceChainedStore, (s) => s.active)
   const [busy, setBusy] = useState(false)
   // 口语停止词的 utterance 累积 + 1.5s 安静判定（hermes onTranscript
   // :254-275：语音模型自己不委托裸 stop，转写文本停下后判）
@@ -65,6 +70,8 @@ export const VoiceLiveButton: FC = () => {
     setActiveSession(null)
     voiceLiveStore.getState().setSessionUp(false)
     voiceLiveStore.getState().clearCaptions()
+    // 链式（hook 驱动）的停止 = 翻 active；enabled 边沿会让 hook end()。
+    voiceChainedStore.getState().setActive(false)
   }
 
   const start = async () => {
@@ -152,7 +159,17 @@ export const VoiceLiveButton: FC = () => {
       } else {
         // ── GPT-Live（OpenAI WebRTC 桥）──
         if (status.mode === 'chained') {
-          store.setError('链式模式没有语音（STT/TTS 提供方未接通）——在设置 → 语音切 GPT-Live 或 MOSS-Live。')
+          // 链式：STT/TTS 走本机 Rust（OpenAI 音频 API，key 链与 GPT-Live
+          // 相同）。没 key 如实红显；有 key 只翻开关，会话机在常驻驱动里。
+          const chained = await invoke<{ available: boolean; reason?: string }>(
+            'pi_voice_chained_status',
+          )
+          if (!chained.available) {
+            store.setError(chained.reason ?? '链式语音未配置（设置 → 语音填入 OpenAI key）')
+            return
+          }
+          voiceChainedStore.getState().setError(null)
+          voiceChainedStore.getState().setActive(true)
           return
         }
         if (!status.available) {
@@ -232,24 +249,28 @@ export const VoiceLiveButton: FC = () => {
 
   return (
     <button
-      aria-label={sessionUp ? '结束语音会话' : '开始语音会话'}
+      aria-label={sessionUp || chainedActive ? '结束语音会话' : '开始语音会话'}
       className={cn(
         'pointer-events-auto flex size-8 shrink-0 items-center justify-center rounded-[4px] transition-colors',
-        sessionUp
+        sessionUp || chainedActive
           ? 'text-rose-600 dark:text-rose-400'
           : 'text-muted-foreground hover:text-foreground',
       )}
       data-slot="voice-live-button"
-      data-stub={sessionUp ? undefined : 'true'}
-      onClick={() => (sessionUp ? stop() : void start())}
+      data-stub={sessionUp || chainedActive ? undefined : 'true'}
+      onClick={() => (sessionUp || chainedActive ? stop() : void start())}
       title={
-        sessionUp
+        sessionUp || chainedActive
           ? '结束语音会话'
-          : '开始双工语音（GPT-Live / MOSS-Live——在设置 → 语音配置）'
+          : '开始语音会话（模式在设置 → 语音）'
       }
       type="button"
     >
-      {sessionUp ? <PhoneOffIcon className="size-[20px]" /> : <PhoneIcon className="size-[20px]" />}
+      {sessionUp || chainedActive ? (
+        <PhoneOffIcon className="size-[20px]" />
+      ) : (
+        <PhoneIcon className="size-[20px]" />
+      )}
     </button>
   )
 }

@@ -132,6 +132,7 @@ mod pi_pkg;
 // GPT-Live 全双工语音桥（hermes tools/voice_live.py 等价面）：status + SDP
 // 交换端点——key 永不进前端（2026-11-11，用户"复制hermes moss live 桥接层"）
 mod pi_voice_live;
+mod pi_voice_chained;
 // MOSS Live 桥（模思智能 moss.cn 的 WSS 实时语音——wss://api.mosi.cn/
 // v1/realtime，握手头持 key；事件/音频经 emit 广播，2026-11-12）
 mod pi_voice_moss;
@@ -2572,6 +2573,9 @@ fn main() {
             pi_mcp_oauth::pi_mcp_oauth_complete,
             pi_mcp_oauth::pi_mcp_oauth_refresh,
             pi_mcp_oauth::pi_mcp_oauth_refresh_all,
+            pi_voice_chained::pi_voice_chained_status,
+            pi_voice_chained::pi_voice_chained_speak,
+            pi_voice_chained::pi_voice_chained_transcribe,
             pi_engine_bridges::pi_agent_message_ack,
             pi_engine_bridges::pi_approval_decision,
             pi_engine_bridges::pi_approvals_pending,

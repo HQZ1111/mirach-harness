@@ -63,7 +63,7 @@ tokio = { version = "1", features = ["sync", "time", "net", "macros"] }
 serde_json = "1"
 tokio-stream = "0.1"
 tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
-reqwest = { version = "0.12", features = ["blocking", "json"] }
+reqwest = { version = "0.12", features = ["blocking", "json", "multipart"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 # ExtensionUiHandler 是 #[async_trait] trait（pi extension_dispatcher），
 # impl 侧必须同宏展开签名（E0195 实证）

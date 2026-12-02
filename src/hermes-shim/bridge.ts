@@ -255,8 +255,41 @@ const ROUTES: { pattern: RegExp; handle: RouteHandler }[] = [
       const caps = await invokeOnce<{ agentDir: string }>('pi_capabilities')
       return { profile: caps.agentDir.split(/[\\/]/).filter(Boolean).pop() ?? 'default' }
     }
+  },
+  // ── 链式语音（chained）：hermes 网关 /api/audio/* 的宿主对偶 ────────────
+  {
+    pattern: /^\/api\/audio\/voice-config$/,
+    handle: async () => ({
+      // 宿主把两个方向都放在本机 Rust 里完成（OpenAI 音频 API）；如实报
+      // relay——voice-client-direct 会因此回落到下面对 relay 的直连端点。
+      stt: { mode: 'relay' as const },
+      tts: { mode: 'relay' as const }
+    })
+  },
+  {
+    pattern: /^\/api\/audio\/speak$/,
+    handle: async ctx => {
+      const body = ctx.body as { text?: string }
+      const result = await invokeOnce<{ data_url: string; mime_type: string; provider?: string }>(
+        'pi_voice_chained_speak',
+        { text: String(body?.text ?? '') }
+      )
+      return { ok: true, ...result }
+    }
+  },
+  {
+    pattern: /^\/api\/audio\/transcribe$/,
+    handle: async ctx => {
+      const body = ctx.body as { data_url?: string; mime_type?: string }
+      const result = await invokeOnce<{ transcript: string; provider?: string }>(
+        'pi_voice_chained_transcribe',
+        { dataUrl: String(body?.data_url ?? '') }
+      )
+      return { ok: true, ...result }
+    }
   }
 ]
+
 
 function required(query: URLSearchParams, key: string): string {
   const value = query.get(key)

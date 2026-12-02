@@ -6,6 +6,7 @@ import { ComposerStatsLine } from '@/components/assistant-ui/composer-stats-line
 import { WorkspaceComposerMenu } from '@/components/panes/hermes-sidebar/workspace-composer-menu';
 import { VoiceLivePanel } from '@/components/assistant-ui/voice-live-panel';
 import { VoiceLiveConversationDrive } from '@/components/assistant-ui/voice-live-conversation';
+import { VoiceChainedConversation, VoiceChainedPanel } from '@/components/assistant-ui/voice-chained-conversation';
 import { ThreadSessionIdProvider } from '@/components/assistant-ui/thread-session-id';
 import { AiMessageAvatar, UserMessageAvatar, useAiIdentityName, useUserIdentityName } from '@/components/assistant-ui/message-avatars';
 import { lookupLineageParentName } from "@/components/panes/session-manage/session-lineage-name";
@@ -1582,6 +1583,8 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
               这里消费（busy 先 cancelRun → aui.thread.append 提交）→ 回复经
               200ms tick 句界 speak 回语音。无会话 = no-op。 */}
           <VoiceLiveConversationDrive />
+          {/* 链式语音驱动（chained）：开关在 voiceChainedStore（列头语音钮）。 */}
+          <VoiceChainedConversation />
 
           <div
             data-slot="aui_message-group"
@@ -1643,6 +1646,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                       用户定稿"项目名右边，像微信语音通话钮"；字幕条/红显留
                       composer，钮与字幕条经 voiceLiveStore 传话）。 */}
                   <VoiceLivePanel />
+                  <VoiceChainedPanel />
                   {/* 会话维护条（手动压缩 / 撤销 / 重做）：pi 有这些能力但
                       此前无入口（docs/pi-coverage.md 缺口）。只在非运行态显示
                       ——运行中压缩会与自动压缩打架，撤销会与工具写入竞争。 */}
