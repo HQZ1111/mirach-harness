@@ -6,6 +6,18 @@
 
 ## 当前状态
 
+**✅ 2026-12-02（十八）：ask 卡升级为 hermes Clarify 形态**
+
+- 施工图（AGENTS 十七）执行完毕：ask-cards 薄壳复用镜像
+  `clarify/core/*`（QuestionBlock / ChoiceButton / 确认条 / 键盘 hook /
+  submit-shortcut），控制器仍是原 askBridge 状态机。选项 A.. 字母/数字
+  快捷键、方向键移动、Enter 提交、Cmd/Ctrl+Enter 强制提交；自由文本行与
+  跳过仍在。映射抽成纯函数 `ask-map.ts`（展示串带描述，提交回原始 label）。
+- 实机（CDP 注入挂起项）：卡渲染、按 A 选中、Enter 提交得到
+  `selected:["前端"]`；多选可多按、跳过发 `dismissed:true`。
+- 门禁：tsc 0 / vitest 1231（新增 7 条）。细节见 AGENTS「2026-12-02
+  （十八）」。
+
 **✅ 2026-11-29（二十八）：安装器真机（不隔离）验收通过 + 真机产物核对**
 
 - 用户确认后跑真 pipeline（`cd installer && npx tauri dev`，默认 devUrl 不带
