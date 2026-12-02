@@ -7709,3 +7709,14 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 当前会话无 todo/git 数据时面板收成隐藏态，英文实测暂未取到（tsc +
   vitest 覆盖）；有状态数据时分区标题走 T。
 - 门禁：tsc 0 / vitest 1239。
+
+### 2026-12-03（三十一）i18n 第六块：停止横幅 / 错误行 / 引擎等待 / 重试行
+
+- 字典新增 7 键：已停止、运行出错、会话打开失败、正在准备会话（引擎载入中）…、
+  模型请求失败，/s 后自动重试（第/ 次）三段拼接。
+- 迁移：StoppedRunRow（reason）、RunErrorRow（title）、EngineAttachHint、
+  LiveRetryRow（label）。官方 StoppedRun 元素内的 Continue/Discard 本来就是
+  上游英文键，不归宿主字典。
+- 实机（en）：发消息 → 停止钮 = "Stop generating" → 横幅 = "Stopped"；
+  切回 zh 恢复。
+- 门禁：tsc 0 / vitest 1239。

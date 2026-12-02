@@ -313,6 +313,7 @@ const parseTurnState = (raw: unknown): TurnStateProjection | null => {
 // 显示位置 = 对话流内（与压缩行同壳体）：它是“本轮正在发生的事”，不是全局
 // 错误；放到输入框上方会被误认为输入区状态。重试成功后该行自然消失。
 const LiveRetryRow: FC = () => {
+  const t = useHostT()
   const raw = useAuiState((s) => s.thread.state);
   const st = parseTurnState(raw);
   const r = st?.providerRetry;
@@ -342,7 +343,7 @@ const LiveRetryRow: FC = () => {
     <div data-slot="aui_retry-row">
       <MarkerDivider
         kind="retry"
-        label={`模型请求失败，${seconds}s 后自动重试（第 ${attempt}/${maxRetries} 次）`}
+        label={`${t('模型请求失败，')}${seconds}${t('s 后自动重试（第')} ${attempt}/${maxRetries}${t(' 次）')}`}
         icon={<RefreshCwIcon aria-hidden className="size-[var(--size-icon-sm)] shrink-0" />}
         running
         {...(detail === undefined ? {} : { detail })}
@@ -455,6 +456,7 @@ const SessionLineBar: FC = () => {
 // assistant 段已收到的文本。挂载点在 ViewportFooter（thread 级，无 message
 // scope）——只允许读 s.thread.*。
 const StoppedRunRow: FC = () => {
+  const t = useHostT()
   const aui = useAui();
   const interrupted =
     useAuiState((s) => parseTurnState(s.thread.state)?.interrupted) === true;
@@ -507,7 +509,7 @@ const StoppedRunRow: FC = () => {
       data-slot="aui_stopped-run-banner"
       // 模板按空格 join words——中文整段作为单个词传入，不切分
       words={lastAssistantText ? [lastAssistantText] : []}
-      reason="已停止"
+      reason={t('已停止')}
       onContinue={onContinue}
       onDiscard={() => setDismissed(true)}
       className="w-full max-w-none pt-1"
@@ -523,6 +525,7 @@ const StoppedRunRow: FC = () => {
 // **挂点**（2026-11-27 用户：「错误信息是否应该显示在那轮对话的地方，参考
 // hermes」）：不再挂 footer，而是挂在对话流末尾。
 const RunErrorRow: FC = () => {
+  const t = useHostT()
   const { error, retryable } = useErrorBridge();
   const aui = useAui();
   const isRunning = useAuiState((s) => s.thread.isRunning);
@@ -602,7 +605,7 @@ const RunErrorRow: FC = () => {
     <div data-slot="aui_run-error-row" className="flex flex-col gap-1">
       <ErrorState
         data-slot="aui_run-error-bar"
-        title={retryable ? "运行出错" : "会话打开失败"}
+        title={retryable ? t('运行出错') : t('会话打开失败')}
         detail={error}
         retrying={false}
         onRetry={retryable && lastUserId !== null ? reload : undefined}
@@ -953,6 +956,7 @@ const MessageWithDaySeparator: FC = memo(function MessageWithDaySeparator() {
  *  还在后台 replay——composer 上方如实一行「正在准备会话」，发送会等它
  *  就绪（prompt 持锁，不打在旧会话上）。 */
 const EngineAttachHint: FC = () => {
+  const t = useHostT()
   const attaching = useEngineAttaching();
   const isRunning = useAuiState((s) => s.thread.isRunning);
   if (!attaching || isRunning) return null;
@@ -961,7 +965,7 @@ const EngineAttachHint: FC = () => {
       data-slot="aui_engine-attach-hint"
       className="text-muted-foreground px-2 py-1 text-xs"
     >
-      正在准备会话（引擎载入中）…
+      {t('正在准备会话（引擎载入中）…')}
     </div>
   );
 };

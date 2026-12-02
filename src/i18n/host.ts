@@ -97,6 +97,13 @@ const ZH = {
   '计划': '计划',
   '终端': '终端',
   '智能体': '智能体',
+  '已停止': '已停止',
+  '运行出错': '运行出错',
+  '会话打开失败': '会话打开失败',
+  '正在准备会话（引擎载入中）…': '正在准备会话（引擎载入中）…',
+  '模型请求失败，': '模型请求失败，',
+  's 后自动重试（第': 's 后自动重试（第',
+  ' 次）': ' 次）',
 } as const
 
 export type HostKey = keyof typeof ZH
@@ -184,6 +191,13 @@ const EN: Record<HostKey, string> = {
   '计划': 'Plan',
   '终端': 'Terminals',
   '智能体': 'Agents',
+  '已停止': 'Stopped',
+  '运行出错': 'Run failed',
+  '会话打开失败': 'Could not open session',
+  '正在准备会话（引擎载入中）…': 'Preparing session (engine loading)…',
+  '模型请求失败，': 'Model request failed; retrying in ',
+  's 后自动重试（第': 's (attempt ',
+  ' 次）': ')',
 }
 
 /** 当前语言下取文案（不在字典里的原文原样返回）。 */
