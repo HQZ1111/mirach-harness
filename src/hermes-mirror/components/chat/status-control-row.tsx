@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { cn } from '@/lib/utils'
 
 import { StatusRow } from './status-row'

@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { type RefObject, useCallback, useLayoutEffect, useState } from 'react'
 
-import { useResizeObserver } from '@/hooks/use-resize-observer'
+import { useResizeObserver } from '@/hermes-mirror/hooks/use-resize-observer'
 import { triggerHaptic } from '@/lib/haptics'
 import {
   $composerPopout,

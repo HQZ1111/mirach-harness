@@ -1,6 +1,6 @@
 import { type FC, useCallback, useEffect, useRef } from 'react'
 
-import { useResizeObserver } from '@/hooks/use-resize-observer'
+import { useResizeObserver } from '@/hermes-mirror/hooks/use-resize-observer'
 import { onThemeRepaint } from '@/hermes-mirror/hooks/use-theme-epoch'
 import { createBudgetedLoop } from '@/hermes-mirror/lib/budgeted-loop'
 

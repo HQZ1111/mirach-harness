@@ -16,10 +16,10 @@ import {
 } from 'react'
 
 import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
-import { SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
-import { Button } from '@/components/ui/button'
+import { SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/hermes-mirror/components/chat/scaffold-row'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import { CardStack, type CardStackAction } from '@/hermes-mirror/components/ui/card-stack'
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import {
   Dialog,
   DialogContent,
@@ -27,10 +27,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
+} from '@/hermes-mirror/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/hermes-mirror/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { Tip } from '@/components/ui/tooltip'
+import { Input } from '@/hermes-mirror/components/ui/input'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { ChevronDown, Loader2 } from '@/lib/icons'

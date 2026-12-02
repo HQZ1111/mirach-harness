@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
 import { composerPanelCard } from '@/hermes-mirror/components/chat/composer-dock'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/hermes-mirror/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger
 } from '@/hermes-mirror/components/ui/dropdown-menu'
 import { Kbd } from '@/hermes-mirror/components/ui/kbd'
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { Clipboard, FileText, FolderOpen, type IconComponent, ImageIcon, Link, MessageSquareText } from '@/lib/icons'
 import { cn } from '@/lib/utils'

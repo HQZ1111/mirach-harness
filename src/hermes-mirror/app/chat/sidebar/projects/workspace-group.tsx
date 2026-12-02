@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import type * as React from 'react'
 
 import { type NewSessionPlacement, type NewSessionSplitHandler, startNewSessionDrag } from '@/hermes-mirror/app/chat/new-session-drag'
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { ProfileGlyph } from '@/hermes-mirror/components/ui/profile-glyph'
 import type { SessionInfo } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'

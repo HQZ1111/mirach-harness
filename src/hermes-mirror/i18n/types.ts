@@ -1,3 +1,4 @@
+import type { ApprovalCopy } from './types_approval'
 // health: allow FILE_LINES -- the copy contract for the usage-window plan keys every locale adds (allowance gauges, Large/Free tags, the limit card)
 // Desktop i18n type contract.
 //
@@ -2473,6 +2474,8 @@ catalog: CatalogTranslations
       urlLabel: string
       urlPlaceholder: string
       urlInvalid: string
+      runHere: string
+      sandboxed: string
       tokenLabel: string
       tokenPlaceholder: string
       tokenSavedHint: string
@@ -2880,6 +2883,9 @@ catalog: CatalogTranslations
   composer: {
     message: string
     wakingProfile: (profile: string) => string
+    switchingProfile: (profile: string) => string
+    switchingProfileSlow: string
+    switchProfileFailed: (profile: string) => string
     placeholderStarting: string
     placeholderReconnecting: string
     placeholderFollowUp: string
@@ -3904,6 +3910,7 @@ catalog: CatalogTranslations
       loadingSession: string
       showEarlier: string
       loadingResponse: string
+      responseContinuing: string
       loadingLocalModel: (model: string) => string
       processingPrompt: string
       resumeWhenBackgroundDone: (count: number) => string
@@ -3956,6 +3963,18 @@ catalog: CatalogTranslations
       errorAuthKinds: { api_key: ErrorCardCopy; oauth: Pick<ErrorCardCopy, 'title'> }
       /** Collapsed "Details" line holding the raw provider/gateway text. */
       errorDetails: string
+      errorHideDetails: string
+      errorDetailsCopy: string
+      errorCopyRaw: string
+      errorContinue: string
+      errorOpenProviderSettings: (provider: string) => string
+      errorOpenSetupGuide: string
+      errorSetupGuideLink: string
+      errorOpenModelSettings: string
+      errorStartNewChatLink: string
+      errorChooseModelLink: string
+      errorRetryAtResetShort: (time: string) => string
+      errorRateLimitResetBody: (provider: string, time: string) => string
       /** Stands in for the provider name when the descriptor carries none. */
       errorGenericProvider: string
       /** Global toast title for a mid-turn gateway `error` event. */
@@ -4023,29 +4042,16 @@ catalog: CatalogTranslations
       sendEdited: string
       attachingFile: string
     }
-    approval: {
-      gatewayDisconnected: string
-      sendFailed: string
-      reconnect: string
-      timedOutSystemLine: string
-      openSafetySettings: string
-      run: string
-      command: string
-      commandDetails: string
-      moreOptions: string
-      allowSession: string
-      alwaysAllowMenu: string
-      jumpToApproval: string
-      reject: string
-      alwaysTitle: string
-      alwaysDescription: (pattern: string) => string
-      alwaysAllow: string
-    }
+    approval: ApprovalCopy
     clarify: ClarifyCopy
     themePicker: ThemePickerCopy
     catalogInstall: CatalogInstallTranslations
     mcpSetup: {
       installTitle: string
+      launchCommand: (target: string) => string
+      launchRemote: (target: string) => string
+      launchEnv: (keys: string) => string
+      launchCwd: (dir: string) => string
       enableTitle: string
       authorizeTitle: string
       installAction: string

@@ -2,9 +2,9 @@ import { memo, useCallback, useState } from 'react'
 
 import { StatusControlRow } from '@/hermes-mirror/components/chat/status-control-row'
 import { StatusSection } from '@/hermes-mirror/components/chat/status-section'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import {
   ContextMenu,
   ContextMenuContent,

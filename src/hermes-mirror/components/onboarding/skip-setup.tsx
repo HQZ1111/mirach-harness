@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 
 import { useGatewayRequest } from '@/hermes-mirror/app/gateway/hooks/use-gateway-request'
 import { skipIntro } from '@/hermes-mirror/components/onboarding/first-run/intro'
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { notifyError } from '@/hermes-mirror/store/notifications'
 import { skipOnboarding } from '@/hermes-mirror/store/onboarding-run'

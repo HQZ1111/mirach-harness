@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import { useI18n } from '@/i18n'
 import { $restoredDraftNotice, dismissRestoredDraftNotice, undoRestoredDraft } from '@/hermes-mirror/store/composer'
 

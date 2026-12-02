@@ -1,4 +1,4 @@
-import { useAuiState, useMessageRuntime } from '@assistant-ui/react'
+import { useAui, useAuiState } from '@assistant-ui/react'
 import { registryBackendScopeKey } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { type MouseEvent, useCallback } from 'react'
@@ -137,7 +137,7 @@ export function useTapbackDoubleClick(
   role: ChatMessage['role']
 ): ((event: MouseEvent<HTMLElement>) => void) | undefined {
   const enabled = useStore($reactionsEnabled)
-  const messageRuntime = useMessageRuntime()
+  const messageRuntime = useAui().message
   const sessionView = useSessionView()
   const runtimeSessionId = useStore(sessionView.$runtimeId)
   const storedSessionId = useStore(sessionView.$storedId)

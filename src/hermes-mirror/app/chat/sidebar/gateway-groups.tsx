@@ -6,8 +6,8 @@ import { useMemo, useState } from 'react'
 
 import { type NewSessionSplitHandler, startNewSessionDrag } from '@/hermes-mirror/app/chat/new-session-drag'
 import { type ProfileGroupHeaderContribution, SIDEBAR_PROFILE_GROUP_HEADER_AREA } from '@/hermes-mirror/app/routes'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import {
   Dialog,
   DialogContent,
@@ -15,9 +15,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
+} from '@/hermes-mirror/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/hermes-mirror/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { ProfileGlyph } from '@/hermes-mirror/components/ui/profile-glyph'
 import { useContributions } from '@/hermes-mirror/contrib'
 import { ContribBoundary, ContribRender } from '@/hermes-mirror/contrib/react/boundary'

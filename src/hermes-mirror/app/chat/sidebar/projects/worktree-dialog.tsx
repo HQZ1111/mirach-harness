@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import {
   Command,
   CommandEmpty,
@@ -11,7 +11,7 @@ import {
   CommandItem,
   CommandItemCheck,
   CommandList
-} from '@/components/ui/command'
+} from '@/hermes-mirror/components/ui/command'
 import {
   Dialog,
   DialogContent,
@@ -19,8 +19,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+} from '@/hermes-mirror/components/ui/dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/hermes-mirror/components/ui/popover'
 import { SanitizedInput } from '@/hermes-mirror/components/ui/sanitized-input'
 import type { HermesGitBranch } from '@/hermes-mirror/global'
 import { useI18n } from '@/i18n'

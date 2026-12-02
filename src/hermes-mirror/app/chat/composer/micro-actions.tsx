@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 
 import { composerFloatingPill } from '@/hermes-mirror/components/chat/composer-dock'
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { useSessionSlice } from '@/hermes-mirror/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import { $composerActionsBySession, type ComposerAction } from '@/hermes-mirror/store/composer-actions'

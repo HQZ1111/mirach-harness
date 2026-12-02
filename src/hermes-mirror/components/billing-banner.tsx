@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 
 import { StatusRow } from '@/hermes-mirror/components/chat/status-row'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { useI18n } from '@/i18n'
 import { $billingBlock, billingCtaLabel, clearBillingBlock, runBillingRecovery } from '@/hermes-mirror/store/billing-block'
 import { recordFriction } from '@/hermes-mirror/store/desktop-metrics'

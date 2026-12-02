@@ -8,7 +8,7 @@ import {
   COMPOSER_SURFACE_HEIGHT_VAR,
   setSurfaceVar
 } from '@/hermes-mirror/app/chat/surface-vars'
-import { useResizeObserver } from '@/hooks/use-resize-observer'
+import { useResizeObserver } from '@/hermes-mirror/hooks/use-resize-observer'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 
 import {

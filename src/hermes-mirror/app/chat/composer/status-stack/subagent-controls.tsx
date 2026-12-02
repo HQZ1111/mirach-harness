@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { useI18n } from '@/i18n'
 import { requestForOwnedSession } from '@/hermes-mirror/store/session-states'
 

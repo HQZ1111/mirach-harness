@@ -5,9 +5,7 @@ import {
   ErrorPrimitive,
   MessagePrimitive,
   useAui,
-  useAuiState,
-  useMessageRuntime,
-  useThreadRuntime
+  useAuiState
 } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import { type FC, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useState } from 'react'
@@ -233,8 +231,12 @@ const AssistantMessageBody: FC<AssistantMessageProps & { collapsedNotice?: null 
   onDismissError
 }) => {
   const messageId = useAuiState(s => s.message.id)
-  const messageRuntime = useMessageRuntime()
-  const threadRuntime = useThreadRuntime()
+  // assistant-ui 0.15 的 AUI 作用域映射：宿主钉 0.15 线，上游 0.14 的
+  // useMessageRuntime/useThreadRuntime 已移除——等价取 scoped client
+  // （非业务改写；getState()/message({id}) 与 0.14 语义一一对应）。
+  const aui = useAui()
+  const messageRuntime = aui.message
+  const threadRuntime = aui.thread
   const responseIds = useContext(ResponseMessageIds)
   const responseTail = responseIds.length === 0 || responseIds.at(-1) === messageId
   const { t } = useI18n()
@@ -281,7 +283,7 @@ const AssistantMessageBody: FC<AssistantMessageProps & { collapsedNotice?: null 
     () =>
       responseIds.length
         ? responseIds
-            .map(id => messageContentText(threadRuntime.getMessageById(id).getState().content))
+            .map(id => messageContentText(threadRuntime.message({ id }).getState().content))
             .filter(Boolean)
             .join('\n\n')
         : messageContentText(messageRuntime.getState().content),
@@ -673,7 +675,7 @@ const updateApiKeyRoute = (surface: ErrorSurface | undefined) => {
 // (user-message.tsx ActionBarPrimitive.Edit). Retry would reproduce the
 // refusal; changing the words is the only way forward.
 const EditPreviousMessageAction: FC<{ className: string; label: string }> = ({ className, label }) => {
-  const threadRuntime = useThreadRuntime()
+  const threadRuntime = useAui().thread
 
   const previousUserMessageId = useAuiState(s => {
     const messages = s.thread.messages
@@ -695,7 +697,7 @@ const EditPreviousMessageAction: FC<{ className: string; label: string }> = ({ c
 
     triggerHaptic('selection')
     notifyThreadEditOpen()
-    threadRuntime.getMessageById(previousUserMessageId).composer.beginEdit()
+    threadRuntime.message({ id: previousUserMessageId }).composer().beginEdit()
   }, [previousUserMessageId, threadRuntime])
 
   if (!previousUserMessageId) {

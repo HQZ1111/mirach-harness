@@ -1,5 +1,6 @@
 import type { TranslucencyState, GatewayWsUrlResult } from '@/shared'
-import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopAuthProvider, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
+import type { PetOverlayBounds, PetOverlayControl, PetOverlayOpenRequest, PetOverlayStatePayload } from '@/hermes-mirror/store/pet-overlay'
+import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopAuthProvider, DesktopBootProgress, DesktopProfileBackendConfirm, DesktopProfileBackendInput, DesktopProfileBackendTarget, UpdateHoldWire, WindowSizeMode, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopConnectionKind, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateCommit, DesktopUpdateDirtyStrategy, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, RuntimeSource, UpdateRunReport, UpdaterMechanismClient } from '@/hermes-mirror/global'
 /**
  * `@/global` shim — the desktop types the capabilities tree imports.
  *
@@ -292,6 +293,56 @@ export interface HermesDesktopBridge {
   openDir?: (path: string) => Promise<{ error?: string; ok: boolean }>
   openExternal: (url: string) => Promise<void>
   reconcileDesktopPlugins?: () => Promise<string[]>
+  /** 本地 <rpi home>/logs 目录（错误卡「打开日志」用）。运行时缺席：宿主日志面在引擎侧。 */
+  /** 弹出生动的宠物浮窗（上游主进程 IPC）：宿主无独立宠物窗口，运行时不实现。 */
+  petOverlay?: {
+    open: (request: PetOverlayOpenRequest) => Promise<{ ok: boolean; bounds?: PetOverlayBounds }>
+    close: () => Promise<{ ok: boolean }>
+    setBounds: (bounds: PetOverlayBounds) => void
+    setIgnoreMouse: (ignore: boolean) => void
+    setFocusable: (focusable: boolean) => void
+    pushState: (payload: PetOverlayStatePayload) => void
+    control: (payload: PetOverlayControl) => void
+    onState: (callback: (payload: PetOverlayStatePayload) => void) => () => void
+    onControl: (callback: (payload: PetOverlayControl) => void) => () => void
+  }
+  /** 聊天首启引导（上游 chatOnboarding IPC）：宿主直接进聊天，运行时缺席。 */
+  chatOnboarding?: {
+    size: (mode: WindowSizeMode) => void
+  }
+  /** 连接应用事件（跨窗口通知）：宿主无该广播面，运行时缺席。 */
+  onConnectionApplied?: (callback: (detail?: { profile?: string }) => void) => () => void
+  /** 系统电源恢复事件（终端断线重连用）：宿主监听面未建，运行时缺席。 */
+  onPowerResume?: (callback: () => void) => () => void
+  /** 终端 PTY 桥（上游主进程 node-pty）。宿主终端走自身 Rust PTY，此成员不实现。 */
+  terminal: {
+    attach: (id: string) => Promise<boolean>
+    cwd: (id: string) => Promise<string | null>
+    dispose: (id: string) => Promise<boolean>
+    detach?: (id: string) => Promise<boolean>
+    closeSaved?: (restoreKey: string) => Promise<boolean>
+    onState?: (id: string, callback: (state: HermesTerminalState) => void) => () => void
+    onData: (id: string, callback: (payload: string, options?: { replay: boolean }) => void) => () => void
+    onExit: (id: string, callback: (payload: HermesTerminalExit) => void) => () => void
+    resize: (id: string, size: { cols: number; rows: number }) => Promise<boolean>
+    start: (options?: {
+      cols?: number
+      connectionId?: null | string
+      cwd?: string
+      profile?: string
+      rows?: number
+      restoreKey?: string
+      resumeOnly?: boolean
+    }) => Promise<{ ok: boolean; id?: string; error?: string }>
+    write: (id: string, data: string) => Promise<boolean>
+  }
+  /** Plugin SDK host.setProfileBackend / clearProfileBackend（主进程原生确认）。 */
+  setProfileBackend?: (payload: DesktopProfileBackendInput) => Promise<{ applied: boolean }>
+  confirmSetProfileBackend?: (payload: DesktopProfileBackendTarget) => Promise<DesktopProfileBackendConfirm>
+  clearProfileBackend?: (payload: DesktopProfileBackendTarget & { grant?: string }) => Promise<{ applied: boolean }>
+  confirmClearProfileBackend?: (payload: DesktopProfileBackendTarget) => Promise<DesktopProfileBackendConfirm>
+
+  logsRoot?: (profile?: string) => Promise<string>
   removeDesktopPlugin?: (id: string) => Promise<{ error?: string; ok: boolean }>
   revealPath?: (path: string) => Promise<boolean>
   sanitizeWorkspaceCwd?: (cwd: string) => Promise<string>

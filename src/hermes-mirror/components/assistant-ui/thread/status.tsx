@@ -7,7 +7,7 @@ import { activitySignature, toolNarratesWait, TURN_QUIET_S } from '@/hermes-mirr
 import { toolPresentVerb } from '@/hermes-mirror/components/assistant-ui/tool/run-summary'
 import { useElapsedSeconds } from '@/hermes-mirror/components/chat/activity-timer'
 import { ActivityTimerText } from '@/hermes-mirror/components/chat/activity-timer-text'
-import { SCAFFOLD_LABEL_CLASS } from '@/components/chat/scaffold-row'
+import { SCAFFOLD_LABEL_CLASS } from '@/hermes-mirror/components/chat/scaffold-row'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Loader } from '@/hermes-mirror/components/ui/loader'
 import { StatusPulse } from '@/hermes-mirror/components/ui/status-pulse'

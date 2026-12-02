@@ -1,6 +1,6 @@
 'use client'
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription } from '@/hermes-mirror/components/ui/alert'
 import { useI18n } from '@/i18n'
 import { AlertTriangle } from '@/lib/icons'
 

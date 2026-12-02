@@ -6,9 +6,9 @@ import { StatusControlRow } from '@/hermes-mirror/components/chat/status-control
 import { StatusPendingIcon } from '@/hermes-mirror/components/chat/status-pending-icon'
 import { StatusRow } from '@/hermes-mirror/components/chat/status-row'
 import { StatusSection } from '@/hermes-mirror/components/chat/status-section'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -23,7 +23,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
+} from '@/hermes-mirror/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,7 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/hermes-mirror/components/ui/dropdown-menu'
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { writeClipboardText } from '@/lib/clipboard'
 import {

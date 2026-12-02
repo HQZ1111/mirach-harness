@@ -7231,3 +7231,31 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
   真身解决。
 - 新基线：**tsc 309**（缺失模块 0；新增文件带出各自的宿主对偶漂移，与 110
   时期同配方逐文件清）。门禁 vitest 103/1224 绿。
+
+### 2026-12-02（四）残余 309 → 148：assistant-ui 0.15 适配 + 桥面第三批 + i18n 双批
+
+- **assistant-ui 版本线真相**：上游 hermes 0.14.29（0.14 自带 useAui 系新 API），
+  宿主 0.15.22 **移除了 0.14 的 legacy hooks**（useMessageRuntime/useThreadRuntime）。
+  镜像文件的适配口径（仅两处文件、4 个调用点，非业务改写）：
+  `useMessageRuntime()` → `useAui().message`；`useThreadRuntime()` → `useAui().thread`；
+  `threadRuntime.getMessageById(id)` → `threadRuntime.message({ id })`；
+  `.composer.beginEdit()` → `.composer().beginEdit()`（0.15 的 composer 是方法）。
+- **桥面第三批成员**（global.d.ts 逐字、运行时缺席）：petOverlay 全块、
+  setProfileBackend/confirmSet/clear/confirmClear、chatOnboarding、onConnectionApplied、
+  onPowerResume、terminal 全块、logsRoot；类型 DesktopBootProgress/UpdateHoldWire
+  （electron/update-hold-types.ts 进 EXTRA_UP）、DesktopProfileBackend{Input,Target,Confirm}、
+  WindowSizeMode（electron/window-size-types.ts 进 EXTRA_UP）、PetOverlay*（来自
+  store/pet-overlay 镜像真身）。桶现 55 声明 + 7 re-export。
+- **i18n 新结构**：approval 文案上游已拆独立文件（`i18n/en_approval.ts` +
+  `zh_approval.ts` + `types_approval.ts`，类型 `ApprovalCopy`）——en/zh/types
+  三处的内联 approval 块已替换为 `approval: enApproval/zhApproval/ApprovalCopy`。
+  error 卡片键（errorHideDetails/errorDetailsCopy/errorCopyRaw/errorContinue/
+  errorOpenProviderSettings/errorOpenSetupGuide/errorSetupGuideLink/
+  errorOpenModelSettings/errorStartNewChatLink/errorChooseModelLink/
+  errorRetryAtResetShort/errorRateLimitResetBody）三件套补齐；
+  switchingProfile/switchingProfileSlow/switchProfileFailed、runHere/sandboxed、
+  launch{Command,Remote,Env,Cwd} 同批。
+- **脚本化**：`repoint-ui-imports.mjs`（镜像文件 @/components/ui/* 一律改指
+  镜像真身，每波 vendor 后跑）；`vendor-abs.mjs`（按 tsc 日志 @/ 缺失批量
+  vendor+改指）；vendor-rel2 已支持 ../ + posix 归一化。
+- 新基线：**tsc 148**（0 缺失模块；单文件簇 ≤4），vitest 103/1224 绿。

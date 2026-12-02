@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import { ChevronRight } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 

@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 
 import { ProfileGlyph } from '@/hermes-mirror/components/ui/profile-glyph'
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { resolveProfileColor } from '@/lib/profile-color'
 import { $profileColors, normalizeProfileKey } from '@/hermes-mirror/store/profile'

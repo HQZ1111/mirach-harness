@@ -2,8 +2,8 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { ListRow, Pill } from '@/app/settings/primitives'
 import { WebappOauthPasteField } from '@/hermes-mirror/app/settings/webapp-oauth-paste-field'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { useI18n } from '@/i18n'
 import { AlertCircle, Check, Loader2, LogIn } from '@/lib/icons'
 

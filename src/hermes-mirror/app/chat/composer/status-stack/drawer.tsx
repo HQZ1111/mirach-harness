@@ -2,8 +2,8 @@ import './drawer.css'
 
 import type { ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Tip } from '@/components/ui/tooltip'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 
 interface StatusDrawerContentProps {

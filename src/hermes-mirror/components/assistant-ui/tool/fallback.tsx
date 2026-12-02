@@ -32,7 +32,7 @@ import {
   SCAFFOLD_LABEL_CLASS,
   SCAFFOLD_META_CLASS,
   ScaffoldRow
-} from '@/components/chat/scaffold-row'
+} from '@/hermes-mirror/components/chat/scaffold-row'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'

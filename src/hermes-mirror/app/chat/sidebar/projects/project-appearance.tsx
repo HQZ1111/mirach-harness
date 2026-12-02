@@ -1,6 +1,6 @@
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { ColorSwatches } from '@/hermes-mirror/components/ui/color-swatches'
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { PROFILE_SWATCHES } from '@/lib/profile-color'
 import { cn } from '@/lib/utils'
 

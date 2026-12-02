@@ -6,7 +6,7 @@ import { messageContentText } from '@/hermes-mirror/components/assistant-ui/thre
 import { PluginCardRow, useClaimedPluginCard } from '@/hermes-mirror/components/assistant-ui/thread/plugin-card'
 import { MessageTimelineTimestamp } from '@/hermes-mirror/components/assistant-ui/thread/timeline-timestamp'
 import { UserMessageText } from '@/hermes-mirror/components/assistant-ui/thread/user-message-text'
-import { SCAFFOLD_GLYPH_CLASS, SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
+import { SCAFFOLD_GLYPH_CLASS, SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/hermes-mirror/components/chat/scaffold-row'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { LogView } from '@/hermes-mirror/components/ui/log-view'
 import { ToolIcon } from '@/hermes-mirror/components/ui/tool-icon'

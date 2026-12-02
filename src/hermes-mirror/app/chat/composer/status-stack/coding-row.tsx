@@ -10,10 +10,10 @@ import {
   type MenuKit,
   renderActionItem
 } from '@/hermes-mirror/components/ui/actions-menu'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'
-import { DiffCount } from '@/components/ui/diff-count'
+import { DiffCount } from '@/hermes-mirror/components/ui/diff-count'
 import type { HermesGitBranch } from '@/hermes-mirror/global'
 import { useI18n } from '@/i18n'
 import { displayPath } from '@/hermes-mirror/lib/display-path'

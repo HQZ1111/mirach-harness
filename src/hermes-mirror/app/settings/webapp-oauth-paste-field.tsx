@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { type ReactElement, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { useI18n } from '@/i18n'
 import { $webappOauthPending, completeWebappOauth } from '@/hermes-mirror/lib/browser-saved-connection-oauth'
 import { notifyError } from '@/hermes-mirror/store/notifications'

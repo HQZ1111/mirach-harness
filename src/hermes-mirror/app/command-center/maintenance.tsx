@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { PageLoader } from '@/hermes-mirror/components/page-loader'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@/hermes-mirror/components/ui/badge'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import {
   type ActionResponse,
   type CuratorStatusResponse,

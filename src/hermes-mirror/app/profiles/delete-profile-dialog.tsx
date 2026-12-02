@@ -1,5 +1,5 @@
 import type { ProfileScope } from '@/hermes-mirror/api/client'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import { deleteProfile } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { retireLocalProfileGateways } from '@/hermes-mirror/store/gateway'

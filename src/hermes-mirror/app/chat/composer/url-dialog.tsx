@@ -1,6 +1,6 @@
 import type * as React from 'react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -8,8 +8,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+} from '@/hermes-mirror/components/ui/dialog'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { useI18n } from '@/i18n'
 import { Globe } from '@/lib/icons'
 

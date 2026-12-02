@@ -17,13 +17,13 @@ import {
   type MenuKit,
   renderActionItem
 } from '@/hermes-mirror/components/ui/actions-menu'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { ColorSwatches } from '@/hermes-mirror/components/ui/color-swatches'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/hermes-mirror/components/ui/dialog'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { renameSession } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'

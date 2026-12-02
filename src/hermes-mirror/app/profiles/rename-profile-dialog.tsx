@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { ProfileScope } from '@/hermes-mirror/api/client'
 import { ActionStatus } from '@/hermes-mirror/components/ui/action-status'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
+} from '@/hermes-mirror/components/ui/dialog'
 import { Field, FieldHint } from '@/hermes-mirror/components/ui/field'
 import { SanitizedInput } from '@/hermes-mirror/components/ui/sanitized-input'
 import { renameProfile } from '@/hermes-mirror/hermes'

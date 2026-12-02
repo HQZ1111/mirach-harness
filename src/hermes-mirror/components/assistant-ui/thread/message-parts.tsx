@@ -26,7 +26,7 @@ import { parseMaybeObject, toolCallFailed } from '@/hermes-mirror/components/ass
 import { formatElapsed, useElapsedSeconds, useMeasuredDuration } from '@/hermes-mirror/components/chat/activity-timer'
 import { ActivityTimerText } from '@/hermes-mirror/components/chat/activity-timer-text'
 import { GeneratedImage } from '@/hermes-mirror/components/chat/generated-image-result'
-import { SCAFFOLD_LABEL_CLASS, SCAFFOLD_META_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
+import { SCAFFOLD_LABEL_CLASS, SCAFFOLD_META_CLASS, ScaffoldRow } from '@/hermes-mirror/components/chat/scaffold-row'
 import { useI18n } from '@/i18n'
 import { mcpTargets, toolLabels } from '@/hermes-mirror/lib/connector-tools'
 import { generatedImageFromResult } from '@/hermes-mirror/lib/generated-images'

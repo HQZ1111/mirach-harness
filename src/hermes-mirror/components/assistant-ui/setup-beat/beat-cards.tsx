@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import { Chip } from '@/hermes-mirror/components/ui/chip'
-import { Input } from '@/components/ui/input'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { BeatOption } from '@/hermes-mirror/store/setup-beat'

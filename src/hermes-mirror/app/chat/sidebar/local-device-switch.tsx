@@ -2,7 +2,7 @@ import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { useRef, useState } from 'react'
 
 import { FirstRunRemoteSetup } from '@/hermes-mirror/components/remote-setup/first-run'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import { useI18n } from '@/i18n'
 import { localBootstrapNeeded } from '@/hermes-mirror/lib/local-backend-probe'
 import { notifyError } from '@/hermes-mirror/store/notifications'

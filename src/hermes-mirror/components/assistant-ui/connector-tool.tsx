@@ -11,7 +11,7 @@ import { ConnectorDirectoryCard } from '@/hermes-mirror/components/assistant-ui/
 import { ToolFallback } from '@/hermes-mirror/components/assistant-ui/tool/fallback'
 import { TypedAnswer } from '@/hermes-mirror/components/assistant-ui/typed-answer'
 import { useConnectionOwner } from '@/hermes-mirror/components/assistant-ui/use-connection-owner'
-import { SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
+import { SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/hermes-mirror/components/chat/scaffold-row'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { ConnectorCard, ConnectorRow, type ConnectorRowMark, ConnectorSummary } from '@/hermes-mirror/components/ui/connector-card'
 import { ConnectorLogo } from '@/hermes-mirror/components/ui/connector-logo'

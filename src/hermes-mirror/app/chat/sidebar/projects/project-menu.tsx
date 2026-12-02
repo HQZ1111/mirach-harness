@@ -10,8 +10,8 @@ import {
   type MenuKit,
   renderActionItem
 } from '@/hermes-mirror/components/ui/actions-menu'
-import { Codicon } from '@/components/ui/codicon'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/hermes-mirror/components/ui/dropdown-menu'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent } from '@/hermes-mirror/components/ui/popover'
 import { useI18n } from '@/i18n'
 import { isDesktopFsRemoteMode } from '@/hermes-mirror/lib/desktop-fs'
 import { cn } from '@/lib/utils'

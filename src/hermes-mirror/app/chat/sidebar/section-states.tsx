@@ -1,9 +1,9 @@
 import { useStore } from '@nanostores/react'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, AlertDescription, AlertTitle } from '@/hermes-mirror/components/ui/alert'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { Skeleton } from '@/hermes-mirror/components/ui/skeleton'
 import { useI18n } from '@/i18n'
 import { openExternalLink } from '@/hermes-mirror/lib/external-link'
 import { AlertTriangle, ExternalLink } from '@/lib/icons'

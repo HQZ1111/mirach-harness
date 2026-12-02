@@ -1,8 +1,8 @@
 import { memo, useCallback, useState } from 'react'
 
 import type { SubmitTextOptions } from '@/hermes-mirror/app/session/hooks/use-prompt-actions/utils'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { useI18n } from '@/i18n'
 import type { SessionControlEntry } from '@/hermes-mirror/store/session-control'
 

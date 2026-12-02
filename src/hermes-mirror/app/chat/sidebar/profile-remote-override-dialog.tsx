@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Checkbox } from '@/hermes-mirror/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -10,8 +10,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+} from '@/hermes-mirror/components/ui/dialog'
+import { Input } from '@/hermes-mirror/components/ui/input'
 import { useI18n } from '@/i18n'
 import { isSubmitEnter } from '@/hermes-mirror/lib/ime'
 import { notify, notifyError } from '@/hermes-mirror/store/notifications'

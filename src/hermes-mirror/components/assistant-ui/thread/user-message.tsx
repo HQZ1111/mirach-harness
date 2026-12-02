@@ -20,7 +20,7 @@ import { UserMessageText } from '@/hermes-mirror/components/assistant-ui/thread/
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
-import { useResizeObserver } from '@/hooks/use-resize-observer'
+import { useResizeObserver } from '@/hermes-mirror/hooks/use-resize-observer'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { StopFilled } from '@/lib/icons'

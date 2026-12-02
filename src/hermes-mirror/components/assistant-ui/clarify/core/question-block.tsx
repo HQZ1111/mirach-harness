@@ -1,6 +1,6 @@
 'use client'
 
-import { Textarea } from '@/components/ui/textarea'
+import { Textarea } from '@/hermes-mirror/components/ui/textarea'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { ClarifyQuestion } from '@/hermes-mirror/store/clarify'

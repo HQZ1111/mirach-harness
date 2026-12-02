@@ -25,6 +25,48 @@ export interface HermesGitBranch {
   worktreePath: null | string
 }
 
+// HermesBranchPullRequest
+export interface HermesBranchPullRequest {
+  branch: string
+  draft: boolean
+  number: number
+  /** `open` | `closed` | `merged`, lowercased from gh. */
+  state: string
+  title: string
+  url: string
+}
+
+// DesktopAgentRoster
+export interface DesktopAgentRoster {
+  agents: DesktopRosterAgent[]
+  /** Registry source whose agents are already represented by the active
+   * gateway's rich profiles.list rows; mergers annotate instead of duplicate. */
+  primaryConnectionId?: string
+  sources: {
+    connectionId: string
+    label: string
+    kind: DesktopConnectionKind
+    reachable: boolean
+    error?: string
+    needsSignIn?: boolean
+    // Stable backend identity (/api/status install_id) when known.
+    installId?: string
+  }[]
+}
+
+// DesktopProfileRoute
+export interface DesktopProfileRoute {
+  connectionId: null | string
+  profile: string
+}
+
+// HermesGitBaseBranch
+export interface HermesGitBaseBranch {
+  name: string
+  isRemote: boolean
+  isDefault: boolean
+}
+
 // HermesGitWorktree
 export interface HermesGitWorktree {
   path: string
@@ -32,6 +74,44 @@ export interface HermesGitWorktree {
   isMain: boolean
   detached: boolean
   locked: boolean
+}
+
+// DesktopConnectionConfigInput
+export interface DesktopConnectionConfigInput {
+  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  // When set, the save/apply/test targets this profile's per-profile remote
+  // override instead of the global connection.
+  profile?: null | string
+  remoteAuthMode?: 'oauth' | 'token'
+  remoteToken?: string
+  // When true and secure (OS-keychain) storage is unavailable, persist the
+  // remote token as plain text on disk instead of failing. Requires an explicit
+  // user opt-in from the renderer.
+  allowPlainTextToken?: boolean
+  remoteUrl?: string
+  // For a 'cloud' connection: the selected Hermes Cloud org (slug or id) to
+  // persist so Settings can reopen into it. Ignored for remote/local modes.
+  cloudOrg?: string
+  cloudName?: string
+  sshHost?: string
+  sshUser?: string
+  sshPort?: number | null
+  sshKeyPath?: string
+  sshRemoteHermesPath?: string
+  sshRemoteProfile?: string
+  // For a URL-remote/cloud per-profile override: the profile name on the remote
+  // host when it differs from this Desktop routing label.
+  remoteProfile?: string
+}
+
+// DesktopConnectionProbeResult
+export interface DesktopConnectionProbeResult {
+  baseUrl: string
+  reachable: boolean
+  authMode: 'oauth' | 'token' | 'unknown'
+  providers: DesktopAuthProvider[]
+  version: string | null
+  error: string | null
 }
 
 // DesktopRosterAgent
@@ -45,12 +125,6 @@ export interface DesktopRosterAgent {
   // False when this source lists the profile but does not serve it.
   // Absent means the source's own reachable flag.
   reachable?: boolean
-}
-
-// DesktopProfileRoute
-export interface DesktopProfileRoute {
-  connectionId: null | string
-  profile: string
 }
 
 // HermesReadDirResult
@@ -87,13 +161,6 @@ export interface HermesSelectPathsOptions {
   /** Backend profile that produced defaultPath; Electron uses it for WSL gating. */
   profile?: string
   filters?: Array<{ name: string; extensions: string[] }>
-}
-
-// HermesGitBaseBranch
-export interface HermesGitBaseBranch {
-  name: string
-  isRemote: boolean
-  isDefault: boolean
 }
 
 // HermesRepoPullRequests
@@ -139,40 +206,49 @@ export interface HermesReviewShipInfo {
   pr: HermesReviewPr | null
 }
 
+// DesktopBootProgress
+export interface DesktopBootProgress {
+  error: string | null
+  fakeMode: boolean
+  /** True when the boot failure is a Nous Cloud agent that is down (HTTP 502/503/504). */
+  isCloudBackendDown?: boolean
+  message: string
+  phase: string
+  progress: number
+  /**
+   * True when the boot failure carried by `error` was a TRANSIENT remote
+   * failure (dropped SSH/HTTP registered connection, mint timeout) that the
+   * renderer may retry automatically. Absent/false on success updates,
+   * local failures, and confirmed reauth rejections.
+   */
+  retryable?: boolean
+  running: boolean
+  /** Structured HTTP status when the boot failure carried one (e.g. 503). */
+  statusCode?: number | null
+  timestamp: number
+  /** Set while an earlier update's hold keeps the local backend from starting (blocked boot screen). */
+  updateHold?: UpdateHoldWire | null
+}
+
+// UpdateHoldWire
+export interface UpdateHoldWire {
+  holdId: string
+  /** `held`: a leftover process holds the checkout lock; `busy`/`error`: ownership could not be verified. */
+  verdict: 'held' | 'busy' | 'error'
+  /** The update process that wrote the marker (exited), when known. */
+  ownerPid: number | null
+  /** Epoch ms the hold was first seen. */
+  since: number
+  /** Epoch ms of the latest check. */
+  checkedAt: number
+  logPath: string
+}
+
 // HermesStagedUpload
 export interface HermesStagedUpload {
   install_id: string
   path: string
   profile_home: string
-}
-
-// DesktopAgentRoster
-export interface DesktopAgentRoster {
-  agents: DesktopRosterAgent[]
-  /** Registry source whose agents are already represented by the active
-   * gateway's rich profiles.list rows; mergers annotate instead of duplicate. */
-  primaryConnectionId?: string
-  sources: {
-    connectionId: string
-    label: string
-    kind: DesktopConnectionKind
-    reachable: boolean
-    error?: string
-    needsSignIn?: boolean
-    // Stable backend identity (/api/status install_id) when known.
-    installId?: string
-  }[]
-}
-
-// HermesBranchPullRequest
-export interface HermesBranchPullRequest {
-  branch: string
-  draft: boolean
-  number: number
-  /** `open` | `closed` | `merged`, lowercased from gh. */
-  state: string
-  title: string
-  url: string
 }
 
 // HermesReviewFile
@@ -375,6 +451,33 @@ export interface DesktopAuthProvider {
   // only the login-page form and the desktop's button copy differ.
   supportsPassword?: boolean
 }
+
+// DesktopProfileBackendConfirm
+export interface DesktopProfileBackendConfirm {
+  confirmed: boolean
+  /** One-time: stands for this answer in the set or clear that follows. */
+  grant?: string
+}
+
+// DesktopProfileBackendInput
+export interface DesktopProfileBackendInput extends DesktopProfileBackendTarget {
+  grant?: string
+  token: string
+  /** A loopback base URL (http://127.0.0.1:<port>). */
+  url: string
+}
+
+// DesktopProfileBackendTarget
+export interface DesktopProfileBackendTarget {
+  /** The plugin that runs the profile's backend; the confirm names it. */
+  plugin: string
+  profile: string
+  /** The plugin's own one-line reason, shown in the confirm as its words. */
+  purpose?: string
+}
+
+// WindowSizeMode
+export type WindowSizeMode = 'normal' | 'onboarding'
 
 // DesktopCloudAgentSignInResult
 export interface DesktopCloudAgentSignInResult {

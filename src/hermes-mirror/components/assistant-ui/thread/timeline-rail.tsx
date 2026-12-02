@@ -3,7 +3,7 @@ import './timeline.css'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 
 import { timelineBarWidth, type TimelineEntry } from './timeline-data'
 

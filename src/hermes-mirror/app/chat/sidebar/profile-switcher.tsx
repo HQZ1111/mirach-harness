@@ -25,11 +25,11 @@ import { useNavigate } from 'react-router'
 
 import type { ProfileScope } from '@/hermes-mirror/api/client'
 import { CodeEditor } from '@/hermes-mirror/components/chat/code-editor'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { ColorSwatches } from '@/hermes-mirror/components/ui/color-swatches'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/hermes-mirror/components/ui/context-menu'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/hermes-mirror/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,15 +39,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/hermes-mirror/components/ui/dropdown-menu'
-import { ErrorIcon } from '@/components/ui/error-state'
+import { ErrorIcon } from '@/hermes-mirror/components/ui/error-state'
 import { edgeMask, scrollEdges } from '@/hermes-mirror/components/ui/fade-scroll'
-import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent } from '@/hermes-mirror/components/ui/popover'
 import { ProfileGlyph } from '@/hermes-mirror/components/ui/profile-glyph'
-import { Tip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/hermes-mirror/components/ui/tooltip'
 import { $pluginRecords } from '@/hermes-mirror/contrib/plugins-store'
 import type { DesktopRegistryConnection } from '@/hermes-mirror/global'
 import { getProfileSoul, updateProfileSoul } from '@/hermes-mirror/hermes'
-import { useResizeObserver } from '@/hooks/use-resize-observer'
+import { useResizeObserver } from '@/hermes-mirror/hooks/use-resize-observer'
 import { type Translations, useI18n } from '@/i18n'
 import { sortConnectionsForDisplay } from '@/hermes-mirror/lib/connection-display'
 import { triggerHaptic } from '@/lib/haptics'

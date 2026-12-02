@@ -1,9 +1,9 @@
 import type * as React from 'react'
 
 import { ActionsContextMenu, ActionsMenu, type MenuKit, renderActionItem } from '@/hermes-mirror/components/ui/actions-menu'
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { DisclosureCaret } from '@/hermes-mirror/components/ui/disclosure-caret'
-import { Tip } from '@/components/ui/tooltip'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { isDesktopFsRemoteMode } from '@/hermes-mirror/lib/desktop-fs'
 import { cn } from '@/lib/utils'

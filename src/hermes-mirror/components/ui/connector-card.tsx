@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { SCAFFOLD_META_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
+import { SCAFFOLD_META_CLASS, ScaffoldRow } from '@/hermes-mirror/components/chat/scaffold-row'
 import { WIDGET_SHELL_CLASS } from '@/components/chat/widget-shell'
 import { Button } from './button'
 import { ConnectorLogo, type ConnectorLogoSubject } from './connector-logo'

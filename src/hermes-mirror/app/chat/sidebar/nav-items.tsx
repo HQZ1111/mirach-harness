@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useMemo } from 'react'
 
-import { Codicon } from '@/components/ui/codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { $inboxAvailable } from '@/hermes-mirror/store/inbox'
 import { type InterfaceMode, shownInMode } from '@/hermes-mirror/store/interface-mode'
 import { applySidebarNavPrefs } from '@/hermes-mirror/store/sidebar-nav'

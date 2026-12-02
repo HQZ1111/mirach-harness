@@ -2,7 +2,7 @@ import { PROFILE_ID_ARG_RE } from '@hermes/shared/profile-id'
 import { useEffect, useState } from 'react'
 
 import { ActionStatus } from '@/hermes-mirror/components/ui/action-status'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/hermes-mirror/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,11 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
+} from '@/hermes-mirror/components/ui/dialog'
 import { Field, FieldHint } from '@/hermes-mirror/components/ui/field'
 import { SanitizedInput } from '@/hermes-mirror/components/ui/sanitized-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/hermes-mirror/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
+import { Textarea } from '@/hermes-mirror/components/ui/textarea'
 import { createProfile, updateProfileSoul } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/i18n'
 import { dropBrowserProfilePrefs } from '@/hermes-mirror/lib/browser-profile-prefs'

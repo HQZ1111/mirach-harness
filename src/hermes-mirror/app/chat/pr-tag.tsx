@@ -1,5 +1,5 @@
-import { Codicon } from '@/components/ui/codicon'
-import { Tip } from '@/components/ui/tooltip'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import type { HermesBranchPullRequest } from '@/hermes-mirror/global'
 import { cn } from '@/lib/utils'
 import { pullRequestBucket } from '@/hermes-mirror/store/pull-requests'

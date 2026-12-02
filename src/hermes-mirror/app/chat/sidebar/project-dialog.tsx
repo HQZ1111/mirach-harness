@@ -2,8 +2,8 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { NewSessionPlacement } from '@/hermes-mirror/app/chat/new-session-drag'
-import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
+import { Button } from '@/hermes-mirror/components/ui/button'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import {
   Dialog,
   DialogContent,
@@ -11,11 +11,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle
-} from '@/components/ui/dialog'
-import { GenerateButton } from '@/components/ui/generate-button'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { Tip } from '@/components/ui/tooltip'
+} from '@/hermes-mirror/components/ui/dialog'
+import { GenerateButton } from '@/hermes-mirror/components/ui/generate-button'
+import { Input } from '@/hermes-mirror/components/ui/input'
+import { Textarea } from '@/hermes-mirror/components/ui/textarea'
+import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { isSubmitEnter } from '@/hermes-mirror/lib/ime'
 import { type ProjectIdeaTemplate, randomIdeaTemplates } from '@/hermes-mirror/lib/project-idea-templates'
