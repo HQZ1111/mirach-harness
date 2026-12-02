@@ -7449,3 +7449,14 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   → voice-live-conversation 把 `spokenLengthRef = 0`（VAD/转写即视为打断，
   恢复说话不重念被打断的转述）。
 - 门禁：tsc 0 / vitest 1224 绿。
+
+### 2026-12-02（十六）语音队列收口结论
+
+- **chained 模式的本地打断已存在于镜像真身**：`use-voice-conversation.ts`
+  本来就 import `monitorSpeechDuringPlayback`（voice-barge-in）并在播报期开
+  监听、trip 时砍 TTS（:411/:464/:533/:544）。宿主只要把该 hook 挂进 chained
+  语音入口即可，无需自己写打断。
+- gpt-live/moss-live 的打断走 vendor VAD + `notifyUserSpeech` 基线复位
+  （5854686），与 hermes 同构。
+- 语音队列剩余 = 纯可选增强（level-meter UI、tts-lease 显式租约），核心
+  打断/回声/清洗已齐。
