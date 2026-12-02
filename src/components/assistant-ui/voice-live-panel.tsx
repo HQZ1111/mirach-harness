@@ -33,6 +33,7 @@ import {
   useVoiceLive,
   voiceLiveStore,
 } from './voice-live-store'
+import { notifyUserSpeech } from './voice-live-conversation'
 
 /** 语音钮（列头 workspace 行，项目名右侧）。无后端面时按钮照常渲染（可点
  *  → 错误可见），不提前隐藏——hermes 的隐藏规则针对引擎选择菜单，宿主单引擎。 */
@@ -165,6 +166,7 @@ export const VoiceLiveButton: FC = () => {
             if (fragment.speaker !== 'user') {
               return
             }
+            notifyUserSpeech()
             userUtteranceRef.current += fragment.text
             wireUtterance(session)
           },

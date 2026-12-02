@@ -24,6 +24,10 @@ import { useAui, useAuiState } from '@assistant-ui/react'
 import { nextSpeechChunk, sanitizeTextForSpeech } from '@/lib/speech-text'
 import { isTtsEcho } from '@/hermes-mirror/lib/voice-tts-echo'
 
+/** 用户开口（VAD/转写）→ 打断当前转述的基线复位（panel 转写时调）。 */
+let onUserSpeech: (() => void) | null = null
+export function notifyUserSpeech(): void { onUserSpeech?.() }
+
 /** 最近一段 TTS 文本（回声抑制比较基线；单语音会话）。 */
 let lastSpokenText = ''
 import {
@@ -73,6 +77,17 @@ export const VoiceLiveConversationDrive: FC = () => {
   const submittedAtRef = useRef(0)
   // 已提交的委托 id（防同一请求重复消费）
   const consumedRef = useRef<null | string>(null)
+
+  // 用户开口（打断）：把转述基线归零——恢复说话时不会重念被打断的部分。
+  useEffect(() => {
+    onUserSpeech = () => {
+      spokenLengthRef.current = 0
+    }
+
+    return () => {
+      onUserSpeech = null
+    }
+  }, [])
 
   useEffect(() => {
     if (!sessionUp) {

@@ -7436,3 +7436,16 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 已完成：speech-text 清洗（facaa37）、voice-tts-echo 回声抑制（592a3f7）。
 - 其余可纯前端做的：tts-lease（朗读/对话互斥已有 guard，可补显式租约）、
   level-meter（面板电平，host analyser 已有数据）。
+
+### 2026-12-02（十五）分叉锚点修 + 用户分叉删除 + 打断基线复位
+
+- **分叉位置错误**（用户实报"点击不是从那个消息分叉"）：宿主 assistant 操作条的
+  fork 目标此前是"本 assistant 之前最近的 user 消息"——hermes 的
+  `onBranchInNewChat(messageId)` 是把**当前 assistant 消息 id** 交给 fork。
+  已改为 `selfMessageId = s.message.id` + `entryIdFromMessageId(selfMessageId)`
+  （user 序号/文本只留作无 entry id 的兜底校验）。
+- **用户消息的 fork 按钮已删除**（hermes 只在 assistant 条有分支钮）。
+- **打断基线复位**：gpt-live/moss-live 任一用户转写片段到达 → `notifyUserSpeech()`
+  → voice-live-conversation 把 `spokenLengthRef = 0`（VAD/转写即视为打断，
+  恢复说话不重念被打断的转述）。
+- 门禁：tsc 0 / vitest 1224 绿。

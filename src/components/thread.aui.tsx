@@ -2210,14 +2210,10 @@ const useTurnForkTarget = () => {
   // **选择器只能返回原始值**（2026-11-29 实机修：返回 `{text, entryId}` 新对象
   // = getSnapshot 永不缓存 → "Maximum update depth exceeded" 整页崩）。拆成
   // 两个原始值选择器，entryId 在组件体里解。
-  const targetMessageId = useAuiState((s) => {
-    const msgs = s.thread.messages;
-    for (let i = s.message.index - 1; i >= 0; i--) {
-      const m = msgs[i];
-      if (m && m.role === "user") return m.id;
-    }
-    return null;
-  });
+  // 分叉锚点 = **本条 assistant 消息自身**（hermes `onBranchInNewChat(messageId)`
+  // 语义：点哪条就从哪条之后分叉）；前一条 user 的消息文本/序号只用于无
+  // entry id 时的兜底校验。
+  const selfMessageId = useAuiState((s) => s.message.id);
   const messageText = useAuiState((s) => {
     const msgs = s.thread.messages;
     for (let i = s.message.index - 1; i >= 0; i--) {
@@ -2232,7 +2228,7 @@ const useTurnForkTarget = () => {
     }
     return null;
   });
-  const forkEntryId = entryIdFromMessageId(targetMessageId ?? undefined);
+  const forkEntryId = entryIdFromMessageId(selfMessageId);
   const forkable = useStore(branchBridge, (s) => {
     if (userOrdinal < 0 || messageText === null) return false;
     // 有 durable entry id = 直接按 id fork（不依赖可能错位的序号清单）
@@ -2555,48 +2551,6 @@ const UserActionBar: FC = () => {
       })
       .catch((e) => console.error("[aui] 用户消息复制失败", e));
   };
-  // ── fork 入口（「从此分支探索」）─────────────────────────────────────
-  // 需要该 user 消息的 fork 点：index 映射——thread 里第 N 条 user 消息 =
-  // pi_get_fork_points() 第 N 项（同源水合+流式追加，按序一一对应；清单
-  // 投影由 branch store 持有，随 runtime 的刷新信号更新）。
-  // 流式未落盘/清单未含的消息在清单中缺失 → 钮禁用（fork 点只在已水合
-  // 历史上有——诚实处理，注释即说明）；点击后的守卫（isRunning 中断）、
-  // entryId 解析、文本比对与 fork 执行都在 runtime 执行器。
-  const userOrdinal = useAuiState((s) => {
-    let count = 0;
-    const msgs = s.thread.messages;
-    for (let i = 0; i <= s.message.index && i < msgs.length; i++) {
-      if (msgs[i]?.role === "user") count++;
-    }
-    return count - 1;
-  });
-  const messageText = useAuiState((s) => {
-    const m = s.thread.messages[s.message.index];
-    if (!m) return null;
-    if (typeof m.content === "string") return m.content;
-    return m.content
-      .filter((p): p is { type: "text"; text: string } => p.type === "text")
-      .map((p) => p.text)
-      .join("");
-  });
-  // fork 点存在且文本与投影一致才可点（防投影与 pi 路径漂移的错位 fork）
-  const forkable = useStore(branchBridge, (s) => {
-    if (userOrdinal < 0 || messageText === null) return false;
-    const point = s.forkPoints[userOrdinal];
-    return point !== undefined && point.text === messageText;
-  });
-  const onFork = () => {
-    if (userOrdinal < 0 || messageText === null) {
-      console.error("[aui] fork：无法定位该 user 消息的序号/文本——取消");
-      return;
-    }
-    branchBridge.getState().requestFork(
-      userOrdinal,
-      messageText,
-      entryIdFromMessageId(aui.message.getState().id as string | undefined),
-    );
-  };
-
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
@@ -2625,14 +2579,6 @@ const UserActionBar: FC = () => {
           <PencilIcon className="size-[14px]" />
         </TooltipIconButton>
       </ActionBarPrimitive.Edit>
-      <TooltipIconButton
-        tooltip="从此分支探索"
-        className="aui-user-action-fork"
-        disabled={!forkable}
-        onClick={onFork}
-      >
-        <GitBranchIcon className="size-[14px]" />
-      </TooltipIconButton>
     </ActionBarPrimitive.Root>
   );
 };
