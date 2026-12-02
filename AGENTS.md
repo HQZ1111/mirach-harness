@@ -7660,3 +7660,18 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 镜像区文案不动：仍由镜像 i18n（`I18nProvider`）负责，宿主字典只服务
   宿主自有 chrome。
 - 门禁：tsc 0 / vitest 1239（新增 hostT 3 条）。
+
+### 2026-12-02（二十七）i18n 第二块：聊天输入与开场文案
+
+- 字典新增 10 键：输入框占位（「输入消息，/ 指令，@ 成员…」/排队提示）、
+  发送/停止生成/排队消息/添加附件/消息输入、附件失败前缀、两种开场
+  （「有什么可以帮你的？」/「说点什么开始吧。」）。
+- 迁移点：`composer-wired.tsx`（placeholder + 四个 aria/title）、
+  `thread.aui.tsx` 两个空态欢迎组件（本体粒子 / 机器人脸）。
+- **实机注意**：HMR 会先应用「用了 t 的模板」后应用「新增的 const t」，
+  中间态报 `t is not defined` 进错误边界——`touch` 源文件强制重变换并
+  reload 即恢复（不是代码错，tsc 是绿的）。
+- 实机（en）：placeholder = "Message, / commands, @ members…"、机器人口
+  空态 = "Say something to get started."、发送/附件 aria = Send / Add
+  attachment；切回 zh 恢复。
+- 门禁：tsc 0 / vitest 1239。

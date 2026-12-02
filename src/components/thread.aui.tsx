@@ -12,6 +12,7 @@ import { AiMessageAvatar, UserMessageAvatar, useAiIdentityName, useUserIdentityN
 import { lookupLineageParentName } from "@/components/panes/session-manage/session-lineage-name";
 import { ApprovalCards } from '@/components/assistant-ui/approval-cards'
 import { ApprovalStack } from '@/components/assistant-ui/approval-stack'
+import { useHostT } from '@/i18n/host'
 import { AskCards } from '@/components/assistant-ui/ask-cards'
 import {
   useConversationWidthAxis,
@@ -1181,6 +1182,7 @@ const MessageTurnList: FC = () => {
 // （2026-11-24："总结我们当前的对话进度等气泡提示组件删除卸载"）。
 // 2026-10-16 已移除罐头 composer（见下）。
 const EmptyStateWelcome: FC = () => {
+  const t = useHostT()
   // 设置 → 外观 →「开场标识」：关掉后空对话不再显示字标与提示语。
   const introSplash = useStore(appearanceStore, (s) => s.introSplash);
   if (!introSplash) return null;
@@ -1211,7 +1213,7 @@ const EmptyStateWelcome: FC = () => {
           text="MIRACH"
         />
       </div>
-      <EmptyStateGreeting>有什么可以帮你的？</EmptyStateGreeting>
+      <EmptyStateGreeting>{t('有什么可以帮你的？')}</EmptyStateGreeting>
       {/* 2026-10-16 去重：此处原挂 <EmptyStateComposer>——它是上游给
           "无底部 composer 场景"准备的**罐头输入框外观**（纯展示、onSend 即发），
           与页面底部真正的 ComposerBar 叠成两个输入框（用户实测："上面怎么还有
@@ -1248,6 +1250,7 @@ const botForEmptySession = (
 };
 
 const BotEmptyWelcome: FC<{ bot: BotPreset }> = ({ bot }) => {
+  const t = useHostT()
   const appearance = botAppearance(bot.name, {
     color: bot.color ?? undefined,
     shape: bot.shape ?? undefined,
@@ -1290,7 +1293,7 @@ const BotEmptyWelcome: FC<{ bot: BotPreset }> = ({ bot }) => {
           text={botDisplayName(bot)}
         />
       </div>
-      <EmptyStateGreeting>说点什么开始吧。</EmptyStateGreeting>
+      <EmptyStateGreeting>{t('说点什么开始吧。')}</EmptyStateGreeting>
     </EmptyState>
   );
 };

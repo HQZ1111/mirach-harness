@@ -55,6 +55,16 @@ const ZH = {
   '消息平台': '消息平台',
   '产物': '产物',
   '定时任务': '定时任务',
+  '输入消息，/ 指令，@ 成员…': '输入消息，/ 指令，@ 成员…',
+  '继续输入以排队后续修改': '继续输入以排队后续修改',
+  '发送': '发送',
+  '停止生成': '停止生成',
+  '排队消息': '排队消息',
+  '添加附件': '添加附件',
+  '消息输入': '消息输入',
+  '添加附件失败：': '添加附件失败：',
+  '有什么可以帮你的？': '有什么可以帮你的？',
+  '说点什么开始吧。': '说点什么开始吧。',
 } as const
 
 export type HostKey = keyof typeof ZH
@@ -100,6 +110,16 @@ const EN: Record<HostKey, string> = {
   '消息平台': 'Messaging',
   '产物': 'Artifacts',
   '定时任务': 'Scheduled tasks',
+  '输入消息，/ 指令，@ 成员…': 'Message, / commands, @ members…',
+  '继续输入以排队后续修改': 'Keep typing to queue a follow-up',
+  '发送': 'Send',
+  '停止生成': 'Stop generating',
+  '排队消息': 'Queued messages',
+  '添加附件': 'Add attachment',
+  '消息输入': 'Message input',
+  '添加附件失败：': 'Add attachment failed: ',
+  '有什么可以帮你的？': 'What can I help you with?',
+  '说点什么开始吧。': 'Say something to get started.',
 }
 
 /** 当前语言下取文案（不在字典里的原文原样返回）。 */

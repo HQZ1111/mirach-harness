@@ -68,6 +68,7 @@ import {
 } from '@/components/assistant-ui/model-catalog-store'
 import { useUsageBridge } from '@/components/assistant-ui/usage-bridge'
 import { attachmentFilesFromPaths, pickAttachmentFiles } from '@/components/assistant-ui/attachments'
+import { useHostT } from '@/i18n/host'
 
 const COMMANDS = [
   { name: 'image', description: '生成一张图片', icon: ImageIcon },
@@ -367,6 +368,7 @@ export function ComposerWired() {
   const inputHistory = unstable_useComposerInputHistory()
   const aui = useAui()
   const value = input.value
+  const t = useHostT()
   const isRunning = useAuiState((s) => s.thread.isRunning)
   // 运行中仍可提交（排队），附件也算内容——不能只看文本
   const composerAttachmentCount = useAuiState((s) => s.composer.attachments.length)
@@ -667,7 +669,7 @@ export function ComposerWired() {
       for (const file of files) await aui.composer.addAttachment(file)
     } catch (e) {
       console.error('[composer] 选择附件失败', e)
-      setAttachError(`添加附件失败：${e instanceof Error ? e.message : String(e)}`)
+      setAttachError(`${t('添加附件失败：')}${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setPickingAttachments(false)
     }
@@ -805,7 +807,7 @@ export function ComposerWired() {
               />
             ) : (
               <ComposerPrimitive.Input
-                aria-label="消息输入"
+                aria-label={t('消息输入')}
                 className="max-h-40 min-h-[40px] w-full resize-none bg-transparent p-0 text-[length:var(--conversation-text-font-size)] leading-[20px] text-(--text) outline-none placeholder:text-(--text-4)"
                 enterKeyHint="send"
                 onKeyDown={(e) => {
@@ -813,7 +815,7 @@ export function ComposerWired() {
                   inputHistory.onKeyDown(e)
                 }}
                 placeholder={
-                  isRunning ? '继续输入以排队后续修改' : '输入消息，/ 指令，@ 成员…'
+                  isRunning ? t('继续输入以排队后续修改') : t('输入消息，/ 指令，@ 成员…')
                 }
                 rows={1}
               />
@@ -828,7 +830,7 @@ export function ComposerWired() {
                 {/* 原生选择器（图片/视频/音频/文档）：HTML input 拿不到本地
                     路径，视频/文档无法据此构造文件引用。 */}
                 <ComposerAttachButton
-                  aria-label="添加附件"
+                  aria-label={t('添加附件')}
                   disabled={pickingAttachments}
                   title="添加图片 / 视频 / 音频 / 文档"
                   onClick={() => void onPickAttachments()}
@@ -916,15 +918,15 @@ export function ComposerWired() {
                       <ComposerPrimitive.Cancel asChild>
                         <button
                           type="button"
-                          aria-label="停止生成"
-                          title="停止生成"
+                          aria-label={t('停止生成')}
+                          title={t('停止生成')}
                           className="text-(--text-3) hover:text-(--text-1) flex size-[28px] shrink-0 items-center justify-center rounded-[8px] transition-colors"
                         >
                           <SquareIcon className="size-[12px]" />
                         </button>
                       </ComposerPrimitive.Cancel>
                       <ComposerSend
-                        aria-label="排队消息"
+                        aria-label={t('排队消息')}
                         idle={false}
                         streaming={false}
                         onClick={() => aui.composer.send()}
@@ -932,12 +934,12 @@ export function ComposerWired() {
                     </div>
                   ) : (
                     <ComposerPrimitive.Cancel asChild>
-                      <ComposerSend aria-label="停止生成" idle={false} streaming />
+                      <ComposerSend aria-label={t('停止生成')} idle={false} streaming />
                     </ComposerPrimitive.Cancel>
                   )
                 ) : (
                   <ComposerPrimitive.Send asChild>
-                    <ComposerSend aria-label="发送" idle={!value.trim()} streaming={false} />
+                    <ComposerSend aria-label={t('发送')} idle={!value.trim()} streaming={false} />
                   </ComposerPrimitive.Send>
                 )}
               </ComposerActions>
