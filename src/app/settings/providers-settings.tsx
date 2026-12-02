@@ -67,6 +67,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { useHostT } from '@/i18n/host'
+
 import { invoke } from '@tauri-apps/api/core'
 
 import { inTauri } from '@/lib/tauri-window'
@@ -698,6 +700,7 @@ function modelCostOf(first: JsonRecord | undefined): EndpointRow['modelCost'] {
 }
 
 function CustomEndpointsView() {
+  const t = useHostT()
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   // models.json / settings.json 原始文档（null = 文件不存在——保存将创建）。
@@ -1086,7 +1089,7 @@ function CustomEndpointsView() {
           )}
 
           {/* ── 添加/编辑表单 ── */}
-          <h4 className="set-sub-title">{form.id !== '' ? '编辑端点' : '添加端点'}</h4>
+          <h4 className="set-sub-title">{form.id !== '' ? t('编辑端点') : t('添加端点')}</h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="set-field">
               <span className="set-field-label">提供商 ID</span>

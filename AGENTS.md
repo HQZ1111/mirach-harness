@@ -7720,3 +7720,17 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机（en）：发消息 → 停止钮 = "Stop generating" → 横幅 = "Stopped"；
   切回 zh 恢复。
 - 门禁：tsc 0 / vitest 1239。
+
+### 2026-12-03（三十二）i18n 第七块：设置小节标题（28 个）
+
+- 字典新增 28 个 set-sub-title 键（偏好 / 启动与窗口 / 电源与快捷键 / 链接 /
+  智能体限制 / 数据存储 / 引擎网络 / 终端执行 / 思考与推理 / 消息队列 /
+  重试 / 记忆层 / 上下文 / 原始配置 / 会话存储 / 完成提示音 / 密码库 /
+  新增条目 / 密码管理器 / 全局快捷键 / 固定快捷键（只读）/ 运行信息 /
+  工具集 / 技能 / 加载诊断 / 编辑端点 / 添加端点 / 引擎实现…）。
+- 迁移点：settings-overlay 全部 h4 小节标题、updates/skills-tools 页标题、
+  providers 的编辑/添加端点标题（各自挂 useHostT）。
+- 实机 en：常规页标题 = Preferences / Startup & window / Links / Agent
+  limits / Data storage；引擎页 = Engine network / Terminal execution。
+  未覆盖：engine-settings 的 `G.endpointTitle`（AG-UI 端点，走组件常量）。
+- 门禁：tsc 0 / vitest 1239。

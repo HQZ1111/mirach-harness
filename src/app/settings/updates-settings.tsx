@@ -15,6 +15,8 @@
  * **不自动安装**。
  */
 import { useCallback, useEffect, useState } from 'react'
+
+import { useHostT } from '@/i18n/host'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { Update } from '@tauri-apps/plugin-updater'
@@ -98,6 +100,7 @@ function statusText(state: UpdateState, currentVersion: string): { label: string
 }
 
 export function UpdatesSettings() {
+  const t = useHostT()
   const [state, setState] = useState<UpdateState>({ kind: 'idle' })
   const [autoCheck, setAutoCheck] = useState(() => autoCheckEnabled())
   const [engineVersion, setEngineVersion] = useState<string | null>(null)
@@ -316,7 +319,7 @@ export function UpdatesSettings() {
         </div>
       </div>
 
-      <h4 className="set-sub-title">运行信息</h4>
+      <h4 className="set-sub-title">{t('运行信息')}</h4>
       <div className="set-acct-card">
         <div className="set-acct-card-body">
           <dl className="set-about-defs" style={{ padding: '12px 16px' }}>

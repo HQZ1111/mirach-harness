@@ -2282,7 +2282,7 @@ export function SettingsOverlay({
               settingsParsed !== null &&
               !('error' in settingsParsed) && (
                 <>
-                  <h4 className="set-sub-title">思考与推理</h4>
+                  <h4 className="set-sub-title">{t('思考与推理')}</h4>
                   <p className="set-hint">
                     rpi 的默认思考档位与各档位的 token 预算。宿主当前会话的
                     档位用输入框旁的档位选择器切换（只改本会话）；这里的值是
@@ -2384,7 +2384,7 @@ export function SettingsOverlay({
                     选择器读 pi_list_models 全量目录，尚未按此键过滤。
                   </p>
 
-                  <h4 className="set-sub-title">消息队列</h4>
+                  <h4 className="set-sub-title">{t('消息队列')}</h4>
                   <p className="set-hint">
                     运行中发送的消息分 steer（引导当前回合）与 follow-up
                     （回合结束后跟进）两条队列；这里是排空节奏。rpi 建会话时
@@ -2442,7 +2442,7 @@ export function SettingsOverlay({
             {/* ── 重试（rpi RetrySettings：enabled / maxRetries /
                 baseDelayMs / maxAgentDelayMs）。2026-11-24 审计：旧
                 max_delay_ms / failover* 控件写的键 rpi 不消费，已删除。 ── */}
-            <h4 className="set-sub-title">重试</h4>
+            <h4 className="set-sub-title">{t('重试')}</h4>
             <p className="set-hint">
               提供方请求瞬时失败（429/配额/过载）的自动重试。改动写入 settings.json
               的 <span className="set-code">retry</span> 对象；未设置的键 = rpi
@@ -2534,7 +2534,7 @@ export function SettingsOverlay({
                   且无独立压缩模型，禁用并说明替代字段。 ── */}
           {activeSection === 'memory' && (
           <section className="set-section">
-            <h4 className="set-sub-title">记忆层</h4>
+            <h4 className="set-sub-title">{t('记忆层')}</h4>
             <p className="set-hint">
               记忆层由 <span className="set-code">rpi-optchat</span> 原生扩展提供
               （2026-11-24 已安装）：整段会话写入 append-only 日志，按 128 KB
@@ -2618,7 +2618,7 @@ export function SettingsOverlay({
               （导入、切换 profile、压缩开关需在终端 rpi 里执行）。
             </p>
 
-            <h4 className="set-sub-title">上下文</h4>
+            <h4 className="set-sub-title">{t('上下文')}</h4>
             <div className="set-acct-card">
               <div className="set-acct-card-body">
                 <SetPrefRow
@@ -2679,7 +2679,7 @@ export function SettingsOverlay({
               </div>
             </div>
 
-            <h4 className="set-sub-title">引擎实现（rpi compaction 真实字段）</h4>
+            <h4 className="set-sub-title">{t('引擎实现（rpi compaction 真实字段）')}</h4>
             <p className="set-hint">
               上下两组的阈值/保护窗在 rpi 侧的等价表达。改动写入 settings.json
               的 <span className="set-code">compaction</span> 对象；未设置的键 =
@@ -2751,7 +2751,7 @@ export function SettingsOverlay({
 
             {/* ── 原始配置（旧「高级 · 原始配置」节并入）：settings.json /
                 models.json 整体替换 ── */}
-            <h4 className="set-sub-title">原始配置</h4>
+            <h4 className="set-sub-title">{t('原始配置')}</h4>
             <p className="set-hint">
               完整文档编辑，保存 = 整体替换写入（pi 语义：nested 对象不合并）。写入前经 pi
               自身 schema 校验，类型不符会被拒绝。
@@ -2844,7 +2844,7 @@ export function SettingsOverlay({
           {activeSection === 'sessions' &&
             (activeSubView === null || !SESSIONS_CHILD_IDS.has(activeSubView)) && (
           <section className="set-section">
-            <h4 className="set-sub-title">会话存储</h4>
+            <h4 className="set-sub-title">{t('会话存储')}</h4>
             <p className="set-hint">
               rpi 建会话时的会话根目录。优先级：命令行{' '}
               <span className="set-code">--session-dir</span> &gt; 本键{' '}
@@ -2976,7 +2976,7 @@ export function SettingsOverlay({
               </div>
             </div>
 
-            <h4 className="set-sub-title">完成提示音</h4>
+            <h4 className="set-sub-title">{t('完成提示音')}</h4>
             <div className="set-acct-card">
               <div className="set-acct-card-body">
                 <SetPrefRow
@@ -3037,7 +3037,7 @@ export function SettingsOverlay({
                 条目元数据明文、secret 进 OS 凭据管理器（本机加密）。
                 hermes 的价值主张"代理代你登入"需要浏览器代填扩展——pi 没有
                 该机制，如实注明；存储/管理面本身是完整可用的。 ── */}
-            <h4 className="set-sub-title">密码库</h4>
+            <h4 className="set-sub-title">{t('密码库')}</h4>
             <p className="set-hint">
               本机加密存储的登录信息（hermes「密码与登录」local 源同语义：
               secret 进操作系统凭据管理器，本机加密）。内容只在条目创建时
@@ -3076,7 +3076,7 @@ export function SettingsOverlay({
                 ))}
               </div>
             )}
-            <h4 className="set-sub-title">新增条目</h4>
+            <h4 className="set-sub-title">{t('新增条目')}</h4>
             <p className="set-hint">
               加密保存在本机。代理永远不会看到密码。地址类条目按 hermes 的
               完整字段集（两行地址/城市/省州/邮编/国家）——存储形状与
@@ -3285,7 +3285,7 @@ export function SettingsOverlay({
               解锁/列条目集成是下一轮——状态如实标注。 ── */}
           {activeSection === 'password-login' && activeSubView === 'sources' && (
           <section className="set-section">
-            <h4 className="set-sub-title">密码管理器</h4>
+            <h4 className="set-sub-title">{t('密码管理器')}</h4>
             <p className="set-hint">
               已安装的密码管理器会被自动识别（hermes 语义）。本宿主的存储
               源 = 操作系统凭据管理器（本机加密、随用户账户）；外部管理器
@@ -3327,7 +3327,7 @@ export function SettingsOverlay({
               真有全局处理器的动作。 ── */}
           {activeSection === 'shortcuts' && (
           <section className="set-section">
-            <h4 className="set-sub-title">全局快捷键</h4>
+            <h4 className="set-sub-title">{t('全局快捷键')}</h4>
             <p className="set-hint">
               点击「修改」后按下新组合（Ctrl/Cmd + 键，可加 Alt/Shift）；
               Esc 取消捕获，退格清除绑定。覆盖保存在本机（localStorage，
@@ -3406,7 +3406,7 @@ export function SettingsOverlay({
                 </div>
               )
             })}
-            <h4 className="set-sub-title">固定快捷键（只读）</h4>
+            <h4 className="set-sub-title">{t('固定快捷键（只读）')}</h4>
             <div className="set-rows">
               {KEYBIND_READONLY.map((ro) => (
                 <div className="set-row" key={ro.id}>
@@ -3449,7 +3449,7 @@ export function SettingsOverlay({
             <>
               <EngineSettings />
               <section className="set-section">
-                <h4 className="set-sub-title">引擎网络</h4>
+                <h4 className="set-sub-title">{t('引擎网络')}</h4>
                 <p className="set-hint">
                   引擎自身 HTTP 客户端的网络配置（settings.json 顶层键，rpi
                   建会话时读取）。这些不是宿主窗口/网关的设置——网关端点在
@@ -3561,7 +3561,7 @@ export function SettingsOverlay({
                       />
                     </SetField>
 
-                    <h4 className="set-sub-title">终端执行</h4>
+                    <h4 className="set-sub-title">{t('终端执行')}</h4>
                     <p className="set-hint">
                       rpi-tools 执行 bash 时使用的 shell 与每条命令前缀（从
                       「技能与工具」迁入；那页已改为纯本地开关）。未设置 =
@@ -3681,7 +3681,7 @@ export function SettingsOverlay({
                禁用并说明原因——不造假开关。 ── */}
           {activeSection === 'general' && (
           <section className="set-section">
-            <h4 className="set-sub-title" style={{ margin: 0 }}>偏好</h4>
+            <h4 className="set-sub-title" style={{ margin: 0 }}>{t('偏好')}</h4>
             <div className="set-acct-card">
               <div className="set-acct-card-body">
                 <div className="set-acct-field">
@@ -3743,7 +3743,7 @@ export function SettingsOverlay({
             </p>
 
             {/* ── 启动与窗口（应用级偏好） ── */}
-            <h4 className="set-sub-title">启动与窗口</h4>
+            <h4 className="set-sub-title">{t('启动与窗口')}</h4>
             {appPrefs === null ? (
               appPrefsError === null ? (
                 <p className="set-hint">正在读取应用偏好…</p>
@@ -3796,7 +3796,7 @@ export function SettingsOverlay({
             )}
 
             {/* ── 电源与快捷键 ── */}
-            <h4 className="set-sub-title">电源与快捷键</h4>
+            <h4 className="set-sub-title">{t('电源与快捷键')}</h4>
             {appPrefs !== null && (
               <div className="set-acct-card">
                 <div className="set-acct-card-body">
@@ -3832,7 +3832,7 @@ export function SettingsOverlay({
             )}
 
             {/* ── 链接 ── */}
-            <h4 className="set-sub-title">链接</h4>
+            <h4 className="set-sub-title">{t('链接')}</h4>
             {appPrefs !== null && (
               <div className="set-acct-card">
                 <div className="set-acct-card-body">
@@ -3853,7 +3853,7 @@ export function SettingsOverlay({
             )}
 
             {/* ── 智能体限制 ── */}
-            <h4 className="set-sub-title">智能体限制</h4>
+            <h4 className="set-sub-title">{t('智能体限制')}</h4>
             {appPrefs !== null && (
               <div className="set-acct-card">
                 <div className="set-acct-card-body">
@@ -3902,7 +3902,7 @@ export function SettingsOverlay({
             {retrySaved !== null && <span className="set-saved">{retrySaved}</span>}
 
             {/* ── 数据存储 ── */}
-            <h4 className="set-sub-title">数据存储</h4>
+            <h4 className="set-sub-title">{t('数据存储')}</h4>
             <div className="set-acct-card">
               <div className="set-acct-card-body">
                 <SetPrefRow

@@ -10,6 +10,8 @@
  * 开关只影响新会话：现有会话的系统提示/工具集在创建时已定（引擎语义）。
  */
 import { useCallback, useEffect, useState } from 'react'
+
+import { useHostT } from '@/i18n/host'
 import { invoke } from '@tauri-apps/api/core'
 
 import { Switch } from '@/components/ui/switch'
@@ -80,6 +82,7 @@ function CapabilityRow({
 }
 
 export function SkillsToolsSettings() {
+  const t = useHostT()
   const [snapshot, setSnapshot] = useState<CapabilitiesSnapshot | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -142,7 +145,7 @@ export function SkillsToolsSettings() {
 
       {snapshot !== null && (
         <>
-          <h4 className="set-sub-title">工具集</h4>
+          <h4 className="set-sub-title">{t('工具集')}</h4>
           <div className="set-acct-card">
             <div className="set-acct-card-body">
               {snapshot.toolsets.map((row) => (
@@ -162,7 +165,7 @@ export function SkillsToolsSettings() {
             </div>
           </div>
 
-          <h4 className="set-sub-title">技能</h4>
+          <h4 className="set-sub-title">{t('技能')}</h4>
           <div className="set-acct-card">
             <div className="set-acct-card-body">
               {snapshot.skills.length === 0 && (
@@ -194,7 +197,7 @@ export function SkillsToolsSettings() {
 
           {snapshot.diagnostics.length > 0 && (
             <>
-              <h4 className="set-sub-title">加载诊断</h4>
+              <h4 className="set-sub-title">{t('加载诊断')}</h4>
               <div className="set-acct-card">
                 <div className="set-acct-card-body">
                   {snapshot.diagnostics.map((d, i) => (
