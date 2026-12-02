@@ -524,7 +524,7 @@ export function imageFilenameFromPath(filePath: string): string {
 export async function readImageForRemoteAttach(
   filePath: string
 ): Promise<{ contentBase64: string; filename: string } | null> {
-  const dataUrl = await window.hermesDesktop?.readFileDataUrl(filePath)
+  const dataUrl = await window.hermesDesktop?.readFileDataUrl?.(filePath)
 
   if (isReadFileErrorResult(dataUrl)) {
     return null

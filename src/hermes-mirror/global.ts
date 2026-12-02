@@ -399,7 +399,7 @@ export interface DesktopVersionInfo {
   /** Commits under apps/desktop/ the running bundle is missing (null unknown). */
   bundleCommitsBehind?: null | number
   /** Build provenance from the install stamp (empty for packaged builds with
-   *  no stamp / a bare `app.getVersion()` fallback). */
+   *  no stamp / a bare `app.getVersion?.()` fallback). */
   baseVersion?: string
   branch?: string | null
   commit?: string | null

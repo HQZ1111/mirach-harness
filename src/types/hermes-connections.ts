@@ -288,3 +288,10 @@ export interface DesktopConnectionConfigInput {
   // host when it differs from this Desktop routing label.
   remoteProfile?: string
 }
+
+/** 上游 global.d.ts 的 DesktopAuthProvider（登录页 provider 行）。 */
+export interface DesktopAuthProvider {
+  name: string
+  displayName: string
+  supportsPassword?: boolean
+}

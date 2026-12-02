@@ -415,6 +415,22 @@ export function installHostBridge(): void {
     },
 
     // 麦克风权限：WebView2 下 getUserMedia 自己弹授权；拿到流即成功（立刻停掉轨道）。
+    // 上游主进程剪贴板写入：WebView2 的 navigator.clipboard 是同一语义。
+    writeClipboard: async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text)
+        return true
+      } catch {
+        return false
+      }
+    },
+
+    // 上游主进程给出当前后端 REST 连接。宿主没有 REST 网关连接面：本机引擎是
+    // 进程内 AG-UI，远程网关走宿主自己的路由（pi_gateway_call）。这里如实抛错。
+    getConnection: async () => {
+      throw new Error('宿主没有 REST 网关连接面（本机引擎为进程内 AG-UI）')
+    },
+
     requestMicrophoneAccess: async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true })

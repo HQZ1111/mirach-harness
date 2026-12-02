@@ -1,6 +1,6 @@
 import { type ComponentProps, useEffect, useState } from 'react'
 
-import { prefersReducedMotion } from '@/hooks/use-media-query'
+import { prefersReducedMotion } from '@/hermes-mirror/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 
 /**

@@ -262,7 +262,15 @@ export function createContext(pluginId: string, disposers: (() => void)[]): Runt
       throw new Error('ctx.socket: 宿主没有插件 WebSocket 门')
     },
     os: {
-      notify: host.notify,
+      notify: (input: { kind?: string; message: string }) => {
+        const kinds = ['error', 'warning', 'info', 'success']
+        host.notify({
+          ...input,
+          kind: kinds.includes(input.kind ?? '')
+            ? (input.kind as 'error' | 'warning' | 'info' | 'success')
+            : undefined
+        })
+      },
       notifyError: host.notifyError,
       openExternal: (url) => {
         window.open(url, '_blank', 'noopener,noreferrer')

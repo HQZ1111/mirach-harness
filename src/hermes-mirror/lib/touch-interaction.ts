@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { matchesQuery } from '@/hooks/use-media-query'
+import { matchesQuery } from '@/hermes-mirror/hooks/use-media-query'
 import { isBrowserHostedDesktop } from '@/lib/platform'
 
 export const TOUCH_POINTER_QUERY = '(hover: none), (pointer: coarse)'

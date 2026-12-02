@@ -12,7 +12,7 @@
 import { isLayoutNode } from '@/hermes-mirror/components/pane-shell/tree/model'
 import { layoutPresetTier, LAYOUTS_AREA } from '@/hermes-mirror/components/pane-shell/tree/presets'
 import { registry } from '@/hermes-mirror/contrib/registry'
-import { matchesQuery } from '@/hooks/use-media-query'
+import { matchesQuery } from '@/hermes-mirror/hooks/use-media-query'
 import { ACCENT_SWATCH_IDS, resolveAccentPick, type ResolvedAccent } from '@/hermes-mirror/themes/accents'
 import type { ThemeMode } from '@/hermes-mirror/themes/context'
 import { persistAccent } from '@/hermes-mirror/themes/persist-accent'

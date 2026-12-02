@@ -298,7 +298,7 @@ export async function switchProfile(name: string): Promise<void> {
   }
 
   setActiveProfile(name)
-  await window.hermesDesktop.profile.set(name)
+  await window.hermesDesktop.profile?.set(name)
 }
 
 // ── Swap-minimal gateway routing ──────────────────────────────────────────

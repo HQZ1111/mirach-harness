@@ -7292,3 +7292,19 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
   （17 文件）；combo/focus/chrome/sidebar-nav/system-actions/en_error_codes 等
   换新（AltGraph 处理、SIDEBAR_FOCUS_VISIBLE、INBOX_ROUTE 都随之上线）。
 - 新基线：**tsc 63**（0 缺失模块），vitest 103/1224 绿。
+
+### 2026-12-02（七）残余 63 → 28：桥面收口与"缺席即声明可选"
+
+- **桥面第五批**：getConnection（必选 + 投掷明确错误：宿主无 REST 网关面）、
+  writeClipboard（必选 + navigator.clipboard 真实现，Promise<boolean>）、
+  applyConnectionConfig 必选、getGatewayWsUrl 成员（ResolveGatewayWsUrlDeps
+  不再"无共同属性"）、wakeIndicator/notifySupported/assumeFreshInstall/claimAmbientCue。
+- **20 个宿主不实现的桥成员统一声明为可选**（上游 required → 本宿主 `?`，
+  调用点一律 `?.()` feature-detect；AGENTS 既有约定）。连带把 12 个 mirror
+  调用点补了 `?.`（含 desktop-fs 的 4 处显式 throw 守卫——规矩 11 不静默）。
+- **宿主库/类型单宇宙**：mirror 4 文件换新（connectors/data/keys、
+  onboarding-presence、desktop-metrics、plugin-packages——invalidateAllConnectors
+  等新导出）；use-media-query 改指镜像；DesktopAuthProvider 补进
+  types/hermes-connections；sdk-upstream 的 frozen ReadableAtom 补 eq；
+  runtime-loader 的 os.notify 包装（string kind → NotificationKind 映射）。
+- 新基线：**tsc 28**（0 缺失模块），vitest 103/1224 绿。

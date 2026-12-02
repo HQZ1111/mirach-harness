@@ -1,5 +1,5 @@
-import { type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
-import { queryClient } from '@/hermes-shim/lib/query-client'
+import { type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
+import { queryClient } from '@/hermes-mirror/lib/query-client'
 
 export type ConnectorRead = 'accounts' | 'catalog' | 'list' | 'policy' | 'tools'
 
@@ -52,6 +52,11 @@ export function invalidateConnectors(scope: ProfileScope, ...reads: [ConnectorRe
   for (const read of reads) {
     void queryClient.invalidateQueries({ queryKey: scoped(scope, read) })
   }
+}
+
+/** A sign-in changed the account the apps ride on, in whichever profile it ran: drop every cached read. */
+export function invalidateAllConnectors(): void {
+  void queryClient.invalidateQueries({ queryKey: [CONNECTORS_QUERY_ROOT] })
 }
 
 export function invalidateConnectorApp(scope: ProfileScope, slug: string): void {

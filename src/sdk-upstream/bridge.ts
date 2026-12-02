@@ -56,6 +56,7 @@ export const profiles = {
 const frozen = (v: Record<string, boolean>): Record<string, boolean> => Object.freeze({ ...v })
 
 export const pluginDecisions: ReadableAtom<Record<string, boolean>> = {
+  eq: (a, b) => a === b,
   get: () => frozen($pluginDecisions.get()),
   get init() {
     return $pluginDecisions.init

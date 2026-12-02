@@ -668,7 +668,7 @@ export function useComposerActions({
 
         const data = new Uint8Array(buffer)
         const name = blob instanceof File ? blob.name : undefined
-        const savedPath = await window.hermesDesktop?.saveImageBuffer(data, blobExtension(blob), name)
+        const savedPath = await window.hermesDesktop?.saveImageBuffer?.(data, blobExtension(blob), name)
 
         if (!savedPath) {
           notify({ kind: 'error', title: copy.imageAttach, message: copy.imageWriteFailed })
@@ -723,7 +723,7 @@ export function useComposerActions({
   const pasteClipboardImage = useCallback(
     async ({ silent = false }: { silent?: boolean } = {}) => {
       try {
-        const path = await window.hermesDesktop?.saveClipboardImage()
+        const path = await window.hermesDesktop?.saveClipboardImage?.()
 
         if (!path) {
           if (!silent) {
@@ -888,7 +888,7 @@ export function useComposerActions({
         }
 
         const fallbackPath =
-          !knownPath && window.hermesDesktop?.getPathForFile ? window.hermesDesktop.getPathForFile(file) : ''
+          !knownPath && window.hermesDesktop?.getPathForFile ? window.hermesDesktop.getPathForFile?.(file) : ''
 
         const filePath = knownPath || fallbackPath || ''
         const isImage = isDroppedImage(file, filePath, isDirectory)

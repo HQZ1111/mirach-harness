@@ -155,7 +155,7 @@ export async function resolveMediaDisplaySrc(path: string, owner?: OwnerScope): 
     hostHas('nativeHostFiles') &&
     window.hermesDesktop?.readFileDataUrl
   ) {
-    const dataUrl = await window.hermesDesktop.readFileDataUrl(filePathFromMediaPath(path))
+    const dataUrl = await window.hermesDesktop.readFileDataUrl?.(filePathFromMediaPath(path))
 
     if (isReadFileErrorResult(dataUrl)) {
       throw new Error(dataUrl.message || `Media file read failed: ${dataUrl.error}`)
@@ -184,7 +184,7 @@ export async function resolveMediaDisplaySrc(path: string, owner?: OwnerScope): 
     return mediaExternalUrl(path)
   }
 
-  const dataUrl = await window.hermesDesktop.readFileDataUrl(filePathFromMediaPath(path))
+  const dataUrl = await window.hermesDesktop.readFileDataUrl?.(filePathFromMediaPath(path))
 
   if (isReadFileErrorResult(dataUrl)) {
     throw new Error(dataUrl.message || `Media file read failed: ${dataUrl.error}`)

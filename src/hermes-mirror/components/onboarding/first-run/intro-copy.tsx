@@ -4,7 +4,7 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
 import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
-import { useMediaQuery } from '@/hooks/use-media-query'
+import { useMediaQuery } from '@/hermes-mirror/hooks/use-media-query'
 import { useI18n } from '@/i18n'
 import { chatMessageText } from '@/hermes-mirror/lib/chat-messages'
 import { useStoreSelector } from '@/hermes-mirror/lib/use-session-slice'

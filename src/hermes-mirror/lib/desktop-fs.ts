@@ -136,7 +136,11 @@ export async function readDesktopFileText(
   scope?: DesktopFsSessionScope
 ): Promise<HermesReadFileTextResult> {
   if (!isDesktopFsRemoteMode()) {
-    const result = await bridge().readFileText(path)
+    const result = await bridge().readFileText?.(path)
+
+    if (result === undefined) {
+      throw new Error('宿主桥缺少 readFileText：本机 fs 读取面未接线')
+    }
 
     if (isReadFileErrorResult(result)) {
       throwForReadErrorResult(result)
@@ -191,7 +195,11 @@ export async function createRemoteDir(path: string): Promise<string> {
 
 export async function readDesktopFileDataUrl(path: string, scope?: DesktopFsSessionScope): Promise<string> {
   if (!isDesktopFsRemoteMode()) {
-    const result = await bridge().readFileDataUrl(path)
+    const result = await bridge().readFileDataUrl?.(path)
+
+    if (result === undefined) {
+      throw new Error('宿主桥缺少 readFileDataUrl：本机 fs 读取面未接线')
+    }
 
     if (isReadFileErrorResult(result)) {
       throwForReadErrorResult(result)
@@ -317,12 +325,34 @@ export async function selectDesktopPaths(options?: HermesSelectPathsOptions): Pr
   const localOptions = profile ? { ...options, profile } : options
 
   if (!isDesktopFsRemoteMode()) {
-    return desktop.selectPaths(localOptions)
+    const paths = desktop.selectPaths?.(localOptions)
+
+    if (!paths) {
+      throw new Error('宿主桥缺少 selectPaths：文件选择面未接线')
+    }
+
+    return paths
   }
 
   if (!options?.directories) {
-    return desktop.selectPaths(localOptions)
+    const paths = desktop.selectPaths?.(localOptions)
+
+    if (!paths) {
+      throw new Error('宿主桥缺少 selectPaths：文件选择面未接线')
+    }
+
+    return paths
   }
 
-  return remotePicker ? remotePicker.selectPaths({ ...options, multiple: false }) : []
+  if (!remotePicker) {
+    return []
+  }
+
+  const remotePaths = remotePicker.selectPaths?.({ ...options, multiple: false })
+
+  if (!remotePaths) {
+    throw new Error('宿主桥缺少 selectPaths：远端文件选择面未接线')
+  }
+
+  return remotePaths
 }
