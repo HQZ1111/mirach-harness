@@ -167,8 +167,9 @@ function AskCard({ item }: { item: PendingAsk }) {
       ref={formRef}
     >
       {/* footer 里的卡片与 ApprovalCards 同底（shell 默认的 --ui-bg-card
-          在输入框上方偏透，这里换成宿主卡面）。 */}
-      <ClarifyShell className="grid gap-3 rounded-(--composer-radius) bg-(--surface) p-3 shadow-sm">
+          在输入框上方偏透，这里换成宿主卡面）。内距取上游 widget shell 的
+          px-3.5/py-3；圆角用宿主 composer 半径（与旁边审批卡一致）。 */}
+      <ClarifyShell className="grid gap-3 rounded-(--composer-radius) bg-(--surface) px-3.5 py-3 shadow-sm">
         <div className="flex items-start gap-2">
           <span className="flex-1 text-[0.6875rem] leading-4 text-(--ui-text-tertiary)">
             {questions.length === 1 ? copy.oneQuestion : copy.questionProgress(answeredCount, questions.length)}
