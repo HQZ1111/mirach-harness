@@ -7424,3 +7424,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   点行 → 打开产物视图（会话模式）并选中；无产物显示"当前会话还没有产物"。
 - 两个面共用同一个列表外观与预览数据源；差别只在筛选器（仅全局有）。
 - 门禁：tsc 0 / vitest 1224 绿。实机待验（打开产物页应见人格/会话两个下拉）。
+
+### 2026-12-02（十四）语音队列勘查：barge-in 依赖引擎协议（记录结论）
+
+- 上游 `voice-barge-in.monitorSpeechDuringPlayback` 是**客户端自采麦克风**
+  + MediaRecorder 的打断监视（onSpeech 要"立刻切播放"）。
+- 宿主 `VoiceLiveSession` 只有 `speak`（把旁路文本发给引擎，音频由引擎回传）
+  和 `setMuted`；**没有 interrupt / input_audio 打断事件**，客户端也没有在播的
+  AudioBuffer 可掐。结论：barge-in 需要引擎侧协议（session.input_audio 打断或
+  session.interrupt）或改由引擎自己处理，不是纯前端接线——下一轮先定协议归属。
+- 已完成：speech-text 清洗（facaa37）、voice-tts-echo 回声抑制（592a3f7）。
+- 其余可纯前端做的：tts-lease（朗读/对话互斥已有 guard，可补显式租约）、
+  level-meter（面板电平，host analyser 已有数据）。
