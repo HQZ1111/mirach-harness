@@ -7372,3 +7372,27 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
 - 待接线/待评估：Clarify 升级（hermes pending/settled 数据面 vs pi ask_user）、
   plugin card（pi 无 post_card 数据面）、产物系统（全局+会话级）、语音增强
   8 模块。Setup-beat/theme-picker 依赖 hermes 的 setup/theme 工具，pi 无对应。
+
+### 2026-12-02（十一）产物系统（全局+会话级）落地（commit 见下）
+
+用户点名："产物移植过来，我还有会话级的聊天记录也是产物，一个全局，一个会话级"。
+宿主对偶实现（不依赖 hermes preview store）：
+
+- **`src/store/artifact-store.ts`**（新，zustand，记忆-only 照抄 hermes 语义）：
+  身份 = (sessionId, slug[=kind:language:title])；同 slug 多版本（每产物 20 版、
+  每会话 24 个上限）；相同 hash 不追加版本；transcript 是耐久副本、卡片渲染时
+  重新注册（刷新后重建）。
+- **检测**：复用上游 `lib/artifact-detect.ts`（HTML 文档 ≥160 字 / HTML 碎片
+  ≥1200 / SVG ≥2000 / 代码 ≥48 行或 3000 字；mermaid/listing 等不参与）。
+  `components/shiki/syntax-highlighter.tsx` 在线程会话上下文（useThreadSessionId）
+  里检测：命中 → 渲染 ArtifactCard（点击=注册+选中+切「产物」视图），并 900ms
+  防抖注册（流式只在停稳后落版本）。
+- **面板**：`components/panes/artifacts-pane.tsx`——「全局 / 本会话」两档、
+  列表（标题/类型/会话名/版本数/更新时间）+ 预览（code=CodePreview、html=
+  sandbox iframe、svg=上游 SvgRenderer）；`main-view-store` 加 `'artifacts'`
+  视图；侧栏「产物」入口从 available:false 改为真入口。
+- 门禁：tsc 0 / vitest 1224 / vite build 通过 / 实机点「产物」两页签正常。
+
+**待做（下一批）**：语音增强 8 模块（speech-text/tts-lease/voice-barge-in/
+voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo）
+接入宿主 voice-live/auto-speak；Clarify 升级（hermes pending/settled 形态进 ask-cards）。

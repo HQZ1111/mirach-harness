@@ -14,6 +14,7 @@
  * dockview 容器的布局子项，不引入多余盒子）。
  */
 import { AssistantThreadPane } from '@/components/panes/assistant-thread-pane'
+import { ArtifactsPane } from '@/components/panes/artifacts-pane'
 import { CapabilitiesPane } from '@/components/panes/capabilities-pane'
 import { CronPane } from '@/components/panes/cron-pane'
 import { useMainView } from '@/components/panes/main-view-store'
@@ -32,6 +33,7 @@ export function MainWorkspacePane() {
       </div>
       {view === 'capabilities' && <CapabilitiesPane />}
       {view === 'cron' && <CronPane />}
+      {view === 'artifacts' && <ArtifactsPane />}
     </>
   )
 }

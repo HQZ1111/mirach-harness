@@ -16,7 +16,7 @@
 //
 // 旧的 shiki-block.tsx 缓存/分块管线不再参与聊天代码块（文件保留：预览
 // 面板等调用方仍可复用）；宿主不再维护第二套高亮实现。
-import { type FC, lazy, Suspense, useMemo } from 'react'
+import { type FC, lazy, Suspense, useEffect, useMemo } from 'react'
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown'
 
 // **懒加载**（2026-11-28 实锤：elements 的 shiki-highlighter 模块级
@@ -34,6 +34,11 @@ const AuiSyntaxHighlighter = lazy(() =>
 const LazySvgFence = lazy(() => import('@/hermes-mirror/components/assistant-ui/embeds/svg-embed'))
 const LazyListingFence = lazy(() => import('@/hermes-mirror/components/assistant-ui/embeds/listing-embed'))
 import { MermaidDiagram } from '@/components/assistant-ui/elements/mermaid-diagram'
+import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
+import { useThreadSessionId } from '@/components/assistant-ui/thread-session-id'
+import { mainViewStore } from '@/components/panes/main-view-store'
+import { detectArtifact } from '@/hermes-mirror/lib/artifact-detect'
+import { artifactStore } from '@/store/artifact-store'
 import { CodeCard, CodeCardBody, CodeCopyButton } from './code-card'
 import { ExpandableBlock } from './expandable-block'
 import { chunkByLines, exceedsHighlightBudget, isLikelyProseCodeBlock } from './markdown-code'
@@ -66,9 +71,46 @@ export const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({ language, code }
   // 展示与复制都保留解析器载荷的逐字内容（含空白）。
   const content = code ?? ''
 
+  // 产物检测（hermes artifact-detect）：长 HTML / 大 SVG / 长代码块从消息流
+  // 提升为「产物」（注册进 artifact-store，可在产物面板按全局/会话浏览）。
+  // 只在线程会话上下文里启用（Markdown 也被预览等非会话面复用）。
+  const sessionId = useThreadSessionId()
+  const artifact = useMemo(() => detectArtifact(language, content), [language, content])
+
+  // 防抖注册：流式增量只在停稳后落一次版本；同 hash 不追加版本（store 内去重）。
+  useEffect(() => {
+    if (!sessionId || !artifact) return
+
+    const timer = window.setTimeout(() => {
+      artifactStore.getState().register(sessionId, artifact, content)
+    }, 900)
+
+    return () => window.clearTimeout(timer)
+  }, [sessionId, artifact, content])
+
   // 流式会递来空/未完成的围栏——渲染空操作，不出瞬态空卡。
   if (!content.trim()) {
     return null
+  }
+
+  if (sessionId && artifact) {
+    const meta =
+      artifact.kind === 'html' ? 'HTML 产物' : artifact.kind === 'svg' ? 'SVG 产物' : '代码产物'
+
+    return (
+      <div className="my-2" data-slot="aui_artifact_inline">
+        <ArtifactCard
+          meta={meta}
+          onClick={() => {
+            const id = artifactStore.getState().register(sessionId, artifact, content)
+            artifactStore.getState().select(id)
+            mainViewStore.getState().setView('artifacts')
+          }}
+          title={artifact.title}
+          words={Math.max(1, Math.round(content.length / 5))}
+        />
+      </div>
+    )
   }
 
   // mermaid 围栏（2026-11-28 接线）：`\`\`\`mermaid` 渲染成图（beautiful-mermaid

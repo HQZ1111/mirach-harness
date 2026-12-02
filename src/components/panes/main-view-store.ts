@@ -18,7 +18,7 @@
  */
 import { createStore, useStore } from 'zustand'
 
-export type MainView = 'chat' | 'capabilities' | 'cron'
+export type MainView = 'chat' | 'capabilities' | 'cron' | 'artifacts'
 
 interface MainViewState {
   view: MainView

@@ -120,11 +120,11 @@ const ITEMS: EntryItem[] = [
   {
     id: 'artifacts',
     label: '产物',
-    // hermes = 制品浏览页；pi 的产物=后台 job 的 artifact 文件（jobs.rs:5-6
-    // rolling artifact file），无独立制品实体——诚实提示
-    available: false,
+    // hermes = 制品浏览页；宿主对偶 = artifact-store（对话里检测到的长
+    // HTML/SVG/代码块）+ ArtifactsPane（全局/本会话两级 + 预览）。
+    available: true,
     icon: PackageIcon,
-    act: () => {},
+    act: () => mainViewStore.getState().setView('artifacts'),
   },
   {
     id: 'cron',
