@@ -7353,3 +7353,22 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
 - **验证链**：vite dev 请求被改文件的转译结果（不是只看 HTML 200）+
   `npx vite build` 成功 + CDP 页面 DOM（app-shell/dv-groupview/侧栏文本）+
   截图。tsc/vitest 全绿不代表 dev 能跑。
+
+### 2026-12-02（十）聊天显示补齐第一批（commit 6da5687）
+
+按用户清单（聊天显示类：没有的补上、简易的补齐）：
+- **富媒体嵌入已接线**：宿主 `components/markdown-text.tsx` 的 `a:` 组件对
+  裸链接调上游 `detectEmbed` → `UrlEmbed`（YouTube/Spotify/Twitter/Instagram/
+  TikTok/Vimeo/Maps/Pinterest）；`components/shiki/syntax-highlighter.tsx` 增加
+  `svg`/`listing` 富围栏 → 上游 `SvgEmbed`/`ListingEmbed`（React.lazy 懒加载，
+  mermaid 宿主原有）。
+- **生图结果**：`tool-renderers.aui.tsx` 的 `generate_image` 分支在结果到达后
+  直接渲染 `<img>`（从 result 的 url/image/dataUrl/path 提取），生成中维持
+  `ImageGeneration` 脉冲占位。
+- **视频直链**：markdown 裸链接 `.mp4/.webm/.mov/.m4v` → 原生 `<video>`。
+- 核对结论（无需重复移植）：变更文件卡宿主 work-parts 已有 CodeDiff/
+  ToolDiffStat；状态面板宿主 conversation-status-panel 已有；语音会话 UI 宿主
+  已有 voice elements；Ask 卡宿主 ask-cards 为 pi ask_user 定制。
+- 待接线/待评估：Clarify 升级（hermes pending/settled 数据面 vs pi ask_user）、
+  plugin card（pi 无 post_card 数据面）、产物系统（全局+会话级）、语音增强
+  8 模块。Setup-beat/theme-picker 依赖 hermes 的 setup/theme 工具，pi 无对应。
