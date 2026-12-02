@@ -98,6 +98,9 @@ import {
 } from '@/lib/app-prefs'
 import { inTauri } from '@/lib/tauri-window'
 import { EngineSettings } from '@/app/settings/engine-settings'
+import { hostT, useHostT } from '@/i18n/host'
+
+const hostTLocal = (key: string | undefined | null) => (key ? hostT(key) : undefined)
 import { GatewaySettings } from '@/app/settings/gateway-settings'
 import { ProvidersSettings } from '@/app/settings/providers-settings'
 import { PersonaSettings } from '@/app/settings/persona-settings'
@@ -1298,7 +1301,9 @@ export function SettingsOverlay({
   const activeChildLabel = activeNavItem?.children?.find(
     (c) => c.id === activeSubView,
   )?.label
-  const activeSectionLabel = activeChildLabel ?? activeNavItem?.label ?? '设置'
+  const t = useHostT()
+  const activeSectionLabel =
+    hostTLocal(activeChildLabel) ?? hostTLocal(activeNavItem?.label) ?? t('设置')
   // 数字字段草稿（键 = 段.键名，如 compaction.reserve_tokens）——从
   // SetNumField 本地 state 提升到此，条件渲染下切节不丢未落盘输入。
   const [numDrafts, setNumDrafts] = useState<Record<string, string | null>>({})
@@ -2094,7 +2099,7 @@ export function SettingsOverlay({
             {ALL_NAV_GROUPS.map((group) => (
               <AnimatedSidebarGroup key={group.label}>
                 <AnimatedSidebarGroupLabel>
-                  {group.label}
+                  {t(group.label)}
                 </AnimatedSidebarGroupLabel>
                 <AnimatedSidebarGroupContent>
                   {group.items.length > 0 && (
@@ -2148,7 +2153,7 @@ export function SettingsOverlay({
                               sidebarRow
                               tabIndex={isActive ? 0 : -1}
                             >
-                              {s.label}
+                              {t(s.label)}
                             </AnimatedSidebarMenuButton>
                             {/* 子项（hermes 的层级导航）：选中节展开，
                                 缩进渲染——点击 = 选中节 + 切子视图。
@@ -2167,7 +2172,7 @@ export function SettingsOverlay({
                                       }}
                                       type="button"
                                     >
-                                      {child.label}
+                                      {t(child.label)}
                                     </button>
                                   </AnimatedSidebarMenuSubItem>
                                 ))}
@@ -2186,7 +2191,7 @@ export function SettingsOverlay({
                   {group.emptyNote !== undefined && (
                     <AnimatedSidebarMenuSub open>
                       <AnimatedSidebarMenuSubItem>
-                        <div className="set-nav-empty">{group.emptyNote}</div>
+                        <div className="set-nav-empty">{t(group.emptyNote)}</div>
                       </AnimatedSidebarMenuSubItem>
                     </AnimatedSidebarMenuSub>
                   )}
@@ -3666,8 +3671,9 @@ export function SettingsOverlay({
           {/* ── 常规（基础设置 / 常规）：openhuman 账户页「偏好」卡的移植
                （用户 2026-10-25 定稿：偏好卡不要，语言与时区搬到这里）。
                语言只留中文 / 英文；时区默认「使用设备时区」。
-               生效范围如实标注：选择持久化 + 驱动 <html lang> 与日期格式，
-               界面文案本身仍是硬编码中文（i18n 未建）。
+               生效范围如实标注：选择持久化 + 驱动 <html lang> 与日期格式；
+               壳文案走 `@/i18n/host`（左栏入口 / 设置导航与标题已覆盖），
+               其余页面文案仍硬编码中文，按页续翻。
                下方「启动与窗口 / 电源与快捷键 / 链接 / 智能体限制 / 数据
                存储 / 引擎固定限制」是 2026-11-15 按 ZCode 常规页选项补齐：
                可接线的接真行为（app-prefs.json / settings.json sessionDir /
@@ -3681,7 +3687,9 @@ export function SettingsOverlay({
                 <div className="set-acct-field">
                   <div className="set-acct-field-text">
                     <span className="set-acct-field-label">语言</span>
-                    <p className="set-acct-field-desc">应用界面显示语言</p>
+                    <p className="set-acct-field-desc">
+                      应用界面显示语言（已覆盖左栏入口与设置导航/标题，其余页面逐步接入）
+                    </p>
                   </div>
                   <div className="set-acct-field-control">
                     <select

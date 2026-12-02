@@ -1,0 +1,125 @@
+/**
+ * 宿主壳文案的中英字典（2026-12-02）。
+ *
+ * 只覆盖**宿主自有 chrome**（左栏入口、设置导航/标题）——镜像区文案走镜像
+ * 自己的 i18n（`I18nProvider`），两边不混。键 = 中文原文，调用点在渲染时
+ * `t('原文')`；宿主界面原先全硬编码中文（见 `ui-prefs.ts` 头注），这是
+ * 第一块可翻译面，后续按页扩展。
+ *
+ * 语言真相 = `mirach:locale`（ui-prefs）：`setLocalePref` 派发
+ * `mirach:locale-changed`（同窗口即时）、storage 事件（跨窗口）。
+ * `zh-CN` 之外一律按英文（只有两种语言）。
+ */
+import { useSyncExternalStore } from 'react'
+
+import { readLocale } from '@/lib/ui-prefs'
+
+const ZH = {
+  '设置': '设置',
+  '常规': '常规',
+  '外观': '外观',
+  '个性': '个性',
+  '形象': '形象',
+  '通知': '通知',
+  '网关': '网关',
+  '引擎': '引擎',
+  '模型': '模型',
+  '行为与工具': '行为与工具',
+  '记忆与上下文': '记忆与上下文',
+  '浏览器控制': '浏览器控制',
+  '电脑控制': '电脑控制',
+  '技能与工具': '技能与工具',
+  '语音': '语音',
+  '安全': '安全',
+  '密码与登录': '密码与登录',
+  '会话管理': '会话管理',
+  '键盘快捷键': '键盘快捷键',
+  '知识库': '知识库',
+  '关于': '关于',
+  '版本与更新': '版本与更新',
+  'API 密钥': 'API 密钥',
+  '自定义端点': '自定义端点',
+  '默认模型': '默认模型',
+  '数据同步': '数据同步',
+  '使用统计': '使用统计',
+  '项目管理': '项目管理',
+  '归档管理': '归档管理',
+  '凭据': '凭据',
+  '来源': '来源',
+  '基础设置': '基础设置',
+  'Agent 控制': 'Agent 控制',
+  '安全与数据': '安全与数据',
+  '插件集成': '插件集成',
+  '暂无插件提供设置页': '暂无插件提供设置页',
+  '新建会话': '新建会话',
+  '消息平台': '消息平台',
+  '产物': '产物',
+  '定时任务': '定时任务',
+} as const
+
+export type HostKey = keyof typeof ZH
+
+const EN: Record<HostKey, string> = {
+  '设置': 'Settings',
+  '常规': 'General',
+  '外观': 'Appearance',
+  '个性': 'Persona',
+  '形象': 'Avatar',
+  '通知': 'Notifications',
+  '网关': 'Gateway',
+  '引擎': 'Engine',
+  '模型': 'Model',
+  '行为与工具': 'Behavior & tools',
+  '记忆与上下文': 'Memory & context',
+  '浏览器控制': 'Browser control',
+  '电脑控制': 'Computer control',
+  '技能与工具': 'Skills & tools',
+  '语音': 'Voice',
+  '安全': 'Security',
+  '密码与登录': 'Passwords & sign-in',
+  '会话管理': 'Session management',
+  '键盘快捷键': 'Keyboard shortcuts',
+  '知识库': 'Knowledge base',
+  '关于': 'About',
+  '版本与更新': 'Version & updates',
+  'API 密钥': 'API keys',
+  '自定义端点': 'Custom endpoints',
+  '默认模型': 'Default model',
+  '数据同步': 'Data sync',
+  '使用统计': 'Usage',
+  '项目管理': 'Projects',
+  '归档管理': 'Archives',
+  '凭据': 'Credentials',
+  '来源': 'Sources',
+  '基础设置': 'Basics',
+  'Agent 控制': 'Agent control',
+  '安全与数据': 'Security & data',
+  '插件集成': 'Plugin settings',
+  '暂无插件提供设置页': 'No plugin settings pages',
+  '新建会话': 'New chat',
+  '消息平台': 'Messaging',
+  '产物': 'Artifacts',
+  '定时任务': 'Scheduled tasks',
+}
+
+/** 当前语言下取文案（不在字典里的原文原样返回）。 */
+export function hostT(key: string): string {
+  const locale = readLocale()
+  if (locale === 'zh-CN') return ZH[key as HostKey] ?? key
+  return EN[key as HostKey] ?? key
+}
+
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener('mirach:locale-changed', onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener('mirach:locale-changed', onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+
+/** 组件用：语言变化即重渲染的 `hostT`。 */
+export function useHostT(): (key: string) => string {
+  useSyncExternalStore(subscribe, readLocale, readLocale)
+  return hostT
+}

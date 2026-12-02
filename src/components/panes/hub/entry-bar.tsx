@@ -35,6 +35,7 @@ import {
   XIcon,
 } from 'lucide-react'
 
+import { useHostT } from '@/i18n/host'
 import { SharedLayoutBg } from '@/components/motion/shared-layout-bg'
 
 import { mainViewStore } from '@/components/panes/main-view-store'
@@ -147,6 +148,7 @@ const ITEMS: EntryItem[] = [
 /** 左栏入口条（hermes SIDEBAR_NAV 行渲染的 harness 版）。 */
 export function EntryBar({ callbacks }: { callbacks: EntryBarCallbacks }) {  // 诚实提示条（pi 无对等物的入口点击后显示；点 ✕ 或点其它可用入口即消）
   const [notice, setNotice] = useState<string | null>(null)
+  const t = useHostT()
 
   return (
     <div className="hub-entry-bar">
@@ -160,27 +162,27 @@ export function EntryBar({ callbacks }: { callbacks: EntryBarCallbacks }) {  // 
         {ITEMS.map((item) => {
           return (
             <button
-              aria-label={item.label}
+              aria-label={t(item.label)}
               className="hub-entry-row pressable-row"
               data-entry-id={item.id}
               key={item.id}
               onClick={() => {
                 if (!item.available) {
                   setNotice(
-                    `「${item.label}」需要 pi 扩展支撑，尚未实现——pi 当前没有对等的插件能力。`,
+                    `「${t(item.label)}」需要 pi 扩展支撑，尚未实现——pi 当前没有对等的插件能力。`,
                   )
                   return
                 }
                 setNotice(null)
                 item.act(callbacks)
               }}
-              title={item.label}
+              title={t(item.label)}
               type="button"
             >
               {/* 图标（2026-10-06 用户定稿加回——hermes :1590 同位：文字前
                   16px 槽位，图标 inherit 色随行 hover） */}
               <item.icon aria-hidden className="hub-entry-icon" size={16} />
-              <span className="hub-entry-label">{item.label}</span>
+              <span className="hub-entry-label">{t(item.label)}</span>
               {/* 快捷键标注（hermes 仅新建会话带 KbdGroup 标注：1603-1609）；
                   harness 无 keybinds 系统——静态 Ctrl+N 注释注明（见文件头） */}
               {item.kbd && (

@@ -7646,3 +7646,17 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   加载——改价后必须重启宿主）：真 turn 的 usage.cost 由引擎算出
   （input 287 tok → $0.000574，output → $0.000024），快照/页面如实累加。
 - 门禁：tsc 0 / vitest 1236 / cargo test 773 过 1 ignored。
+
+### 2026-12-02（二十六）宿主壳 i18n 第一块：基础 + 左栏入口 / 设置导航
+
+- 宿主界面原先全硬编码中文（`ui-prefs.ts` 头注亦如此写）。本轮建了宿主
+  字典 `src/i18n/host.ts`：键 = 中文原文，`hostT(key)` 按 `mirach:locale`
+  取 zh/en（zh-CN 外一律英文，未收录键原样返回）；`useHostT()` 订阅
+  `mirach:locale-changed`（`setLocalePref` 新增派发）与跨窗口 storage，
+  语言切换即时重渲染。
+- 已迁移面：左栏入口条五项（新建会话/技能与工具/消息平台/产物/定时任务）、
+  设置导航的组标题与全部项/子项标签、右栏 inset 标题、插件空态行。
+  常规页语言行的生效范围说明改为如实（其余页面文案仍中文，按页续翻）。
+- 镜像区文案不动：仍由镜像 i18n（`I18nProvider`）负责，宿主字典只服务
+  宿主自有 chrome。
+- 门禁：tsc 0 / vitest 1239（新增 hostT 3 条）。

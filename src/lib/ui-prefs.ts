@@ -88,6 +88,12 @@ export function setLocalePref(locale: AppLocale): void {
   } catch (e) {
     console.error('[prefs] <html lang> 同步失败', e)
   }
+  // 同窗口的壳文案订阅（跨窗口由 storage 事件覆盖）。
+  try {
+    window.dispatchEvent(new CustomEvent('mirach:locale-changed'))
+  } catch (e) {
+    console.error('[prefs] 语言变更事件派发失败', e)
+  }
 }
 
 /** 当前时区选择：'device' = 跟随设备（默认，同上游文案语义）。 */
