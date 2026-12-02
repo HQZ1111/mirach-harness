@@ -2574,6 +2574,7 @@ fn main() {
             pi_mcp_oauth::pi_mcp_oauth_refresh_all,
             pi_engine_bridges::pi_agent_message_ack,
             pi_engine_bridges::pi_approval_decision,
+            pi_engine_bridges::pi_approvals_pending,
             pi_display::pi_display_status,
             pi_display::pi_display_ws_port,
             pi_display::pi_display_thumbnail,

@@ -79,6 +79,7 @@ import { conversationDisplayStore } from './conversation-display-store'
 import { timelineMarkerBridge } from './timeline-marker-store'
 import { dispatchToolDetails } from './tool-sidecar'
 import { askBridge } from './ask-bridge'
+import { approvalQueue } from './approval-queue'
 import { runComposerMiddleware } from '@/hermes-shim/contrib/composer-middleware'
 
 import { sessionWorkspaceStore } from '@/components/panes/session-manage/session-workspace'
@@ -2994,6 +2995,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         // 该会话的队列/草稿/发件箱一并清掉（用户删除 = 意图明确，不是切换）。
         sessionQueue.getState().clearSession(sessionThreadKey(id))
         sendOutbox.getState().clearSession(sessionThreadKey(id))
+        approvalQueue.getState().clearSession(id)
         sessionWork.getState().clearKey(sessionThreadKey(id))
         clearComposerDraft(id)
         // 删除成功清该会话的滚动位置记忆（内存 + 持久化）

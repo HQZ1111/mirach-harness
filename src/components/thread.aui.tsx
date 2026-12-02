@@ -10,6 +10,7 @@ import { ThreadSessionIdProvider } from '@/components/assistant-ui/thread-sessio
 import { AiMessageAvatar, UserMessageAvatar, useAiIdentityName, useUserIdentityName } from '@/components/assistant-ui/message-avatars';
 import { lookupLineageParentName } from "@/components/panes/session-manage/session-lineage-name";
 import { ApprovalCards } from '@/components/assistant-ui/approval-cards'
+import { ApprovalStack } from '@/components/assistant-ui/approval-stack'
 import { AskCards } from '@/components/assistant-ui/ask-cards'
 import {
   useConversationWidthAxis,
@@ -1621,6 +1622,9 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
             {/* 引擎装配在途（peek 已画但 pi_open_session 未返回）：如实提示，
                 避免用户对着可输入但发送要等的界面干等。 */}
             <EngineAttachHint />
+            {/* 引擎工具审批：按会话内联（2026-12-02；scoped 分栏也要挂——
+                此前是全局模态，后台会话的审批会盖住前台）。 */}
+            <ApprovalStack />
             {!scoped && (
               <>
                 {/* 错误/中断不再挂输入框上方：用户 2026-11-27「错误信息

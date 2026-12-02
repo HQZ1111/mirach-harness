@@ -7513,3 +7513,39 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `aria-pressed=true`、确认钮解禁、跳过发 `dismissed:true`。
 - 门禁：tsc 0 / vitest **1231**（新增 `ask-map.test.ts` 4 条 +
   `ask-cards.render.test.tsx` 3 条 SSR 冒烟 / 共 105 文件）。
+
+### 2026-12-02（十九）工具审批不再叠加成看不见的模态队列（按会话内联栈）
+
+- **旧实现的三个病**（用户："工具审批怎么能叠加，好几个叠加审批叠加到一起
+  什么问题？"）：① 全局 `approvalStore.items` + `fixed inset-0` 模态只渲染
+  `items[0]`，并行工具的多条审批静默堆在模态后面（无总数、无剩余清单）；
+  ② 任意**后台会话**的审批都盖住前台，用户对着看不见的上下文按「允许」；
+  ③ 刷新/换窗即丢卡（工具只能等满 600s 被按拒绝处理）；失败也只
+  console，卡片已被移除。
+- **现在 = hermes `PendingApprovalStack` 的宿主最小形态**：
+  - `approval-queue.ts` 按 **sessionId 分桶**（事件 payload 一直有
+    `session_id`，旧 UI 丢了）；`reconcile` 以后端全量为准剪残留，应答
+    在途的 id 有宽限。
+  - `approval-stack.tsx` 挂在每个 thread 的 footer（scoped 分栏也挂，
+    `ApprovalStack` 在 `!scoped` 门之外）：队首一张 + `第 1 / N 个` +
+    剩余工具清单；会话 id 归一与 composer 同一条（pane 提供优先，
+    占位 id → null）。
+  - 引擎模态整体删除（`engine-bridges.tsx` 只留事件监听 → enqueue +
+    OS 通知）。
+  - 侧栏会话行 lead 圆点在待审批时换成 amber 脉冲点
+    （`data-slot="aui_thread-list-item-approval"`，优先级高于 running/
+    unread）——后台会话也能看见。
+  - 会话删除时 `approvalQueue.clearSession(id)`。
+- **Rust 补拉面**：`pi_approvals_pending`（`id/session_id/tool/args/
+  created_ms` 全量投影，1.5s 对账）——只有 oneshot 表时刷新即失忆；
+  decision/超时/事件发送失败都清元数据。单测
+  `pending_approval_meta_tracks_and_forgets`。
+- **实机（CDP）**：并行两 bash → 第一张内联卡（无模态）→ 允许后同一位置
+  换第二张 → 两条命令都执行、收尾「两条命令已并行执行完成」；注入两条
+  假审批 → `第 1 / 2 个` + 剩余清单；给**非活动会话**注入 → 前台无卡、
+  该会话行 amber 点、其他行不动。
+- **未移植（如实）**：hermes 的 CardStack 滑动拒绝、审批键位
+  （approval-keys）、"本会话/永久允许"档位（引擎 gate 目前只回 allow/
+  deny）。
+- 门禁：tsc 0 / vitest **1236**（新增 queue 5 条）/ cargo test 771 过
+  （新增 1 条）。

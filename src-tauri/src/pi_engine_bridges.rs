@@ -39,8 +39,32 @@ fn pending_approvals() -> &'static PendingMap {
     CELL.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// 挂起审批的展示元数据（id → `{session_id, tool, args, created_ms}`）。
+///
+/// 只有 oneshot 表时，前端刷新（F5 / 换窗口）会丢掉在等审批的卡片——工具
+/// 最后等满 600s 被按拒绝处理，用户却什么都看不到。`pi_approvals_pending`
+/// 让前端能补拉，并在超时/他窗应答后剪掉残留卡；事件本身照发（实时路径）。
+fn pending_approval_meta() -> &'static Mutex<HashMap<String, Value>> {
+    static CELL: OnceLock<Mutex<HashMap<String, Value>>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn forget_approval(id: &str) {
+    pending_approval_meta()
+        .lock()
+        .expect("bridge approval meta poisoned")
+        .remove(id);
+}
+
 fn new_id(prefix: &str) -> String {
     format!("{prefix}-{}", uuid::Uuid::new_v4().simple())
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 fn resolve(map: &PendingMap, id: &str, value: Value) -> bool {
@@ -125,14 +149,25 @@ impl ApprovalHandler for HostApproval {
             "session_id": request.session_id,
             "tool": request.tool,
             "args": request.args,
+            "created_ms": now_ms(),
         });
+        pending_approval_meta()
+            .lock()
+            .expect("bridge approval meta poisoned")
+            .insert(id.clone(), payload.clone());
         if let Err(e) = self.app.emit(APPROVAL_EVENT, payload) {
+            forget_approval(&id);
+            pending_approvals()
+                .lock()
+                .expect("bridge pending map poisoned")
+                .remove(&id);
             return ApprovalDecision::Deny {
                 reason: Some(format!("审批事件发送失败: {e}")),
             };
         }
         match tokio::time::timeout(Duration::from_secs(600), rx).await {
             Ok(Ok(value)) => {
+                forget_approval(&id);
                 if value.get("allow").and_then(Value::as_bool) == Some(true) {
                     ApprovalDecision::Allow
                 } else {
@@ -144,14 +179,18 @@ impl ApprovalHandler for HostApproval {
                     }
                 }
             }
-            Ok(Err(_)) => ApprovalDecision::Deny {
-                reason: Some("审批回执通道断开".into()),
-            },
+            Ok(Err(_)) => {
+                forget_approval(&id);
+                ApprovalDecision::Deny {
+                    reason: Some("审批回执通道断开".into()),
+                }
+            }
             Err(_) => {
                 pending_approvals()
                     .lock()
                     .expect("bridge pending map poisoned")
                     .remove(&id);
+                forget_approval(&id);
                 ApprovalDecision::Deny {
                     reason: Some("审批 10 分钟未答复（按拒绝处理）".into()),
                 }
@@ -208,9 +247,54 @@ pub fn pi_approval_decision(
     allow: bool,
     reason: Option<String>,
 ) -> Result<bool, String> {
+    forget_approval(&id);
     Ok(resolve(
         pending_approvals(),
         &id,
         json!({ "allow": allow, "reason": reason }),
     ))
+}
+
+/// 挂起审批的全量投影（补拉用：刷新/换窗口后卡片仍能看到，超时被拒后能剪掉）。
+/// 形状与事件负载同形：`[{id, session_id, tool, args, created_ms}]`。
+#[tauri::command(async)]
+pub fn pi_approvals_pending() -> Result<Value, String> {
+    let rows: Vec<Value> = pending_approval_meta()
+        .lock()
+        .expect("bridge approval meta poisoned")
+        .values()
+        .cloned()
+        .collect();
+    Ok(Value::Array(rows))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pending_approval_meta_tracks_and_forgets() {
+        pending_approval_meta().lock().unwrap().clear();
+        pending_approvals().lock().unwrap().clear();
+
+        pending_approval_meta().lock().unwrap().insert(
+            "approval-test".into(),
+            json!({
+                "id": "approval-test",
+                "session_id": "s1",
+                "tool": "bash",
+                "args": { "cmd": "ls" },
+                "created_ms": 1,
+            }),
+        );
+
+        let rows = pi_approvals_pending().unwrap();
+        let rows = rows.as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["session_id"], "s1");
+
+        forget_approval("approval-test");
+        assert!(pi_approvals_pending().unwrap().as_array().unwrap().is_empty());
+        forget_approval("approval-test"); // 幂等
+    }
 }

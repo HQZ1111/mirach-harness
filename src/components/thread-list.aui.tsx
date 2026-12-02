@@ -115,6 +115,7 @@ import {
 } from "@/components/panes/session-manage/session-time";
 import { sessionUsageStore, useSessionUsage } from "@/components/panes/session-manage/session-usage";
 import { sessionWork } from '@/components/assistant-ui/session-work-store';
+import { approvalQueue } from '@/components/assistant-ui/approval-queue';
 import { sessionThreadKey } from '@/components/assistant-ui/session-thread-key';
 import {
   sessionStatusBucket,
@@ -1765,6 +1766,9 @@ const ThreadListItemInner: FC = () => {
 
   // 未读/归档态（客户端水位语义——hermes session-unread/archive 对偶）。
   const isArchived = useSessionArchive((s) => s.archived.includes(threadId));
+  // 待审批数（引擎工具审批，approval-queue 按会话分桶）：审批期间工具被拦着，
+  // 行首圆点优先显示（amber），后台会话也能看见。
+  const approvalCount = useStore(approvalQueue, (s) => s.bySession[threadId]?.length ?? 0);
   const isUnread = useSessionUnread((s) =>
     isRowUnread({ id: threadId, messageCount }, s.seen, s.markers),
   );
@@ -2038,13 +2042,15 @@ const ThreadListItemInner: FC = () => {
                 <span
                   className={cn(
                     "rounded-full transition-opacity group-hover/row:opacity-0",
-                    isRunning
-                      ? "bg-(--fl-accent) size-1.5"
-                      : isUnread
-                        ? "bg-(--success) size-1.5"
-                        : "bg-(--text-4) size-1",
+                    approvalCount > 0
+                      ? "bg-amber-500 size-1.5 motion-safe:animate-pulse"
+                      : isRunning
+                        ? "bg-(--fl-accent) size-1.5"
+                        : isUnread
+                          ? "bg-(--success) size-1.5"
+                          : "bg-(--text-4) size-1",
                   )}
-                  data-slot="aui_thread-list-item-running"
+                  data-slot={approvalCount > 0 ? "aui_thread-list-item-approval" : "aui_thread-list-item-running"}
                 />
               )}
               <GripVerticalIcon className="text-(--text-4) absolute size-[var(--size-icon-sm)] opacity-0 transition group-hover/row:opacity-80" />

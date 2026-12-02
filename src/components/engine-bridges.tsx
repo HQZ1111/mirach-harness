@@ -13,8 +13,7 @@
  * 并保留（不静默）。没有对应 bot / 没有 canonical 会话时明确报错，不伪造投递。
  */
 
-import { useEffect, useState } from 'react'
-import { createStore, useStore } from 'zustand'
+import { useEffect } from 'react'
 
 import {
   botBySession,
@@ -27,25 +26,8 @@ import {
   waitUntilIdle,
 } from '@/lib/bot-delivery'
 import { dispatchHostRequest } from '@/sdk/host-rpc'
-
-interface ApprovalItem {
-  id: string
-  tool: string
-  args: unknown
-  sessionId: string
-}
-
-interface ApprovalState {
-  items: ApprovalItem[]
-  push: (item: ApprovalItem) => void
-  remove: (id: string) => void
-}
-
-const approvalStore = createStore<ApprovalState>((set) => ({
-  items: [],
-  push: (item) => set((state) => ({ items: [...state.items, item] })),
-  remove: (id) => set((state) => ({ items: state.items.filter((item) => item.id !== id) })),
-}))
+import { dispatchNativeNotification } from '@/lib/native-notify'
+import { approvalQueue } from '@/components/assistant-ui/approval-queue'
 
 interface AgentMessagePayload {
   id: string
@@ -236,56 +218,7 @@ async function waitForRelayReply(
   })
 }
 
-function ApprovalDialog() {
-  const items = useStore(approvalStore, (state) => state.items)
-  const item = items[0]
-  if (!item) return null
-  const args = (() => {
-    try {
-      const text = JSON.stringify(item.args)
-      return text.length > 600 ? `${text.slice(0, 600)}…` : text
-    } catch {
-      return String(item.args)
-    }
-  })()
-  const decide = (allow: boolean) => {
-    approvalStore.getState().remove(item.id)
-    void invoke('pi_approval_decision', {
-      id: item.id,
-      allow,
-      reason: allow ? undefined : '用户拒绝',
-    }).catch((e) => console.error('[engine-bridge] 审批回执失败', e))
-  }
-  return (
-    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-(--overlay-mask)">
-      <div className="border-foreground/10 w-[min(92vw,32rem)] rounded-xl border bg-(--ui-chat-bubble-background) p-4 text-foreground shadow-xl">
-        <h2 className="text-[0.9375rem] font-semibold">需要审批</h2>
-        <p className="text-foreground/60 mt-1 text-xs">
-          工具 <span className="font-mono">{item.tool}</span> 想执行一次操作。
-        </p>
-        <pre className="bg-(--ui-bg-tertiary) mt-3 max-h-56 overflow-auto rounded-md p-2 text-[0.75rem] whitespace-pre-wrap">
-          {args}
-        </pre>
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            className="rounded-md px-3 py-1.5 text-xs hover:bg-(--chrome-action-hover)"
-            onClick={() => decide(false)}
-          >
-            拒绝
-          </button>
-          <button
-            type="button"
-            className="rounded-md bg-(--ui-accent) px-3 py-1.5 text-xs text-white"
-            onClick={() => decide(true)}
-          >
-            允许一次
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
+const notifiedRef = new Set<string>()
 
 export function EngineBridges() {
   useEffect(() => {
@@ -373,12 +306,24 @@ export function EngineBridges() {
       const offApproval = await listen<{ id: string; tool: string; args: unknown; session_id?: string }>(
         'mirach://approval-request',
         (event) => {
-          approvalStore.getState().push({
+          const sessionId = event.payload.session_id ?? ''
+          approvalQueue.getState().enqueue({
             id: event.payload.id,
             tool: event.payload.tool,
             args: event.payload.args,
-            sessionId: event.payload.session_id ?? '',
+            sessionId,
+            createdAt: Date.now(),
           })
+          // 审批可能在后台会话（界面看不到），OS 通知照发（同一 id 只发一次）。
+          if (!notifiedRef.has(event.payload.id)) {
+            notifiedRef.add(event.payload.id)
+            dispatchNativeNotification({
+              kind: 'approval',
+              title: '需要审批',
+              body: `工具 ${event.payload.tool} 想执行一次操作`,
+              tag: event.payload.id,
+            })
+          }
         },
       )
       if (disposed) {
@@ -394,5 +339,6 @@ export function EngineBridges() {
     }
   }, [])
 
-  return <ApprovalDialog />
+  // 审批 UI 已迁到各 thread 的 footer（approval-stack.tsx），这里只留监听。
+  return null
 }
