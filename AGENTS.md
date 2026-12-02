@@ -7333,3 +7333,23 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
 历史基线 1308 已归零）；`npm test` = 103 文件 / 1224 全绿；`cargo test` 未动
 （756 过 / 1 ignored）；vite dev HTTP 200。此后任何新增镜像文件按同配方
 （缺失→vendor、漂移→指镜像真身、宿主缺→可选+feature-detect）维护。
+
+### 2026-12-02（九）**实机白屏事故与修复：vite 别名的正确写法（必须背下来）**
+
+- **事故**：上一批把 vite.config 的 alias 从对象改成“字符串子路径条目排前”，
+  结果 `@hermes/shared/color` / `@hermes/shared/translucency` 在 vite 里解析
+  失败（`Failed to resolve import ... Does the file exist?`）——启动链路
+  （translucency-host）一挂，整个窗口白屏 = “软件没法打开”。
+- **根因**：vite 的字符串 alias 是 `importee.replace(find, replacement)`：
+  find=`@hermes/shared` 会把 `@hermes/shared/color` 拼成
+  `.../src/shared/index.ts/color`；而 find=`@hermes/shared/`（带斜杠）在
+  @rollup/plugin-alias 的匹配规则（exact 或 `find + '/'` 前缀）下**永远
+  匹配不到**。vitest 的解析器恰好不同（能匹配带斜杠 find），所以测试绿、
+  dev 白屏——**绝不能只靠 vitest 判断别名对不对**。
+- **正确写法（vite + vitest 都适用）**：用**锚定正则**：
+  `{ find: /^@hermes\/shared$/, replacement: .../src/shared/index.ts }`
+  `{ find: /^@hermes\/shared\/(.*)$/, replacement: .../src/shared/ + '$1' }`。
+  裸名与子路径用 `$`/`(.*)` 互斥；不要用带斜杠的字符串条目。
+- **验证链**：vite dev 请求被改文件的转译结果（不是只看 HTML 200）+
+  `npx vite build` 成功 + CDP 页面 DOM（app-shell/dv-groupview/侧栏文本）+
+  截图。tsc/vitest 全绿不代表 dev 能跑。

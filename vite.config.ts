@@ -14,19 +14,17 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-      // hermes 插件 SDK 的宿主对偶（见 src/sdk/index.ts 头注释）。
-      // 2026-11-16：sdk-upstream 是上游 SDK 逐字副本，但它 import 的
-      // `@/store/*` / `@/hermes` 在本仓不存在——alias 指过去会让整棵插件图
-      // 在 vite 里解析失败。宿主用 curated shim（sdk/index.ts）作为唯一 SDK 面。
-      '@hermes/plugin-sdk': fileURLToPath(new URL('./src/sdk/index.ts', import.meta.url)),
-      // 子路径放前面：字符串 alias 是前缀匹配，'@hermes/shared' 会先吃掉
-      // '@hermes/shared/i18n'（2026-12-02 vitest 实测的同型陷阱）。
-      '@hermes/shared/': fileURLToPath(new URL('./src/shared/', import.meta.url)),
-      '@hermes/shared': fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)),
-      'react-router': fileURLToPath(new URL('./src/hermes-shim/react-router.ts', import.meta.url))
-    }
+    // 注意：字符串 alias 用 `importee.replace(find, replacement)` 语义——
+    // '@hermes/shared' 前缀匹配 '@hermes/shared/color' 会拼出
+    // `.../shared/index.ts/color`（2026-12-02 实机白屏根因）。裸名与子路径
+    // 必须用**锚定正则**区分，null 见下。
+    alias: [
+      { find: '@hermes/plugin-sdk', replacement: fileURLToPath(new URL('./src/sdk/index.ts', import.meta.url)) },
+      { find: /^@hermes\/shared$/, replacement: fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)) },
+      { find: /^@hermes\/shared\/(.*)$/, replacement: fileURLToPath(new URL('./src/shared/', import.meta.url)) + '$1' },
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      { find: 'react-router', replacement: fileURLToPath(new URL('./src/hermes-shim/react-router.ts', import.meta.url)) }
+    ]
   },
   server: {
     host: '127.0.0.1',
