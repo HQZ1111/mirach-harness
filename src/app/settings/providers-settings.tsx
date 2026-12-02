@@ -608,6 +608,11 @@ interface EndpointForm {
   apiKey: string
   apiMode: string
   baseUrl: string
+  /** 默认模型价目（$ / 1M tokens；空 = 不写，引擎按 0 计）。 */
+  costCacheRead: string
+  costCacheWrite: string
+  costInput: string
+  costOutput: string
   contextLength: string
   discoverModels: boolean
   id: string
@@ -619,6 +624,10 @@ const EMPTY_FORM: EndpointForm = {
   apiKey: '',
   apiMode: 'openai-completions',
   baseUrl: '',
+  costCacheRead: '',
+  costCacheWrite: '',
+  costInput: '',
+  costOutput: '',
   contextLength: '',
   discoverModels: true,
   id: '',
@@ -652,6 +661,7 @@ interface EndpointRow {
   hasApiKey: boolean
   id: string
   modelContextWindow: number | null
+  modelCost: { cacheRead: number; cacheWrite: number; input: number; output: number } | null
   modelCount: number
   modelId: string | null
 }
@@ -673,9 +683,18 @@ function summarizeEndpoint(id: string, entry: JsonRecord): EndpointRow | null {
     hasApiKey: typeof apiKey === 'string' && apiKey !== '',
     id,
     modelContextWindow: typeof firstCtx === 'number' ? firstCtx : null,
+    modelCost: modelCostOf(first),
     modelCount: models.length,
     modelId: typeof firstId === 'string' ? firstId : null,
   }
+}
+
+/** 默认模型条目的 cost 段（rpi ModelCost：$/1M tokens）。 */
+function modelCostOf(first: JsonRecord | undefined): EndpointRow['modelCost'] {
+  const cost = first?.['cost']
+  if (!isJsonRecord(cost)) return null
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  return { cacheRead: num(cost['cacheRead']), cacheWrite: num(cost['cacheWrite']), input: num(cost['input']), output: num(cost['output']) }
 }
 
 function CustomEndpointsView() {
@@ -801,6 +820,10 @@ function CustomEndpointsView() {
       apiKey: '',
       apiMode: apiModeOf(ep.entry),
       baseUrl: ep.baseUrl,
+      costCacheRead: ep.modelCost !== null ? String(ep.modelCost.cacheRead) : '',
+      costCacheWrite: ep.modelCost !== null ? String(ep.modelCost.cacheWrite) : '',
+      costInput: ep.modelCost !== null ? String(ep.modelCost.input) : '',
+      costOutput: ep.modelCost !== null ? String(ep.modelCost.output) : '',
       contextLength: ep.modelContextWindow !== null ? String(ep.modelContextWindow) : '',
       discoverModels: true,
       id: ep.id,
@@ -905,6 +928,28 @@ function CustomEndpointsView() {
       })
       // 表单的「上下文」只作用于默认模型（models[0]）。
       if (Number.isFinite(ctx) && ctx > 0) models[0]['contextWindow'] = ctx
+      // 价目同样只作用于默认模型；只覆盖填了的字段，既有 tiers 原样保留。
+      const costFields: [string, string][] = [
+        ['input', form.costInput],
+        ['output', form.costOutput],
+        ['cacheRead', form.costCacheRead],
+        ['cacheWrite', form.costCacheWrite],
+      ]
+      // serde 的 ModelCost **四项必填**（缺一即 schema 拒绝）——有任一项
+      // 输入就补全四键：未填的沿用旧值，再缺按 0。
+      const prevCost = isJsonRecord(models[0]['cost']) ? models[0]['cost'] : {}
+      const cost: JsonRecord = { ...prevCost }
+      let costTouched = false
+      for (const [key, raw] of costFields) {
+        const value = Number.parseFloat(raw)
+        if (Number.isFinite(value) && value >= 0) {
+          cost[key] = value
+          costTouched = true
+        } else if (typeof cost[key] !== 'number') {
+          cost[key] = 0
+        }
+      }
+      if (costTouched) models[0]['cost'] = cost
       entry['models'] = models
       const doc: JsonRecord = modelsDoc !== null ? { ...modelsDoc } : {}
       doc['providers'] = { ...providersTable, [id]: entry }
@@ -1137,6 +1182,34 @@ function CustomEndpointsView() {
                   value={form.contextLength}
                 />
                 <span className="set-field-note">写入默认模型条目的 contextWindow（tokens）。</span>
+              </div>
+            </div>
+
+            <div className="set-field">
+              <span className="set-field-label">价目</span>
+              <div className="set-field-control">
+                <div className="set-field-row" style={{ display: 'flex', gap: 6 }}>
+                  {([
+                    ['costInput', '输入'],
+                    ['costOutput', '输出'],
+                    ['costCacheRead', '缓存读'],
+                    ['costCacheWrite', '缓存写'],
+                  ] as const).map(([key, label]) => (
+                    <input
+                      aria-label={`${label}价（每百万 tokens 美元）`}
+                      className="set-input"
+                      inputMode="decimal"
+                      key={key}
+                      onChange={(e) => setForm((c) => ({ ...c, [key]: e.target.value }))}
+                      placeholder={label}
+                      type="text"
+                      value={form[key]}
+                    />
+                  ))}
+                </div>
+                <span className="set-field-note">
+                  美元 / 1M tokens，写入默认模型条目的 cost（留空 = 不写，引擎按 0 计）。使用统计的「累计成本」即按此累计。
+                </span>
               </div>
             </div>
 

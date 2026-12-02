@@ -93,6 +93,27 @@ fn sessions_root() -> PathBuf {
         .unwrap_or_else(|| workspace_root().join(".rpi").join("sessions"))
 }
 
+/// 聚合扫描根（与会话索引同一批落点）：显式 `SESSION_DIR` 覆盖时只用它；
+/// 否则 = 用户目录历史树 + 本体 agent home 的 sessions + 每个具名环境的
+/// sessions。用量是全局面（跨环境求和），只扫 user-home 会让工作区/.rpi 与
+/// profiles 下的会话整个消失（2026-12-02 实测：成本只在 workspace 文件里，
+/// 页面恒 $0）。
+fn session_roots() -> Vec<PathBuf> {
+    if let Ok(dir) = std::env::var("RPI_CODING_AGENT_SESSION_DIR") {
+        return vec![PathBuf::from(dir)];
+    }
+    let mut roots = vec![sessions_root()];
+    if let Ok(agent) = crate::pi_paths::agent_dir() {
+        roots.push(agent.join("sessions"));
+        if let Ok(profiles) = crate::pi_profiles::list_profile_names() {
+            for name in profiles {
+                roots.push(agent.join("profiles").join(name).join("sessions"));
+            }
+        }
+    }
+    roots
+}
+
 /// 会话正文文件：`*.jsonl`，排除旁路文件 `<session>.jsonl.lock` 与
 /// `<session>.jsonl.progress.jsonl`（progress 是 UI 帧状态，无 usage）。
 fn is_session_jsonl(path: &Path) -> bool {
@@ -472,8 +493,16 @@ fn build_snapshot(range: &str) -> Result<Value, String> {
         }
     };
 
-    let root = sessions_root();
-    let files = collect_session_files(&root)?;
+    // 多根聚合，同文件只算一次（profiles 根之间不会重叠，但防御硬链/重复）。
+    let mut files = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for root in session_roots() {
+        for file in collect_session_files(&root)? {
+            if seen.insert(file.clone()) {
+                files.push(file);
+            }
+        }
+    }
     let mut agg = Aggregate::default();
     for file in &files {
         ingest_file(file, since_day, &mut agg)?;

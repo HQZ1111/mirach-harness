@@ -7629,3 +7629,20 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - dev 口 `window.__voiceChained`（CDP 翻开关；无 key 时也能验 UI——按钮的
   就绪检查只在按钮分支里）。
 - 门禁：tsc 0 / vitest 1236。
+
+### 2026-12-02（二十五）用量成本闭环：价目编辑器 + 快照多根聚合
+
+- **价目编辑**（用户无 key 轮次的替代项）：设置 → 模型 → 自定义端点的编辑
+  表单新增「价目」四项（输入/输出/缓存读/缓存写，$/1M tokens），只写默认
+  模型条目的 `cost`（serde 要求四项齐全——未填沿用旧值，再缺补 0）；留空
+  不写。使用统计「累计成本」即按此累计。
+- **真 bug：用量只扫 `%USERPROFILE%\.rpi\sessions`**。工作区 `.rpi/sessions`
+  与 `profiles/*/sessions` 的会话整个不在统计里（实测：价目生效后引擎在
+  会话里写了 `cost.total=0.0006`，页面恒 $0）。`pi_usage::session_roots()`
+  改为多根聚合（env 覆盖仍优先；否则 user-home 树 + 本体 sessions +
+  每个具名环境 sessions），同文件去重。修后同一份数据页面读到
+  `累计成本 $0.05`、总量 450M / 模型 7.8M。
+- **成本链路实测**（BBT/deepseek 配 2/8 示例价，模型配置在**进程启动时**
+  加载——改价后必须重启宿主）：真 turn 的 usage.cost 由引擎算出
+  （input 287 tok → $0.000574，output → $0.000024），快照/页面如实累加。
+- 门禁：tsc 0 / vitest 1236 / cargo test 773 过 1 ignored。
