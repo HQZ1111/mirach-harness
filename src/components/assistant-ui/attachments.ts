@@ -520,6 +520,11 @@ export async function pickAttachmentFiles(): Promise<File[]> {
     filters: ATTACHMENT_DIALOG_FILTERS,
   })
   const paths = typeof picked === 'string' ? [picked] : (picked ?? [])
+  return attachmentFilesFromPaths(paths)
+}
+
+/** 绝对路径 → File（与选择器同一套校验/预读）；dev 实机验证可直接喂路径。 */
+export async function attachmentFilesFromPaths(paths: string[]): Promise<File[]> {
   const out: File[] = []
   for (const path of paths) {
     const stat = await invoke<FsStat>('fs_stat', { path })

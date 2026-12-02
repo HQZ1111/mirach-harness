@@ -67,7 +67,7 @@ import {
   toModelOptions,
 } from '@/components/assistant-ui/model-catalog-store'
 import { useUsageBridge } from '@/components/assistant-ui/usage-bridge'
-import { pickAttachmentFiles } from '@/components/assistant-ui/attachments'
+import { attachmentFilesFromPaths, pickAttachmentFiles } from '@/components/assistant-ui/attachments'
 
 const COMMANDS = [
   { name: 'image', description: '生成一张图片', icon: ImageIcon },
@@ -645,6 +645,19 @@ export function ComposerWired() {
   // 走引擎原生图片通道。选择/读取失败在输入框下方红字可见（不静默）。
   const [attachError, setAttachError] = useState<string | null>(null)
   const [pickingAttachments, setPickingAttachments] = useState(false)
+  // dev 期实机验证口：原生文件对话框在 CDP 里点不到，直接喂绝对路径走与
+  // 选择器相同的校验/预读链（`__attachPath('G:/…/x.png')`）。
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === 'undefined') return
+    ;(window as unknown as { __attachPath?: (path: string) => Promise<number> }).__attachPath = async (
+      path: string,
+    ) => {
+      const files = await attachmentFilesFromPaths([path])
+      for (const file of files) await aui.composer.addAttachment(file)
+      return files.length
+    }
+  }, [aui])
+
   const onPickAttachments = useCallback(async () => {
     if (pickingAttachments) return
     setPickingAttachments(true)

@@ -155,7 +155,7 @@ function formatDate(iso: string): string {
 
 // ── 概览条（上游 AppUsageLifetimeSummaryStrip）────────────────────────
 
-function SummaryStrip({ summary }: { summary: UsageSummary | null }) {
+function SummaryStrip({ costUsd, summary }: { costUsd: number | null; summary: UsageSummary | null }) {
   const items: { label: string; value: string; title?: string }[] = [
     {
       label: '累计 Token 数',
@@ -177,6 +177,13 @@ function SummaryStrip({ summary }: { summary: UsageSummary | null }) {
     {
       label: '最长连续天数',
       value: summary ? `${summary.longestStreakDays} 天` : '--',
+    },
+    // 引擎 usage.cost.total 的累加（pi_usage_snapshot.costUsd）。价目来自
+    // models.json 的 cost 段；没配价目的模型按 0 计（如实显示 $0）。
+    {
+      label: '累计成本',
+      value: costUsd === null ? '--' : formatCost(costUsd),
+      title: '按引擎记录的 usage.cost.total 累加；未配置价目的模型计 0',
     },
   ]
 
@@ -780,7 +787,7 @@ export function UsageSettings() {
 
   return (
     <div className="set-usage">
-      <SummaryStrip summary={summary} />
+      <SummaryStrip costUsd={lifetime ? lifetime.costUsd : null} summary={summary} />
 
       {error !== null && (
         <div className="set-err set-err-row" role="alert">

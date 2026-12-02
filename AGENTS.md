@@ -7561,3 +7561,27 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   拣回来即可（宿主仍缺 `connections.updateManaged` 引擎）。
 - 实机：导航只剩「核心连接」、header 同名、`#gateway-connection-page` 与
   `#gateway-connections-registry` 同屏。门禁：tsc 0 / vitest 1236。
+
+### 2026-12-02（二十二）真模型端到端补测：工具形状 / 图片理解 / 压缩 / 成本
+
+- 本轮把待办 1「真模型端到端」中不需要外部条件的四项跑完（真实 BBT
+  `deepseek-v4.1-flash`、真实审批与文件）：
+  - **工具真数据形状**：bash 执行后卡片渲染「已执行 2 命令 / 执行成功，输出：
+    shape-test-123」与结果代码块（`aui_work_summary` 族），非占位文。
+  - **图片理解**：`public/brand/logo.png` 经附件通道（照片 data URL 块）发送，
+    模型答「蓝底圆形头像风格的白描插画……只有蓝白两色」——图片块真到达
+    provider。为 CDP 验证补了 dev 口 `window.__attachPath(path)`
+    （`attachments.ts` 抽出 `attachmentFilesFromPaths`，与原生选择器同一套
+    校验/预读；生产路径不变）。
+  - **压缩真触发**：短会话（27K < keep_recent 窗口）压缩是**空摘要**
+    （"No conversation content was provided"）——引擎语义，不是 bug；换
+    5MB / 42 万 tok 的长会话 `pi_compact` 得到真实 `## Goal …` 摘要
+    （tokensBefore 422,995、耗时 ~296s、字幕条出现「上下文已压缩」）。
+  - **成本真数字**：`pi_usage_snapshot.costUsd` 一直在算但**页面从没渲染**
+    （`formatCost` 是死代码）。Usage 页概览条补第 6 格「累计成本」（价目
+    来自 models.json 的 cost；未配价目如实 `$0`），实机显示 `$0`。
+- **thinking 流式仍未验成**：现有可用通道只有 deepseek flash（无 reasoning
+  帧）；models.json 里的 `qwen3.8-flash-next` 实测 503
+  `model_not_found (No available channel …)`，BBT 该分组没有这个模型。要验
+  thinking 需换一个真推理模型并更新 models.json。
+- 门禁：tsc 0 / vitest 1236。
