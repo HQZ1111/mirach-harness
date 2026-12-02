@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import { noteActiveTreeGroup, revealTreePane } from '@/hermes-mirror/components/pane-shell/tree/store'
 import { registry } from '@/hermes-mirror/contrib/registry'
-import type { Contribution } from '@/contrib/types'
+import type { Contribution } from '@/hermes-mirror/contrib/types'
 import type { InterfaceTier } from '@/hermes-mirror/store/interface-mode'
 
 type NavigateLike = (to: string, options?: { replace?: boolean }) => void

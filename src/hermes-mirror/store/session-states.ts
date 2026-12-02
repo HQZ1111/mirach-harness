@@ -32,7 +32,7 @@ import {
   revealTreePane
 } from '@/hermes-mirror/components/pane-shell/tree/store'
 import { resolveRememberedActivePane, workspaceScopeKey } from '@/hermes-mirror/components/pane-shell/workspace-scope'
-import type { WorkspaceMode } from '@/contrib/types'
+import type { WorkspaceMode } from '@/hermes-mirror/contrib/types'
 import { dropBrowserProfilePrefs, migrateBrowserProfilePrefs } from '@/hermes-mirror/lib/browser-profile-prefs'
 import { finalizeInterruptedMessages, sealOpenToolParts } from '@/hermes-mirror/lib/chat-messages'
 import { tileFocusStampOnFocusChange } from '@/hermes-mirror/lib/session-timer-since'

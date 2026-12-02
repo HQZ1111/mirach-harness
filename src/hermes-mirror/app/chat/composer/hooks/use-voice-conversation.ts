@@ -14,7 +14,7 @@ import {
   stopVoicePlayback,
   takeVoicePlaybackInterrupted
 } from '@/hermes-mirror/lib/voice-playback'
-import { isVoiceStopCommand } from '@/lib/voice-stop-word'
+import { isVoiceStopCommand } from '@/hermes-mirror/lib/voice-stop-word'
 import { isTtsEcho } from '@/hermes-mirror/lib/voice-tts-echo'
 import { notify, notifyError } from '@/hermes-mirror/store/notifications'
 import { $voicePlayback } from '@/hermes-mirror/store/voice-playback'

@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 
-import { $registryVersion } from '@/hermes-shim/contrib/registry'
-import { $bindings, bindingsFor } from '@/hermes-shim/store/keybinds'
+import { $registryVersion } from '@/hermes-mirror/contrib/registry'
+import { $bindings, bindingsFor } from '@/hermes-mirror/store/keybinds'
 
 import { KEYBIND_READONLY } from './actions'
 import { formatCombo } from './combo'

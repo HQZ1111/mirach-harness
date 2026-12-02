@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom'
 
 import { $activeTreeGroup, $hoveredTreeGroup, noteActiveTreeGroup } from '@/hermes-mirror/components/pane-shell/tree/store'
-import { isEditableTarget, OVERLAY_SURFACE } from '@/lib/keybinds/combo'
+import { isEditableTarget, OVERLAY_SURFACE } from '@/hermes-mirror/lib/keybinds/combo'
 import { isTouchInteraction } from '@/hermes-mirror/lib/touch-interaction'
 import { $composerPopout } from '@/hermes-mirror/store/composer-popout'
 

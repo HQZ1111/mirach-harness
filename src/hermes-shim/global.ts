@@ -315,6 +315,21 @@ export interface HermesDesktopBridge {
   onConnectionApplied?: (callback: (detail?: { profile?: string }) => void) => () => void
   /** 系统电源恢复事件（终端断线重连用）：宿主监听面未建，运行时缺席。 */
   onPowerResume?: (callback: () => void) => () => void
+  /** 麦克风权限请求（上游 Electron 主进程）：宿主 = WebView2 getUserMedia 真请求。 */
+  requestMicrophoneAccess: () => Promise<boolean>
+  /** 嵌入内容的宿主 origin（YouTube 等）：宿主无不透明嵌入面，运行时缺席。 */
+  getEmbedHostOrigin?: () => Promise<string>
+  /** 「另存为」文本文件（上游主进程 dialog）。宿主暂未接，调用点 feature-detect。 */
+  saveTextFileAs?: (request: {
+    content: string
+    defaultPath?: string
+    filters?: Array<{ extensions: string[]; name: string }>
+    title?: string
+  }) => Promise<{ canceled?: boolean; path?: string; saved: boolean }>
+  /** 本地后端探测（上游主进程）：宿主引擎常驻，返回 bootstrapNeeded:false。 */
+  probeLocalBackend?: () => Promise<{ bootstrapNeeded: boolean }>
+  /** 连接重新校验（上游主进程）：宿主无重建路径，运行时缺席。 */
+  revalidateConnection?: () => Promise<{ ok: boolean; rebuilt: boolean }>
   /** macOS 原生截图手势（上游主进程 IPC）：宿主无该手势，运行时缺席。 */
   screenshot?: ScreenshotApi
   /** 终端 PTY 桥（上游主进程 node-pty）。宿主终端走自身 Rust PTY，此成员不实现。 */

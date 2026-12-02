@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n'
 import { sanitizeTextForSpeech } from '@/lib/speech-text'
 import { type LiveHistoryMessage, type LiveTranscriptFragment, VoiceLiveSession } from '@/lib/voice-live'
-import { isVoiceStopCommand } from '@/lib/voice-stop-word'
+import { isVoiceStopCommand } from '@/hermes-mirror/lib/voice-stop-word'
 import { notify, notifyError } from '@/hermes-mirror/store/notifications'
 
 import { useComposerScope } from '../scope'

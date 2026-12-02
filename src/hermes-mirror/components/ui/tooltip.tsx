@@ -5,7 +5,7 @@ import * as React from 'react'
 
 import { useI18n } from '@/i18n'
 import { type InputModality, lastInputModality } from '@/lib/input-modality'
-import { useKeybindHint } from '@/lib/keybinds/use-keybind-hint'
+import { useKeybindHint } from '@/hermes-mirror/lib/keybinds/use-keybind-hint'
 import { cn } from '@/lib/utils'
 
 import { TOOLTIP_PLACEMENTS, type TooltipPlacement } from './tooltip-placement'

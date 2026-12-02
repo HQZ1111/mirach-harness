@@ -80,6 +80,7 @@ export const zhHantBoot = {
   },
   promptNotices: {
     legacySendUnconfirmed: '此伺服器無法確認這則訊息先前的傳送，它可能已經執行過。再次傳送前請先查看對話。',
+    restoredDraftAttachmentsDropped: '未傳送訊息中的附件沒有還原。傳送前請重新附加。',
     mcpReloadDeferred: '此對話正忙：MCP 變更會在目前輪次結束並再次重新載入 MCP 後生效，或在重新開啟對話時生效',
     mcpReloadUnavailable: servers => `未能連線：${servers}`,
     compactedTurnUnavailable: '這則訊息在壓縮對話時已被摘要，無法再還原或編輯。',
@@ -119,6 +120,8 @@ export const zhHantBoot = {
     gitUnusable: 'Hermes 無法在這台電腦上執行 Git，因此無法檢查更新。',
     latestBody: '您正在執行最新版本。',
     versionDetailsDistributionStore: 'Microsoft Store',
+    versionDetailsClient: '本裝置',
+    versionDetailsBackend: '已連線的後端',
     latestBodyBackend: '後端正在執行最新版本。',
     allSetTitle: '已是最新版本',
     availableTitle: '有可用更新',
@@ -336,6 +339,8 @@ export const zhHantBoot = {
     reopenAuthPage: '重新開啟授權頁面',
     waitingAuthorize: '等待您授權...',
     externalPending: provider => `${provider} 透過自己的 CLI 登入。請在終端機執行此指令，然後回來選擇「我已登入」：`,
+    qwenOAuthDiscontinued:
+      'Qwen OAuth 登入已停用。請在終端機執行此指令，選擇使用 API 金鑰的 Qwen 提供者，然後回來選擇「我已登入」：',
     signedIn: '我已登入',
     deviceCodeOpened: provider => `已在瀏覽器中開啟 ${provider}。請在那裡輸入此代碼：`,
     reopenVerification: '重新開啟驗證頁面',

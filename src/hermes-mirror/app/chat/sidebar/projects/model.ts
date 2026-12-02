@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import type { HermesGitWorktree } from '@/hermes-mirror/global'
 import type { SessionInfo } from '@/hermes-mirror/hermes'
-import { desktopGit, desktopGitFor } from '@/lib/desktop-git'
+import { desktopGit, desktopGitFor } from '@/hermes-mirror/lib/desktop-git'
 import { mapPool } from '@/hermes-mirror/lib/pool'
 import { $sidebarWorkspaceNodeOpen, toggleWorkspaceNodeCollapsed } from '@/hermes-mirror/store/layout'
 import { $worktreeRefreshToken } from '@/hermes-mirror/store/projects'

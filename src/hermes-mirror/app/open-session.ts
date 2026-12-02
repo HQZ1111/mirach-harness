@@ -14,7 +14,7 @@
  *   - `window` (⇧⌘-click) — pop into its own window; falls back to `tab` when
  *     the bridge has no session-window support.
  */
-import type { WorkspaceMode } from '@/contrib/types'
+import type { WorkspaceMode } from '@/hermes-mirror/contrib/types'
 import { $activeSessionId, $selectedStoredSessionId, markSessionRead, requestSessionResume } from '@/hermes-mirror/store/session'
 import { noteUserSessionOpen } from '@/hermes-mirror/store/session-open-intent'
 import type { SessionProfileRoute } from '@/hermes-mirror/store/session-request-router'

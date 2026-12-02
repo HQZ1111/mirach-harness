@@ -15,7 +15,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/hermes-mirror/components/ui/popover'
 import type { HermesGitBaseBranch } from '@/hermes-mirror/global'
 import { useI18n } from '@/i18n'
-import type { GitOwnerRoute } from '@/lib/desktop-git'
+import type { GitOwnerRoute } from '@/hermes-mirror/lib/desktop-git'
 import { $repoStatus } from '@/hermes-mirror/store/coding-status'
 import { listBaseBranches } from '@/hermes-mirror/store/projects'
 

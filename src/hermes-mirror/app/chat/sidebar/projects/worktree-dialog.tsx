@@ -24,7 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/hermes-mirror/compone
 import { SanitizedInput } from '@/hermes-mirror/components/ui/sanitized-input'
 import type { HermesGitBranch } from '@/hermes-mirror/global'
 import { useI18n } from '@/i18n'
-import type { GitOwnerRoute } from '@/lib/desktop-git'
+import type { GitOwnerRoute } from '@/hermes-mirror/lib/desktop-git'
 import { isSubmitEnter } from '@/hermes-mirror/lib/ime'
 import { gitRef } from '@/hermes-mirror/lib/sanitize'
 import { notifyError } from '@/hermes-mirror/store/notifications'

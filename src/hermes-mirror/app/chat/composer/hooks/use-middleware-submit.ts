@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react'
 
-import { interceptsTypedVoiceStop } from '@/lib/voice-stop-word'
+import { interceptsTypedVoiceStop } from '@/hermes-mirror/lib/voice-stop-word'
 
 import { runComposerMiddleware } from '../contrib'
 import type { ChatBarProps } from '../types'

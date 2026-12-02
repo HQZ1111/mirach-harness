@@ -414,6 +414,17 @@ export function installHostBridge(): void {
       }
     },
 
+    // 麦克风权限：WebView2 下 getUserMedia 自己弹授权；拿到流即成功（立刻停掉轨道）。
+    requestMicrophoneAccess: async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        stream.getTracks().forEach(track => track.stop())
+        return true
+      } catch {
+        return false
+      }
+    },
+
     // 上游主进程 notify（Electron `Notification` + 应用内 toast 面，返回
     // "是否已展示"）。宿主真实现 = hermes-shim 通知 store：上游 kind 是松
     // 字符串（electron/notification-types.ts），这里映射到宿主 toast 的四档；

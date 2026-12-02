@@ -19,7 +19,7 @@ import {
   DropdownMenuTrigger
 } from '@/hermes-mirror/components/ui/dropdown-menu'
 import { useI18n } from '@/i18n'
-import { desktopGit } from '@/lib/desktop-git'
+import { desktopGit } from '@/hermes-mirror/lib/desktop-git'
 import { cn } from '@/lib/utils'
 import { $showsAdvancedChrome } from '@/hermes-mirror/store/interface-mode'
 import {

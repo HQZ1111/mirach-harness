@@ -7277,3 +7277,18 @@ profiles 对话框、command-center、sdk/profile-backend 等）。
   （INBOX_ROUTE + 'inbox' 通知类别）；focus.ts 换新（takeUnclaimedTypedChars/claimed）；
   browser-transport 两 frame 改指镜像真身。
 - 新基线：**tsc 102**（单文件簇 ≤2，0 缺失模块），vitest 103/1224 绿。
+
+### 2026-12-02（六）残余 102 → 63：i18n 整目录同步 + 桥面第四批
+
+- **i18n 整目录同步**：上游 i18n 已模块化（en_*/zh_*/types_* 共 325 个 .ts），
+  整目录同步到 `src/hermes-mirror/i18n/`（en.ts/zh.ts/types.ts 被上游版覆盖——
+  之前的补键都被上游最新版包含）。overlay-gaps.json 也补了（测试夹具）。
+  **教训**：别再逐个补键——先整目录同步，剩余个别键（skills.hub.picker*、
+  settings.plugins.enable/disable）再单补。
+- **桥面第四批**：requestMicrophoneAccess（必选 + 真实现 getUserMedia）、
+  getEmbedHostOrigin?、saveTextFileAs?、probeLocalBackend?、revalidateConnection?。
+- **宿主库单宇宙**：mirror 文件对 `@/lib/keybinds/combo`、`use-keybind-hint`、
+  `voice-stop-word`、`desktop-git`、`@/contrib/types` 的引用全部改指镜像真身
+  （17 文件）；combo/focus/chrome/sidebar-nav/system-actions/en_error_codes 等
+  换新（AltGraph 处理、SIDEBAR_FOCUS_VISIBLE、INBOX_ROUTE 都随之上线）。
+- 新基线：**tsc 63**（0 缺失模块），vitest 103/1224 绿。

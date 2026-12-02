@@ -3,7 +3,7 @@ import { atom, computed } from 'nanostores'
 import { $registryVersion } from '@/hermes-mirror/contrib/registry'
 import { allKeybindActions, defaultBindings, keybindAction, type KeybindBindings } from '@/hermes-mirror/lib/keybinds/actions'
 import { followBrowserWindowKind } from '@/hermes-mirror/lib/keybinds/app-window'
-import { canonicalizeCombo } from '@/lib/keybinds/combo'
+import { canonicalizeCombo } from '@/hermes-mirror/lib/keybinds/combo'
 import { persistStore } from '@/hermes-mirror/lib/persist-store'
 import { arraysEqual, persistString, storedString, type WriteOptions } from '@/hermes-mirror/lib/storage'
 
