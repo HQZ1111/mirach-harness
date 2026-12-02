@@ -7686,3 +7686,14 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 同一 HMR 中间态陷阱复现（`t is not defined`）：`touch` 源文件 + reload
   即恢复（见（二十七））。
 - 门禁：tsc 0 / vitest 1239。
+
+### 2026-12-02（二十九）i18n 第四块：排队面板 / 审批卡 / 语音错误卡
+
+- 字典新增 19 键：排队面板五个 label（`N 条排队` 拼接、发送时机、移除、
+  立即发送、退回修改）、引擎审批卡（需要审批/工具想执行一次操作。/允许一次/
+  拒绝/第/个）、扩展审批卡（扩展请求/批准/拒绝/取消）、语音错误卡
+  （语音通话失败/知道了）。
+- 实机（en）：审批卡 = "APPROVAL NEEDED / A tool wants to run once. /
+  Allow once / Deny"；切回 zh 恢复。（注入前确认已打开会话——草稿
+  占位 id 下 stack 不渲染。）
+- 门禁：tsc 0 / vitest 1239。

@@ -14,11 +14,14 @@ import { FC, useState } from 'react'
 import { useStore } from 'zustand'
 import { useAuiState } from '@assistant-ui/react'
 
+import { useHostT } from '@/i18n/host'
+
 import { MessageQueue } from './elements/message-queue'
 import { sessionQueue, useSessionQueueItems } from './session-queue-store'
 import { queueSendNow, requestComposerEdit } from './queue-bridge'
 
 export const QueuedMessagesPanel: FC = () => {
+  const t = useHostT()
   const isRunning = useAuiState((s) => s.thread.isRunning)
   const queued = useSessionQueueItems()
   const activeKey = useStore(sessionQueue, (s) => s.activeKey)
@@ -34,11 +37,11 @@ export const QueuedMessagesPanel: FC = () => {
         running={null}
         queued={queued}
         labels={{
-          queued: (n) => `${n} 条排队`,
-          sendsWhen: isRunning ? '当前回合结束后自动发送' : '等待发送',
-          remove: () => '移除排队消息',
-          sendNow: '立即发送（中断当前回合）',
-          edit: '退回来修改',
+          queued: (n) => `${n} ${t('条排队')}`,
+          sendsWhen: isRunning ? t('当前回合结束后自动发送') : t('等待发送'),
+          remove: () => t('移除排队消息'),
+          sendNow: t('立即发送（中断当前回合）'),
+          edit: t('退回来修改'),
         }}
         onSendNow={(id) => {
           setError(null)

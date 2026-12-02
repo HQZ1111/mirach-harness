@@ -10,9 +10,12 @@ import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
 import { dispatchNativeNotification } from '@/lib/native-notify'
+import { useHostT } from '@/i18n/host'
+
 import { approvalBridge, useApprovalBridge } from './approval-bridge'
 
 export function ApprovalCards() {
+  const t = useHostT()
   const { pending } = useApprovalBridge()
   const [busyId, setBusyId] = useState<string | null>(null)
   const notifiedRef = useRef<Set<string>>(new Set())
@@ -79,7 +82,7 @@ export function ApprovalCards() {
             key={req.id}
           >
             <div className="mb-1 flex items-center gap-2 text-xs text-(--text-3)">
-              <span className="font-medium tracking-wide uppercase">扩展请求 · {req.method}</span>
+              <span className="font-medium tracking-wide uppercase">{t('扩展请求')} · {req.method}</span>
               {req.extensionId && <span className="truncate">{req.extensionId}</span>}
             </div>
             <pre className="max-h-32 overflow-auto rounded bg-black/[0.04] p-2 text-xs break-all whitespace-pre-wrap text-(--text-2)">
@@ -94,7 +97,7 @@ export function ApprovalCards() {
                     onClick={() => void respond(req.id, true, false)}
                     type="button"
                   >
-                    批准
+                    {t('批准')}
                   </button>
                   <button
                     className="rounded-full border border-(--stroke-soft) px-3 py-1 text-xs text-(--text-2) disabled:opacity-50"
@@ -102,7 +105,7 @@ export function ApprovalCards() {
                     onClick={() => void respond(req.id, false, false)}
                     type="button"
                   >
-                    拒绝
+                    {t('拒绝')}
                   </button>
                 </>
               )}
@@ -112,7 +115,7 @@ export function ApprovalCards() {
                 onClick={() => void respond(req.id, null, true)}
                 type="button"
               >
-                取消
+                {t('取消')}
               </button>
             </div>
           </div>

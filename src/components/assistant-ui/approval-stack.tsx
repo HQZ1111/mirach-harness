@@ -18,6 +18,7 @@ import { useStore } from 'zustand'
 
 import { useThreadSessionId } from '@/components/assistant-ui/thread-session-id'
 import { cn } from '@/lib/utils'
+import { useHostT } from '@/i18n/host'
 
 import { approvalQueue, type ApprovalItem } from './approval-queue'
 
@@ -50,6 +51,7 @@ function argsText(args: unknown): string {
 }
 
 export function ApprovalStack() {
+  const t = useHostT()
   const sessionId = useSessionId()
   const items = useStore(approvalQueue, (state) => (sessionId ? state.bySession[sessionId] ?? EMPTY : EMPTY))
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -123,15 +125,15 @@ export function ApprovalStack() {
     <div className="flex flex-col gap-2" data-slot="approval-stack">
       <div className="rounded-(--composer-radius) bg-(--surface) p-3 shadow-sm">
         <div className="mb-1 flex items-center gap-2 text-xs text-(--text-3)">
-          <span className="font-medium tracking-wide uppercase">需要审批</span>
+          <span className="font-medium tracking-wide uppercase">{t('需要审批')}</span>
           <span className="font-mono">{head.tool}</span>
           {items.length > 1 && (
             <span className="ms-auto shrink-0 rounded-full bg-foreground/[0.06] px-2 py-0.5">
-              第 1 / {items.length} 个
+              {t('第')} 1 / {items.length} {t('个')}
             </span>
           )}
         </div>
-        <p className="text-xs text-(--text-2)">工具想执行一次操作。</p>
+        <p className="text-xs text-(--text-2)">{t('工具想执行一次操作。')}</p>
         <pre className="mt-2 max-h-32 overflow-auto rounded bg-black/[0.04] p-2 text-xs break-all whitespace-pre-wrap text-(--text-2)">
           {argsText(head.args)}
         </pre>
@@ -142,7 +144,7 @@ export function ApprovalStack() {
             onClick={() => void respond(true)}
             type="button"
           >
-            允许一次
+            {t('允许一次')}
           </button>
           <button
             className="rounded-full border border-(--stroke-soft) px-3 py-1 text-xs text-(--text-2) disabled:opacity-50"
@@ -150,7 +152,7 @@ export function ApprovalStack() {
             onClick={() => void respond(false)}
             type="button"
           >
-            拒绝
+            {t('拒绝')}
           </button>
         </div>
         {items.length > 1 && (

@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils'
 import { useStore } from 'zustand'
 
 import { voiceChainedStore } from './voice-chained-store'
+import { useHostT } from '@/i18n/host'
 
 import { foldTranscriptForSeed } from './voice-live-conversation'
 import {
@@ -278,6 +279,7 @@ export const VoiceLiveButton: FC = () => {
 /** 字幕条（会话在场时挂 composer 上方；hermes status-stack 的语音字幕位）。
  *  红显 = store.error（入口钮在列头，跨组件经 store 传话）。 */
 export const VoiceLivePanel: FC = () => {
+  const t = useHostT()
   const sessionUp = useVoiceLive((s) => s.sessionUp)
   const speaking = useVoiceLive((s) => s.speaking)
   const muted = useVoiceLive((s) => s.muted)
@@ -304,7 +306,7 @@ export const VoiceLivePanel: FC = () => {
       >
         <CircleAlertIcon className="text-destructive/80 mt-0.5 size-[var(--size-icon-lg)] shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-destructive font-medium">语音通话失败</p>
+          <p className="text-destructive font-medium">{t('语音通话失败')}</p>
           <p className="text-destructive/70 mt-0.5 text-[13px] leading-snug wrap-anywhere">
             {error}
           </p>
@@ -314,7 +316,7 @@ export const VoiceLivePanel: FC = () => {
           onClick={() => voiceLiveStore.getState().setError(null)}
           type="button"
         >
-          知道了
+          {t('知道了')}
         </button>
       </div>
     ) : null
