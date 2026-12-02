@@ -22,6 +22,10 @@ import { FC, useEffect, useRef } from 'react'
 import { useAui, useAuiState } from '@assistant-ui/react'
 
 import { nextSpeechChunk, sanitizeTextForSpeech } from '@/lib/speech-text'
+import { isTtsEcho } from '@/hermes-mirror/lib/voice-tts-echo'
+
+/** 最近一段 TTS 文本（回声抑制比较基线；单语音会话）。 */
+let lastSpokenText = ''
 import {
   delegationPrompt,
   type LiveTranscriptFragment
@@ -94,6 +98,13 @@ export const VoiceLiveConversationDrive: FC = () => {
       if (pend && consumedRef.current !== pend.delegationId) {
         consumedRef.current = pend.delegationId
         store.setPendingDelegation(null)
+
+        // TTS 回声抑制（上游 voice-tts-echo）：转写与刚朗读的文本高度相似
+        // = 语音模型把自己的 TTS 当成用户输入，跳过整轮。
+        if (isTtsEcho(pend.prompt ?? "", lastSpokenText)) {
+          lastSpokenText = ""
+          return
+        }
         // 新请求取代在途 turn：停下，让语音说的是用户最后问的（hermes :309-313）
         if (aui.thread.getState().isRunning) {
           aui.thread.cancelRun()
@@ -169,6 +180,7 @@ export const VoiceLiveConversationDrive: FC = () => {
 
           if (chunk !== null) {
             session.speak(delegationId, chunk)
+            lastSpokenText = chunk
             spokenLengthRef.current += chunk.length
           }
 
@@ -177,6 +189,7 @@ export const VoiceLiveConversationDrive: FC = () => {
 
         if (spoken.length > spokenLengthRef.current) {
           session.speak(delegationId, spoken.slice(spokenLengthRef.current))
+          lastSpokenText = spoken
           spokenLengthRef.current = spoken.length
         }
 
