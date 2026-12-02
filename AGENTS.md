@@ -7460,3 +7460,9 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   （5854686），与 hermes 同构。
 - 语音队列剩余 = 纯可选增强（level-meter UI、tts-lease 显式租约），核心
   打断/回声/清洗已齐。
+
+- **chained 挂载的前置缺口（2026-12-02 勘查）**：`voice-live-panel.tsx:154`
+  对 chained 是"没有语音"的诚实报错；镜像 `useVoiceConversation` 的播报/听写
+  走 `lib/voice-stream` / `lib/voice-playback` 的 `hermesApi`（gateway REST），
+  宿主只有 Tauri IPC——挂载前需要一个 api 适配层（或给 host 端做 IPC 版
+  STT/TTS）。不是纯 UI 挂载。
