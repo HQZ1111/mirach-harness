@@ -7753,3 +7753,28 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机（设置 → 核心连接）：本地网关「启动私有 Mirach 后端」、SSH
   「Mirach 会通过 SSH…」、注册表「每个 Mirach 网关 / Mirach Cloud」。
 - 门禁：tsc 0 / vitest 1239。
+
+### 2026-12-03（三十四）死代码拆除第一批：不可达文件 151 个
+
+- 方法：临时脚本从唯一入口 `src/main.tsx` 做 import 可达性闭包（含静态 /
+  动态 import、`@/`、`@hermes/shared`、`@hermes/plugin-sdk` 别名），不可达
+  的 `.ts/.tsx` 即候选；`.d.ts`、worklet（`voice-level-processor.ts?worker&url`
+  带 query，脚本会误判）保留。
+- 删除 151 个不可达源文件（约 2.7 万行）+ 8 个随之失效的测试：
+  · `components/assistant-ui/elements/` 77 个未被引用的展示件（activity-graph
+    / agent-card / chart / data-table / tool-call 等——现役 UI 走的是
+    `thread.aui` 自有件与 assistant-ui 官方件）；
+  · `components/motion/` 15 个未挂载动效件与 `components/ui/` 8 个未用 shadcn
+    件、`components/icons/github.tsx`、`panes/review/churn-bar.tsx`、
+    `shiki/{highlight-cache,shiki-block,shiki-plain}`；
+  · `hooks/` 2 个、`lib/` 8 个（agent-protocol / channel / browser-transport /
+    presence-gate 等）、`hermes-shim/lib/keybinds` 与 3 个未接线 store；
+  · `shared/` 9 个、`sdk-upstream/runtime.ts`、i18n 的 intro-de/es/fr/ja/zh-hant
+    与 backend-packs（语言只剩 en/zh）、`contrib/mirach-connections/
+    connections-registry.tsx`（设置页删除后无引用）、bot 测试工具 4 个。
+- 复跑可达性：仅剩 4 个特殊文件不可达（上面保留项）。`tsc` 0、`vitest`
+  104 文件 / 1202 过（-8 文件 / -37 条：都是被删代码自己的测试）。
+  实机 reload 后界面正常、无模块 404/500。
+- 未动：镜像的 `*.test.*` 仍有 123 个不在 vitest include 里（上游环境用例），
+  它们被 tsc 类型检查，作为对照文档保留；下一步按「更新但未接线」清点，
+  会连带删其测试。
