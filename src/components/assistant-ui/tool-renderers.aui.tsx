@@ -131,6 +131,23 @@ const stringArg = (args: unknown, ...keys: string[]): string | undefined => {
   return undefined;
 };
 
+/** 从工具结果里找可渲染的图片源（生图工具结果形状因 provider 而异：
+ *  可能是裸 URL/data URL，也可能是 { url | image | imageUrl | dataUrl | path }）。 */
+const imageSrcFromToolResult = (result: unknown): string | undefined => {
+  if (typeof result === "string") {
+    const value = result.trim();
+    return /^data:image\//i.test(value) || /^https?:\/\//i.test(value) || /\.(png|jpe?g|webp|gif)$/i.test(value)
+      ? value
+      : undefined;
+  }
+  if (!isPlainRecord(result)) return undefined;
+  for (const key of ["url", "image", "imageUrl", "dataUrl", "path", "src"]) {
+    const value = result[key];
+    if (typeof value === "string" && value.trim().length > 0) return value.trim();
+  }
+  return undefined;
+};
+
 // ── 正文块 ──────────────────────────────────────────────────────────
 
 const CommandLine: React.FC<{ command: string }> = ({ command }) => (
@@ -714,9 +731,20 @@ export const PiToolUI: ToolCallMessagePartComponent = (part) => {
   // 插件提供该工具名即生效（数据面在引擎侧，前端只是渲染面）。
   if (toolName === "generate_image") {
     const prompt = stringArg(args, "prompt", "text") ?? "";
+    // 结果到达后直接展示生成的图（上游 generated-image-result 的宿主口径）；
+    // 尚未出图/生成中则维持脉冲占位。
+    const imageSrc = running ? undefined : imageSrcFromToolResult(result);
     return (
       <div data-slot="aui_tool-image-generation" className="py-1">
-        <ImageGeneration generating={running} prompt={prompt} />
+        {imageSrc ? (
+          <img
+            alt={prompt}
+            className="my-2 max-h-[33dvh] max-w-full rounded-lg object-contain"
+            src={imageSrc}
+          />
+        ) : (
+          <ImageGeneration generating={running} prompt={prompt} />
+        )}
       </div>
     );
   }

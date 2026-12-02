@@ -29,6 +29,10 @@ const AuiSyntaxHighlighter = lazy(() =>
     default: m.SyntaxHighlighter,
   })),
 )
+// 富围栏（上游 embeds 家族）：svg / listing 两种语言渲染成富媒体卡，
+// mermaid 已由本文件下方的 MermaidDiagram 承担。懒加载避免进主包。
+const LazySvgFence = lazy(() => import('@/hermes-mirror/components/assistant-ui/embeds/svg-embed'))
+const LazyListingFence = lazy(() => import('@/hermes-mirror/components/assistant-ui/embeds/listing-embed'))
 import { MermaidDiagram } from '@/components/assistant-ui/elements/mermaid-diagram'
 import { CodeCard, CodeCardBody, CodeCopyButton } from './code-card'
 import { ExpandableBlock } from './expandable-block'
@@ -71,6 +75,23 @@ export const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({ language, code }
   // 同步出 SVG，失败原样回退源码 + 注明原因——不静默）。点击可全屏缩放。
   if (language === 'mermaid') {
     return <MermaidDiagram className="aui-mermaid-block" code={content} />
+  }
+
+  // 上游 embeds 富围栏（chat-display 补齐 2026-12-02）：svg / listing。
+  if (language === 'svg') {
+    return (
+      <Suspense fallback={<PlainCode code={content} />}>
+        <LazySvgFence code={content} />
+      </Suspense>
+    )
+  }
+
+  if (language === 'listing') {
+    return (
+      <Suspense fallback={<PlainCode code={content} />}>
+        <LazyListingFence code={content} />
+      </Suspense>
+    )
   }
 
   // prose 判定：像散文的围栏块直接当文本（不上底色卡、不给复制钮）。

@@ -19,6 +19,7 @@ import type { TextMessagePartProps } from "@assistant-ui/react";
 
 import { SyntaxHighlighter } from "@/components/shiki/syntax-highlighter";
 import { STREAM_REVEAL_DEFAULTS } from "@/components/assistant-ui/stream-reveal";
+import { detectEmbed, UrlEmbed } from "@/hermes-mirror/components/assistant-ui/embeds";
 import { cn } from "@/lib/utils";
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
@@ -132,15 +133,44 @@ const defaultComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
-  a: ({ className, ...props }) => (
-    <a
-      className={cn(
-        "aui-md-a text-primary hover:text-primary/80 underline underline-offset-2",
-        className,
-      )}
-      {...props}
-    />
-  ),
+  a: ({ className, children, href, ...props }) => {
+    // 裸链接（显示文本 = URL）且命中嵌入 provider 时渲染富媒体卡；
+    // 带文字的普通链接保持 <a>（上游 markdown-text 同语义）。
+    const label = typeof children === "string" ? children : null;
+    const bare = Boolean(href) && label !== null && label.trim() === href;
+    // 视频直链 → 内嵌播放器（上游 transcript-video 的宿主口径；原生控件）。
+    const isVideo = Boolean(href) && /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(href ?? "");
+
+    if (bare && isVideo) {
+      return (
+        <video
+          className="my-2 max-h-[33dvh] max-w-full rounded-lg"
+          controls
+          preload="metadata"
+          src={href}
+        />
+      );
+    }
+
+    const embed = bare ? detectEmbed(href) : null;
+
+    if (embed) {
+      return <UrlEmbed descriptor={embed} />;
+    }
+
+    return (
+      <a
+        className={cn(
+          "aui-md-a text-primary hover:text-primary/80 underline underline-offset-2",
+          className,
+        )}
+        href={href}
+        {...props}
+      >
+        {children}
+      </a>
+    );
+  },
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(
