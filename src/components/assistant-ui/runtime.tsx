@@ -2017,6 +2017,8 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       } catch (e) {
         console.error('[pi] 回到父会话后重水合失败（服务端已切换，可从侧栏手动打开）', e)
         void refreshThreads()
+        // 分支条照刷：切回失败也要让 fork 点/兄弟分支跟上当前会话
+        branchBridge.getState().requestRefresh()
         return
       }
       branchBridge.getState().requestRefresh()
