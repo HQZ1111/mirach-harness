@@ -38,6 +38,7 @@ import {
 import { SharedLayoutBg } from '@/components/motion/shared-layout-bg'
 
 import { mainViewStore } from '@/components/panes/main-view-store'
+import { artifactStore } from '@/store/artifact-store'
 
 /**
  * 主区视图开关的入口动作（2026-10-26）。
@@ -124,7 +125,10 @@ const ITEMS: EntryItem[] = [
     // HTML/SVG/代码块）+ ArtifactsPane（全局/本会话两级 + 预览）。
     available: true,
     icon: PackageIcon,
-    act: () => mainViewStore.getState().setView('artifacts'),
+    act: () => {
+      artifactStore.getState().setViewMode('global')
+      mainViewStore.getState().setView('artifacts')
+    },
   },
   {
     id: 'cron',

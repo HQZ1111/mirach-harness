@@ -7408,3 +7408,19 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   镜像里，待接线批次：需要和宿主 voice-live/auto-speak 的数据面逐项对齐
   （barge-in 要接 VoiceLiveSession 的电平分析；tts-echo 要接听写流；tts-lease
   要接朗读/对话互斥）。宿主现有 voice-live + stop-word 已覆盖基础实时对话。
+
+### 2026-12-02（十三）产物系统按用户口径重做：全局（左栏，带筛选）+ 会话级（聊天记录钮）
+
+用户纠正："产物系统做错了，左侧栏的和 hermes 一样，对话区的右上角有个聊天记录的
+按钮是会话级的，两个样子一样的，但是全局的有人格和会话可以筛选"。
+
+- `artifact-store` 增加 `viewMode: 'global' | 'session'` + `personaFilter` +
+  `sessionFilter`；`setViewMode/setPersonaFilter/setSessionFilter`。
+- **左侧栏「产物」= 全局页**：`ArtifactsPane` 全局模式，新增 **人格**（botsStore
+  bot 名/标题）与 **会话**（sessionCatalog，先按人格收窄）两个筛选；同一列表 +
+  预览（code=CodePreview / html=sandbox iframe / svg=上游 SvgRenderer）。
+- **对话区右上角「聊天记录」= 会话级**：`components/layout/chat-history-button.tsx`
+  从"消息摘要列表"改为**当前会话的产物列表**（同款行样式：类型/版本/时间/标题），
+  点行 → 打开产物视图（会话模式）并选中；无产物显示"当前会话还没有产物"。
+- 两个面共用同一个列表外观与预览数据源；差别只在筛选器（仅全局有）。
+- 门禁：tsc 0 / vitest 1224 绿。实机待验（打开产物页应见人格/会话两个下拉）。

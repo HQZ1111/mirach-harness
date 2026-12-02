@@ -46,11 +46,21 @@ function recordId(sessionId: string, slug: string): string {
   return `${sessionId}::${slug}`
 }
 
+export type ArtifactViewMode = 'global' | 'session'
+
 interface ArtifactState {
   /** sessionId → 该会话的产物（按 createdAt 排序）。 */
   registry: Record<string, ArtifactRecord[]>
   /** 产物面板当前选中的产物 id。 */
   activeId: string | null
+  /** 视图模式：全局（左侧栏入口，带人格/会话筛选）| 会话（聊天记录钮，锁定当前会话）。 */
+  viewMode: ArtifactViewMode
+  /** 全局视图筛选：人格（bot profile）与会话 id。 */
+  personaFilter: string | null
+  sessionFilter: string | null
+  setViewMode: (mode: ArtifactViewMode) => void
+  setPersonaFilter: (profile: string | null) => void
+  setSessionFilter: (sessionId: string | null) => void
   /** 注册一次渲染到的产物内容；相同 hash 不产生新版本。返回产物 id。 */
   register: (sessionId: string, detection: ArtifactDetection, content: string) => string
   select: (id: string | null) => void
@@ -62,6 +72,9 @@ interface ArtifactState {
 export const artifactStore = createStore<ArtifactState>((set, get) => ({
   registry: {},
   activeId: null,
+  viewMode: 'global',
+  personaFilter: null,
+  sessionFilter: null,
 
   register: (sessionId, detection, content) => {
     const slug = artifactSlug(detection)
@@ -106,6 +119,9 @@ export const artifactStore = createStore<ArtifactState>((set, get) => ({
   },
 
   select: (id) => set({ activeId: id }),
+  setViewMode: (mode) => set({ viewMode: mode }),
+  setPersonaFilter: (profile) => set({ personaFilter: profile, sessionFilter: null }),
+  setSessionFilter: (sessionId) => set({ sessionFilter: sessionId }),
 
   listForSession: (sessionId) => (sessionId ? (get().registry[sessionId] ?? []) : []),
 

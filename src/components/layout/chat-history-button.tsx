@@ -2,35 +2,22 @@
  * 聊天记录钮（对话区标题栏右上角，语音通话钮右侧；2026-11-15 用户定稿
  * "右边再加个聊天记录的图标，和微信一样"）。
  *
- * 数据 = assistant-ui 线程消息投影（`useAuiState(s => s.thread.messages)`，
- * 与对话区同一真相，不另拉 IPC）：用户/助手消息按时间列出摘要，点行无
- * 副作用（只读历史）。空线程 = 面板显示"暂无消息"。
+ * 2026-12-02 二改（用户口径）：**会话级产物列表**——与左侧栏「产物」全局页
+ * 同款列表，但锁定当前会话、无筛选（"两个样子一样的，但是全局的有人格和
+ * 会话可以筛选"）。数据 = artifact-store 的当前会话切片（transcript 是耐久
+ * 副本，卡片渲染时重新注册）。点行 → 打开「产物」视图（会话模式）并选中。
  */
 import { HistoryIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FC } from 'react'
 import { createPortal } from 'react-dom'
-import { useAuiState } from '@assistant-ui/react'
+import { useStore } from 'zustand'
 
-interface HistoryRow {
-  id: string
-  role: 'user' | 'assistant'
-  text: string
-  at: Date | null
-}
+import { mainViewStore } from '@/components/panes/main-view-store'
+import { sessionCatalog } from '@/components/panes/session-manage/session-catalog'
+import { artifactStore, useArtifactStore } from '@/store/artifact-store'
 
-/** ThreadMessage 的内容可能是串或部件数组；只取文本部件拼摘要。 */
-function textOf(content: unknown): string {
-  if (typeof content === 'string') return content.trim()
-  if (!Array.isArray(content)) return ''
-  return content
-    .map((p) => {
-      if (typeof p !== 'object' || p === null) return ''
-      const part = p as { type?: unknown; text?: unknown }
-      return part.type === 'text' && typeof part.text === 'string' ? part.text : ''
-    })
-    .join(' ')
-    .trim()
-}
+const KIND_LABEL = (kind: string): string =>
+  kind === 'html' ? 'HTML 页' : kind === 'svg' ? 'SVG 图' : '代码'
 
 const TIME_FMT = new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit',
@@ -42,28 +29,17 @@ export const ChatHistoryButton: FC = () => {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const popoverRef = useRef<HTMLDivElement | null>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
-  const raw = useAuiState((s) => s.thread.messages)
 
-  const rows = useMemo<HistoryRow[]>(() => {
-    const out: HistoryRow[] = []
-    for (const m of raw) {
-      if (m.role !== 'user' && m.role !== 'assistant') continue
-      const text = textOf((m as { content?: unknown }).content)
-      if (!text) continue
-      const createdAt = (m as { createdAt?: unknown }).createdAt
-      out.push({
-        id: m.id,
-        role: m.role,
-        text,
-        at: createdAt instanceof Date ? createdAt : null,
-      })
-    }
-    return out
-  }, [raw])
+  const registry = useArtifactStore((s) => s.registry)
+  const activeSessionId = useStore(sessionCatalog, (s) => s.activeId)
+
+  const rows = useMemo(() => {
+    if (!activeSessionId) return []
+    return [...(registry[activeSessionId] ?? [])].sort((a, b) => b.updatedAt - a.updatedAt)
+  }, [registry, activeSessionId])
 
   // 浮层必须 **portal 到 body**：列头 `.chat-tab-label` 有 overflow:hidden
   // （75px 顶带的裁切语义），挂在里面会被裁成只剩标题行（2026-11-15 实测）。
-  // 打开时按按钮 rect 固定定位（fixed），滚动/缩放关闭（简单可靠）。
   const openAt = () => {
     const el = rootRef.current?.querySelector('[data-slot="chat-history-button"]')
     const r = el?.getBoundingClientRect()
@@ -72,7 +48,6 @@ export const ChatHistoryButton: FC = () => {
     setOpen(true)
   }
 
-  // 点外部关闭（含 portal 浮层本体；没有全局点击外块的框架，手挂监听）
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
@@ -91,6 +66,13 @@ export const ChatHistoryButton: FC = () => {
       window.removeEventListener('resize', onScroll)
     }
   }, [open])
+
+  const openArtifact = (id: string) => {
+    artifactStore.getState().setViewMode('session')
+    artifactStore.getState().select(id)
+    mainViewStore.getState().setView('artifacts')
+    setOpen(false)
+  }
 
   return (
     <div className="relative" ref={rootRef}>
@@ -118,26 +100,28 @@ export const ChatHistoryButton: FC = () => {
               聊天记录
             </div>
             {rows.length === 0 && (
-              <div className="px-2 py-3 text-xs text-(--text-3)">当前会话还没有消息。</div>
+              <div className="px-2 py-3 text-xs text-(--text-3)">当前会话还没有产物。</div>
             )}
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {rows.map((row) => (
-                <li
-                  className="rounded-lg px-2 py-1.5 hover:bg-foreground/[0.04]"
-                  data-slot="chat-history-row"
-                  key={row.id}
-                >
-                  <div className="flex items-center gap-2 text-[10px] text-(--text-3)">
-                    <span className={row.role === 'user' ? 'text-(--brand)' : ''}>
-                      {row.role === 'user' ? '你' : 'AI'}
-                    </span>
-                    {row.at !== null && (
-                      <span className="tabular-nums">{TIME_FMT.format(row.at)}</span>
-                    )}
-                  </div>
-                  <div className="truncate text-xs text-(--text)" title={row.text}>
-                    {row.text}
-                  </div>
+                <li key={row.id}>
+                  <button
+                    className="w-full rounded-lg px-2 py-1.5 text-left hover:bg-foreground/[0.04]"
+                    data-slot="chat-history-row"
+                    onClick={() => openArtifact(row.id)}
+                    type="button"
+                  >
+                    <div className="flex items-center gap-2 text-[10px] text-(--text-3)">
+                      <span>{KIND_LABEL(row.kind)}</span>
+                      <span className="tabular-nums">v{row.versions.length}</span>
+                      <span className="tabular-nums">
+                        {TIME_FMT.format(new Date(row.updatedAt))}
+                      </span>
+                    </div>
+                    <div className="truncate text-xs text-(--text)" title={row.title}>
+                      {row.title}
+                    </div>
+                  </button>
                 </li>
               ))}
             </ul>
