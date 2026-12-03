@@ -104,6 +104,7 @@ import {
   RAIL_MAX_WIDTH,
   RAIL_MIN_WIDTH,
 } from './rail-metrics'
+import { NO_MAXIMUM } from './column-constraints'
 import { radialDropResolver } from './drop-geometry'
 import { openPagePanel, panelsDropPosition, splitPanelOut } from './open-page-actions'
 
@@ -479,8 +480,8 @@ export function DockviewShell() {
         title: OPEN_PANEL_TITLE,
         tabComponent: 'openTab',
         minimumWidth: RAIL_MIN_WIDTH,
-        // 与出厂面板同形（min+max）——漏 max 会吃到比例摊分宽（2026-11-01 实锤）
-        maximumWidth: RAIL_MAX_WIDTH,
+        // 面板栏不设上限（2026-12-03 用户："面板栏不是没有宽度限制吗"）。
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels' },
         position: { referenceGroup: host.id, index: 0 },
       })
@@ -492,12 +493,28 @@ export function DockviewShell() {
         title: OPEN_PANEL_TITLE,
         tabComponent: 'openTab',
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels' },
         position: { referencePanel: 'workspace', direction: 'right' },
       })
       alignVisibleToOrder(a)
     }
+  }, [])
+
+  /** 开/关栏后的宽度收敛：后续 ~1.2s 定时把左栏/面板栏钉回目标宽，
+   *  期间 onDidLayoutChange 不记新目标——dockview 的整组重摊不算用户
+   *  意图（2026-12-03 用户："别让我的打开新栏和关闭栏的时候，其他栏宽度
+   *  乱跳"）。 */
+  const stabilizeRailWidths = useCallback(() => {
+    splitBusyRef.current = true
+    let ticks = 0
+    const tick = () => {
+      repinRailWidths()
+      ticks += 1
+      if (ticks < 8) setTimeout(tick, 150)
+      else splitBusyRef.current = false
+    }
+    requestAnimationFrame(tick)
   }, [])
 
   const handlePanelAdded = useCallback(
@@ -670,7 +687,7 @@ export function DockviewShell() {
         component: 'preview',
         title: fileName || '预览',
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels', filePath },
         position: panelsDropPosition(a),
       })
@@ -702,7 +719,7 @@ export function DockviewShell() {
             ? `子代理 · ${payload.name}`
             : '子代理',
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels', payload },
         position: panelsDropPosition(a),
       })
@@ -732,7 +749,7 @@ export function DockviewShell() {
         component: 'plan-detail',
         title: payload.title ?? '会话计划',
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels', payload },
         position: panelsDropPosition(a),
       })
@@ -760,7 +777,7 @@ export function DockviewShell() {
         component: 'agent-directory',
         title: '已结束的智能体',
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels' },
         position: panelsDropPosition(a),
       })
@@ -791,7 +808,7 @@ export function DockviewShell() {
         component: 'workflow-run',
         title: runId === undefined ? '工作流实例' : (payload.title ?? '工作流实例'),
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels', payload },
         position: panelsDropPosition(a),
       })
@@ -832,7 +849,7 @@ export function DockviewShell() {
             component: 'routines',
             title: '定时任务',
             minimumWidth: RAIL_MIN_WIDTH,
-            maximumWidth: RAIL_MAX_WIDTH,
+            maximumWidth: NO_MAXIMUM,
             // 插件例程是面板栏的一个标签，不是第五列（此前挂在 workspace
             // 右侧新建列，窗口一窄就被挤成 100px 并被窗口边缘裁掉）。
             params: { region: 'panels' },
@@ -1135,11 +1152,27 @@ export function DockviewShell() {
       })
       // 打开页生命周期 + 持久化（先订阅再灌布局——boot 布局事件也要记账）
       a.onDidAddPanel((p) => handlePanelAdded(a, p.id))
-      a.onDidRemovePanel((p) => handlePanelRemoved(a, p.id))
+      a.onDidRemovePanel((p) => {
+        const region = (p.params as { region?: string } | undefined)?.region
+        handlePanelRemoved(a, p.id)
+        // 关标签/关栏 → 钉住其它栏宽度（关闭=用户意图，重摊不是）。
+        if (region === 'panels' || region === 'left' || region === 'chat') stabilizeRailWidths()
+      })
       // 机器人弹出栏开合同步（✕ 关闭 / 存档恢复都走这条——store 是
       // Mirach 按钮态的唯一直观源）
       a.onDidAddPanel((p) => {
         if (p.id === BOTS_PANEL_ID) botsPanelStore.getState().setOpen(true)
+        // 开栏的几何让位也不是用户意图：重建面板栏（末签关闭后再开）先
+        // 把目标宽复位到默认宽，其余栏由稳定器钉回原目标——否则 dockview
+        // 的比例摊分会把左栏顶到 max 并把新面板栏分到 500+，且在稳定器
+        // 启动前就被 onDidLayoutChange 记成新目标（2026-12-03 实测）。
+        const addRegion = (p.params as { region?: string } | undefined)?.region
+        if (addRegion === 'panels' && columnFlagsOf().panelsHidden) {
+          setRailTargetWidth('panels', panelsRailDefaultWidth())
+        }
+        if (addRegion === 'panels' || addRegion === 'left' || addRegion === 'chat') {
+          stabilizeRailWidths()
+        }
       })
       a.onDidRemovePanel((p) => {
         if (p.id === BOTS_PANEL_ID) botsPanelStore.getState().setOpen(false)

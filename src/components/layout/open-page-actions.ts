@@ -19,8 +19,9 @@ import {
   nextTerminalPanelTitle,
   terminalProjectName,
 } from '@/components/panes/terminal/terminal-tabs'
+import { NO_MAXIMUM } from './column-constraints'
 import { columnFlagsOf, rootPanelsGroup, setPanelsHidden } from './dockview-column-ops'
-import { RAIL_MAX_WIDTH, RAIL_MIN_WIDTH } from './rail-metrics'
+import { RAIL_MIN_WIDTH } from './rail-metrics'
 
 export const OPEN_KIND_PANEL: Record<OpenPageKind, { id: string; component: string; title: string }> = {
   files: { id: 'files', component: 'files', title: '文件树' },
@@ -74,7 +75,8 @@ export function openPagePanel(a: DockviewApi, kind: OpenPageKind): void {
     a.addPanel({
       ...target,
       minimumWidth: RAIL_MIN_WIDTH,
-      maximumWidth: RAIL_MAX_WIDTH,
+      // 面板栏没有宽度上限（用户 2026-12-03 定稿；只有左栏保留上限）
+      maximumWidth: NO_MAXIMUM,
       params: { region: 'panels' },
       position: panelsDropPosition(a),
     })
@@ -118,7 +120,7 @@ export function openTerminalPanel(a: DockviewApi): void {
       component: OPEN_KIND_PANEL.terminal.component,
       title,
       minimumWidth: RAIL_MIN_WIDTH,
-      maximumWidth: RAIL_MAX_WIDTH,
+      maximumWidth: NO_MAXIMUM,
       // 终端内容保持挂载（PTY 保活）——面板不可见时只 hidden，不卸载
       renderer: 'always',
       // cwd 进 params：布局存档恢复时按同一个工作目录重开（不能恢复时

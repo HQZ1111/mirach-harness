@@ -94,7 +94,7 @@ export const factoryLayout = (containerWidth: number, containerHeight: number): 
         title: '打开',
         tabComponent: 'openTab',
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
         params: { region: 'panels' },
       },
     },
@@ -871,7 +871,7 @@ export const ensurePanelsAnchor = (a: DockviewApi): void => {
     title: '面板',
     tabComponent: 'openTab',
     minimumWidth: RAIL_MIN_WIDTH,
-    maximumWidth: RAIL_MAX_WIDTH,
+    maximumWidth: NO_MAXIMUM,
     params: { region: 'panels' },
     position: { referencePanel: 'workspace', direction: 'right' },
   })
@@ -950,8 +950,10 @@ export const normalizeColumns = (): boolean => {
     if (typeof write !== 'function') continue
     const bounds =
       region === 'chat'
-        ? { minimumWidth: CHAT_MIN_WIDTH, maximumWidth: Number.MAX_SAFE_INTEGER }
-        : { minimumWidth: RAIL_MIN_WIDTH, maximumWidth: RAIL_MAX_WIDTH }
+        ? { minimumWidth: CHAT_MIN_WIDTH, maximumWidth: NO_MAXIMUM }
+        : region === 'panels'
+          ? { minimumWidth: RAIL_MIN_WIDTH, maximumWidth: NO_MAXIMUM }
+          : { minimumWidth: RAIL_MIN_WIDTH, maximumWidth: RAIL_MAX_WIDTH }
     try {
       write.call(g.api, bounds)
     } catch (e) {

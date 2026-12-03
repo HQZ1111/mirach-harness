@@ -7916,3 +7916,23 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   压缩上下文（运行中禁用）；`SessionMaintenanceBar` 与上方"压缩上下文"
   整条删除。实机菜单八项齐全。
 - 门禁：tsc 0 / vitest 105 文件 1205 过。
+
+### 2026-12-03（四十五）布局宽度稳定：面板栏取消上限 + 开关栏稳定器
+
+- 用户：关闭一个栏左侧栏自己变最宽（撞 400 max）；面板栏本该无宽度限制；
+  开关栏时其它栏宽度乱跳。
+- **面板栏上限全部撤掉**：`column-ops` 的 factory open 锚、`ensurePanelsAnchor`、
+  `normalizeColumns` 的 panels 分支、`open-page-actions` 的 files/terminal
+  addPanel 均改 `maximumWidth: NO_MAXIMUM`（左栏仍保留 `RAIL_MAX_WIDTH`）。
+  实机程序化拉到 600 通过（旧 max 400 会被夹回）。
+- **开栏也要钉宽**（此前只有关栏钉）：末签关闭后再开面板 = dockview 比例
+  摊分，实测左栏被顶到 400、新面板栏分到 533，且在稳定器启动前就被
+  `onDidLayoutChange` 记成新目标。现在 `onDidAddPanel`：panels 域且
+  `panelsHidden` 仍为 true（= 整栏从关闭态重建）先把 panels 目标宽复位到
+  `panelsRailDefaultWidth()`，随后 `stabilizeRailWidths()`；任何 left/panels/chat
+  增删都进稳定器（splitBusy 挡住期间的布局记账）。
+- 实机（真实 `openPagePanel`，非裸 addPanel）：关闭全部面板前后
+  left=300 不变；重开后面板栏回到默认 300、left 仍 300；600 宽关闭后重开
+  也回 300。裸 `addPanel` 不带 position 会落进活动组（bots），不能当开栏
+  验证面。
+- 门禁：tsc 0 / vitest 105 文件 1205 过。
