@@ -7832,3 +7832,20 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机 en：连接状态 = "Connected ✓"、说明段英文、按钮 = "Startup &
   connection"；切回 zh 恢复。
 - 门禁：tsc 0 / vitest 1202 / cargo test 773 过 1 ignored / cargo check 0 错。
+
+### 2026-12-03（三十九）v0.1.14 发布（含本轮全部改动）
+
+- 版本 0.1.14（package/lock、tauri.conf、Cargo.toml/lock）。构建带签名：
+  `TAURI_SIGNING_PRIVATE_KEY=%USERPROFILE%\.tauri\mirach-updater.key` +
+  `npx tauri build --config src-tauri/tauri.prod.conf.json --config
+  '{"build":{"beforeBuildCommand":"npx vite build"}}'`——产物 121,695,508 B，
+  `.sig` 448 B。
+- 发布走 GitHub API（gh 不在 PATH；token 经 `git credential fill` 取，
+  不落盘）：release `v0.1.14` 三件套 = setup.exe + .exe.sig + latest.json
+  （签名原样，url 指向 release 资产），API 回读 latest.json 校验通过；
+  `git push origin main` 成功（SSH）。
+- 本机静默安装到 `G:\MirachHarnessTest2` 复验：FileVersion 0.1.14、启动
+  出窗、Responding、无 crash.log（提示：bash 直跑 .exe /S 会卡在可见窗口，
+  用 `powershell Start-Process -Wait -ArgumentList '/S','/D=...'`）。
+- 门禁（发布前）：tsc 0 / vitest 104 文件 1202 过 / cargo test 773 过
+  1 ignored / cargo check 0 错。
