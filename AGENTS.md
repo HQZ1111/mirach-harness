@@ -8030,8 +8030,9 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 标签按 ZCode `SidePaneTabTrigger.tsx` 逐条改：`rounded-lg`（8px，
   `--radius-control`）、高 28px（`--tab-height`）、`flex: 1 1 156px` +
   `width: 156px`（ZCode 的 `flex-[1_1_9.75rem]`，先有基宽再谈收缩，
-  不是内容自适应，+ 号始终紧跟最后一个签）、`px 8px`；文件树签补类型
-  图标（ZCode 每个签都有类型图标，宿主此前只有终端）；**形状/显隐按 ZCode，高亮颜色仍用宿主令牌**：选中 = `--select-wash` + 前景色 +
+  不是内容自适应，+ 号始终紧跟最后一个签）、`px 8px`；签左缘 20px
+  （总览钮压到 20px 并取消条的 20px 左 padding，ZCode 实测 21px）、+
+  与签尾 20px（ZCode 实测 19-20px）；文件树签补类型图标（ZCode 每个签都有类型图标，宿主此前只有终端）；**形状/显隐按 ZCode，高亮颜色仍用宿主令牌**：选中 = `--select-wash` + 前景色 +
   `0 1px 2px -1px` 轻投影，未选中 hover = `--hover-wash`。
 - **✕ 显隐与 ZCode 逐条一致**：按钮始终渲染；选中签常显，非选中
   `opacity:0 + pointer-events:none`，只有该签 hover / focus-within 才显形
