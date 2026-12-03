@@ -14,6 +14,7 @@
  *      settings 文档状态，留在同一文件里接。
  */
 import { useCallback, useEffect, useState } from 'react'
+import { useHostT } from '@/i18n/host'
 import { invoke } from '@tauri-apps/api/core'
 
 import { inTauri } from '@/lib/tauri-window'
@@ -52,6 +53,7 @@ function describeIpcError(e: unknown): string {
 }
 
 export function EngineSettings() {
+  const t = useHostT()
   // AG-UI 端点（null = 载入中，可见状态；错误红条 + console.error，不静默）
   const [endpoint, setEndpoint] = useState<AguiEndpoint | null>(null)
   const [endpointError, setEndpointError] = useState<string | null>(null)
@@ -106,7 +108,7 @@ export function EngineSettings() {
     if (endpoint === null) return
     void copyText(`http://127.0.0.1:${endpoint.port}`)
       .then(() => {
-        setEndpointCopied(G.copyEndpointDone)
+        setEndpointCopied(t(G.copyEndpointDone))
         setEndpointCopyError(null)
       })
       .catch((e: unknown) => {
@@ -120,7 +122,7 @@ export function EngineSettings() {
     if (endpoint === null) return
     void copyText(endpoint.token)
       .then(() => {
-        setEndpointCopied(G.copyTokenDone)
+        setEndpointCopied(t(G.copyTokenDone))
         setEndpointCopyError(null)
       })
       .catch((e: unknown) => {
@@ -133,40 +135,40 @@ export function EngineSettings() {
   return (
     <section className="set-section">
       <div>
-        <h4 className="set-sub-title">{G.endpointTitle}</h4>
-        <p className="set-hint">{G.endpointHint}</p>
+        <h4 className="set-sub-title">{t(G.endpointTitle)}</h4>
+        <p className="set-hint">{t(G.endpointHint)}</p>
         {endpointError !== null && <div className="set-err">{endpointError}</div>}
         {endpoint === null && endpointError === null && (
-          <span className="set-file-missing">{G.loading}</span>
+          <span className="set-file-missing">{t(G.loading)}</span>
         )}
         {endpoint !== null && (
           <>
             <div className="set-row">
-              <span className="set-row-provider">{G.statusLabel}</span>
+              <span className="set-row-provider">{t(G.statusLabel)}</span>
               <span className="set-row-ok">已连接 ✓</span>
               <span className="set-row-source">
                 引擎随应用启动并在本机监听（端点由宿主进程下发）
               </span>
             </div>
             <dl className="set-about-defs">
-              <dt>{G.listenAddr}</dt>
+              <dt>{t(G.listenAddr)}</dt>
               <dd className="set-code">{`127.0.0.1:${endpoint.port}`}</dd>
-              <dt>{G.protoVersion}</dt>
+              <dt>{t(G.protoVersion)}</dt>
               <dd className="set-code">{endpoint.version}</dd>
-              <dt>{G.accessToken}</dt>
+              <dt>{t(G.accessToken)}</dt>
               <dd className="set-row-env">
                 {tokenShown ? endpoint.token : `${endpoint.token.slice(0, 6)}••••••••`}
               </dd>
             </dl>
             <div className="set-actions">
               <button className="set-btn" onClick={() => setTokenShown((v) => !v)} type="button">
-                {tokenShown ? G.hideToken : G.showToken}
+                {tokenShown ? t(G.hideToken) : t(G.showToken)}
               </button>
               <button className="set-btn" onClick={onCopyEndpoint} type="button">
-                {G.copyEndpoint}
+                {t(G.copyEndpoint)}
               </button>
               <button className="set-btn" onClick={onCopyToken} type="button">
-                {G.copyToken}
+                {t(G.copyToken)}
               </button>
               {endpointCopied !== null && <span className="set-saved">{endpointCopied}</span>}
             </div>

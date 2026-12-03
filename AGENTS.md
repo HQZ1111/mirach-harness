@@ -7815,3 +7815,12 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   row-hover / row-active 公式（`ui-accent` 4%/8% + `ui-base` 3%/5% 的
   color-mix；主题 mix 令牌已有）。实际悬停 ≈ 蓝 6.9% alpha、选中 ≈ 12.6%。
 - 卸载空目录 18 个（上一批删除留下的骨架）。门禁：tsc 0 / vitest 1202。
+
+### 2026-12-03（三十七）i18n 第八块：引擎页（端点/令牌/状态）
+
+- 字典新增 13 键（AG-UI 端点 + 说明、连接状态、监听地址、协议版本、访问
+  token、显示/隐藏 token、复制端点/token 与两条复制成功、加载中…）。
+  engine-settings 的 `G` 常量经 `t(G.x)` 输出。
+- 实机 en：标题 = "AG-UI endpoint"、说明整段英文、字段名/按钮全英文；
+  「已连接 / 启动与连接」等动态与说明段仍是中文（下一批）。
+- 门禁：tsc 0 / vitest 1202。

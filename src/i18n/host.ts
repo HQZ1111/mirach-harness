@@ -132,6 +132,19 @@ const ZH = {
   '加载诊断': '加载诊断',
   '编辑端点': '编辑端点',
   '添加端点': '添加端点',
+  '访问 token': '访问 token',
+  '复制端点': '复制端点',
+  '端点已复制到剪贴板': '端点已复制到剪贴板',
+  '复制 token': '复制 token',
+  'token 已复制到剪贴板': 'token 已复制到剪贴板',
+  'AG-UI 端点': 'AG-UI 端点',
+  '隐藏 token': '隐藏 token',
+  '监听地址': '监听地址',
+  '加载中…': '加载中…',
+  '协议版本': '协议版本',
+  '显示 token': '显示 token',
+  '连接状态': '连接状态',
+  '引擎在启动时绑定 127.0.0.1:0（随机端口）并生成访问 token；事件流与会话控制都走这个本地端点。它不对外网开放，也没有可改的配置——这里只读展示。': '引擎在启动时绑定 127.0.0.1:0（随机端口）并生成访问 token；事件流与会话控制都走这个本地端点。它不对外网开放，也没有可改的配置——这里只读展示。',
 } as const
 
 export type HostKey = keyof typeof ZH
@@ -254,6 +267,19 @@ const EN: Record<HostKey, string> = {
   '加载诊断': 'Load diagnostics',
   '编辑端点': 'Edit endpoint',
   '添加端点': 'Add endpoint',
+  '访问 token': 'Access token',
+  '复制端点': 'Copy endpoint',
+  '端点已复制到剪贴板': 'Endpoint copied to clipboard',
+  '复制 token': 'Copy token',
+  'token 已复制到剪贴板': 'Token copied to clipboard',
+  'AG-UI 端点': 'AG-UI endpoint',
+  '隐藏 token': 'Hide token',
+  '监听地址': 'Listen address',
+  '加载中…': 'Loading…',
+  '协议版本': 'Protocol version',
+  '显示 token': 'Show token',
+  '连接状态': 'Connection status',
+  '引擎在启动时绑定 127.0.0.1:0（随机端口）并生成访问 token；事件流与会话控制都走这个本地端点。它不对外网开放，也没有可改的配置——这里只读展示。': 'The engine binds 127.0.0.1:0 (random port) at startup and mints an access token; the event stream and session control go through this local endpoint. It is not exposed to the internet and has no editable options — read-only here.',
 }
 
 /** 当前语言下取文案（不在字典里的原文原样返回）。 */
