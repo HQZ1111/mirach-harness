@@ -8114,3 +8114,11 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 100px 下「文件树」「定时任务」完整；「Administrator」等长标题省略并
   保留 title。多签超出条宽时恢复横向滚（箭头 + 激活签居中）。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（五十五）标签间距实为 10px（去掉 flex-grow）
+
+- 用户："两个标签的间距都快100了"——签 `flex-grow:1` 且上限 156，宽栏
+  把两个签各撑到 156，文字左对齐后看起来中间空了 100。
+- 改 `flex: 0 1 auto`：签只占内容宽（下限 100、上限 156），签间距就是
+  `margin-right:10px`；实测相邻签边界差 = 前签宽 + 10。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。
