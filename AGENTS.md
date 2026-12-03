@@ -7936,3 +7936,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   也回 300。裸 `addPanel` 不带 position 会落进活动组（bots），不能当开栏
   验证面。
 - 门禁：tsc 0 / vitest 105 文件 1205 过。
+
+### 2026-12-03（四十六）v0.1.16 发布（四件实报修复 + 布局稳定批）
+
+- 0.1.16：安装覆盖先杀旧进程/开始菜单、文件树跟随会话、bot 本地技能
+  清单、加号 hermes 菜单、面板栏无上限与开关栏钉宽。签名构建
+  121,704,509 B + 448 B sig，GitHub API 发布 tag `v0.1.16`，三件套上传并
+  经 API 回读 latest.json（version=0.1.16）；main 已推送。
+- 本机静默安装 `G:\MirachHarnessTest2`：FileVersion 0.1.16、启动
+  Responding、开始菜单快捷方式存在、无 crash.log。
+- **环境陷阱**：Git Bash 里裸 `python` 是 Windows Store 空桩（无输出、
+  exit 49），文本改写/JSON 处理一律用 `py`；`python - <<EOF` 会静默什么都不做。
+- 门禁：tsc 0 / vitest 105 文件 1205 过。
