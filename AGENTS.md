@@ -8105,3 +8105,12 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 仍会截断的长标题（如「定时任务」在 300px 三签组）挂原生 `title` 属性，
   悬停可读全名（onDidAddPanel + onDidTitleChange 跟随改标题）。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（五十四）标签内距 / 签间距定稿
+
+- 用户："标签内的宽度大一点，给关闭按钮足够的位置，标签和标签间距10"。
+- 签最小 100px（图标 + 三个中文字 + ✕ 的最小宽度）、右内距 28px
+  （16px ✕ 命中盒 + 12px 间隙）、开关标签 `margin-right: 10px`。
+- 100px 下「文件树」「定时任务」完整；「Administrator」等长标题省略并
+  保留 title。多签超出条宽时恢复横向滚（箭头 + 激活签居中）。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

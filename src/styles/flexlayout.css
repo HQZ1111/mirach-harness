@@ -216,9 +216,12 @@
   /* 基宽随内容、超额才按比例收缩：短标题不再被等分成块截断 */
   flex: 1 1 auto;
   max-width: var(--tab-max-w);
-  min-width: 0;
+  /* 100 以内放得下类型图标 + 三个字 + ✕；更窄就截断 */
+  min-width: 100px;
   width: auto;
   padding: 0;
+  /* 签与签固定 10px 间距 */
+  margin-right: 10px;
 }
 /* 自定义签（tabComponent: openTab）外层还有 dockview 的 .dv-react-part
    block 壳——不改成 flex 的话胶囊被压顶（实测 open-tab 0..27 悬顶）。
@@ -244,7 +247,8 @@
   /* 右侧给 ✕ 预留命中盒 + 间隙（16+6）——关闭钮是 absolute，不预留时
      会在窄签上直接压住文字（用户实报）。左侧保持 8。 */
   /* 右侧只留 12：✕ 视觉 8px 落在这段，文字可用宽最大化 */
-  padding: 0 10px 0 6px;
+  /* 右 28 = ✕ 16 命中盒 + 间隙，文字与 ✕ 互不侵占 */
+  padding: 0 28px 0 10px;
   /* 关闭钮绝对定位在签内的锚点（见下方 ✕ 规则） */
   position: relative;
   width: auto;
@@ -730,7 +734,8 @@
   margin-bottom: 2px;
   min-height: 32px;
   outline: none;
-  padding: 0 10px 0 6px;
+  /* 右 28 = ✕ 16 命中盒 + 间隙，文字与 ✕ 互不侵占 */
+  padding: 0 28px 0 10px;
 }
 .tab-overview-item:last-child {
   margin-bottom: 0;
