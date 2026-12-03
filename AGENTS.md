@@ -7870,3 +7870,12 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机（G 工作区会话）：状态行显示「待处理 1/27 · 5 个文件变更 +26 −5 ·
   活跃中」，git 数字与 `fs_git_diff_stat` 一致。
 - 门禁：tsc 0 / vitest 1202。
+
+### 2026-12-03（四十一）v0.1.15 发布（状态行补齐批）
+
+- 0.1.15：状态行子代理瓦片脸/轮询刷新/跨环境 cwd 三处修复。构建同前一版
+  签名流程（121,699,520 B + 448 B sig），GitHub API 发布 tag `v0.1.15`，
+  三件套上传并回读 latest.json（version=0.1.15）通过；main 已推送。
+- 本机静默安装 `G:\MirachHarnessTest2`：FileVersion 0.1.15、启动
+  Responding、无 crash.log。
+- 门禁：tsc 0 / vitest 1202。
