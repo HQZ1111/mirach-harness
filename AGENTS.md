@@ -8069,5 +8069,14 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   - 单标签幽灵是 dockview 克隆 `.dv-tab` 挂到 body，父级作用域 CSS 全
     失效 → 144×75 空方框。加 `.dv-tab-ghost-drag` 的 `!important` 重排
     （156×28 签形、图标/标题/✕、投影）。
-- 实机：单签/多签拖拽幽灵都是签形；组幽灵 1 签=标题、3 签=「3 个标签」。
+- **空白区与原生落点删除**（用户："还能拖拽的空白区域和落点……能删除吗"）：
+  `.dv-void-container { pointer-events:none }`——尾部空白不再拖整组；原生
+  `.dv-drop-target-anchor/-selection` 虚线框整组 `display:none`，落点逻辑
+  保留（只藏视觉）。签拖到别的位置仍然有效，实机重排成功。
+- **签被 + 压住**的补充根因：容器同时被左右滚动箭头挤窄时，激活签可能
+  落在可视区外，中心命中到 + 号。`onDidActivePanelChange` +
+  `onDidAddPanel` 统一 `scrollIntoView({inline:'center'})` 把激活签滚进
+  可视区（tab 拖拽/点击恢复）。
+- 实机：单签/多签拖拽幽灵都是签形；组幽灵 1 签=标题、3 签=「3 个标签」；
+  空白拖动无幽灵、分组位置不变；拖签重排成功；落点无原生虚线。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。

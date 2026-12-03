@@ -911,6 +911,12 @@
 .dv-tabs-and-actions-container[data-strip-left='1'][data-strip-right='1'] .dv-tabs-container {
   mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
 }
+/* 标签容器吃掉两侧动作区的剩余宽（默认为 shrink-to-fit，会只剩一百
+   多 px，标签全被压在 + 下面）。放不下时容器自己横滚。 */
+.dv-tabs-and-actions-container .dv-tabs-container {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 /* 空白尾部（dockview 的组拖拽把手 / header_space 落点）不参与撑宽：
    默认它 flex-grow 占满剩余宽度，把 .dv-tabs-container 挤到只剩一百多
    px，标签被压到 + 号下面看似"块块"叠住。收成 0 宽后标签吃回可用宽，
@@ -919,6 +925,18 @@
   flex: 0 0 0;
   min-width: 0;
   width: 0;
+}
+
+/* 空白尾区只作落点、不再作为可拖拽把手（拖整组容易误触，用户
+   2026-12-03："能拖拽的空白区域……能删除吗"）。 */
+.dv-tabs-and-actions-container .dv-void-container {
+  pointer-events: none;
+}
+/* 原生落点视觉（虚线框 / 插入指示）整组隐藏：ZCode 的签拖预览本身
+   已经指示落点，dockview 的灰色虚线框是另一套语言。落点逻辑不变。 */
+.dv-drop-target-anchor,
+.dv-drop-target-selection {
+  display: none !important;
 }
 
 /* 滚动条始终隐藏（箭头是滚动通道 UI；3px 原生细条与新设计语言冲突） */

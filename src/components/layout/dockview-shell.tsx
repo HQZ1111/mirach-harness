@@ -1020,6 +1020,16 @@ export function DockviewShell() {
       a.onDidAddPanel(() => syncChatGroupStrip(a))
       a.onDidRemovePanel(() => syncChatGroupStrip(a))
       a.onDidLayoutChange(() => syncChatGroupStrip(a))
+      // 标签条可滚动时，激活的签必须自动滚进可视区（否则被 + /箭头压住，
+      // 点不到也看不到文字；dockview 本身不滚）。
+      const revealActiveTab = (group: { element: HTMLElement } | undefined) => {
+        requestAnimationFrame(() => {
+          const tab = group?.element.querySelector('.dv-tab.dv-active-tab')
+          tab?.scrollIntoView({ block: 'nearest', inline: 'center' })
+        })
+      }
+      a.onDidActivePanelChange((e) => revealActiveTab(e.panel?.group))
+      a.onDidAddPanel((p) => revealActiveTab(p.group))
       // 语义归属准入（v8.1 拖拽平移轮，2026-10-14）：M1 的 onWillDragPanel/
       // onWillDragGroup 全禁撤除——面板栏标签拖出分栏/浮动恢复原生（用户
       // 原话："标签和会话条没法拖拽出来分栏了"）。左/主栏组 hideHeader 无
