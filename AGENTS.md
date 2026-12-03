@@ -7879,3 +7879,12 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 本机静默安装 `G:\MirachHarnessTest2`：FileVersion 0.1.15、启动
   Responding、无 crash.log。
 - 门禁：tsc 0 / vitest 1202。
+
+### 2026-12-03（四十二）活动胶囊计数/图标对齐 + 瓦片脸冒烟测试
+
+- 活动胶囊不再固定「活跃中」：纯子代理 = SubagentCollectionIcon + `N 运行`，
+  有终端作业 = ActivityIcon + `N 后台`（ZCode runningAgentsValue /
+  runningBackgroundTasksMiniValue 同词）。实测跑 bash 显示「1 后台」。
+- `workflow-agent-face/face.test.tsx` 3 条 SSR 冒烟（运行态扫描表情、身份色
+  变量、集合图标 idle）。
+- 门禁：tsc 0 / vitest 105 文件 1205 过。

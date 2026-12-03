@@ -2267,8 +2267,20 @@ function ConversationStatusPanelImpl() {
           <StatusCapsule
             id="activity"
             compact={compactRow}
-            icon={<ActivityIcon className="size-4" />}
-            label={activityCount > 0 ? '活跃中' : '活跃'}
+            icon={
+              model.runningJobs.length > 0 ? (
+                <ActivityIcon className="size-4" />
+              ) : (
+                <SubagentCollectionIcon className="size-4" />
+              )
+            }
+            label={
+              activityCount <= 0
+                ? '活跃'
+                : model.runningJobs.length > 0
+                  ? `${activityCount} 后台`
+                  : L.agentsRunning(activityCount)
+            }
             secondary={activityHasEnded ? '已结束' : undefined}
           >
             {canRenderTerminals ? (
