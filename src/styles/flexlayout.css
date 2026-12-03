@@ -243,8 +243,8 @@
 }
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-open-tab {
-  /* ZCode：data-active = bg-selected + 前景色 + 极轻投影，不是品牌实心 */
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+  /* 形状按 ZCode；高亮仍用宿主自己的悬停/选中色令牌 */
+  background: var(--select-wash);
   box-shadow: 0 1px 2px -1px rgb(0 0 0 / 0.08);
   color: var(--text);
 }
@@ -285,9 +285,9 @@
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:focus-within .dv-default-tab .dv-default-tab-content {
   --tab-close-reveal: var(--tab-fade-offset);
 }
-/* ✕：绝对定位到胶囊右内缘——不占布局宽度，窄签/长标题也不会被它挤掉
-   文字；常态 visibility:hidden + opacity:0（不显示、不接收指针），
-   hover 或键盘聚焦该签才显形。 */
+/* ✕：绝对定位到签右内缘——不占布局宽度，窄签/长标题也不会被它挤掉
+   文字。显隐与 ZCode 逐条一致：非选中 = opacity:0 + pointer-events:none，
+   只有该签 hover 或 focus-within 才显形；选中签常显。 */
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-default-tab .dv-default-tab-action {
   align-items: center;
   border-radius: var(--radius-control);
@@ -298,13 +298,11 @@
   padding: 0;
   pointer-events: none;
   position: absolute;
-  right: 5px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
-  transition:
-    opacity var(--dur-hover),
-    visibility 0s linear var(--dur-hover);
-  visibility: hidden;
+  transition: opacity var(--dur-hover);
+  visibility: visible;
   width: var(--tab-close-hit);
 }
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-action,

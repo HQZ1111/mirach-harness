@@ -8028,11 +8028,14 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 用户："面板栏的标签是胶囊型的，现在也改成和zcode一样吧，还有文件树
   为什么标签下有个占位"。
 - 标签按 ZCode `SidePaneTabTrigger.tsx` 逐条改：`rounded-lg`（8px，
-  `--radius-control`）、高 28px（`--tab-height`）、`px 8px`；选中 =
-  `color-mix(in srgb, var(--text) 10%, transparent)`（ZCode bg-selected
-  的中性 10%，不是品牌实心胶囊）+ 前景色 + `0 1px 2px -1px` 轻投影；
-  ✕ 在选中签常显（ZCode `closeVisible={isActive}` 同款），标题在选中签
-  也走同一条 16px 渐隐遮罩，避免压到 ✕。未选中 hover 仍是 `--hover-wash`。
+  `--radius-control`）、高 28px（`--tab-height`）、`px 8px`；**形状/显隐
+  按 ZCode，高亮颜色仍用宿主令牌**：选中 = `--select-wash` + 前景色 +
+  `0 1px 2px -1px` 轻投影，未选中 hover = `--hover-wash`。
+- **✕ 显隐与 ZCode 逐条一致**：按钮始终渲染；选中签常显，非选中
+  `opacity:0 + pointer-events:none`，只有该签 hover / focus-within 才显形
+  （`right:4px`、16px 命中盒）；标题遮罩仅在这三种显形状态预留 16px 渐隐，
+  避免压字。实机：选中 op=1/pe=auto，非选中离悬停 op=0/pe=none，悬停
+  op=1/pe=auto。
 - **文件树标签下的"占位"** = 头部 `padding-top: 20px` + 标题 `py-12px`
   + 路径副行，整块 94px；ZCode 头部只有工作区名（`py-1`）。头距改
   `--filetree-pad-y: 4px`、底距 `--filetree-head-gap: 8px`，标题 `py-0.5`，
