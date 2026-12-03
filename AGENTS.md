@@ -8038,7 +8038,7 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **✕ 显隐与 ZCode 逐条一致**：按钮始终渲染；选中签常显，非选中
   `opacity:0 + pointer-events:none`，只有该签 hover / focus-within 才显形
   （`right:4px`、16px 命中盒；图标 8px、`--text-3`，ZCode size-3 细线
-  观感，dockview 默认 28 笔画路径太粗所以再收小）；**签内右侧实留 16+6px**（✕ 是 absolute，
+  观感，dockview 默认 28 笔画路径太粗所以再收小）；**签内右侧实留 16+12px**（✕ 是 absolute，
   只在遮罩里渐隐不够——窄签上会直接压字，用户实报），标题遮罩同条件
   渐隐。实机：选中 op=1/pe=auto，非选中离悬停 op=0/pe=none，悬停
   op=1/pe=auto；选中签显示「文…  ✕」互不重叠。

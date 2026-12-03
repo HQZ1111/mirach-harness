@@ -242,7 +242,7 @@
   overflow: hidden;
   /* 右侧给 ✕ 预留命中盒 + 间隙（16+6）——关闭钮是 absolute，不预留时
      会在窄签上直接压住文字（用户实报）。左侧保持 8。 */
-  padding: 0 calc(var(--tab-close-hit) + 6px) 0 8px;
+  padding: 0 calc(var(--tab-close-hit) + 12px) 0 8px;
   /* 关闭钮绝对定位在签内的锚点（见下方 ✕ 规则） */
   position: relative;
   width: auto;
@@ -766,8 +766,8 @@
   flex: none;
   height: var(--size-icon-btn);
   justify-content: center;
-  /* ZCode：+ 与最后一个签约 20px 间隙 */
-  margin-left: 20px;
+  /* + 紧贴签尾（原 zone 间距，不留大空档） */
+  margin-left: var(--zone-btn-gap);
   padding: 0;
   width: var(--size-icon-btn);
 }
