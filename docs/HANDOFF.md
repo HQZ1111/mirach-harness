@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+**✅ 2026-12-03（三十六）：令牌对齐 + 悬停/选中换 hermes 公式**
+
+- 补 5 个缺失的 hermes --ui-* 令牌（sash/tab/widget/气泡不透明底），
+  悬停/选中由固定灰改为 hermes 的 accent+base color-mix；清空目录 18 个。
+- 门禁：tsc 0 / vitest 1202。细节见 AGENTS「（三十六）」。
+
 **✅ 2026-12-03（三十五）：死代码拆除第二批（运行时不可达 393 文件）**
 
 - 改按运行时图（剔除 import type / export type）并先剪类型枢纽，删掉

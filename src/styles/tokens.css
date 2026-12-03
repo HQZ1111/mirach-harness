@@ -68,10 +68,14 @@
   /* 语义别名（既有名保留 → 消费方零改动；此处只把值改指刻度） */
   --stroke: var(--scale-gray-a4);             /* 常规描边（原 0.10） */
   --stroke-soft: var(--scale-gray-a3);        /* 弱分隔线（原 0.06） */
-  /* 统一低饱和浅蓝灰悬停（不随主题色）。**20% 透明度**（2026-11-28 用户：
-     "悬停高亮和选中高亮都改成 20% 透明度"）：纯色块在透明窗/聊天背景开启时
-     会盖住底图；同色相低 alpha 才能与下面的栏面/背景叠加。 */
-  --hover-wash: rgba(241, 244, 248, 0.2);
+  /* 悬停/选中 = hermes 的 row-hover / row-active 公式（2026-12-03 用户：
+     "把悬停和选中高亮的颜色换成 hermes 的"）：accent 4%/8% + base 3%/5%
+     的 color-mix。alpha 仍很低，透明窗/背景图下会与栏面自然叠加。 */
+  --hover-wash: color-mix(
+    in srgb,
+    var(--ui-accent) var(--theme-row-hover-accent-mix),
+    color-mix(in srgb, var(--ui-base) 3%, transparent)
+  );
   /* 列表选中洗底（2026-10-23 用户："选项的高亮颜色不对，不要做好几种样式，
      只要一种，全部从令牌中调用"）。
 
@@ -81,9 +85,13 @@
      取值：那会同时出现"悬停比选中还深"或"两者差 1% 亮度"的怪状（历史上
      两种都出现过）。
 
-     取 a4(0.12)：比悬停 a2(0.05) 明显深一档，白底上 ≈ #e0e0e0，与
-     `--stroke`(a4) 同重量级——选中行读作"压实的块"，不是"描了一圈边"。 */
-  --select-wash: rgba(227, 234, 242, 0.2);      /* 统一低饱和浅蓝灰选中（20% 透明度） */
+     与悬停同公式升一档（accent 8% + base 5%），选中行读作"压实的块"，
+     不是"描了一圈边"。 */
+  --select-wash: color-mix(
+    in srgb,
+    var(--ui-accent) var(--theme-row-active-accent-mix),
+    color-mix(in srgb, var(--ui-base) 5%, transparent)
+  );
   --surface-base: #ffffff;
   --surface-shell-base: #e9eeef;
   --surface: var(--surface-base);
@@ -889,8 +897,19 @@
   --scale-gray-a6: rgba(255, 255, 255, 0.26);
   --stroke: var(--scale-gray-a4);
   --stroke-soft: var(--scale-gray-a3);
-  --hover-wash: rgba(148, 163, 184, 0.2);
-  --select-wash: rgba(148, 163, 184, 0.2);
+  --hover-wash: color-mix(
+    in srgb,
+    var(--ui-accent) var(--theme-row-hover-accent-mix),
+    color-mix(in srgb, var(--ui-base) 3%, transparent)
+  );
+  /* 上游暗色：加深 tab 悬停、widget 表面压暗（见 hermes-tokens 同名段）。 */
+  --ui-tab-hover-darken: 6%;
+  --ui-widget-surface-background: color-mix(in srgb, var(--ui-bg-editor) 88%, #000);
+  --select-wash: color-mix(
+    in srgb,
+    var(--ui-accent) var(--theme-row-active-accent-mix),
+    color-mix(in srgb, var(--ui-base) 5%, transparent)
+  );
 
   --surface-base: #1b1b1f;
   --surface-shell-base: #111114;

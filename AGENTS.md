@@ -7800,3 +7800,18 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   按闭包保留（store/lib/i18n types 等），要再删需先把消费方改成局部类型。
 - 门禁：tsc 0 / vitest 104 文件 1202 过 / 实机 reload 正常（真机发消息、
   设置页、语音条均在位）。
+
+### 2026-12-03（三十六）令牌对齐：补 5 个 hermes --ui-*，悬停/选中改用 hermes 公式
+
+- 用户："看我的令牌和 hermes 的 ui 令牌，补起我的，把悬停和选中高亮的颜色
+  换成 hermes 的。" 对 `apps/desktop/src/styles.css` 全量 token 名做集合差：
+  宿主缺 5 个，已按上游原式补进 `hermes-tokens.css`（light）并在
+  `tokens.css` 暗色块做上游同位覆盖：
+  `--ui-sash-hover-border`（accent 18% + stroke-tertiary）、
+  `--ui-sash-hover-background`（accent 6%）、`--ui-tab-hover-darken`
+  （2.5%，暗色 6%）、`--ui-widget-surface-background`（editor，暗色 88%+#000）、
+  `--ui-chat-bubble-opaque-background`（editor）。
+- `--hover-wash` / `--select-wash` 由固定灰 blue rgba 改为上游
+  row-hover / row-active 公式（`ui-accent` 4%/8% + `ui-base` 3%/5% 的
+  color-mix；主题 mix 令牌已有）。实际悬停 ≈ 蓝 6.9% alpha、选中 ≈ 12.6%。
+- 卸载空目录 18 个（上一批删除留下的骨架）。门禁：tsc 0 / vitest 1202。

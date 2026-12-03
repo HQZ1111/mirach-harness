@@ -155,6 +155,13 @@
     var(--ui-accent) var(--theme-control-hover-accent-mix),
     color-mix(in srgb, var(--ui-base) 4%, transparent)
   );
+  /* 上游 395-416 的 sash/tab/widget/bubble 令牌（2026-12-03 补齐；用户：
+     "看我的令牌和 hermes 的 ui 令牌，补起我的"）。 */
+  --ui-sash-hover-border: color-mix(in srgb, var(--ui-accent) 18%, var(--ui-stroke-tertiary));
+  --ui-sash-hover-background: color-mix(in srgb, var(--ui-accent) 6%, transparent);
+  --ui-tab-hover-darken: 2.5%;
+  --ui-widget-surface-background: var(--ui-bg-editor);
+  --ui-chat-bubble-opaque-background: var(--ui-bg-editor);
 
   /* ── 描边（tokens.css 只给了 secondary/tertiary；primary 与
      quaternary 由上游派生式补齐，--dt-input/--dt-ring 依赖 primary）── */
