@@ -1,6 +1,6 @@
 [package]
 name = "mirach-harness"
-version = "0.1.16"
+version = "0.1.17"
 description = "Mirach harness — layout testbed Tauri shell"
 edition = "2021"
 
