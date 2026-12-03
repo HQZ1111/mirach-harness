@@ -53,6 +53,9 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/components/motion/context-menu'
 import { useAutoSpeakRepliesPref, voicePrefsStore } from '@/components/assistant-ui/voice-prefs'
@@ -67,7 +70,13 @@ import {
   toModelOptions,
 } from '@/components/assistant-ui/model-catalog-store'
 import { useUsageBridge } from '@/components/assistant-ui/usage-bridge'
-import { attachmentFilesFromPaths, pickAttachmentFiles } from '@/components/assistant-ui/attachments'
+import {
+  attachmentFilesFromPaths,
+  imageFilesFromClipboard,
+  pickAttachmentFiles,
+  pickFolderPath,
+  pickImageAttachmentFiles,
+} from '@/components/assistant-ui/attachments'
 import { useHostT } from '@/i18n/host'
 
 const COMMANDS = [
@@ -360,6 +369,25 @@ function ComposerVoiceMenu({
   )
 }
 
+/** 提示词片段（hermes composer.snippets 三条原文，逐字）。 */
+const SNIPPETS = [
+  {
+    label: '代码审查',
+    description: '审查当前更改是否存在回归、遗漏的边界情况和缺失的测试。',
+    text: '请审查这部分是否存在缺陷、回归和缺失的测试。',
+  },
+  {
+    label: '实现计划',
+    description: '在动代码之前先勾勒方案，让 diff 保持聚焦。',
+    text: '请在修改代码前制定一个简洁的实现计划。',
+  },
+  {
+    label: '解释这段',
+    description: '讲解所选代码的工作方式，并链接到关键文件。',
+    text: '请解释这是如何工作的，并指给我关键文件。',
+  },
+] as const
+
 export function ComposerWired() {
   const input = unstable_useComposerInput()
   // 终端式输入历史（assistant-ui 原语，2026-11-28）：空草稿时 ↑ 召回最近
@@ -646,6 +674,7 @@ export function ComposerWired() {
   // （引擎没有这些原生多模态块）。原生对话框直给路径，图片再预读 data URL
   // 走引擎原生图片通道。选择/读取失败在输入框下方红字可见（不静默）。
   const [attachError, setAttachError] = useState<string | null>(null)
+  const [actionNote, setActionNote] = useState<string | null>(null)
   const [pickingAttachments, setPickingAttachments] = useState(false)
   // dev 期实机验证口：原生文件对话框在 CDP 里点不到，直接喂绝对路径走与
   // 选择器相同的校验/预读链（`__attachPath('G:/…/x.png')`）。
@@ -659,6 +688,61 @@ export function ComposerWired() {
       return files.length
     }
   }, [aui])
+
+  /** 加号菜单的其余项（hermes composer + 菜单的同语义子集）。 */
+  const insertAtCursor = (text: string) => {
+    const next = value.trim() ? `${value} ${text}` : text
+    setText(next)
+  }
+  const onPickImages = useCallback(async () => {
+    if (pickingAttachments) return
+    setPickingAttachments(true)
+    setAttachError(null)
+    try {
+      for (const file of await pickImageAttachmentFiles()) await aui.composer.addAttachment(file)
+    } catch (e) {
+      setAttachError(`${t('添加附件失败：')}${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setPickingAttachments(false)
+    }
+  }, [aui, pickingAttachments, t])
+  const onPickFolder = useCallback(async () => {
+    setAttachError(null)
+    try {
+      const path = await pickFolderPath()
+      if (path) insertAtCursor(`@${path}`)
+    } catch (e) {
+      setAttachError(String(e))
+    }
+  }, [value]) // eslint-disable-line react-hooks/exhaustive-deps -- insertAtCursor 读 value
+  const onAttachUrl = () => {
+    const url = window.prompt(t('URL…'))
+    if (url?.trim()) insertAtCursor(url.trim())
+  }
+  const onPasteImage = useCallback(async () => {
+    setAttachError(null)
+    try {
+      const files = await imageFilesFromClipboard()
+      if (!files || files.length === 0) {
+        setAttachError(t('剪贴板里没有图片'))
+        return
+      }
+      for (const file of files) await aui.composer.addAttachment(file)
+    } catch (e) {
+      setAttachError(String(e))
+    }
+  }, [aui, t])
+  const onCompress = useCallback(async () => {
+    if (isRunning) return
+    setAttachError(null)
+    try {
+      await invoke('pi_compact')
+      setActionNote(t('已触发压缩'))
+      window.setTimeout(() => setActionNote(null), 2500)
+    } catch (e) {
+      setAttachError(`${t('压缩失败：')}${e instanceof Error ? e.message : String(e)}`)
+    }
+  }, [isRunning, t])
 
   const onPickAttachments = useCallback(async () => {
     if (pickingAttachments) return
@@ -827,14 +911,62 @@ export function ComposerWired() {
                   是 justify-between——附件钮与模式钮必须包成一个组才贴左，
                   否则第二个子元素被推到行中 */}
               <div className="flex shrink-0 items-center gap-[4px]">
-                {/* 原生选择器（图片/视频/音频/文档）：HTML input 拿不到本地
-                    路径，视频/文档无法据此构造文件引用。 */}
-                <ComposerAttachButton
-                  aria-label={t('添加附件')}
-                  disabled={pickingAttachments}
-                  title="添加图片 / 视频 / 音频 / 文档"
-                  onClick={() => void onPickAttachments()}
-                />
+                {/* 加号菜单（hermes composer「+」的宿主子集，2026-12-03）：
+                    文件 / 文件夹 / 图片 / 粘贴图片 / URL / 提示词片段 /
+                    压缩上下文。原生选择器（HTML input 拿不到本地路径）。 */}
+                <ContextMenu anchor="trigger">
+                  <ContextMenuTrigger>
+                    <span className="flex shrink-0">
+                      <ComposerAttachButton
+                        aria-label={t('添加附件')}
+                        disabled={pickingAttachments}
+                        title={t('添加附件')}
+                      />
+                    </span>
+                  </ContextMenuTrigger>
+                  <ContextMenuContent className="w-56">
+                    <ContextMenuItem onSelect={() => void onPickAttachments()}>
+                      {t('文件…')}
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => void onPickFolder()}>
+                      {t('文件夹…')}
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => void onPickImages()}>
+                      {t('图片…')}
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={() => void onPasteImage()}>
+                      {t('粘贴图片')}
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={onAttachUrl}>{t('URL…')}</ContextMenuItem>
+                    <ContextMenuSeparator />
+                    <ContextMenuSub>
+                      <ContextMenuSubTrigger>{t('提示词片段…')}</ContextMenuSubTrigger>
+                      <ContextMenuSubContent>
+                        {SNIPPETS.map((snippet) => (
+                          <ContextMenuItem
+                            key={snippet.text}
+                            onSelect={() => insertAtCursor(snippet.text)}
+                          >
+                            <span className="flex flex-col">
+                              <span>{t(snippet.label)}</span>
+                              <span className="text-[11px] text-(--text-3)">
+                                {t(snippet.description)}
+                              </span>
+                            </span>
+                          </ContextMenuItem>
+                        ))}
+                      </ContextMenuSubContent>
+                    </ContextMenuSub>
+                    <ContextMenuSeparator />
+                    <ContextMenuItem disabled={isRunning} onSelect={() => void onCompress()}>
+                      {t('压缩上下文')}
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
+                    <div className="px-2 py-1 text-[11px] text-(--text-3)">
+                      {t('提示：输入')} <kbd className="rounded border border-(--stroke-soft) px-1 text-[10px]">@</kbd> {t('以内联引用文件。')}
+                    </div>
+                  </ContextMenuContent>
+                </ContextMenu>
                 {/* ZCode 同位的模式芯片（计划/确认/自主/完全访问）。rpi 只有
                     plan-mode 插件态 + permission-gate 启动开关，没有运行时
                     切换面——芯片只读展示当前真实模式，菜单里其余态置灰并
@@ -955,6 +1087,11 @@ export function ComposerWired() {
                 title={modelError}
               >
                 {modelError}
+              </p>
+            )}
+            {actionNote && (
+              <p className="w-full min-w-0 truncate px-1 text-[11px] leading-4 text-(--text-3)">
+                {actionNote}
               </p>
             )}
             {attachError && (

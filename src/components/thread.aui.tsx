@@ -142,7 +142,6 @@ import {
   GitBranchIcon,
   HistoryIcon,
   MicIcon,
-  MinimizeIcon,
   PencilIcon,
   PhoneIcon,
   RefreshCwIcon,
@@ -807,55 +806,8 @@ const CheckpointBar: FC = () => {
 // ── message-timing（官方元素）：run 级 usage 展示。轮次机只归并 run 级
 // 快照（RUN_FINISHED.usage，替换语义——不按消息归并），因此只在最后一条
 // assistant 上显示（旧消息显示过期快照会误导）；流式中蓝字。
-// ── 会话维护条（手动压缩）──────────────────────────────────────────────
-// 只在非运行态渲染：运行中压缩会与自动压缩打架。
-// 结果诚实反馈（失败 console.error + 可见文案；不乐观假装成功）。
-//
-// **撤销 / 重做按钮已删（2026-11-15）**：rpi-main v0.24.0 没有会话级
-// FileMutationRecorder（`pi_undo_history` / `pi_undo_redo` 在 Rust 侧恒
-// Err），入口是假入口。压缩（`pi_compact`）保留。
-const SessionMaintenanceBar: FC = () => {
-  const isRunning = useAuiState((s) => s.thread.isRunning);
-  const [busy, setBusy] = useState<null | 'compact'>(null);
-  const [note, setNote] = useState<string | null>(null);
-
-  if (isRunning) return null;
-
-  const run = async (kind: 'compact') => {
-    if (busy !== null) return;
-    setBusy(kind);
-    setNote(null);
-    try {
-      await invoke('pi_compact');
-      setNote('已触发压缩');
-    } catch (e) {
-      console.error(`[pi] ${kind} 失败`, e);
-      setNote(`压缩失败：${String(e)}`);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const btn =
-    'flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] text-foreground/55 transition-colors hover:bg-foreground/[0.06] hover:text-foreground/90 disabled:opacity-40';
-
-  return (
-    <div
-      data-slot="aui_session-maintenance"
-      className="flex min-w-0 flex-1 items-center gap-1.5"
-    >
-      <button type="button" className={btn} disabled={busy !== null} onClick={() => void run('compact')}>
-        <MinimizeIcon className="size-[var(--size-icon-md)]" aria-hidden />
-        压缩上下文
-      </button>
-      {note !== null && (
-        <span className="min-w-0 truncate font-mono text-[11px] tracking-tight text-foreground/40">
-          {note}
-        </span>
-      )}
-    </div>
-  );
-};
+// ── 会话维护条已并入输入框「+」菜单（2026-12-03 用户："把压缩上下文也从
+// 输入框上面放到 + 号里面"）。
 
 const RunTiming: FC = () => {  const role = useAuiState((s) => s.message.role);
   const isLast = useAuiState((s) => s.message.isLast);
@@ -1657,7 +1609,6 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                   {/* 会话维护条（手动压缩 / 撤销 / 重做）：pi 有这些能力但
                       此前无入口（docs/pi-coverage.md 缺口）。只在非运行态显示
                       ——运行中压缩会与自动压缩打架，撤销会与工具写入竞争。 */}
-                  <SessionMaintenanceBar />
                 </div>
                 {/* 排队消息（输入框上方；队列非空即渲染——旧元素版在
                     !isRunning 时整块消失，用户实报"排队什么都没显示"） */}

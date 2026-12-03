@@ -1,324 +1,144 @@
 /**
- * The real skills hub page embedded as a picker, plus its offline search
- * fallback.
+ * Bot 编辑/创建里的技能选择器（2026-12-03 改为**本地清单**）。
  *
- * A leaf: the advanced profile editor and the create dialog both mount it, and
- * it reaches back into neither.
+ * 旧实现嵌远端 docs 的 skills picker（iframe）+ 搜索回退——主区「技能与工具」
+ * 早已换成本地仓库（AGENTS 2026-11-25 三），编辑框还留着旧货。现在直接列宿主
+ * 随包技能目录（`pi_skills_search`，与主区同源），按目标 bot 的 profile 读已装
+ * 状态；安装/移除写该 bot 自己的 home（`pi_skill_install` / `pi_skill_remove`
+ * 的 `profile` 参数）。
  */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 
-import { Button, Codicon, host, Input, useI18n } from '@hermes/plugin-sdk'
-import { useEffect, useRef, useState } from 'react'
-
-import { useBots } from './i18n'
-import { requestForBot } from './routing'
 import type { RosterRow } from './types'
 
-// ── skills hub section: the REAL hub page (docs) embedded as a picker ──────
-// https://hermes-agent.nousresearch.com/docs/skills?embed=picker hides the
-// docs chrome and adds "+ Add to this Agent" per card, posting
-// {type: 'hermes-skill-pick', ...} to us (hermes-agent#86243). We validate
-// the origin, install via skills.manage, and bubble onInstalled so the
-// checklist above gains the row. Search-box fallback kept for offline use.
-
-const HUB_ORIGIN = 'https://hermes-agent.nousresearch.com'
-const FALLBACK_HUB_ORIGIN = 'https://nousresearch.github.io'
-const HUB_PICKER_URL = HUB_ORIGIN + '/docs/skills?embed=picker'
-const FALLBACK_HUB_PICKER_URL = FALLBACK_HUB_ORIGIN + '/hermes-agent/docs/skills?embed=picker'
-// A WAF-blocked or unreachable docs host must not delay the fallback longer
-// than this — the probe only decides which origin to embed, never blocks it.
-const HUB_PROBE_TIMEOUT_MS = 8_000
-
-function isHubOrigin(origin: string) {
-  return origin === HUB_ORIGIN || origin === FALLBACK_HUB_ORIGIN
-}
-
-/** One `skills.manage action=search` hit. */
-interface HubSkillResult {
-  description?: string
+interface LocalSkillRow {
   name: string
+  description?: string
+  category?: string
+  installed?: boolean
 }
+
 interface HubSkillsSectionProps {
-  /** Existing bot to route through; omitted for the launch profile at create time. */
+  /** 已有的 bot（按它的 profile 读写）；省略 = 启动档案。 */
   bot?: RosterRow
   onInstalled?: (name: string) => void
 }
 
 export function HubSkillsSection({ bot, onInstalled }: HubSkillsSectionProps) {
-  const b = useBots()
-  const { t } = useI18n()
-  const h = t.skills.hub
+  const profile = bot?.name
+  const [rows, setRows] = useState<LocalSkillRow[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<HubSkillResult[] | null>(null)
-  const [searching, setSearching] = useState(false)
-  const [installing, setInstalling] = useState<null | string>(null)
-  const [installed, setInstalled] = useState<Record<string, boolean>>({})
-  const [browseHub, setBrowseHub] = useState(false)
-  const [hubPickerUrl, setHubPickerUrl] = useState(HUB_PICKER_URL)
-  const installRef = useRef<((name: string, displayName?: string) => Promise<void>) | null>(null)
-  const frameRef = useRef<HTMLIFrameElement | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
 
-  // Vercel's WAF denies some residential IP ranges for the whole docs domain,
-  // leaving the pane on a block page (#118203). The equivalent GitHub Pages
-  // deployment serves the same picker, so probe the primary before each
-  // browse session and fall back when it is unreachable or refuses us. The
-  // probe carries its own deadline — a hanging connection must not stall the
-  // fallback.
-  useEffect(() => {
-    if (!browseHub) {
-      return undefined
-    }
-
-    let mounted = true
-
-    void fetch(HUB_PICKER_URL, {
-      method: 'HEAD',
-      signal: AbortSignal.timeout(HUB_PROBE_TIMEOUT_MS)
-    })
-      .then(response => {
-        if (mounted && !response.ok) {
-          setHubPickerUrl(FALLBACK_HUB_PICKER_URL)
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setHubPickerUrl(FALLBACK_HUB_PICKER_URL)
-        }
-      })
-
-    return () => {
-      mounted = false
-    }
-  }, [browseHub])
-
-  // Picker messages from the embedded hub page. Origin- AND source-checked —
-  // only OUR frame may ask for an install (the hub origin alone would let any
-  // other window on it, e.g. an OAuth popup, trigger installs too); installs
-  // route through the same install() the search fallback uses.
-  useEffect(() => {
-    if (!browseHub) {
-      return undefined
-    }
-
-    const onMessage = (event: MessageEvent) => {
-      if (!isHubOrigin(event.origin)) {
-        return
-      }
-
-      if (!frameRef.current || event.source !== frameRef.current.contentWindow) {
-        return
-      }
-
-      const data = event.data
-
-      if (!data || data.type !== 'hermes-skill-pick' || !data.name) {
-        return
-      }
-
-      const target = String(data.identifier || data.name)
-
-      // Skill identifiers are slugs / owner-name paths — keep anything
-      // else out of skills.manage.
-      if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(target)) {
-        return
-      }
-
-      if (installRef.current) {
-        void installRef.current(target, String(data.name))
-      }
-    }
-
-    window.addEventListener('message', onMessage)
-
-    return () => window.removeEventListener('message', onMessage)
-  }, [browseHub])
-
-  const search = async () => {
-    const q = query.trim()
-
-    if (!q || searching) {
-      return
-    }
-
-    setSearching(true)
-    setResults(null)
-
+  const refresh = useCallback(async () => {
     try {
-      const res: { results?: HubSkillResult[] } = await host.request('skills.manage', {
-        action: 'search',
-        query: q
+      const result = await invoke<{ entries?: LocalSkillRow[] }>('pi_skills_search', {
+        query: '',
+        profile: profile ?? null,
       })
+      setRows(result.entries ?? [])
+      setError(null)
+    } catch (e) {
+      console.error('[skills-hub] 本地技能清单读取失败', e)
+      setRows([])
+      setError(String(e))
+    }
+  }, [profile])
 
-      setResults(res.results || [])
-    } catch {
-      setResults([])
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    const list = rows ?? []
+    if (needle === '') return list
+    return list.filter(
+      (row) =>
+        row.name.toLowerCase().includes(needle) ||
+        (row.description ?? '').toLowerCase().includes(needle),
+    )
+  }, [query, rows])
+
+  const installedCount = useMemo(
+    () => (rows ?? []).filter((row) => row.installed === true).length,
+    [rows],
+  )
+
+  const toggle = async (row: LocalSkillRow) => {
+    if (busy !== null) return
+    setBusy(row.name)
+    setError(null)
+    try {
+      if (row.installed === true) {
+        await invoke('pi_skill_remove', { name: row.name, profile: profile ?? null })
+      } else {
+        await invoke('pi_skill_install', { name: row.name, profile: profile ?? null })
+        onInstalled?.(row.name)
+      }
+      await refresh()
+    } catch (e) {
+      console.error('[skills-hub] 技能开关失败', e)
+      setError(String(e))
     } finally {
-      setSearching(false)
+      setBusy(null)
     }
   }
 
-  const install = async (name: string, displayName?: string) => {
-    const label = displayName || name
-
-    if (installing) {
-      return
-    }
-
-    setInstalling(label)
-
-    try {
-      // Existing bots must use their owner route; the active gateway is not
-      // necessarily the gateway that owns the bot. Create-time installs stay
-      // ambient because there is no bot row to route yet.
-      const params = {
-        action: 'install',
-        query: name,
-        ...(bot ? { profile: bot.name } : {})
-      }
-
-      await (bot ? requestForBot(bot, 'skills.manage', params) : host.request('skills.manage', params))
-      setInstalled(prev => ({
-        ...prev,
-        [label]: true
-      }))
-      host.notify({
-        kind: 'success',
-        message: b.tools.installed(label)
-      })
-
-      if (typeof onInstalled === 'function') {
-        onInstalled(label)
-      }
-    } catch (err) {
-      host.notifyError(err, b.tools.installFailed(label))
-    } finally {
-      setInstalling(null)
-    }
+  if (rows === null) {
+    return <p className="m-0 text-[13px] text-(--ui-text-tertiary)">读取本地技能…</p>
   }
-
-  installRef.current = install
 
   return (
-    <div className="grid gap-1.5 border-t border-(--ui-stroke-secondary) pt-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="text-[0.7rem] font-medium text-(--ui-text-secondary)">{b.tools.skillsHub}</div>
-        <Button
-          className="text-[0.65rem] text-(--ui-text-quaternary) hover:text-(--ui-text-secondary)"
-          onClick={() => setBrowseHub(v => !v)}
-          size="inline"
-          variant="text"
-        >
-          {browseHub ? h.pickerHide : h.pickerBrowse}
-        </Button>
-      </div>
-      {browseHub ? (
-        <div className="grid gap-1">
-          {/* Resizable viewport: native CSS resize handle (bottom-right */
-          /* corner) lets the user drag it larger/smaller. The iframe */
-          /* inside is rendered oversized and scaled DOWN (133% × 0.75) */
-          /* so the hub page starts zoomed out — we can't style the */
-          /* cross-origin page itself, but scaling the frame is ours. */}
-          <div
-            className="relative w-full max-w-full resize overflow-hidden border border-(--ui-stroke-secondary)"
-            style={{
-              height: 560,
-              minHeight: 240,
-              minWidth: 320,
-              borderRadius: 8
-            }}
-          >
-            <iframe
-              // The hub page needs three capabilities beyond the bare sandbox
-              // posture (#91612): same-origin so its own routing and storage
-              // work, popups so its external links (docs, GitHub, Discord)
-              // reach the OS browser — pinned by the main-process
-              // window-open-policy delegation, never a popup window — and
-              // clipboard-write for the Copy controls, granted only to the
-              // hub origins by the session permission handlers. The
-              // will-frame-navigate guard in main keeps this frame pinned to
-              // the picker URL.
-              allow="clipboard-write"
-              ref={frameRef}
-              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-              src={hubPickerUrl}
-              style={{
-                width: '133.34%',
-                height: '133.34%',
-                border: 'none',
-                background: 'transparent',
-                transform: 'scale(0.75)',
-                transformOrigin: 'top left'
-              }}
-              title={b.tools.skillsHub}
-            />
-          </div>
-          <div className="px-1 text-[0.65rem] leading-4 text-(--ui-text-quaternary)">
-            {installing ? h.installStarted(installing) : `${h.pickerHint} ${b.tools.resizeHint}`}
-          </div>
-        </div>
-      ) : null}
-      <div className="flex gap-1.5">
-        <Input
-          className="h-7 flex-1 text-xs"
-          onChange={event => setQuery(event.target.value)}
-          onKeyDown={event => {
-            // IME guard: Enter confirming a composed word must not search.
-            if (event.nativeEvent?.isComposing || event.keyCode === 229) {
-              return
-            }
-
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void search()
-            }
-          }}
-          placeholder={b.tools.searchHub}
+    <div className="flex min-h-0 flex-col gap-2" data-slot="bots-skills-local">
+      <div className="flex items-center gap-2">
+        <input
+          className="h-8 min-w-0 flex-1 rounded-md border border-(--ui-stroke-secondary) bg-transparent px-2 text-[13px]"
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="搜索本地技能…"
           value={query}
         />
-        <Button disabled={searching || !query.trim()} onClick={() => void search()} size="sm" variant="secondary">
-          {searching ? h.searching : h.search}
-        </Button>
+        <span className="shrink-0 text-[12px] text-(--ui-text-tertiary)">
+          {installedCount}/{rows.length}
+        </span>
       </div>
-      {searching ? <div className="px-1 text-[0.65rem] text-(--ui-text-quaternary)">{b.tools.searchHint}</div> : null}
-      {results === null ? null : results.length === 0 ? (
-        <div className="px-1 py-1.5 text-[0.7rem] text-(--ui-text-quaternary)">{h.noResults}</div>
-      ) : (
-        <div
-          className="overflow-y-auto overscroll-contain"
-          style={{
-            maxHeight: 150
-          }}
-        >
-          <div className="grid gap-1">
-            {results.map(r => (
-              <div className="flex items-center gap-2 text-xs" key={r.name}>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{r.name}</div>
-                  {r.description ? (
-                    <div className="truncate text-[0.65rem] text-(--ui-text-quaternary)">{r.description}</div>
-                  ) : null}
-                </div>
-                {installed[r.name] ? (
-                  <span className="flex shrink-0 items-center gap-0.5 text-[0.65rem] text-(--ui-text-tertiary)">
-                    <Codicon name="check" size="0.65rem" />
-                    {h.installed}
-                  </span>
-                ) : (
-                  <Button
-                    aria-label={b.tools.installHint(r.name)}
-                    className="shrink-0 px-2 font-semibold"
-                    disabled={installing !== null}
-                    onClick={() => void install(r.name)}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    {installing === r.name ? '…' : '+'}
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+      {error !== null && (
+        <p className="m-0 text-[12px] wrap-anywhere text-(--ui-red)">{error}</p>
       )}
+      <div className="max-h-64 overflow-y-auto overscroll-y-contain rounded-md border border-(--ui-stroke-tertiary)">
+        {visible.length === 0 ? (
+          <p className="m-0 px-2 py-2 text-[13px] text-(--ui-text-tertiary)">没有匹配的技能。</p>
+        ) : (
+          visible.map((row) => (
+            <div
+              className="flex items-center gap-2 border-b border-(--ui-stroke-tertiary) px-2 py-1.5 last:border-b-0"
+              key={row.name}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] text-(--ui-text-primary)">{row.name}</div>
+                {row.description ? (
+                  <div className="line-clamp-2 text-[12px] text-(--ui-text-tertiary)">
+                    {row.description}
+                  </div>
+                ) : null}
+              </div>
+              <button
+                className="shrink-0 rounded-md px-2 py-1 text-[12px] text-(--ui-text-secondary) hover:bg-(--ui-control-hover-background) disabled:opacity-50"
+                disabled={busy !== null}
+                onClick={() => void toggle(row)}
+                type="button"
+              >
+                {row.installed === true ? '移除' : '安装'}
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+      <p className="m-0 text-[11px] text-(--ui-text-tertiary)">
+        技能装进该机器人自己的目录（~/.rpi/agent/profiles/&lt;名字&gt;/skills），不影响其它机器人。
+      </p>
     </div>
   )
 }

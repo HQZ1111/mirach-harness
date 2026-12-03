@@ -523,6 +523,37 @@ export async function pickAttachmentFiles(): Promise<File[]> {
   return attachmentFilesFromPaths(paths)
 }
 
+/** 「图片…」：只列图片类型的原生选择器（hermes 加号菜单的 Images 项）。 */
+export async function pickImageAttachmentFiles(): Promise<File[]> {
+  const picked = await openFileDialog({
+    multiple: true,
+    title: '选择图片',
+    filters: [ATTACHMENT_DIALOG_FILTERS[0]!],
+  })
+  const paths = typeof picked === 'string' ? [picked] : (picked ?? [])
+  return attachmentFilesFromPaths(paths)
+}
+
+/** 「文件夹…」：目录选择（返回绝对路径；加号菜单把它作为路径引用插入文本）。 */
+export async function pickFolderPath(): Promise<string | null> {
+  const picked = await openFileDialog({ directory: true, multiple: false, title: '选择文件夹' })
+  return typeof picked === 'string' ? picked : null
+}
+
+/** 「粘贴图片」：从系统剪贴板取第一张位图（无位图 → null）。 */
+export async function imageFilesFromClipboard(): Promise<File[] | null> {
+  if (!navigator.clipboard?.read) return null
+  const items = await navigator.clipboard.read()
+  for (const item of items) {
+    const type = item.types.find((t) => t.startsWith('image/'))
+    if (!type) continue
+    const blob = await item.getType(type)
+    const ext = type.split('/')[1] === 'jpeg' ? 'jpg' : (type.split('/')[1] ?? 'png')
+    return [new File([blob], `clipboard.${ext}`, { type })]
+  }
+  return null
+}
+
 /** 绝对路径 → File（与选择器同一套校验/预读）；dev 实机验证可直接喂路径。 */
 export async function attachmentFilesFromPaths(paths: string[]): Promise<File[]> {
   const out: File[] = []

@@ -7896,3 +7896,23 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机 en：Not checked yet / Check for updates / Update channel / Runtime
   info / Data directory 等全英文；切回 zh 恢复。
 - 门禁：tsc 0 / vitest 105 文件 1205 过。
+
+### 2026-12-03（四十四）四件实报修复：安装覆盖 / 文件树跟随 / bot 技能本地 / 加号菜单
+
+- **安装器"没生效还是旧的"**：静默安装/PREINSTALL 不杀进程，旧 exe 被锁
+  覆盖一半；`hooks.nsh` 新增 `NSIS_HOOK_PREINSTALL` `taskkill
+  /IM mirach-harness.exe`，POSTINSTALL 同时写开始菜单快捷方式（`$SMPROGRAMS`
+  指向 `$INSTDIR`，与桌面幂等）。
+- **右侧文件树钉在 G 盘**：`syncWorkspaceRootForSession` 只认 catalog 行，
+  跨 profile 会话没有行就保持旧树。回落到 `sessionsIndex` 的 cwd；New Chat
+  跟随 `pendingCwd`、无则保持。实机：切到 C:\ 用户会话树跟 C:，切回 G 会话
+  跟 G:\mirach-harness。
+- **配置 bot 时的技能页还是旧的**：`skills-hub.tsx` 从远端 docs iframe +
+  搜索回退改为**本地清单**（`pi_skills_search`，与主区同源，按 bot profile
+  读 installed；`pi_skill_install/remove` 带 profile 写该 bot 的 home）。
+- **输入框加号**：从"直接开文件对话框"改为 hermes `+` 菜单子集——文件… /
+  文件夹…（目录选择后插入 `@路径`）/ 图片… / 粘贴图片（剪贴板位图）/
+  URL…（prompt 插入）/ 提示词片段…（上游三条原文子菜单）/ 分隔线 /
+  压缩上下文（运行中禁用）；`SessionMaintenanceBar` 与上方"压缩上下文"
+  整条删除。实机菜单八项齐全。
+- 门禁：tsc 0 / vitest 105 文件 1205 过。

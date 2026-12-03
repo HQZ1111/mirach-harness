@@ -384,13 +384,21 @@ export function DockviewShell() {
   const syncWorkspaceRootForSession = useCallback(
     (state: ReturnType<typeof sessionCatalog.getState>) => {
       const entry = state.activeId ? state.entries[state.activeId] : undefined
-      if (!entry) return
-      const project = entry.projectId
+      // 跨环境会话（sidebar 作用域只装当前 profile）在 entries 里没有行：
+      // 回落到跨根索引的 cwd，文件树才不会永远钉在上一棵树上。
+      const indexCwd =
+        state.activeId === null
+          ? undefined
+          : state.sessionsIndex?.sessions.find((row) => row.id === state.activeId)?.cwd
+      const project = entry?.projectId
         ? state.projects.find((p) => p.id === entry.projectId)
         : undefined
       const target =
         (project && project.deletedAt === undefined ? project.roots[0] : undefined) ??
-        entry.cwd
+        entry?.cwd ??
+        indexCwd ??
+        // New Chat：跟着已选的落盘工作区；没选就保持当前树。
+        (state.activeId === null ? (state.pendingCwd ?? undefined) : undefined)
       if (!target || workspaceRootStore.getState().root === target) return
       setWorkspaceRoot(target)
     },
