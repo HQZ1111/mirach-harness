@@ -771,19 +771,6 @@
   padding: 0;
   width: var(--size-icon-btn);
 }
-/* 面板栏的左缩进对齐 ZCode（21px）：总览钮压缩到 20px 并取消右侧间距，
-   标签从栏内容线起算，不再被 pre-actions 顶出 52px。 */
-.dockview-host .dv-groupview > .dv-tabs-and-actions-container:has(.tab-overview-trigger) {
-  padding-left: 0;
-}
-.dv-tabs-and-actions-container .dv-pre-actions-container {
-  width: 20px;
-}
-.dv-tabs-and-actions-container .tab-overview-trigger {
-  height: 20px;
-  margin-right: 0;
-  width: 20px;
-}
 .tab-new-trigger:hover {
   background: var(--tab-hover-bg);
   color: var(--tab-text-active);
