@@ -229,26 +229,27 @@
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-default-tab,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-open-tab {
   align-items: center;
-  border-radius: var(--radius-pill);
+  /* ZCode SidePaneTabTrigger：rounded-lg + 28px 高，不是胶囊 */
+  border-radius: var(--radius-control);
   display: flex;
-  height: auto;
+  height: var(--tab-height);
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
-  padding: 3px 10px;
+  padding: 0 8px;
   /* 关闭钮绝对定位在胶囊内的锚点（见下方 ✕ 规则） */
   position: relative;
   width: auto;
 }
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-open-tab {
-  background: var(--brand);
-  color: var(--on-brand);
+  /* ZCode：data-active = bg-selected + 前景色 + 极轻投影，不是品牌实心 */
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  box-shadow: 0 1px 2px -1px rgb(0 0 0 / 0.08);
+  color: var(--text);
 }
-/* 胶囊内 ✕ 同色系（dockview 默认继承 + --dv-icon-hover-background-color
-   灰底，在品牌色胶囊上不和谐——hover 换半透明白） */
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab-action:hover {
-  background-color: color-mix(in srgb, var(--on-brand) 22%, transparent);
+  background-color: var(--hover-wash);
 }
 /* 未选中 hover：素底微洗（beUI text-muted hover:text-foreground 的本地化） */
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:not(.dv-active-tab) .dv-default-tab:hover,
@@ -279,6 +280,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-content,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:hover .dv-default-tab .dv-default-tab-content,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:focus-within .dv-default-tab .dv-default-tab-content {
   --tab-close-reveal: var(--tab-fade-offset);
@@ -305,6 +307,7 @@
   visibility: hidden;
   width: var(--tab-close-hit);
 }
+.dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-action,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:hover .dv-default-tab .dv-default-tab-action,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:focus-within .dv-default-tab .dv-default-tab-action {
   opacity: 1;

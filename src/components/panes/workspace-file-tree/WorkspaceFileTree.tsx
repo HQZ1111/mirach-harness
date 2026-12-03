@@ -271,15 +271,14 @@ export function WorkspaceFileTree({
         }}
       >
         <div className="flex min-w-0 flex-1 flex-col">
+          {/* ZCode 头部只有工作区名（py-1 pl-2.5）；路径行撤掉后标签下不再
+              留一段空盒，标题直接贴签条。 */}
           <h3
-            className="min-w-0 truncate py-[var(--filetree-head-gap)] text-(--filetree-row-font-size) font-medium text-(color:--brand)"
+            className="min-w-0 truncate py-0.5 text-(--filetree-row-font-size) font-medium text-(color:--brand)"
             title={workspacePath}
           >
             {workspaceTitle}
           </h3>
-          <span className="min-w-0 truncate text-xs text-(--text-3)" title={workspacePath}>
-            {workspacePath}
-          </span>
         </div>
         {onPickFolder ? (
           <Button

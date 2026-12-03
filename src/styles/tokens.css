@@ -192,6 +192,7 @@
      横向页签 / 拉伸头栏 / 左右轨道 / 主栏竖轨共用这一套——
      改页签样式=只改这里。 */
   --tab-font-size: 14px;                      /* 用户定稿 14 */
+  --tab-height: 28px;                         /* ZCode side-pane tab h-7 */
   --tab-font-weight: 400;                     /* regular */
   --tab-tracking: normal;
   --tab-pad-x: 10px;                          /* 横向页签左右 */
@@ -271,8 +272,8 @@
      仅 8、右缘 7.5（**左右不对称**），与左栏 30 不齐。
      改为左右对称的内容线留白（引用 --rail-gutter 与左栏同源）。 */
   --filetree-pad-x: var(--rail-gutter);       /* 内容线（左=右，随 --rail-gutter=26） */
-  --filetree-pad-y: var(--space-panel);       /* 上下内距（接间距刻度，非硬编码） */
-  --filetree-head-gap: var(--space-stack-sm); /* 地址行↔列表 间距 */
+  --filetree-pad-y: 4px;                      /* 标签下不空格（ZCode 头部贴条） */
+  --filetree-head-gap: 8px;                   /* 标题↔列表（ZCode pb-2） */
   /* 行缩进：层级步进 + 基础左距（原来写死在 tailwind 任意值里
      `calc(depth*0.75rem+0.5rem)`，根字号 15px 下 = 11.25/7.5px **半像素**）
      ——改整数令牌 */

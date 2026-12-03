@@ -8022,3 +8022,21 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机：当前会话塞 todo → 气泡「待处理 0/1」；点新建会话 → 气泡消失；
   切到另一会话仍为空，原会话桶保留。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-03（五十）面板栏标签对齐 ZCode 方角签 + 文件树标题下空盒
+
+- 用户："面板栏的标签是胶囊型的，现在也改成和zcode一样吧，还有文件树
+  为什么标签下有个占位"。
+- 标签按 ZCode `SidePaneTabTrigger.tsx` 逐条改：`rounded-lg`（8px，
+  `--radius-control`）、高 28px（`--tab-height`）、`px 8px`；选中 =
+  `color-mix(in srgb, var(--text) 10%, transparent)`（ZCode bg-selected
+  的中性 10%，不是品牌实心胶囊）+ 前景色 + `0 1px 2px -1px` 轻投影；
+  ✕ 在选中签常显（ZCode `closeVisible={isActive}` 同款），标题在选中签
+  也走同一条 16px 渐隐遮罩，避免压到 ✕。未选中 hover 仍是 `--hover-wash`。
+- **文件树标签下的"占位"** = 头部 `padding-top: 20px` + 标题 `py-12px`
+  + 路径副行，整块 94px；ZCode 头部只有工作区名（`py-1`）。头距改
+  `--filetree-pad-y: 4px`、底距 `--filetree-head-gap: 8px`，标题 `py-0.5`，
+  去掉路径副行——头部 42px，标题直接贴签条。
+- 实机：签 `border-radius: 8px`、选中底 `rgb(0 0 0 / .1)`、选中签 ✕ 常显；
+  文件树头部 42px（原 94px），无空盒。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。
