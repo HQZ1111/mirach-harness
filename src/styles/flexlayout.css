@@ -300,6 +300,7 @@
   display: flex;
   height: var(--tab-close-hit);
   justify-content: center;
+  color: var(--text-3);
   opacity: 0;
   padding: 0;
   pointer-events: none;
@@ -320,8 +321,13 @@
   visibility: visible;
 }
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-default-tab .dv-default-tab-action svg {
+  fill: currentColor;
   height: var(--tab-close-size);
   width: var(--tab-close-size);
+}
+.dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-action,
+.dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:hover .dv-default-tab .dv-default-tab-action {
+  color: var(--text-2);
 }
 /* 终端标签的图标（2026-11-18：ZCode 侧栏终端签 = SquareTerminal + 标题；
    宿主用 mask 把 --term-tab-icon 上成 currentColor——选中态自动跟随

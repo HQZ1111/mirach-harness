@@ -214,7 +214,7 @@
   --tab-fade-offset: 20px;                    /* ZCode 同款 1.25rem */
 
   /* ── 页签关闭/回家钮（用户 2026-09-27：统一图标+令牌，仅悬停显形）── */
-  --tab-close-size: 12px;                     /* 图标线宽 */
+  --tab-close-size: 8px;                     /* ZCode size-3 的细线观感（宿主路径笔画偏粗，视觉再收 2px） */
   --tab-close-hit: 16px;                      /* 命中盒 */
   --tab-close-color: var(--text-3);           /* 常态灰 */
   --tab-close-color-hover: var(--tab-text-active); /* hover 品牌色 */
