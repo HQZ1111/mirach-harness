@@ -210,12 +210,13 @@
      增不减），长标题场景会把条直接挤成滚动。 */
   /* 宽度跟内容（上限 156）：空签不被撑成等宽空块，标签条保持紧凑；
      长标题到上限后截断。 */
-  /* 紧凑基宽 96（156 会让空签在透明条上变成大块），长标题到 156 仍截断 */
-  flex: 0 1 96px;
+  /* 不滚动：所有签等分可用的条宽（上限 156），窄签让内容截断 */
+  container-name: tab;
+  container-type: inline-size;
+  flex: 1 1 0;
   max-width: var(--tab-max-w);
-  /* 104 才能同时放下类型图标 + 三个中文字 + ✕（低于它图标会吃掉标题） */
-  min-width: 104px;
-  width: 96px;
+  min-width: 0;
+  width: auto;
   padding: 0 2px;
 }
 /* 自定义签（tabComponent: openTab）外层还有 dockview 的 .dv-react-part
@@ -439,6 +440,21 @@
   height: var(--tab-height);
   padding: 0 12px;
   white-space: nowrap;
+}
+
+/* 窄签按容器宽降级：图标先隐藏（<88），再窄时 ✕ 不再实留 28px 位
+   （只在悬停时覆盖显示），保证文字优先。 */
+@container tab (max-width: 88px) {
+  .dv-tab[data-tab-panel-id='files'] .dv-default-tab::before,
+  .dv-tab[data-tab-panel-id='terminal'] .dv-default-tab::before,
+  .dv-tab[data-tab-panel-id^='terminal-'] .dv-default-tab::before {
+    display: none;
+  }
+}
+@container tab (max-width: 64px) {
+  .dv-tab .dv-default-tab {
+    padding-right: 8px;
+  }
 }
 
 /* 自定义「打开」签的标题同款截断（该签无 ✕——根面板不可关） */
@@ -913,7 +929,7 @@
 }
 /* 标签容器吃掉两侧动作区的剩余宽（默认为 shrink-to-fit，会只剩一百
    多 px，标签全被压在 + 下面）。放不下时容器自己横滚。 */
-.dv-tabs-and-actions-container .dv-tabs-container {
+.dv-tabs-and-actions-container .dv-scrollable {
   flex: 1 1 auto;
   min-width: 0;
 }

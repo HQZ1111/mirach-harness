@@ -8080,3 +8080,17 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机：单签/多签拖拽幽灵都是签形；组幽灵 1 签=标题、3 签=「3 个标签」；
   空白拖动无幽灵、分组位置不变；拖签重排成功；落点无原生虚线。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-03（五十二）标签条不再滚动：等分宽度自适应
+
+- 用户："标签页为什么能滚动，这是你自己加的吗？不要这个"——滚动是
+  dockview/旧箭头方案的横向 overflow，不是 ZCode 的行为。
+- 改成**永远不溢出**：`.dv-scrollable` 吃剩余宽（`flex:1 1 auto; min-width:0`），
+  每个签 `flex:1 1 0; min-width:0; max-width:156`——所有签等分条宽，
+  签多就一起变窄，没有 scrollWidth 溢出，`tab-strip-arrows` 自然不渲染。
+- 窄签降级用 container query（签自身 `container-type:inline-size`）：
+  <88px 先隐藏类型图标，<64px 取消 ✕ 的 28px 实留（只在悬停时覆盖）。
+  激活签的 `scrollIntoView(center)` 保留，无滚动时无副作用。
+- 实机：宽组签 156；300px 组两签各 94，`scrollWidth == clientWidth`，
+  无箭头、无横向滚。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。
