@@ -213,11 +213,12 @@
   /* 不滚动：所有签等分可用的条宽（上限 156），窄签让内容截断 */
   container-name: tab;
   container-type: inline-size;
-  flex: 1 1 0;
+  /* 基宽随内容、超额才按比例收缩：短标题不再被等分成块截断 */
+  flex: 1 1 auto;
   max-width: var(--tab-max-w);
   min-width: 0;
   width: auto;
-  padding: 0 2px;
+  padding: 0;
 }
 /* 自定义签（tabComponent: openTab）外层还有 dockview 的 .dv-react-part
    block 壳——不改成 flex 的话胶囊被压顶（实测 open-tab 0..27 悬顶）。
@@ -242,7 +243,8 @@
   overflow: hidden;
   /* 右侧给 ✕ 预留命中盒 + 间隙（16+6）——关闭钮是 absolute，不预留时
      会在窄签上直接压住文字（用户实报）。左侧保持 8。 */
-  padding: 0 calc(var(--tab-close-hit) + 12px) 0 8px;
+  /* 右侧只留 12：✕ 视觉 8px 落在这段，文字可用宽最大化 */
+  padding: 0 10px 0 6px;
   /* 关闭钮绝对定位在签内的锚点（见下方 ✕ 规则） */
   position: relative;
   width: auto;
@@ -451,12 +453,6 @@
     display: none;
   }
 }
-@container tab (max-width: 64px) {
-  .dv-tab .dv-default-tab {
-    padding-right: 8px;
-  }
-}
-
 /* 自定义「打开」签的标题同款截断（该签无 ✕——根面板不可关） */
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-open-tab-title {
   min-width: 0;
@@ -734,7 +730,7 @@
   margin-bottom: 2px;
   min-height: 32px;
   outline: none;
-  padding: 0 8px;
+  padding: 0 10px 0 6px;
 }
 .tab-overview-item:last-child {
   margin-bottom: 0;

@@ -8094,3 +8094,14 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机：宽组签 156；300px 组两签各 94，`scrollWidth == clientWidth`，
   无箭头、无横向滚。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-03（五十三）标签标题显示不全
+
+- 用户："什么标签的文字显示不全"：多签窄分配时，✕ 的 28px 实留 + 外层
+  2px padding 把「文件树」挤成「文…」。
+- 修：签基宽改 `flex: 1 1 auto`（按内容占比收缩，短标题优先保住）；
+  外层 `.dv-tab` 横向 padding 归零、内层右距收到 10px（✕ 视觉只有 8px，
+  仍不压字）；短标题（文件树）完整显示，长标题才省略。
+- 仍会截断的长标题（如「定时任务」在 300px 三签组）挂原生 `title` 属性，
+  悬停可读全名（onDidAddPanel + onDidTitleChange 跟随改标题）。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

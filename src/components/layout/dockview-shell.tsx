@@ -1029,7 +1029,15 @@ export function DockviewShell() {
         })
       }
       a.onDidActivePanelChange((e) => revealActiveTab(e.panel?.group))
-      a.onDidAddPanel((p) => revealActiveTab(p.group))
+      a.onDidAddPanel((p) => {
+        revealActiveTab(p.group)
+        // 窄签会截断标题：把完整标题挂成原生 title（悬停可读）。
+        const tab = p.group.element.querySelector(
+          `.dv-tab[data-tab-panel-id="${CSS.escape(p.id)}"]`,
+        )
+        if (tab) tab.setAttribute('title', p.title ?? p.id)
+        p.api.onDidTitleChange((e) => tab?.setAttribute('title', e.title))
+      })
       // 语义归属准入（v8.1 拖拽平移轮，2026-10-14）：M1 的 onWillDragPanel/
       // onWillDragGroup 全禁撤除——面板栏标签拖出分栏/浮动恢复原生（用户
       // 原话："标签和会话条没法拖拽出来分栏了"）。左/主栏组 hideHeader 无
