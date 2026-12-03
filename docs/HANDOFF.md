@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+**✅ 2026-12-03（四十八）：v0.1.17 已发布（子代理继承通道修复）**
+
+- Release `v0.1.17` 三件套已上传且 latest.json 回读 = 0.1.17；本机安装
+  0.1.17 复验启动 Responding、随包 zip 为新 DLL、无 crash.log。门禁
+  tsc 0 / vitest 1205 / cargo check 0。详见 AGENTS「（四十七）/（四十八）」。
+
 **✅ 2026-12-03（四十七）：delegate_task 继承通道修复（旧 DLL action 24→33）**
 
 - 随包 rpi_subagents.dll 是旧 SDK 构建，IndependentRun 还写 24；引擎 0.35

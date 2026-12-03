@@ -7979,3 +7979,17 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   行 payload 带 `childId`，详情页 2s 刷新，显示轮次/起止/错误。实机：
   sleep 300 子代理详情显示「运行中 · 用时 3 分 13 秒 · 0 轮」、起止时间。
 - 门禁：tsc 0 / vitest 105 文件 1205 过 / cargo check 0 错。
+
+### 2026-12-03（四十八）v0.1.17 发布（子代理继承通道修复批）
+
+- 0.1.17：rpi_subagents 按 action 33 重建 + 随包 zip 替换 + 一次性定向
+  刷新 + 详情页真名册。签名构建 121,735,499 B + 448 B sig；GitHub API
+  发布 tag `v0.1.17`，三件套上传并回读 latest.json（version=0.1.17）；
+  main 已推送。
+- 本机静默安装 `G:\MirachHarnessTest2`：FileVersion 0.1.17、安装目录
+  `bundled/rpi-extensions.zip` 内 DLL = 438,272 B 新版、启动 Responding、
+  无 crash.log。
+- **构建注意**：并行构建在 rpi-tools 上又撞 `STATUS_STACK_BUFFER_OVERRUN`
+  （AGENTS 规矩 12）；`CARGO_BUILD_JOBS=1` 重跑通过（19m46s）。发布构建
+  直接带这个环境变量，别等失败再重试。
+- 门禁：tsc 0 / vitest 105 文件 1205 过 / cargo check 0 错。
