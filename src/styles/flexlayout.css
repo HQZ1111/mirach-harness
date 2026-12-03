@@ -208,15 +208,14 @@
      空间不足时标签等比收缩（下限 60px），收缩到底仍不够才由标签条
      横向滚动（箭头 + 两端渐隐）。dockview 默认为 flex-shrink:0（只
      增不减），长标题场景会把条直接挤成滚动。 */
-  /* ZCode 同款 flex: 1 1 9.75rem——计数基宽 156，多个签才等比收缩
-     （下限 60），不是"内容多宽就多宽"。基宽不够时标题截断，✕ 区始终
-     有自己的空间。 */
-  flex: 1 1 var(--tab-max-w);
-  /* 宽度上限 = ZCode side-pane tab 同值（9.75rem=156px）：长标题在签内
-     省略，不把标签撑宽、不把标签条挤成横向滚动。 */
+  /* 宽度跟内容（上限 156）：空签不被撑成等宽空块，标签条保持紧凑；
+     长标题到上限后截断。 */
+  /* 紧凑基宽 96（156 会让空签在透明条上变成大块），长标题到 156 仍截断 */
+  flex: 0 1 96px;
   max-width: var(--tab-max-w);
-  min-width: var(--tab-min-w);
-  width: var(--tab-max-w);
+  /* 104 才能同时放下类型图标 + 三个中文字 + ✕（低于它图标会吃掉标题） */
+  min-width: 104px;
+  width: 96px;
   padding: 0 2px;
 }
 /* 自定义签（tabComponent: openTab）外层还有 dockview 的 .dv-react-part
@@ -274,6 +273,8 @@
    dockview 原生是 inactive 保留 visibility 位（占宽）、active 恒显，
    两处都不符合，这里统一覆盖。 */
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-default-tab .dv-default-tab-content {
+  flex: 1 1 auto;
+  width: auto;
   /* 关闭钮显形时标题右端让出的渐隐带（0 = 不渐隐） */
   --tab-close-reveal: 0px;
   mask-image: linear-gradient(
@@ -356,6 +357,90 @@
   mask: var(--file-tab-icon) center / contain no-repeat;
   width: var(--size-icon-md);
 }
+
+/* ── 拖拽幽灵（2026-12-03）───────────────────────────────────────────
+   ①单签拖拽：dockview 克隆 .dv-tab 并复制 computed style 后挂到 body，
+   父级作用域选择器全失效 → 变成 144×75 的空方框、文字掉到底部。这里用
+   !important 把幽灵重排成 156×28 的签（inline style 优先级更高）。
+   ②空白条拖拽（.dv-void-container 是 dockview 的组拖拽把手）：默认幽灵
+   是英文 "Multiple Panels (N)" 透明方框，改用 GroupDragGhost 组件输出
+   单标题/「N 个标签」的签形。 */
+.dv-tab-ghost-drag {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  height: var(--tab-height) !important;
+  opacity: 0.95;
+  padding: 0 !important;
+  width: var(--tab-max-w) !important;
+}
+.dv-tab-ghost-drag .dv-default-tab {
+  align-items: center !important;
+  background: var(--select-wash) !important;
+  border-radius: var(--radius-control) !important;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18) !important;
+  color: var(--text) !important;
+  display: flex !important;
+  height: var(--tab-height) !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  padding: 0 calc(var(--tab-close-hit) + 12px) 0 8px !important;
+  position: relative !important;
+  width: 100% !important;
+}
+.dv-tab-ghost-drag .dv-default-tab-content {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.dv-tab-ghost-drag .dv-default-tab-action {
+  align-items: center !important;
+  color: var(--text-2) !important;
+  display: flex !important;
+  opacity: 1 !important;
+  position: absolute !important;
+  right: 4px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+.dv-tab-ghost-drag .dv-default-tab-action svg {
+  fill: currentColor;
+  height: var(--tab-close-size);
+  width: var(--tab-close-size);
+}
+.dv-tab-ghost-drag[data-tab-panel-id='files'] .dv-default-tab::before,
+.dv-tab-ghost-drag[data-tab-panel-id='terminal'] .dv-default-tab::before,
+.dv-tab-ghost-drag[data-tab-panel-id^='terminal-'] .dv-default-tab::before {
+  background: currentColor;
+  content: '';
+  flex: none;
+  height: var(--size-icon-md);
+  margin-right: var(--space-inline-xs);
+  width: var(--size-icon-md);
+}
+.dv-tab-ghost-drag[data-tab-panel-id='files'] .dv-default-tab::before {
+  -webkit-mask: var(--file-tab-icon) center / contain no-repeat;
+  mask: var(--file-tab-icon) center / contain no-repeat;
+}
+.dv-tab-ghost-drag[data-tab-panel-id='terminal'] .dv-default-tab::before,
+.dv-tab-ghost-drag[data-tab-panel-id^='terminal-'] .dv-default-tab::before {
+  -webkit-mask: var(--term-tab-icon) center / contain no-repeat;
+  mask: var(--term-tab-icon) center / contain no-repeat;
+}
+.dv-group-drag-ghost {
+  align-items: center;
+  background: var(--select-wash);
+  border-radius: var(--radius-control);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  color: var(--text);
+  display: inline-flex;
+  font-size: var(--tab-font-size);
+  height: var(--tab-height);
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
 /* 自定义「打开」签的标题同款截断（该签无 ✕——根面板不可关） */
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-open-tab-title {
   min-width: 0;
@@ -826,6 +911,16 @@
 .dv-tabs-and-actions-container[data-strip-left='1'][data-strip-right='1'] .dv-tabs-container {
   mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
 }
+/* 空白尾部（dockview 的组拖拽把手 / header_space 落点）不参与撑宽：
+   默认它 flex-grow 占满剩余宽度，把 .dv-tabs-container 挤到只剩一百多
+   px，标签被压到 + 号下面看似"块块"叠住。收成 0 宽后标签吃回可用宽，
+   空白只留在标签条之后（仍可拖拽整组/落点）。 */
+.dv-tabs-and-actions-container .dv-void-container {
+  flex: 0 0 0;
+  min-width: 0;
+  width: 0;
+}
+
 /* 滚动条始终隐藏（箭头是滚动通道 UI；3px 原生细条与新设计语言冲突） */
 .dv-tabs-container {
   scrollbar-width: none;

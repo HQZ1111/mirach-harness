@@ -21,6 +21,7 @@
  */
 import {
   DockviewReact,
+  type IDockviewGroupDragGhostProps,
   DockviewReadyEvent,
   type IDockviewPanelProps,
   type IDockviewPanelHeaderProps,
@@ -1492,6 +1493,18 @@ export function DockviewShell() {
     }
   }, [])
 
+// 组拖拽幽灵：dockview 默认是 "Multiple Panels (N)" 英文方框且背景取
+// 被重映射成透明的主题变量。这里换成标签形状：单面板显示标题，多面板
+// 显示「N 个标签」（与 ZCode 拖签预览一致，且 1 也说得通）。
+const GroupDragGhost = ({ group }: IDockviewGroupDragGhostProps) => {
+  const count = group.panels.length
+  return (
+    <div className="dv-group-drag-ghost">
+      {count > 1 ? `${count} 个标签` : (group.panels[0]?.title ?? '标签')}
+    </div>
+  )
+}
+
   // ── 渲染 ────────────────────────────────────────────────────────────────────
   // 壳层结构（flex-layout 原版恢复——M1 换壳时漏迁了窗口框架，
   // .app-shell/Titlebar/ResizeHandles 全丢，2026-10-14 实锤补回）：
@@ -1518,6 +1531,7 @@ export function DockviewShell() {
             // ReactPart 抛 "Only React.memo..." → fromJSON 整体回退空布局）
             components={{ ...components, open: () => <OpenPage onOpen={onOpen} /> }}
             tabComponents={{ openTab: OpenTabHeader }}
+            groupDragGhostComponent={GroupDragGhost}
             // 标签条溢出样式（用户 2026-10-15："面板栏的标签页样式不是 tabs
             // 里的 overflow 样式吗，之前的下拉选标签页的组件也保留"）：
             // 原生 ⋮N 下拉关闭（disableTabsOverflowList）→ beUI TabsList

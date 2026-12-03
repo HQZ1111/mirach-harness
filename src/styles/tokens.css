@@ -211,7 +211,7 @@
      省略/渐隐，不撑宽标签条、不产横向滚动条） */
   --tab-max-w: 156px;
   --tab-min-w: 60px;
-  --tab-fade-offset: 20px;                    /* ZCode 同款 1.25rem */
+  --tab-fade-offset: 8px;                     /* ✕ 已有实位，不再需要 20px 渐隐 */
 
   /* ── 页签关闭/回家钮（用户 2026-09-27：统一图标+令牌，仅悬停显形）── */
   --tab-close-size: 8px;                     /* ZCode size-3 的细线观感（宿主路径笔画偏粗，视觉再收 2px） */

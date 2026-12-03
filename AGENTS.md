@@ -8049,3 +8049,25 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机：签 `border-radius: 8px`、选中底 `rgb(0 0 0 / .1)`、选中签 ✕ 常显；
   文件树头部 42px（原 94px），无空盒。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-03（五十一）标签条块块感 / 空白拖拽 / 拖拽幽灵
+
+- 用户："标签栏被分了很多块块""为什么能从右边空白区域拖出空白标签"
+  "multiple panels 是什么""拖标签是个方形框"。
+- **根因**：dockview 的 `.dv-void-container` 是 tab 条尾部空白，同时是
+  **整组拖拽把手**；它默认 `flex-grow:1`，把 `.dv-tabs-container` 挤到
+  120px，多个 156px 标签被压到 + 号下面，看起来一块叠一块。空白区拖动
+  即拖整组，默认幽灵写英文 `Multiple Panels (N)`（N=1 也这么写）。
+- **修复**：
+  - void 收成 `flex:0 0 0; width:0`，标签吃回可用宽；空白不再能拖组
+    （拖标签仍然正常）。
+  - 标签基宽 96 / 下限 104（图标 18 + 三个中文字 + ✕ 的最小值），
+    标签条放不下时横向滚动 + 两端箭头，不再压到 + 号。
+  - 标题渐隐 20→8px（✕ 已有 28px 实位，20px 遮罩在窄签会把字全吃掉）。
+  - `groupDragGhostComponent` 自定义组幽灵：单面板显示标题，多面板
+    「N 个标签」，不再有 `Multiple Panels (1)`。
+  - 单标签幽灵是 dockview 克隆 `.dv-tab` 挂到 body，父级作用域 CSS 全
+    失效 → 144×75 空方框。加 `.dv-tab-ghost-drag` 的 `!important` 重排
+    （156×28 签形、图标/标题/✕、投影）。
+- 实机：单签/多签拖拽幽灵都是签形；组幽灵 1 签=标题、3 签=「3 个标签」。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。
