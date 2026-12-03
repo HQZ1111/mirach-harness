@@ -1034,7 +1034,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
             .catch((err) => console.error('[pi] 问题列表拉取失败', err))
         }
         if (parsed.type === 'CUSTOM' && parsed.name === 'tool_execution') {
-          dispatchToolDetails(parsed.name, parsed.value)
+          dispatchToolDetails(parsed.name, parsed.value, key)
         }
         const actor = actorRegistry.get(key)
         if (!actor) return

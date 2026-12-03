@@ -61,30 +61,50 @@ export function parseGitDiffStat(raw: unknown): GitDiffStat | null {
 }
 
 interface GitBridgeState {
-  /** 变更统计；null = 未拉取/非仓库/失败（分区隐藏） */
+  /** 当前工作区；null = 无 cwd */
+  activeCwd: string | null
+  byCwd: Record<string, GitDiffStat | null>
+  /** 当前工作区的变更统计；null = 未拉取/非仓库/失败（分区隐藏） */
   stat: GitDiffStat | null
   refresh: (workspacePath: string | null) => Promise<void>
   resetProjection: () => void
 }
 
-export const gitBridge = createStore<GitBridgeState>((set) => ({
+// git 是**工作区**状态，不是会话状态：同 cwd 的会话本来就该看到同一份；
+// 按 cwd 分桶只隔离不同工作区（切会话不再拿上一个目录的数字冒充）。
+export const gitBridge = createStore<GitBridgeState>((set, get) => ({
+  activeCwd: null,
+  byCwd: {},
   stat: null,
   refresh: async (workspacePath) => {
-    if (workspacePath === null || workspacePath.trim() === '') {
-      // 无工作区 = 无 git 可查（诚实空态，非错误）
-      set({ stat: null })
+    const cwd = workspacePath !== null && workspacePath.trim() !== '' ? workspacePath : null
+    if (cwd === null) {
+      set({ activeCwd: null, stat: null })
       return
     }
+    if (get().activeCwd !== cwd) {
+      set({ activeCwd: cwd, stat: get().byCwd[cwd] ?? null })
+    }
     try {
-      const raw = await invoke<unknown>('fs_git_diff_stat', { path: workspacePath })
+      const raw = await invoke<unknown>('fs_git_diff_stat', { path: cwd })
       const parsed = parseGitDiffStat(raw)
-      set({ stat: parsed })
+      set((s) => ({
+        byCwd: { ...s.byCwd, [cwd]: parsed },
+        ...(s.activeCwd === cwd ? { stat: parsed } : {}),
+      }))
     } catch (e) {
       console.error('[git] 变更统计拉取失败——清投影', e)
-      set({ stat: null })
+      set((s) => ({
+        byCwd: { ...s.byCwd, [cwd]: null },
+        ...(s.activeCwd === cwd ? { stat: null } : {}),
+      }))
     }
   },
-  resetProjection: () => set({ stat: null }),
+  resetProjection: () => set({ activeCwd: null, byCwd: {}, stat: null }),
 }))
 
-export const useGitBridge = () => useStore(gitBridge)
+/** `cwd` 省略 = 只要当前头的值；显式给 = 只有该目录是头才给。 */
+export const useGitBridge = (cwd?: string | null) =>
+  useStore(gitBridge, (s) =>
+    cwd === undefined || s.activeCwd === cwd ? s.stat : null,
+  )

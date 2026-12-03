@@ -30,10 +30,10 @@ const silenceErrors = () => vi.spyOn(console, 'error').mockImplementation(() => 
 beforeEach(() => {
   vi.restoreAllMocks()
   agentHubBridge.setState({ children: [] })
-  jobsBridge.setState({ jobs: [] })
-  todoBridge.setState({ todo: null })
-  gitBridge.setState({ stat: null })
-  planEntriesBridge.setState({ entries: [] })
+  jobsBridge.getState().resetProjection()
+  todoBridge.getState().resetProjection()
+  gitBridge.getState().resetProjection()
+  planEntriesBridge.getState().resetProjection()
 })
 
 describe('isSettled（ChildStatus 终态，与 pi ChildStatus::settled 同语义）', () => {
@@ -275,8 +275,8 @@ describe('dispatchToolDetails（CUSTOM tool_execution → store 分派）', () =
       },
     })
     expect(consumed).toBe(true)
-    expect(flatTasks(todoBridge.getState().todo!)).toHaveLength(1)
-    expect(todoBridge.getState().todo!.summary).toBe('0/1')
+    expect(flatTasks(todoBridge.getState().value!)).toHaveLength(1)
+    expect(todoBridge.getState().value!.summary).toBe('0/1')
   })
 
   it('roster schema → agentHubBridge', () => {
@@ -311,7 +311,7 @@ describe('dispatchToolDetails（CUSTOM tool_execution → store 分派）', () =
       },
     })
     expect(consumed).toBe(true)
-    expect(jobsBridge.getState().jobs).toHaveLength(1)
+    expect(jobsBridge.getState().value).toHaveLength(1)
   })
 
   it('未知 schema / 无 details / 非 tool_execution → 不消费（非错误）', () => {

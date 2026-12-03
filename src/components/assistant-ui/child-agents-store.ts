@@ -10,7 +10,16 @@
  * - 插件/扩展桥缺失 = `pi_child_agents` Err → 错误可见（不静默）。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
+
+import {
+  scopedActivate,
+  scopedClear,
+  scopedCommit,
+  scopedInit,
+  useSessionScoped,
+  type SessionScopedSlice,
+} from './session-scoped-store'
 
 export type ChildAgentStatus = 'running' | 'done' | 'failed'
 
@@ -75,24 +84,32 @@ export function parseChildAgents(raw: unknown): ChildAgentRow[] {
   return out
 }
 
-interface ChildAgentsBridgeState {
-  agents: ChildAgentRow[]
-  refresh: () => Promise<void>
+type ChildAgentsValue = ChildAgentRow[]
+
+interface ChildAgentsBridgeState extends SessionScopedSlice<ChildAgentsValue> {
+  refresh: (sessionId?: string | null) => Promise<void>
   resetProjection: () => void
 }
 
-export const childAgentsBridge = createStore<ChildAgentsBridgeState>((set) => ({
-  agents: [],
-  refresh: async () => {
+export const childAgentsBridge = createStore<ChildAgentsBridgeState>((set, get) => ({
+  ...scopedInit<ChildAgentsValue>([]),
+  refresh: async (sessionId) => {
+    const sid = sessionId === undefined ? get().active : sessionId
+    set((s) => scopedActivate(s, sid, []))
+    if (sid === null) return
     try {
       const raw = await invoke<unknown>('pi_child_agents')
-      set({ agents: parseChildAgents(raw) })
+      const agents = parseChildAgents(raw)
+      set((s) => scopedCommit(s, sid, agents))
     } catch (e) {
       console.error('[child-agents] 子代理名册拉取失败——清投影', e)
-      set({ agents: [] })
+      set((s) => scopedCommit(s, sid, []))
     }
   },
-  resetProjection: () => set({ agents: [] }),
+  resetProjection: () => set((s) => scopedClear(s, [])),
 }))
 
-export const useChildAgentsBridge = () => useStore(childAgentsBridge)
+const EMPTY_AGENTS: ChildAgentsValue = []
+
+export const useChildAgentsBridge = (sessionId: string | null) =>
+  useSessionScoped(childAgentsBridge, sessionId, EMPTY_AGENTS)

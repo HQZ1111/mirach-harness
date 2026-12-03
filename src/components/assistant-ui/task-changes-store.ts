@@ -8,7 +8,16 @@
  * `activeTaskChangeSummary` 的宿主对偶（git 弹窗的「本会话文件」预选 / 标记）。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
+
+import {
+  scopedActivate,
+  scopedClear,
+  scopedCommit,
+  scopedInit,
+  useSessionScoped,
+  type SessionScopedSlice,
+} from './session-scoped-store'
 
 export interface TaskChangedFile {
   path: string
@@ -81,29 +90,39 @@ export function parseTaskChangeSummary(raw: unknown): TaskChangeSummary | null {
   return { files, additions, deletions, items }
 }
 
-interface TaskChangesState {
+export interface TaskChangesValue {
   summary: TaskChangeSummary | null
   /** 本任务改动路径集合（归一化）——git 列表行标记用。 */
   paths: ReadonlySet<string>
-  refresh: () => Promise<void>
+}
+
+const EMPTY_PATHS: ReadonlySet<string> = new Set<string>()
+const EMPTY_VALUE: TaskChangesValue = { summary: null, paths: EMPTY_PATHS }
+
+interface TaskChangesState extends SessionScopedSlice<TaskChangesValue> {
+  refresh: (sessionId?: string | null) => Promise<void>
   reset: () => void
 }
 
-export const taskChangesBridge = createStore<TaskChangesState>((set) => ({
-  summary: null,
-  paths: new Set<string>(),
-  refresh: async () => {
+export const taskChangesBridge = createStore<TaskChangesState>((set, get) => ({
+  ...scopedInit<TaskChangesValue>(EMPTY_VALUE),
+  refresh: async (sessionId) => {
+    const sid = sessionId === undefined ? get().active : sessionId
+    set((s) => scopedActivate(s, sid, EMPTY_VALUE))
+    if (sid === null) return
     try {
       const parsed = parseTaskChangeSummary(await invoke<unknown>('pi_task_change_summary'))
-      set({
+      const next: TaskChangesValue = {
         summary: parsed,
         paths: new Set((parsed?.items ?? []).map((item) => normalizeTaskPath(item.path))),
-      })
+      }
+      set((s) => scopedCommit(s, sid, next))
     } catch (e) {
       console.error('[task-changes] 拉取失败', e)
     }
   },
-  reset: () => set({ summary: null, paths: new Set<string>() }),
+  reset: () => set((s) => scopedClear(s, EMPTY_VALUE)),
 }))
 
-export const useTaskChanges = () => useStore(taskChangesBridge)
+export const useTaskChanges = (sessionId: string | null) =>
+  useSessionScoped(taskChangesBridge, sessionId, EMPTY_VALUE)

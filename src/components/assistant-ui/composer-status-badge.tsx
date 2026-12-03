@@ -22,16 +22,18 @@ import {
   ConversationBackgroundWorkTrigger,
   type ComposerBackgroundWorkCounts,
 } from '@/components/assistant-ui/conversation-background-work-trigger'
-import { jobsBridge } from '@/components/assistant-ui/jobs-store'
-import { childAgentsBridge } from '@/components/assistant-ui/child-agents-store'
+import { sessionCatalog } from '@/components/panes/session-manage/session-catalog'
+import { useJobsBridge } from '@/components/assistant-ui/jobs-store'
+import { useChildAgentsBridge } from '@/components/assistant-ui/child-agents-store'
 import { deriveAgentRows } from '@/components/assistant-ui/status-agent-rows'
 import { openWorkflowRun } from '@/components/panes/status-pane-openers'
 import { statusPanelStore } from '@/components/assistant-ui/status-panel-store'
 import { workflowRunDisplayName } from '@/components/assistant-ui/status-workflow-runs'
 
 export function ComposerStatusBadge() {
-  const jobs = useStore(jobsBridge, (s) => s.jobs)
-  const agents = useStore(childAgentsBridge, (s) => s.agents)
+  const activeId = useStore(sessionCatalog, (s) => s.activeId)
+  const jobs = useJobsBridge(activeId)
+  const agents = useChildAgentsBridge(activeId)
   const messages = useAuiState((s) => s.thread.messages)
 
   const bashCount = useMemo(

@@ -80,7 +80,7 @@ function elapsedLabel(entry: ChildAgentRow): string {
 }
 
 export function SubagentDetailPane({ payload }: { payload: SubagentDetailPayload }) {
-  const agents = useStore(childAgentsBridge, (s) => s.agents)
+  const agents = useStore(childAgentsBridge, (s) => s.value)
   const childId = payload.childId ?? null
   const entry = useMemo(
     () => (childId ? agents.find((agent) => agent.childId === childId) : undefined),

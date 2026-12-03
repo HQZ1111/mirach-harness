@@ -35,6 +35,13 @@ interface ToolExecutionValue {
   result?: unknown
 }
 
+/** 事件线程键 `main:<sessionId>` → 会话 id；其它键（无会话归属）→
+ *  undefined（store 回落到当前焦点）。 */
+export const sessionIdFromThreadKey = (threadKey: unknown): string | undefined =>
+  typeof threadKey === 'string' && threadKey.startsWith('main:')
+    ? threadKey.slice('main:'.length)
+    : undefined
+
 /** 从 ToolOutput（partial/result）里取 details 对象；非对象/缺省 → null。 */
 const detailsOf = (out: unknown): Record<string, unknown> | null => {
   if (typeof out !== 'object' || out === null) return null
@@ -51,7 +58,11 @@ const detailsOf = (out: unknown): Record<string, unknown> | null => {
  *
  * 返回是否消费（供测试断言；运行期调用方忽略）。
  */
-export function dispatchToolDetails(name: unknown, value: unknown): boolean {
+export function dispatchToolDetails(
+  name: unknown,
+  value: unknown,
+  threadKey?: unknown,
+): boolean {
   if (name !== 'tool_execution') return false
   if (typeof value !== 'object' || value === null) return false
   const v = value as ToolExecutionValue
@@ -62,15 +73,16 @@ export function dispatchToolDetails(name: unknown, value: unknown): boolean {
   const schema = details.schema
   if (typeof schema !== 'string') return false
 
+  const sessionId = sessionIdFromThreadKey(threadKey)
   switch (schema) {
     case TODO_LIST_SCHEMA:
-      todoBridge.getState().applyTodo(details.list, details.summary)
+      todoBridge.getState().applyTodo(details.list, details.summary, sessionId)
       return true
     case AGENT_HUB_ROSTER_SCHEMA:
       agentHubBridge.getState().applyRoster(details.children)
       return true
     case JOB_SCHEMA:
-      jobsBridge.getState().applyJob(details)
+      jobsBridge.getState().applyJob(details, sessionId)
       return true
     default:
       // 无活动面板消费方的 schema（planReview 等）：透传不处理

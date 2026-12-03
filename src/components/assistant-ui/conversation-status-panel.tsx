@@ -394,7 +394,7 @@ function BranchSwitcherRow({ cwd }: { cwd: string }) {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
-  const { stat } = useGitBridge()
+  const stat = useGitBridge(cwd)
   const gitBranch = stat?.branch
 
   const load = useCallback(async (dir: string) => {
@@ -1858,14 +1858,6 @@ function ConversationStatusPanelImpl() {
   // panel 的卸载闸门在渲染处照抄上游（`!model.hasContent → null`；
   // 2026-11-17 用户「全部对齐」轮推翻了 2026-11-15 的"常驻空态"宿主选择）。
   const activeId = useStore(sessionCatalog, (s) => s.activeId)
-  const { todo } = useTodoBridge()
-  const { stat: gitStat } = useGitBridge()
-  const { paths: taskChangePaths } = useTaskChanges()
-  const { jobs } = useJobsBridge()
-  const { agents: childAgents } = useChildAgentsBridge()
-  const { entries: planEntries } = usePlanEntriesBridge()
-  const isRunning = useAuiState((s) => s.thread.isRunning)
-  const threadMessages = useAuiState((s) => s.thread.messages)
   // 活动会话工作区（git 变更统计的目标目录）；数据源与对话栏列头同源
   // 跨环境打开会话时目录作用域（sidebar 只装当前 profile 的行）里可能没有
   // 活动行——回落到跨根索引的 cwd，否则 git/面包屑整个失效（"git 是假的"）。
@@ -1876,6 +1868,14 @@ function ConversationStatusPanelImpl() {
       ? undefined
       : s.sessionsIndex?.sessions.find((row) => row.id === s.activeId)?.cwd
   })
+  const todo = useTodoBridge(activeId)
+  const gitStat = useGitBridge(cwd)
+  const { paths: taskChangePaths } = useTaskChanges(activeId)
+  const jobs = useJobsBridge(activeId)
+  const childAgents = useChildAgentsBridge(activeId)
+  const planEntries = usePlanEntriesBridge(activeId)
+  const isRunning = useAuiState((s) => s.thread.isRunning)
+  const threadMessages = useAuiState((s) => s.thread.messages)
 
   const override = useStore(statusPanelStore, (s) => s.override)
   // 行溢出检测（新版 hiddenLabels 语义）：胶囊总宽超过行宽 → todo/git/activity
@@ -1902,12 +1902,12 @@ function ConversationStatusPanelImpl() {
   // 挂载/聚焦拉取：待办重放 + git 变更统计 + 后台任务 + 计划目录。
   // git/待办随 cwd 变化；计划与任务在 run 收尾时也要重拉（都发生在轮之间）。
   useEffect(() => {
-    void todoBridge.getState().refresh()
+    void todoBridge.getState().refresh(activeId)
     void gitBridge.getState().refresh(cwd ?? null)
-    void taskChangesBridge.getState().refresh()
-    void planEntriesBridge.getState().refresh()
-    void jobsBridge.getState().refresh()
-    void childAgentsBridge.getState().refresh()
+    void taskChangesBridge.getState().refresh(activeId)
+    void planEntriesBridge.getState().refresh(activeId)
+    void jobsBridge.getState().refresh(activeId)
+    void childAgentsBridge.getState().refresh(activeId)
   }, [cwd, isRunning, activeId])
 
   // run 进行中：插件作业/待办/计划条目会在**轮中途**追加会话条目（background
@@ -1916,42 +1916,50 @@ function ConversationStatusPanelImpl() {
   useEffect(() => {
     if (!isRunning) return
     const timer = window.setInterval(() => {
-      void jobsBridge.getState().refresh()
-      void todoBridge.getState().refresh()
-      void planEntriesBridge.getState().refresh()
-      void childAgentsBridge.getState().refresh()
+      void jobsBridge.getState().refresh(activeId)
+      void todoBridge.getState().refresh(activeId)
+      void planEntriesBridge.getState().refresh(activeId)
+      void childAgentsBridge.getState().refresh(activeId)
       // 上游 git 是 werapper 推送、本任务摘要随时长；宿主轮询补上，
       // 运行中胶囊/分区计数就不等到轮末（此前跑轮期间数字是停的=「假」）。
       void gitBridge.getState().refresh(cwd ?? null)
-      void taskChangesBridge.getState().refresh()
+      void taskChangesBridge.getState().refresh(activeId)
     }, 2000)
     return () => window.clearInterval(timer)
-  }, [isRunning])
+  }, [isRunning, activeId])
 
   // 后台作业会**跨轮存活**：60s 任务在本轮回复结束后才收尾，settle 发生在
   // run 之外。没有事件面，挂载期常驻一条慢轮询（3s）兜住收尾，否则行会
   // 永远停在「运行中」。插件未安装时 pi_job_list 返回 []，开销可忽略。
   useEffect(() => {
     const timer = window.setInterval(() => {
-      void jobsBridge.getState().refresh()
-      void childAgentsBridge.getState().refresh()
+      void jobsBridge.getState().refresh(activeId)
+      void childAgentsBridge.getState().refresh(activeId)
     }, 3000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [activeId])
 
   // 目标态：条目随 goal 工具/命令变化；3s 轮询（宿主没有 goal 事件面）。
+  // goal 是会话域：切会话先清空，响应回来时核对发起会话（慢响应不冒充）。
   const [goalRaw, setGoalRaw] = useState<unknown>(null)
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
+  useEffect(() => setGoalRaw(null), [activeId])
   const refreshGoal = useCallback(() => {
+    const forId = activeIdRef.current
     invoke<unknown>('pi_goal_state')
-      .then((raw) => setGoalRaw(raw))
+      .then((raw) => {
+        if (activeIdRef.current === forId) setGoalRaw(raw)
+      })
       .catch((e) => console.error('[status-panel] pi_goal_state 读取失败', e))
   }, [])
   useEffect(() => {
     let cancelled = false
     const fetchGoal = () => {
+      const forId = activeId
       invoke<unknown>('pi_goal_state')
         .then((raw) => {
-          if (!cancelled) setGoalRaw(raw)
+          if (!cancelled && activeIdRef.current === forId) setGoalRaw(raw)
         })
         .catch((e) => console.error('[status-panel] pi_goal_state 读取失败', e))
     }
@@ -2136,7 +2144,7 @@ function ConversationStatusPanelImpl() {
 
   const onCancelJob = useCallback((jobId: string) => {
     invoke('pi_job_cancel', { jobId })
-      .then(() => jobsBridge.getState().refresh())
+      .then(() => jobsBridge.getState().refresh(activeId))
       .catch((e) => console.error('[status-panel] 后台任务取消失败', jobId, e))
   }, [])
 

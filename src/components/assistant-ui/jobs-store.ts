@@ -15,7 +15,16 @@
  * zustand vanilla 模式，照抄 checkpoint-store。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
+
+import {
+  scopedActivate,
+  scopedClear,
+  scopedCommit,
+  scopedInit,
+  useSessionScoped,
+  type SessionScopedSlice,
+} from './session-scoped-store'
 
 import { dispatchNativeNotification } from '@/lib/native-notify'
 
@@ -100,12 +109,12 @@ export function parseJobs(raw: unknown): JobSnapshot[] {
   return out
 }
 
-interface JobsBridgeState {
-  /** 任务投影；[] = 无任务/插件未安装（分区显示空态） */
-  jobs: JobSnapshot[]
-  refresh: () => Promise<void>
+type JobsValue = JobSnapshot[]
+
+interface JobsBridgeState extends SessionScopedSlice<JobsValue> {
+  refresh: (sessionId?: string | null) => Promise<void>
   /** 事件面即时提交（details.schema = pi.bash_job.v1 的单条快照 upsert） */
-  applyJob: (raw: unknown) => void
+  applyJob: (raw: unknown, sessionId?: string | null) => void
   resetProjection: () => void
 }
 
@@ -133,34 +142,39 @@ function notifySettledJobs(next: readonly JobSnapshot[]): void {
   }
 }
 
-function publishJobs(set: (partial: Partial<JobsBridgeState>) => void, jobs: JobSnapshot[]): void {
-  notifySettledJobs(jobs)
-  set({ jobs })
-}
-
-export const jobsBridge = createStore<JobsBridgeState>((set) => ({
-  jobs: [],
-  refresh: async () => {
+export const jobsBridge = createStore<JobsBridgeState>((set, get) => ({
+  ...scopedInit<JobsValue>([]),
+  refresh: async (sessionId) => {
+    const sid = sessionId === undefined ? get().active : sessionId
+    set((s) => scopedActivate(s, sid, []))
+    if (sid === null) return
     try {
       const raw = await invoke<unknown>('pi_job_list')
-      publishJobs(set, parseJobs(raw))
+      const jobs = parseJobs(raw)
+      notifySettledJobs(jobs)
+      set((s) => scopedCommit(s, sid, jobs))
     } catch (e) {
       console.error('[jobs] 后台任务清单拉取失败——清投影', e)
-      publishJobs(set, [])
+      set((s) => scopedCommit(s, sid, []))
     }
   },
-  applyJob: (raw) => {
+  applyJob: (raw, sessionId) => {
     const parsed = parseJobs(Array.isArray(raw) ? raw : [raw])
     if (parsed.length === 0) return
     set((s) => {
-      const byId = new Map(s.jobs.map((j) => [j.id, j]))
+      const sid = sessionId === undefined ? s.active : sessionId
+      const base = sid === null ? s.value : (sid === undefined ? s.value : (s.bySession[sid] ?? []))
+      const byId = new Map(base.map((j) => [j.id, j]))
       for (const j of parsed) byId.set(j.id, j)
       const next = [...byId.values()]
       notifySettledJobs(next)
-      return { jobs: next }
+      return scopedCommit(s, sessionId, next)
     })
   },
-  resetProjection: () => set({ jobs: [] }),
+  resetProjection: () => set((s) => scopedClear(s, [])),
 }))
 
-export const useJobsBridge = () => useStore(jobsBridge)
+const EMPTY_JOBS: JobsValue = []
+
+export const useJobsBridge = (sessionId: string | null) =>
+  useSessionScoped(jobsBridge, sessionId, EMPTY_JOBS)

@@ -16,7 +16,16 @@
  *   zustand vanilla 模式，照抄 checkpoint-store。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
+
+import {
+  scopedActivate,
+  scopedClear,
+  scopedCommit,
+  scopedInit,
+  useSessionScoped,
+  type SessionScopedSlice,
+} from './session-scoped-store'
 
 /** pi `todo::TodoStatus`（serde tag="state" snake_case）+ flatten：
  * 任务行 = `{ content, state, reason? }`（blocked 才有 reason）。 */
@@ -113,53 +122,58 @@ export function parseTodoList(raw: unknown): TodoProjection | null {
 export const flatTasks = (proj: TodoProjection): TodoTask[] =>
   proj.phases.flatMap((p) => p.tasks)
 
-interface TodoBridgeState {
-  /** 待办投影；null = 本会话尚未观察到 todo（诚实空态，不编造） */
-  todo: TodoProjection | null
+type TodoValue = TodoProjection | null
+
+interface TodoBridgeState extends SessionScopedSlice<TodoValue> {
   /** 拉取面：`pi_todo_state` IPC 重放会话 Custom 条目（挂载/切会话拉） */
-  refresh: () => Promise<void>
-  /** 事件面提交（CUSTOM tool_execution details.schema = todo_list.v1） */
-  applyTodo: (raw: unknown, summary: unknown) => void
+  refresh: (sessionId?: string | null) => Promise<void>
+  /** 事件面提交（CUSTOM tool_execution details.schema = todo_list.v1）；
+   *  `sessionId` 省略 = 当前焦点，后台 run 必须显式带自己的会话。 */
+  applyTodo: (raw: unknown, summary: unknown, sessionId?: string | null) => void
   resetProjection: () => void
 }
 
-export const todoBridge = createStore<TodoBridgeState>((set) => ({
-  todo: null,
-  refresh: async () => {
+export const todoBridge = createStore<TodoBridgeState>((set, get) => ({
+  ...scopedInit<TodoValue>(null),
+  refresh: async (sessionId) => {
+    const sid = sessionId === undefined ? get().active : sessionId
+    set((s) => scopedActivate(s, sid, null))
+    if (sid === null) return
     try {
       const raw = await invoke<unknown>('pi_todo_state')
       if (typeof raw !== 'object' || raw === null) {
         console.error('[todo] pi_todo_state 返回形状非法——清投影', raw)
-        set({ todo: null })
+        set((s) => scopedCommit(s, sid, null))
         return
       }
       const r = raw as Record<string, unknown>
       // schema null = 无 todo 条目（诚实空态，非错误）
       if (r.schema === null || r.schema === undefined) {
-        set({ todo: null })
+        set((s) => scopedCommit(s, sid, null))
         return
       }
       const parsed = parseTodoList(r.list)
       if (parsed === null) return // 形状非法：console.error 已发，保留旧投影
       parsed.summary = asString(r.summary)
-      set({ todo: parsed })
+      set((s) => scopedCommit(s, sid, parsed))
     } catch (e) {
       if (String(e).includes('no active session')) {
         // 首启 / New Chat / 删除活动会话后的预期域状态：无会话 = 无待办
-        set({ todo: null })
+        set((s) => scopedCommit(s, sid, null))
         return
       }
       console.error('[todo] 待办状态拉取失败——清投影', e)
-      set({ todo: null })
+      set((s) => scopedCommit(s, sid, null))
     }
   },
-  applyTodo: (raw, summary) => {
+  applyTodo: (raw, summary, sessionId) => {
     const parsed = parseTodoList(raw)
     if (parsed === null) return // 非法形状：console.error 已发，保留旧投影
     parsed.summary = asString(summary)
-    set({ todo: parsed })
+    set((s) => scopedCommit(s, sessionId, parsed))
   },
-  resetProjection: () => set({ todo: null }),
+  resetProjection: () => set((s) => scopedClear(s, null)),
 }))
 
-export const useTodoBridge = () => useStore(todoBridge)
+export const useTodoBridge = (sessionId: string | null) =>
+  useSessionScoped(todoBridge, sessionId, null)

@@ -7993,3 +7993,32 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   （AGENTS 规矩 12）；`CARGO_BUILD_JOBS=1` 重跑通过（19m46s）。发布构建
   直接带这个环境变量，别等失败再重试。
 - 门禁：tsc 0 / vitest 105 文件 1205 过 / cargo check 0 错。
+
+### 2026-12-03（四十九）输入框上气泡跨会话串数据：状态投影全部按会话分桶
+
+- 实报："不同会话显示一样"（待办之类的气泡）。根因 = 宿主五个状态桥
+  （todo / jobs / plan-entries / child-agents / task-changes）都只有**一个
+  全局投影**：后台 run 的 `tool_execution` 事件写同一格、切会话的慢响应
+  也写同一格，切走还会把旧值留在屏幕上。
+- **ZCode 对照**：`ConversationStatusPanel` 是纯 props 组件——todo/goal/
+  plan/background/subagents/git/worktree/ended 计数全部由 `SessionPane`
+  按当前会话快照传入（props 里连 `sessionPlans`、`runningSubagents`、
+  `gitCwd` 都是会话作用域），不存在跨会话共享投影。
+- 宿主对偶（`session-scoped-store.ts`）：每会话 `bySession` 桶 + `active`
+  焦点 + `value`；`commit` 只同步焦点值，渲染读 `active === id ? value :
+  empty`——切会话首帧就看不到上一个会话的气泡。桶上限 20（最旧淘汰）。
+  todo/jobs/plan-entries/child-agents/task-changes 全部接入；事件面
+  `dispatchToolDetails(name, value, threadKey)` 从 `main:<sessionId>` 取
+  会话归属；badge / 子代理详情同步改焦点读取。
+- **git 按 cwd 分桶**（ZCode 的 `gitCwd` 同语义）：同一工作区的会话看到
+  同一份是对的，不同工作区不串。**goal** 是本地 state，切换先清空并在
+  响应回来时核对发起会话。todo/计划/子代理等 panel 刷新与 2s/3s 轮询
+  全部带 `activeId`。
+- 有意保留的全局项：面板形态 override / 分区展开（UI 偏好，不是数据）、
+  OS 通知（跨会话后台作业本就该通知）、`agent-hub-store`（旧桥，面板已
+  不消费）。
+- 单测：`session-scoped-store.test.ts` 4 条（切走首帧空、切回恢复缓存、
+  后台不污染焦点、20 桶淘汰、todo/job 事件按 threadKey 隔离）。
+- 实机：当前会话塞 todo → 气泡「待处理 0/1」；点新建会话 → 气泡消失；
+  切到另一会话仍为空，原会话桶保留。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

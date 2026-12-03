@@ -12,7 +12,16 @@
  * - 刷新时机 = 面板挂载 / 切会话 / run 收尾（计划在轮之间完成）。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
+
+import {
+  scopedActivate,
+  scopedClear,
+  scopedCommit,
+  scopedInit,
+  useSessionScoped,
+  type SessionScopedSlice,
+} from './session-scoped-store'
 
 export interface PlanEntryRow {
   entryId: string
@@ -56,27 +65,33 @@ export function parsePlanEntries(raw: unknown): PlanEntryRow[] {
   return out
 }
 
-interface PlanEntriesBridgeState {
-  /** 计划目录投影；[] = 无计划/拉取失败（分区不渲染） */
-  entries: PlanEntryRow[]
-  refresh: () => Promise<void>
-  /** 会话更换：条目属于某条分支，切会话清投影等下次拉取 */
+type PlanEntriesValue = PlanEntryRow[]
+
+interface PlanEntriesBridgeState extends SessionScopedSlice<PlanEntriesValue> {
+  refresh: (sessionId?: string | null) => Promise<void>
   resetProjection: () => void
 }
 
-export const planEntriesBridge = createStore<PlanEntriesBridgeState>((set) => ({
-  entries: [],
-  refresh: async () => {
+export const planEntriesBridge = createStore<PlanEntriesBridgeState>((set, get) => ({
+  ...scopedInit<PlanEntriesValue>([]),
+  refresh: async (sessionId) => {
+    const sid = sessionId === undefined ? get().active : sessionId
+    set((s) => scopedActivate(s, sid, []))
+    if (sid === null) return
     try {
       const raw = await invoke<unknown>('pi_plan_entries')
-      set({ entries: parsePlanEntries(raw) })
+      const entries = parsePlanEntries(raw)
+      set((s) => scopedCommit(s, sid, entries))
     } catch (e) {
       // 真错误：console.error 可见 + 清投影（未知状态不冒充旧数据）
       console.error('[plan-entries] 计划目录拉取失败——清投影', e)
-      set({ entries: [] })
+      set((s) => scopedCommit(s, sid, []))
     }
   },
-  resetProjection: () => set({ entries: [] }),
+  resetProjection: () => set((s) => scopedClear(s, [])),
 }))
 
-export const usePlanEntriesBridge = () => useStore(planEntriesBridge)
+const EMPTY_ENTRIES: PlanEntriesValue = []
+
+export const usePlanEntriesBridge = (sessionId: string | null) =>
+  useSessionScoped(planEntriesBridge, sessionId, EMPTY_ENTRIES)
