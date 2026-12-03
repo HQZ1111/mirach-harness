@@ -236,8 +236,10 @@
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
-  padding: 0 8px;
-  /* 关闭钮绝对定位在胶囊内的锚点（见下方 ✕ 规则） */
+  /* 右侧给 ✕ 预留命中盒 + 间隙（16+6）——关闭钮是 absolute，不预留时
+     会在窄签上直接压住文字（用户实报）。左侧保持 8。 */
+  padding: 0 calc(var(--tab-close-hit) + 6px) 0 8px;
+  /* 关闭钮绝对定位在签内的锚点（见下方 ✕ 规则） */
   position: relative;
   width: auto;
 }
