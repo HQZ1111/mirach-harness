@@ -7849,3 +7849,24 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   用 `powershell Start-Process -Wait -ArgumentList '/S','/D=...'`）。
 - 门禁（发布前）：tsc 0 / vitest 104 文件 1202 过 / cargo test 773 过
   1 ignored / cargo check 0 错。
+
+### 2026-12-03（四十）状态行补齐 ZCode 件：子代理瓦片脸 + 运行时刷新 + 跨环境 cwd
+
+- 用户："从 zcode 复制的，几个文件变更和子智能体的胶囊没复制完吧，git 是假的。"
+  对 ZCode 4.0 真源补齐三处：
+  - **子代理瓦片脸**（`components/workflow-timeline/WorkflowAgentFace` 逐字
+    移植到 `components/workflow-agent-face/`：face.tsx + motion.ts + 
+    `styles/workflow-face.css`，`faceState` 的 StepRunStatus 改为本地
+    FaceRunStatus）。智能体分区行头像由 BotIcon 换 WorkflowAgentFace
+    （`status="running"`，名字散列身份色），摘要胶囊的纯子代理图标换
+    `SubagentCollectionIcon`。
+  - **运行时刷新**：git 变更与本任务摘要加入跑轮 2s 轮询（此前跑轮期间
+    数字停住，用户读成"假"）；ZCode 是 file watcher 推送，宿主用轮询补。
+  - **跨环境 cwd**：面板 cwd 在 catalog 作用域没有活动行时回落到
+    `sessionsIndex` 的 cwd——跨配置档案打开会话（sidebar 只装当前 profile）
+    时 git 分区/胶囊此前整个为空。
+- 计数文案对齐：纯子代理 "N 运行"、混合后台 "N 后台"（ZCode
+  runningAgentsValue / runningBackgroundTasksMiniValue）。
+- 实机（G 工作区会话）：状态行显示「待处理 1/27 · 5 个文件变更 +26 −5 ·
+  活跃中」，git 数字与 `fs_git_diff_stat` 一致。
+- 门禁：tsc 0 / vitest 1202。

@@ -313,3 +313,4 @@ export function useHostT(): (key: string) => string {
   useSyncExternalStore(subscribe, readLocale, readLocale)
   return hostT
 }
+

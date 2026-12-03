@@ -6,6 +6,13 @@
 
 ## 当前状态
 
+**✅ 2026-12-03（四十）：状态行补齐（子代理瓦片脸 / 轮询刷新 / 跨环境 cwd）**
+
+- 移植 ZCode WorkflowAgentFace 作子代理头像；git 与本任务摘要纳入跑轮
+  轮询；跨 profile 会话 cwd 回落到索引（此前 git 胶囊为空=「假」）。
+  实机状态行数字与 IPC 一致。
+- 门禁：tsc 0 / vitest 1202。细节见 AGENTS「（四十）」。
+
 **✅ 2026-12-03（三十九）：v0.1.14 已发布 + 本机安装复验**
 
 - Release `v0.1.14`（setup.exe + .sig + latest.json，应用内更新可拉）；

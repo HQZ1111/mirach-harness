@@ -44,6 +44,8 @@ import './styles/launch.css'
 // 全局原语（hermes 可抄件）：滚动条/弹窗阴影/z 层令牌——tailwind 之前，
 // 其工具类仍可覆盖
 import './styles/ui-primitives.css'
+// 子代理瓦片脸（ZCode WorkflowAgentFace 的面部动画；状态面板头像/胶囊）。
+import './styles/workflow-face.css'
 // Tailwind v4 + assistant-ui registry 组件主题（shadcn 令牌；最后导入，
 // 组件工具类可覆盖上方体系的同面规则）
 import './styles/tailwind.css'

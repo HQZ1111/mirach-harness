@@ -122,6 +122,7 @@ import { resolveWorkspaceFilePath } from '@/components/assistant-ui/open-file'
 import type { ReviewFile } from '@/components/panes/review-store'
 import { gitBridge, useGitBridge } from '@/components/assistant-ui/git-store'
 import { taskChangesBridge, useTaskChanges, isTaskPath } from '@/components/assistant-ui/task-changes-store'
+import { SubagentCollectionIcon, WorkflowAgentFace } from '@/components/workflow-agent-face/face'
 import { flatTasks, todoBridge, useTodoBridge } from '@/components/assistant-ui/todo-store'
 import { sessionThreadKey } from '@/components/assistant-ui/session-thread-key'
 import { jobsBridge, useJobsBridge } from '@/components/assistant-ui/jobs-store'
@@ -202,7 +203,7 @@ const L = {
   goalBudgetLimited: '预算耗尽',
   goalVerdictCancelled: '本轮未出校验结论',
   goalIteration: (n: number) => `第 ${n} 次迭代`,
-  agentsRunning: (n: number) => `${n} 个运行中`,
+  agentsRunning: (n: number) => `${n} 运行`,
   endedAgents: '已结束的智能体',
   workflows: '工作流',
   workflowsLive: (n: number) => `${n} 个运行中`,
@@ -1333,8 +1334,14 @@ function AgentStatusSection({
                 className="focus-visible:ring-foreground/20 absolute inset-0 z-0 rounded-lg focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none"
               />
             ) : null}
+            {/* 上游 WorkflowAgentFace：身份色随名字散列，运行态扫描眼。 */}
             <span className="pointer-events-none relative z-[1] flex h-5 w-3.5 shrink-0 items-center justify-center">
-              <BotIcon className="text-muted-foreground size-3.5" aria-hidden />
+              <WorkflowAgentFace
+                avatarIndex={undefined}
+                className="size-3.5"
+                name={agent.title}
+                status="running"
+              />
             </span>
             <div className="pointer-events-none relative z-[1] flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="text-foreground line-clamp-2 text-[14px] leading-5">{agent.title}</span>
@@ -1613,7 +1620,7 @@ function StatusSummaryRow({
       ? ActivityIcon
       : hasRunningJobs
         ? SquareTerminalIcon
-        : BotIcon
+        : SubagentCollectionIcon
 
   // 优先级链（上游 StatusSummaryRow 同序）：当前待办 → 目标(活) → git 变更
   // → 目标(完) → 最近完成项 → 待办计数 → 最新会话计划 → 运行计数 → 无
@@ -1656,7 +1663,7 @@ function StatusSummaryRow({
       <span className="shrink-0">
         {hasRunningAgents && !hasRunningJobs
           ? L.agentsRunning(runningCount)
-          : `${runningCount} 个运行中`}
+          : `${runningCount} 后台`}
       </span>
     </StatusSummaryMetric>
   ) : null
@@ -1860,9 +1867,15 @@ function ConversationStatusPanelImpl() {
   const isRunning = useAuiState((s) => s.thread.isRunning)
   const threadMessages = useAuiState((s) => s.thread.messages)
   // 活动会话工作区（git 变更统计的目标目录）；数据源与对话栏列头同源
-  const cwd = useStore(sessionCatalog, (s) =>
-    sessionProjectCwd(s.activeId ? s.entries[s.activeId] : undefined, s.pendingCwd),
-  )
+  // 跨环境打开会话时目录作用域（sidebar 只装当前 profile 的行）里可能没有
+  // 活动行——回落到跨根索引的 cwd，否则 git/面包屑整个失效（"git 是假的"）。
+  const cwd = useStore(sessionCatalog, (s) => {
+    const fromEntry = sessionProjectCwd(s.activeId ? s.entries[s.activeId] : undefined, s.pendingCwd)
+    if (fromEntry !== undefined) return fromEntry
+    return s.activeId === null
+      ? undefined
+      : s.sessionsIndex?.sessions.find((row) => row.id === s.activeId)?.cwd
+  })
 
   const override = useStore(statusPanelStore, (s) => s.override)
   // 行溢出检测（新版 hiddenLabels 语义）：胶囊总宽超过行宽 → todo/git/activity
@@ -1907,6 +1920,10 @@ function ConversationStatusPanelImpl() {
       void todoBridge.getState().refresh()
       void planEntriesBridge.getState().refresh()
       void childAgentsBridge.getState().refresh()
+      // 上游 git 是 werapper 推送、本任务摘要随时长；宿主轮询补上，
+      // 运行中胶囊/分区计数就不等到轮末（此前跑轮期间数字是停的=「假」）。
+      void gitBridge.getState().refresh(cwd ?? null)
+      void taskChangesBridge.getState().refresh()
     }, 2000)
     return () => window.clearInterval(timer)
   }, [isRunning])
