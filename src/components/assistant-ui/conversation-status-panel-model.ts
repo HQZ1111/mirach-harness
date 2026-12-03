@@ -179,6 +179,8 @@ export interface StatusPanelAgentRow {
   startedAt: number | null
   /** 引擎名册行（pi_child_agents）才可停；工具调用派生行没有停面。 */
   stoppable?: boolean
+  /** 引擎名册的 childId（详情页据此查真实进度）。 */
+  childId?: string
 }
 
 /** 终端分区一行（上游 BackgroundWorkSummary 的宿主最小投影）。 */

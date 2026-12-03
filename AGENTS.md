@@ -7948,3 +7948,34 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **环境陷阱**：Git Bash 里裸 `python` 是 Windows Store 空桩（无输出、
   exit 49），文本改写/JSON 处理一律用 `py`；`python - <<EOF` 会静默什么都不做。
 - 门禁：tsc 0 / vitest 105 文件 1205 过。
+
+### 2026-12-03（四十七）delegate_task 继承通道不可用：旧 DLL 的 IndependentRun 编号过期
+
+- 实报（会话 12:18 / 20:06）：模型回「delegate_task 不可用（宿主 runtime
+  action id 24），已改用 subagent」——`subagent` 是子进程型工具，不会继承
+  父 run 的模型/思考等级/工具/审批钩子，所以看着「起了」但通道是另一套。
+- **根因**：随包 `rpi_subagents.dll` 是 2026-11-14 构建（375,296 B），当时
+  SDK 还没有 `IndependentRun`，插件本地声明 **action 24**；引擎 0.35 的
+  `RuntimeActionId::IndependentRun = 33`，24 已被 `ToolExecutionStart`
+  占用 → 宿主按未知 action 拒绝。宿主 `create_independent_run` 本身没坏。
+- **修复**：从 `pi-rust/rpi-extension` main（`packages/rpi-subagents`
+  0.1.20，commit a282937）重建——工作区 `rpi-plugin-sdk` 由 crates.io
+  `=0.31.0` 改为 **path 指向 `G:/pi-rust-main/crates/rpi-plugin-sdk`**
+  （0.35，`cargo build --release -p rpi-subagents`，产物 438,272 B）。
+  新 DLL 装进 `~/.rpi/agent/extensions/`，旧文件备份为
+  `.official-0.1.1.bak`。
+- **随包 zip 同步替换**：`src-tauri/bundled/rpi-extensions.zip` 里的
+  `rpi_subagents.dll` 已换新（7z 更新，33.47 MB）。**只替换 zip 不够**：
+  `seed_extensions` 见到已有任一 DLL 就整体跳过，老机器升级仍拿旧 DLL。
+  新增一次性定向刷新：`SUBAGENT_DLL_MARKER`
+  （`.mirach-bundled-rpi-subagents-0.1.20`）不在时，解包只覆盖
+  `rpi_subagents.dll` 并写标记；其它 DLL（含本地补丁的 rpi_goal /
+  rpi_background_tasks）不动。实机：故意还原旧 DLL + 删标记 → 重启 →
+  日志「解出 1 个 DLL」、文件回到 438,272 B、标记生成；再跑
+  delegate_task 返回 completed / exit 0。
+- **详情页名册接错**：`subagent-detail-pane` 查的是已废弃的
+  `agentHubBridge`（pi agent_hub，rpi 上恒 Err），所以运行中行也显示
+  「名册里暂未找到」。改查 `childAgentsBridge`（`pi_child_agents`），运行
+  行 payload 带 `childId`，详情页 2s 刷新，显示轮次/起止/错误。实机：
+  sleep 300 子代理详情显示「运行中 · 用时 3 分 13 秒 · 0 轮」、起止时间。
+- 门禁：tsc 0 / vitest 105 文件 1205 过 / cargo check 0 错。

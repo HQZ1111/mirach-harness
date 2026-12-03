@@ -38,6 +38,13 @@ static BUNDLED_ROOT: OnceLock<PathBuf> = OnceLock::new();
 /// 并发解同一个 zip / 复制同一批技能会互相踩临时文件。
 static SEED_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// 已就绪的扩展目录也要做一次定向刷新：旧版随包 `rpi_subagents.dll`
+/// （2026-11-14 构建）把 IndependentRun 写成 action 24，引擎 0.35 是 33，
+/// 表现为 `delegate_task 不可用`。标记按修复版本命名，升级包只覆盖这一个
+/// DLL，不碰用户本地补丁过的 rpi_goal / rpi_background_tasks。
+const SUBAGENT_DLL_REFRESH: &str = "rpi_subagents.dll";
+const SUBAGENT_DLL_MARKER: &str = ".mirach-bundled-rpi-subagents-0.1.20";
+
 /// 资产根（setup 最早调用；重复调用幂等）。
 pub fn init(app: &tauri::AppHandle) {
     let root = resolve_root(app);
@@ -147,7 +154,8 @@ fn seed_extensions(zip: &Path, dst: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dst)
         .map_err(|e| format!("扩展目录创建失败 {}: {e}", dst.display()))?;
     // 已有任一 DLL = 这台机器的扩展面已经就绪（用户自己装过 / 之前种过）。
-    // 直接跳过，避免每次 ensure_profile_dirs 都解一遍 32MB zip。
+    // 直接跳过，避免每次 ensure_profile_dirs 都解一遍 32MB zip——但首次
+    // 遇到旧 DLL 集时定向刷新 rpi_subagents.dll（见 SUBAGENT_DLL_MARKER）。
     let has_dll = std::fs::read_dir(dst)
         .map_err(|e| format!("扩展目录读取失败 {}: {e}", dst.display()))?
         .filter_map(Result::ok)
@@ -157,7 +165,8 @@ fn seed_extensions(zip: &Path, dst: &Path) -> Result<(), String> {
                 .extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("dll"))
         });
-    if has_dll {
+    let refresh_subagent = has_dll && !dst.join(SUBAGENT_DLL_MARKER).exists();
+    if has_dll && !refresh_subagent {
         return Ok(());
     }
     let temp = std::env::temp_dir().join(format!("mirach-bundled-ext-{}", std::process::id()));
@@ -195,7 +204,12 @@ fn seed_extensions(zip: &Path, dst: &Path) -> Result<(), String> {
                 continue;
             }
             let target = dst.join(entry.file_name());
-            if target.exists() {
+            let refresh_this = refresh_subagent
+                && entry
+                    .file_name()
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case(SUBAGENT_DLL_REFRESH);
+            if target.exists() && !refresh_this {
                 continue;
             }
             std::fs::copy(&path, &target).map_err(|e| {
@@ -206,6 +220,8 @@ fn seed_extensions(zip: &Path, dst: &Path) -> Result<(), String> {
         if copied > 0 {
             eprintln!("[bundled] 扩展种子：解出 {copied} 个 DLL → {}", dst.display());
         }
+        std::fs::write(dst.join(SUBAGENT_DLL_MARKER), b"ok\n")
+            .map_err(|e| format!("扩展种子标记写入失败 {}: {e}", dst.display()))?;
         Ok(())
     })();
     let _ = std::fs::remove_dir_all(&temp);

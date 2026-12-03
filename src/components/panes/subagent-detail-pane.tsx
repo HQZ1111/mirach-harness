@@ -5,18 +5,19 @@
  * - 工具结果 delegation payload：task/role/status/turns/maxTurns/timeout/
  *   report/childId/sessionId（`delegation-card.tsx::parseDelegationResult`）；
  * - `subagent` 工具行：agent 名 + task + 工具输出原文；
- * - `agent_hub` 进程级 registry 的 ChildEntry（按 childId 精确匹配）：
- *   状态、起止时间、输出字节数、transcript/steer 路径——这是 rpi 子代理
- *   的真实进度面（进程内 ChildAgent，无独立会话可切）。
+ * - 引擎 host 的 ChildAgents registry（`pi_child_agents`，按 childId 精确
+ *   匹配）：状态、轮次、起止时间——这是 delegate_task 子代理的真实进度面
+ *   （进程内独立 run，无独立会话可切）。旧 `agent_hub` 名册在 rpi 上恒
+ *   Err，不能拿它查进度。
  */
 import { useEffect, useMemo } from 'react'
 import { useStore } from 'zustand'
 import { BotIcon } from 'lucide-react'
 import {
-  agentHubBridge,
+  childAgentsBridge,
   isSettled,
-  type ChildEntry,
-} from '@/components/assistant-ui/agent-hub-store'
+  type ChildAgentRow,
+} from '@/components/assistant-ui/child-agents-store'
 import { cn } from '@/lib/utils'
 import type { SubagentDetailPayload } from './subagent-detail-opener'
 
@@ -68,7 +69,7 @@ function formatClock(ms: number | null | undefined): string {
   return new Date(ms).toLocaleTimeString('zh-CN', { hour12: false })
 }
 
-function elapsedLabel(entry: ChildEntry): string {
+function elapsedLabel(entry: ChildAgentRow): string {
   const end = entry.finishedMs ?? (isSettled(entry.status) ? entry.startedMs : Date.now())
   const ms = Math.max(0, end - entry.startedMs)
   if (ms < 1000) return '<1 秒'
@@ -79,24 +80,33 @@ function elapsedLabel(entry: ChildEntry): string {
 }
 
 export function SubagentDetailPane({ payload }: { payload: SubagentDetailPayload }) {
-  const children = useStore(agentHubBridge, (s) => s.children)
+  const agents = useStore(childAgentsBridge, (s) => s.agents)
   const childId = payload.childId ?? null
   const entry = useMemo(
-    () => (childId ? children.find((c) => c.id === childId) : undefined),
-    [children, childId],
+    () => (childId ? agents.find((agent) => agent.childId === childId) : undefined),
+    [agents, childId],
   )
 
-  // 按 childId 精确匹配不到时拉一次名册（registry 是进程级真相）。失败在
-  // store 内 console.error + 空投影，这里不假装有进度。
+  // 按 childId 精确匹配不到时拉一次名册（registry 是宿主持有的真相）。
+  // 失败在 store 内 console.error + 空投影，这里不假装有进度。
   useEffect(() => {
-    if (childId && !entry) void agentHubBridge.getState().refresh()
+    if (childId && !entry) void childAgentsBridge.getState().refresh()
   }, [childId, entry])
+
+  // 详情页常驻在跑轮监控下：子代理进度只在引擎 registry 里，2s 拉一次。
+  useEffect(() => {
+    if (!childId) return
+    const timer = window.setInterval(() => {
+      void childAgentsBridge.getState().refresh()
+    }, 2000)
+    return () => window.clearInterval(timer)
+  }, [childId])
 
   const report = payload.report?.trim() ? payload.report : undefined
   const output = payload.output?.trim() ? payload.output : undefined
   const body = report ?? output
-  const running = payload.running === true || entry?.status === 'running' || entry?.status === 'starting'
-  const status = payload.status
+  const running = payload.running === true || entry?.status === 'running'
+  const status = entry?.status ?? payload.status
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-(--surface)" data-slot="subagent-detail-pane">
@@ -170,19 +180,17 @@ export function SubagentDetailPane({ payload }: { payload: SubagentDetailPayload
             <>
               <dt className="text-(--text-4)">进度</dt>
               <dd className="text-(--text-2)">
-                {isSettled(entry.status) ? '已结束' : '进行中'} · 用时 {elapsedLabel(entry)} ·
-                输出 {formatBytes(entry.outputBytes)}
+                {isSettled(entry.status) ? '已结束' : '进行中'} · 用时 {elapsedLabel(entry)} ·{' '}
+                {entry.turns} 轮
               </dd>
               <dt className="text-(--text-4)">起止</dt>
               <dd className="text-(--text-2) tabular-nums">
                 {formatClock(entry.startedMs)} → {entry.finishedMs ? formatClock(entry.finishedMs) : '—'}
               </dd>
-              {entry.transcriptPath ? (
+              {entry.error ? (
                 <>
-                  <dt className="text-(--text-4)">转录</dt>
-                  <dd className="text-(--text-2) truncate font-mono" title={entry.transcriptPath}>
-                    {entry.transcriptPath}
-                  </dd>
+                  <dt className="text-(--text-4)">错误</dt>
+                  <dd className="text-(--ui-red) wrap-anywhere">{entry.error}</dd>
                 </>
               ) : null}
             </>
@@ -206,7 +214,7 @@ export function SubagentDetailPane({ payload }: { payload: SubagentDetailPayload
 
         {childId && !entry ? (
           <p className="text-(--text-4) mt-2 text-[11px]">
-            名册里暂未找到该子代理（进程级 registry 可能已清理）；以上为工具结果中的事实。
+            名册里暂未找到该子代理（宿主 registry 可能已清理）；以上为工具结果中的事实。
           </p>
         ) : null}
       </div>

@@ -1983,6 +1983,7 @@ function ConversationStatusPanelImpl() {
           title: agent.taskPreview !== '' ? agent.taskPreview : agent.role,
           startedAt: agent.startedMs,
           stoppable: true,
+          childId: agent.childId,
         })),
     [childAgents],
   )
@@ -2097,7 +2098,14 @@ function ConversationStatusPanelImpl() {
       return
     }
     // 运行中行没有结果/报告，只带任务信息（详情页会显示"运行中，尚无输出"）。
-    openSubagentDetail({ name: '子代理', task: row.title, running: true, status: 'running' })
+    // 引擎名册行还要带 childId，详情页才能查到真实轮次/起止进度。
+    openSubagentDetail({
+      name: '子代理',
+      task: row.title,
+      running: true,
+      status: 'running',
+      ...(row.childId !== undefined ? { childId: row.childId } : {}),
+    })
   }, [])
 
   const isVariantAutomatic = override === null

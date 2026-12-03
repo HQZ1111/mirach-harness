@@ -6,6 +6,14 @@
 
 ## 当前状态
 
+**✅ 2026-12-03（四十七）：delegate_task 继承通道修复（旧 DLL action 24→33）**
+
+- 随包 rpi_subagents.dll 是旧 SDK 构建，IndependentRun 还写 24；引擎 0.35
+  是 33 → delegate_task 恒不可用。已按上游 0.1.20 对本地 SDK 重建、替换
+  安装目录与随包 zip，并加一次性定向刷新标记。详情页改用
+  `pi_child_agents` 真名册（轮次/起止/错误）。实机 delegate 返回 completed。
+  门禁 tsc 0 / vitest 1205 / cargo check 0。详见 AGENTS「（四十七）」。
+
 **✅ 2026-12-03（四十六）：v0.1.16 已发布**
 
 - Release `v0.1.16` 三件套已上传并经 API 校验 latest.json；本机静默安装

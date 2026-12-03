@@ -16,6 +16,10 @@ export type ChildAgentStatus = 'running' | 'done' | 'failed'
 
 const CHILD_STATUSES = new Set<ChildAgentStatus>(['running', 'done', 'failed'])
 
+/** 终态（running 之外）。面板与详情页用它分运行/已结束。 */
+export const isSettled = (status: ChildAgentStatus): boolean =>
+  status === 'done' || status === 'failed'
+
 export interface ChildAgentRow {
   childId: string
   status: ChildAgentStatus
