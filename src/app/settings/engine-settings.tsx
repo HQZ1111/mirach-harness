@@ -71,7 +71,7 @@ export function EngineSettings() {
   const onReopenStartupChoice = useCallback(() => {
     setReopenState({ busy: true, message: null, error: null })
     void invoke('pi_bootstrap_reset')
-      .then(() => setReopenState({ busy: false, message: '已在主窗口打开「启动与连接」选择', error: null }))
+      .then(() => setReopenState({ busy: false, message: t('已在主窗口打开「启动与连接」选择'), error: null }))
       .catch((e) => {
         console.error('[engine] 重开启动连接选择失败', e)
         setReopenState({ busy: false, message: null, error: describeIpcError(e) })
@@ -145,9 +145,9 @@ export function EngineSettings() {
           <>
             <div className="set-row">
               <span className="set-row-provider">{t(G.statusLabel)}</span>
-              <span className="set-row-ok">已连接 ✓</span>
+              <span className="set-row-ok">{t('已连接 ✓')}</span>
               <span className="set-row-source">
-                引擎随应用启动并在本机监听（端点由宿主进程下发）
+                {t('引擎随应用启动并在本机监听（端点由宿主进程下发）')}
               </span>
             </div>
             <dl className="set-about-defs">
@@ -187,7 +187,7 @@ export function EngineSettings() {
           style={{ whiteSpace: 'nowrap' }}
           type="button"
         >
-          启动与连接
+          {t('启动与连接')}
         </button>
       </div>
       {reopenState.message !== null && <p className="set-saved">{reopenState.message}</p>}

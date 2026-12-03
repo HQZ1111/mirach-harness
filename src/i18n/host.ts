@@ -145,6 +145,11 @@ const ZH = {
   '显示 token': '显示 token',
   '连接状态': '连接状态',
   '引擎在启动时绑定 127.0.0.1:0（随机端口）并生成访问 token；事件流与会话控制都走这个本地端点。它不对外网开放，也没有可改的配置——这里只读展示。': '引擎在启动时绑定 127.0.0.1:0（随机端口）并生成访问 token；事件流与会话控制都走这个本地端点。它不对外网开放，也没有可改的配置——这里只读展示。',
+  '已连接 ✓': '已连接 ✓',
+  '引擎随应用启动并在本机监听（端点由宿主进程下发）': '引擎随应用启动并在本机监听（端点由宿主进程下发）',
+  '启动与连接': '启动与连接',
+  '已在主窗口打开「启动与连接」选择': '已在主窗口打开「启动与连接」选择',
+  '浏览器直开模式：没有桌面宿主后端，设置项不可读写（打包后的桌面应用里可用）': '浏览器直开模式：没有桌面宿主后端，设置项不可读写（打包后的桌面应用里可用）',
 } as const
 
 export type HostKey = keyof typeof ZH
@@ -280,6 +285,11 @@ const EN: Record<HostKey, string> = {
   '显示 token': 'Show token',
   '连接状态': 'Connection status',
   '引擎在启动时绑定 127.0.0.1:0（随机端口）并生成访问 token；事件流与会话控制都走这个本地端点。它不对外网开放，也没有可改的配置——这里只读展示。': 'The engine binds 127.0.0.1:0 (random port) at startup and mints an access token; the event stream and session control go through this local endpoint. It is not exposed to the internet and has no editable options — read-only here.',
+  '已连接 ✓': 'Connected ✓',
+  '引擎随应用启动并在本机监听（端点由宿主进程下发）': 'The engine starts with the app and listens locally (the endpoint is issued by the host process).',
+  '启动与连接': 'Startup & connection',
+  '已在主窗口打开「启动与连接」选择': 'Opened the "Startup & connection" chooser in the main window',
+  '浏览器直开模式：没有桌面宿主后端，设置项不可读写（打包后的桌面应用里可用）': 'Browser mode: no desktop host backend — settings are read-only (available in the packaged desktop app).',
 }
 
 /** 当前语言下取文案（不在字典里的原文原样返回）。 */

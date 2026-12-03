@@ -7824,3 +7824,11 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机 en：标题 = "AG-UI endpoint"、说明整段英文、字段名/按钮全英文；
   「已连接 / 启动与连接」等动态与说明段仍是中文（下一批）。
 - 门禁：tsc 0 / vitest 1202。
+
+### 2026-12-03（三十八）i18n 第九块：引擎连接态与启动入口
+
+- 新增 5 键：已连接 ✓ / 引擎随应用启动并在本机监听… / 启动与连接 /
+  已打开选择提示 / 浏览器直开只读说明。engine-settings 全部走 t()。
+- 实机 en：连接状态 = "Connected ✓"、说明段英文、按钮 = "Startup &
+  connection"；切回 zh 恢复。
+- 门禁：tsc 0 / vitest 1202 / cargo test 773 过 1 ignored / cargo check 0 错。
