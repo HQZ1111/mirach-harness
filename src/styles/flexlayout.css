@@ -208,11 +208,15 @@
      空间不足时标签等比收缩（下限 60px），收缩到底仍不够才由标签条
      横向滚动（箭头 + 两端渐隐）。dockview 默认为 flex-shrink:0（只
      增不减），长标题场景会把条直接挤成滚动。 */
-  flex-shrink: 1;
+  /* ZCode 同款 flex: 1 1 9.75rem——计数基宽 156，多个签才等比收缩
+     （下限 60），不是"内容多宽就多宽"。基宽不够时标题截断，✕ 区始终
+     有自己的空间。 */
+  flex: 1 1 var(--tab-max-w);
   /* 宽度上限 = ZCode side-pane tab 同值（9.75rem=156px）：长标题在签内
      省略，不把标签撑宽、不把标签条挤成横向滚动。 */
   max-width: var(--tab-max-w);
   min-width: var(--tab-min-w);
+  width: var(--tab-max-w);
   padding: 0 2px;
 }
 /* 自定义签（tabComponent: openTab）外层还有 dockview 的 .dv-react-part
