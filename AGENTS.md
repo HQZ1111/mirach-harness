@@ -7778,3 +7778,25 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 未动：镜像的 `*.test.*` 仍有 123 个不在 vitest include 里（上游环境用例），
   它们被 tsc 类型检查，作为对照文档保留；下一步按「更新但未接线」清点，
   会连带删其测试。
+
+### 2026-12-03（三十五）死代码拆除第二批：运行时不可达 393 个文件
+
+- 第一批（三十四）的图是「编译可达」，把 `import type` 边也算数——`app/contrib/
+  types.ts` 这类**类型枢纽**把整棵 ChatBar / 命令中心 / 模型菜单只以类型身份
+  挂在活代码上（TS 编译后根本不打包）。第二批改用**运行时图**（剔除
+  `import type` 与 `export type ... from`，保留动态 import），并把「仅被活文件
+  类型引用」的目标做闭包保留，再删。
+- 先剪三个类型枢纽：`app/chat/index.tsx`（ChatView）、`app/chat/sidebar/
+  index.tsx`（ChatSidebar）、`app/chat/composer/index.tsx`（ChatBar）+
+  `use-busy-input-mode.ts`；`app/contrib/types.ts` 重写成只剩
+  `GatewayRequester`（`use-background-sync` 真运行时需要）。
+- 删除 393 个运行时不可达文件（约 8 万行）：ChatBar 子树、命令中心、模型菜单
+  面板、overlays 未被挂接的页面、store/lib/i18n 未消费件、themes 多皮肤等。
+  被删测试 123 个从 git 恢复后筛选（其源仍在的留下），最终 vitest 104 文件不降。
+- **恢复 3 个被误判的特例**（脚本覆盖不到）：`voice-level-processor.ts`
+  （`?worker&url` query）、`translucency-host.ts`（main 的纯副作用 import
+  在早期正则里漏掉）、`vite-env.d.ts` / `sdk/novnc-shim.d.ts`（ambient）。
+- 第三遍复跑：仅剩 4 个保留特例；另有 229 个「仅被活代码类型引用」的文件
+  按闭包保留（store/lib/i18n types 等），要再删需先把消费方改成局部类型。
+- 门禁：tsc 0 / vitest 104 文件 1202 过 / 实机 reload 正常（真机发消息、
+  设置页、语音条均在位）。
