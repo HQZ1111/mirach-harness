@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 
-import { useHostT } from '@/i18n/host'
+import { hostT, useHostT } from '@/i18n/host'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { Update } from '@tauri-apps/plugin-updater'
@@ -65,37 +65,37 @@ function statusText(state: UpdateState, currentVersion: string): { label: string
   switch (state.kind) {
     case 'idle':
       return {
-        label: '尚未检查',
-        desc: '从 GitHub Releases 检查是否有新版本。安装包带数字签名，下载后自动校验。',
+        label: hostT('尚未检查'),
+        desc: hostT('从 GitHub Releases 检查是否有新版本。安装包带数字签名，下载后自动校验。'),
       }
     case 'checking':
-      return { label: '正在检查…', desc: '正在读取 GitHub Releases 的最新版本信息。' }
+      return { label: hostT('正在检查…'), desc: hostT('正在读取 GitHub Releases 的最新版本信息。') }
     case 'latest':
       return {
-        label: '已是最新版本',
-        desc: `当前 v${state.version}，远端没有更新的稳定版。`,
+        label: hostT('已是最新版本'),
+        desc: `${hostT('当前')}v${state.version} · ${hostT('远端没有更新的稳定版。')}`,
       }
     case 'available':
       return {
-        label: `发现新版本 v${state.version}`,
+        label: `${hostT('发现新版本')}v${state.version}`,
         desc: state.date
-          ? `当前 v${currentVersion} · 发布日期 ${state.date}`
-          : `当前 v${currentVersion}。`,
+          ? `${hostT('当前')}v${currentVersion} · ${hostT('发布日期')}${state.date}`
+          : `${hostT('当前')}v${currentVersion}`,
       }
     case 'installing': {
       const { downloaded, total } = state.progress
       const percent =
         total !== null && total > 0 ? Math.min(100, Math.round((downloaded / total) * 100)) : null
       return {
-        label: `正在安装 v${state.version}`,
+        label: `${hostT('正在安装')}v${state.version}`,
         desc:
           percent !== null && total !== null
-            ? `下载中 ${percent}%（${formatMb(downloaded)} / ${formatMb(total)}）`
-            : `下载中 ${formatMb(downloaded)}…`,
+            ? `${hostT('下载中')}${percent}%（${formatMb(downloaded)} / ${formatMb(total)}）`
+            : `${hostT('下载中')}${formatMb(downloaded)}…`,
       }
     }
     case 'error':
-      return { label: '更新失败', desc: state.message }
+      return { label: hostT('更新失败'), desc: state.message }
   }
 }
 
@@ -176,7 +176,7 @@ export function UpdatesSettings() {
       })
     } catch (e) {
       console.error('[updates] 检查更新失败', e)
-      setState({ kind: 'error', message: `检查更新失败：${describeError(e)}` })
+      setState({ kind: 'error', message: `${hostT('检查更新失败：')}${describeError(e)}` })
     }
   }, [closeAvailableUpdate])
 
@@ -199,7 +199,7 @@ export function UpdatesSettings() {
       // 正常路径：Windows 安装器让进程退出，这里不会执行。
     } catch (e) {
       console.error('[updates] 安装更新失败', e)
-      setState({ kind: 'error', message: `安装更新失败：${describeError(e)}` })
+      setState({ kind: 'error', message: `${hostT('安装更新失败：')}${describeError(e)}` })
     }
   }, [state])
 
@@ -209,12 +209,12 @@ export function UpdatesSettings() {
       const picked = await open({
         directory: true,
         multiple: false,
-        title: '选择数据目录（技能 / 插件 / 会话 / 配置）',
+        title: t('选择数据目录（技能 / 插件 / 会话 / 配置）'),
       })
       if (typeof picked !== 'string') return
       await invoke('pi_data_dir_set', { agentDir: picked })
       await refreshDataDir()
-      setDataDirNotice('已保存。重启 Mirach Harness 后生效；现有数据不会自动搬过去。')
+      setDataDirNotice(t('已保存。重启 Mirach Harness 后生效；现有数据不会自动搬过去。'))
     } catch (e) {
       console.error('[updates] 设置数据目录失败', e)
       setDataDirError(describeError(e))
@@ -226,7 +226,7 @@ export function UpdatesSettings() {
     try {
       await invoke('pi_data_dir_set', { agentDir: null })
       await refreshDataDir()
-      setDataDirNotice('已恢复默认目录。重启 Mirach Harness 后生效。')
+      setDataDirNotice(t('已恢复默认目录。重启 Mirach Harness 后生效。'))
     } catch (e) {
       console.error('[updates] 恢复默认数据目录失败', e)
       setDataDirError(describeError(e))
@@ -249,12 +249,12 @@ export function UpdatesSettings() {
         <img alt="Mirach Harness" className="set-about-logo set-about-logo--lg" src="/brand/logo.png" />
         <div>
           <div className="set-about-name">{pkg.productName}</div>
-          <div className="set-row-env">版本 {pkg.version}</div>
+          <div className="set-row-env">{t('应用版本')} {pkg.version}</div>
         </div>
       </div>
 
       <div className="set-acct-card">
-        <div className="set-acct-card-head">更新</div>
+        <div className="set-acct-card-head">{t('更新')}</div>
         <div className="set-acct-card-body">
           <div className="set-acct-field">
             <div className="set-acct-field-text">
@@ -273,7 +273,7 @@ export function UpdatesSettings() {
                   type="button"
                 >
                   <RefreshCw className={state.kind === 'checking' ? 'size-3.5 animate-spin' : 'size-3.5'} />
-                  检查更新
+                  {t('检查更新')}
                 </button>
                 <button
                   className="set-btn set-btn-primary"
@@ -281,7 +281,7 @@ export function UpdatesSettings() {
                   onClick={() => void startInstall()}
                   type="button"
                 >
-                  {state.kind === 'installing' ? '正在更新…' : '立即更新'}
+                  {state.kind === 'installing' ? t('正在更新…') : t('立即更新')}
                 </button>
               </div>
             </div>
@@ -290,14 +290,14 @@ export function UpdatesSettings() {
 
           <div className="set-acct-field">
             <div className="set-acct-field-text">
-              <span className="set-acct-field-label">启动时自动检查更新</span>
+              <span className="set-acct-field-label">{t('启动时自动检查更新')}</span>
               <p className="set-acct-field-desc">
-                启动后在后台检查 GitHub Releases；发现新版本发一条系统通知，安装仍需你在本页确认。
+                {t('启动后在后台检查 GitHub Releases；发现新版本发一条系统通知，安装仍需你在本页确认。')}
               </p>
             </div>
             <div className="set-acct-field-control">
               <Switch
-                aria-label="启动时自动检查更新"
+                aria-label={t('启动时自动检查更新')}
                 checked={autoCheck}
                 onCheckedChange={(on) => {
                   setAutoCheckEnabled(on)
@@ -309,11 +309,11 @@ export function UpdatesSettings() {
 
           <div className="set-acct-field">
             <div className="set-acct-field-text">
-              <span className="set-acct-field-label">更新渠道</span>
-              <p className="set-acct-field-desc">稳定版：GitHub Releases 的 latest.json（主分支构建）。</p>
+              <span className="set-acct-field-label">{t('更新渠道')}</span>
+              <p className="set-acct-field-desc">{t('稳定版：GitHub Releases 的 latest.json（主分支构建）。')}</p>
             </div>
             <div className="set-acct-field-control">
-              <span className="set-code">稳定版（唯一）</span>
+              <span className="set-code">{t('稳定版（唯一）')}</span>
             </div>
           </div>
         </div>
@@ -323,13 +323,13 @@ export function UpdatesSettings() {
       <div className="set-acct-card">
         <div className="set-acct-card-body">
           <dl className="set-about-defs" style={{ padding: '12px 16px' }}>
-            <dt>应用名</dt>
+            <dt>{t('应用名')}</dt>
             <dd>
               {pkg.productName}（{pkg.name}）
             </dd>
-            <dt>应用版本</dt>
+            <dt>{t('应用版本')}</dt>
             <dd>{pkg.version}</dd>
-            <dt>引擎版本</dt>
+            <dt>{t('引擎版本')}</dt>
             <dd>{engineVersion ?? (engineError ? `读取失败：${engineError}` : '…')}</dd>
             {auth !== null && (
               <>
@@ -343,8 +343,8 @@ export function UpdatesSettings() {
             )}
             {authError !== null && (
               <>
-                <dt>配置文件</dt>
-                <dd className="set-row-env">读取失败：{authError}</dd>
+                <dt>{t('配置文件')}</dt>
+                <dd className="set-row-env">{t('读取失败：')}{authError}</dd>
               </>
             )}
           </dl>
@@ -352,18 +352,18 @@ export function UpdatesSettings() {
       </div>
 
       <div className="set-acct-card">
-        <div className="set-acct-card-head">数据目录</div>
+        <div className="set-acct-card-head">{t('数据目录')}</div>
         <div className="set-acct-card-body">
           <div className="set-acct-field">
             <div className="set-acct-field-text">
-              <span className="set-acct-field-label">技能 / 插件 / 会话 / 配置的存放位置</span>
+              <span className="set-acct-field-label">{t('技能 / 插件 / 会话 / 配置的存放位置')}</span>
               <p className="set-acct-field-desc">
                 默认在用户目录（C 盘）的 <span className="set-code">~/.rpi/agent</span>
                 ；安装在其他盘时数据也不会跟着安装目录走。可以改到任意盘，下次启动生效；
                 <strong>不会移动或删除现有数据</strong>。
               </p>
               {dataDir === null ? (
-                <p className="set-hint">读取中…</p>
+                <p className="set-hint">{t('读取中…')}</p>
               ) : (
                 <>
                   <p className="set-hint">
@@ -382,7 +382,7 @@ export function UpdatesSettings() {
               <div className="set-actions">
                 <button className="set-btn" onClick={revealDataDir} type="button">
                   <FolderOpen className="size-3.5" />
-                  打开目录
+                  {t('打开目录')}
                 </button>
                 <button
                   className="set-btn"
@@ -390,7 +390,7 @@ export function UpdatesSettings() {
                   onClick={() => void chooseDataDir()}
                   type="button"
                 >
-                  更改…
+                  {t('更改…')}
                 </button>
                 <button
                   className="set-btn"
@@ -398,7 +398,7 @@ export function UpdatesSettings() {
                   onClick={() => void resetDataDir()}
                   type="button"
                 >
-                  恢复默认
+                  {t('恢复默认')}
                 </button>
               </div>
             </div>

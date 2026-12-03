@@ -7888,3 +7888,11 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - `workflow-agent-face/face.test.tsx` 3 条 SSR 冒烟（运行态扫描表情、身份色
   变量、集合图标 idle）。
 - 门禁：tsc 0 / vitest 105 文件 1205 过。
+
+### 2026-12-03（四十三）i18n 第十块：版本与更新页
+
+- 更新卡/运行信息/数据目录全量接字典（31 键，含动态状态：当前版本、
+  发现新版本、下载中、检查/安装失败前缀），statusText 用 hostT、JSX 用 t。
+- 实机 en：Not checked yet / Check for updates / Update channel / Runtime
+  info / Data directory 等全英文；切回 zh 恢复。
+- 门禁：tsc 0 / vitest 105 文件 1205 过。
