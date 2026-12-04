@@ -47,7 +47,7 @@ import { radioFeatureEnabledNow, useRadioFeatureEnabled } from '@/plugins/radio-
 import { PluginWorkspacePane } from '@/components/panes/plugin-workspace-pane'
 import { pruneOrphanWorkspacePanels, workspacePanelClosed } from '@/components/layout/plugin-workspaces'
 import { registry } from '@/hermes-shim/contrib/registry'
-import { BOTS_PANEL_ID, botsPanelStore } from '@/components/panes/hub/bots-panel-actions'
+import { BOTS_PANEL_ID, botsPanelStore, rememberBotsWidth } from '@/components/panes/hub/bots-panel-actions'
 import { HermesFileTreePane } from '@/components/panes/hermes-sidebar/hermes-file-tree-pane'
 import { HermesPreviewPane } from '@/components/panes/hermes-sidebar/hermes-preview-pane'
 import { setPreviewOpener } from '@/components/panes/hermes-sidebar/preview-opener'
@@ -551,6 +551,7 @@ export function DockviewShell() {
         tabComponent: 'openTab',
         minimumWidth: RAIL_MIN_WIDTH,
         maximumWidth: NO_MAXIMUM,
+        initialWidth: RAIL_DEFAULT_WIDTH,
         params: { region: 'panels' },
         position: { referencePanel: 'workspace', direction: 'right' },
       })
@@ -660,6 +661,7 @@ export function DockviewShell() {
         component: 'session',
         title: tabName,
         minimumWidth: CHAT_MIN_WIDTH,
+        initialWidth: Math.max(CHAT_MIN_WIDTH, Math.round(a.width / 2)),
         params: { region: 'chat', threadId, tabName },
         position:
           drop && referenceGroup
@@ -707,6 +709,7 @@ export function DockviewShell() {
           component: 'session',
           title,
           minimumWidth: CHAT_MIN_WIDTH,
+          initialWidth: Math.max(CHAT_MIN_WIDTH, Math.round(a.width / 2)),
           params: { region: 'chat', threadId: storedSessionId, tabName: title },
           position: reference
             ? { referencePanel: reference.id, direction: 'right' }
@@ -745,6 +748,7 @@ export function DockviewShell() {
         title: fileName || '预览',
         minimumWidth: RAIL_MIN_WIDTH,
         maximumWidth: NO_MAXIMUM,
+        initialWidth: RAIL_DEFAULT_WIDTH,
         params: { region: 'panels', filePath },
         position: panelsDropPosition(a),
       })
@@ -777,6 +781,7 @@ export function DockviewShell() {
             : '子代理',
         minimumWidth: RAIL_MIN_WIDTH,
         maximumWidth: NO_MAXIMUM,
+        initialWidth: RAIL_DEFAULT_WIDTH,
         params: { region: 'panels', payload },
         position: panelsDropPosition(a),
       })
@@ -807,6 +812,7 @@ export function DockviewShell() {
         title: payload.title ?? '会话计划',
         minimumWidth: RAIL_MIN_WIDTH,
         maximumWidth: NO_MAXIMUM,
+        initialWidth: RAIL_DEFAULT_WIDTH,
         params: { region: 'panels', payload },
         position: panelsDropPosition(a),
       })
@@ -835,6 +841,7 @@ export function DockviewShell() {
         title: '已结束的智能体',
         minimumWidth: RAIL_MIN_WIDTH,
         maximumWidth: NO_MAXIMUM,
+        initialWidth: RAIL_DEFAULT_WIDTH,
         params: { region: 'panels' },
         position: panelsDropPosition(a),
       })
@@ -866,6 +873,7 @@ export function DockviewShell() {
         title: runId === undefined ? '工作流实例' : (payload.title ?? '工作流实例'),
         minimumWidth: RAIL_MIN_WIDTH,
         maximumWidth: NO_MAXIMUM,
+        initialWidth: RAIL_DEFAULT_WIDTH,
         params: { region: 'panels', payload },
         position: panelsDropPosition(a),
       })
@@ -1231,7 +1239,7 @@ export function DockviewShell() {
         const region = (p.params as { region?: string } | undefined)?.region
         handlePanelRemoved(a, p.id)
         // 关标签/关栏 → 钉住其它栏宽度（关闭=用户意图，重摊不是）。
-        if (region === 'panels' || region === 'left' || region === 'chat') stabilizeRailWidths()
+        if (region === 'panels' || region === 'left' || region === 'chat' || region === 'bots') stabilizeRailWidths()
       })
       // 机器人弹出栏开合同步（✕ 关闭 / 存档恢复都走这条——store 是
       // Mirach 按钮态的唯一直观源）
@@ -1245,7 +1253,7 @@ export function DockviewShell() {
         if (addRegion === 'panels' && columnFlagsOf().panelsHidden) {
           setRailTargetWidth('panels', panelsRailDefaultWidth())
         }
-        if (addRegion === 'panels' || addRegion === 'left' || addRegion === 'chat') {
+        if (addRegion === 'panels' || addRegion === 'left' || addRegion === 'chat' || addRegion === 'bots') {
           stabilizeRailWidths()
         }
       })
@@ -1262,6 +1270,11 @@ export function DockviewShell() {
         // 事件循环——表现就是"软件卡死动不了"，只能强杀进程。
         // 分栏后的栏宽收敛一律走 `splitPanelOut` 之后那串**有上限的定时轮询**
         // （见 onWillDrop 里 tick 的实现），那里不在布局回调栈里。
+        // bots 栏的宽度覆盖（hermes widthOverride 对偶）：关开栏恢复用户拖过的宽。
+        // 不受 splitBusy 限制——稳定器期间用户仍可能拖 bots。
+        for (const g of a.groups) {
+          if (g.panels[0]?.params?.region === 'bots' && g.width > 0) rememberBotsWidth(g.width)
+        }
         if (splitBusyRef.current) return
         // 两轨目标宽跟随用户拖拽（sash）：dockview 按比例存宽，所以目标宽
         // 必须自己记绝对值，窗口缩放后才能钉回同一个数（repinRailWidths）。

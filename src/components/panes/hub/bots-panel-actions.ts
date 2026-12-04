@@ -20,6 +20,29 @@ export const BOTS_PANE_WIDTH = 260
 export const BOTS_PANE_MIN_WIDTH = 240
 export const BOTS_PANE_MAX_WIDTH = 360
 
+/** 用户拖过的宽度（hermes bitacora 的 widthOverride 对偶）：开栏时恢复。 */
+const BOTS_WIDTH_KEY = 'mirach.bots.width.v1'
+
+export function readBotsWidth(): number {
+  try {
+    const n = Number(localStorage.getItem(BOTS_WIDTH_KEY))
+    if (Number.isFinite(n) && n >= BOTS_PANE_MIN_WIDTH && n <= BOTS_PANE_MAX_WIDTH) return n
+  } catch {
+    // localStorage 不可用 → 默认宽
+  }
+  return BOTS_PANE_WIDTH
+}
+
+export function rememberBotsWidth(width: number): void {
+  const n = Math.round(width)
+  if (n < BOTS_PANE_MIN_WIDTH || n > BOTS_PANE_MAX_WIDTH) return
+  try {
+    localStorage.setItem(BOTS_WIDTH_KEY, String(n))
+  } catch (e) {
+    console.error('[bots] 宽度偏好写入失败', e)
+  }
+}
+
 interface BotsPanelState {
   /** 面板在场（shell 的 didAdd/didRemove 同步——✕ 关闭也走这条）。 */
   open: boolean
@@ -45,6 +68,8 @@ function addBotsPanel(a: DockviewApi): void {
     title: '机器人',
     minimumWidth: BOTS_PANE_MIN_WIDTH,
     maximumWidth: BOTS_PANE_MAX_WIDTH,
+    // 创建时就带目标宽，避免 addPanel 先按对半摊分再 setSize 的跳宽
+    initialWidth: readBotsWidth(),
     params: { region: 'bots' },
     // 左栏右侧：leftrail 面板缺失（异常存档）时回退主栏左侧
     position: { referencePanel: 'leftrail', direction: 'right' },
@@ -54,7 +79,7 @@ function addBotsPanel(a: DockviewApi): void {
   const panel = a.getPanel(BOTS_PANEL_ID)
   if (panel) {
     try {
-      panel.api.setSize({ width: BOTS_PANE_WIDTH })
+      panel.api.setSize({ width: readBotsWidth() })
     } catch (e) {
       console.error('[bots] 钉宽失败（保持对半分宽）', e)
     }

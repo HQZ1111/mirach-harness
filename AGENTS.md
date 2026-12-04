@@ -8172,3 +8172,22 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   竖线（left/right 各贴对应边缘，上下各缩 10，覆盖在签边界上）；内容区
   和整组落点仍隐藏。拖签实测竖线出现，重排正常。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（六十）bots 栏开合跳宽：initialWidth + 稳定器 + 宽度覆盖
+
+- 实报："打开关闭机器人页，左侧栏变最大，右栏突然放最大然后回复"。
+  根因 = `addPanel`/`removePanel` 先做整行重摊（无目标宽），下一帧才
+  `setSize(260)` 或稳定器才钉回——中间帧左栏撞 max、面板栏吃满。
+- 修：
+  - bots `addPanel` 带 `initialWidth: readBotsWidth()`，首帧就是目标宽；
+  - 稳定器覆盖 `region='bots'` 的增删（紫守左栏/面板栏）；
+  - 新栏（chat 会话栏 / 插件工作区 / 面板）全部补 `initialWidth`，
+    session-panel-layout 恢复面板的 `maximumWidth` 同步改 NO_MAXIMUM。
+- **hermes 借鉴**（`components/pane-shell/tree/docked-width-churn.probe.test.ts`）：
+  bots 是 dock 进 sessions 同一 zone 的页签、且每个 pane 存 `widthOverride`
+  并在 churn 后恢复。宿主保持独立栏，但采纳 widthOverride：拖过 bots 宽
+  写 `mirach.bots.width.v1`（240..360），关开栏恢复；布局事件里保存，
+  不受 splitBusy 限制。
+- 实机：开/关 bots 的 0/30/100/300/900/1500ms 采样，left=300/panels=300
+  恒定；设 320 关开恢复 320。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

@@ -28,8 +28,9 @@
 import type { DockviewApi, IDockviewPanel } from 'dockview-react'
 
 import { isTerminalPanelId } from '@/components/panes/terminal/terminal-tabs'
+import { NO_MAXIMUM } from './column-constraints'
 import { panelsDropPosition } from './open-page-actions'
-import { RAIL_MAX_WIDTH, RAIL_MIN_WIDTH } from './rail-metrics'
+import { RAIL_DEFAULT_WIDTH, RAIL_MIN_WIDTH } from './rail-metrics'
 
 /** 会话域面板存档键（与 v10 布局档分离：几何仍归 v10）。 */
 export const PANEL_LAYOUT_KEY = 'mirach.harness.panelLayout.v1'
@@ -216,7 +217,8 @@ export function applySessionPanels(api: DockviewApi, sessionId: string): void {
         title: desc.title,
         params: { region: 'panels', ...(desc.params ?? {}) },
         minimumWidth: RAIL_MIN_WIDTH,
-        maximumWidth: RAIL_MAX_WIDTH,
+        maximumWidth: NO_MAXIMUM,
+        initialWidth: RAIL_DEFAULT_WIDTH,
         position: panelsDropPosition(api),
       })
       // 终端保持挂载（与 open-page-actions 的 openTerminalPanel 同款）。

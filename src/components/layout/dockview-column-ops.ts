@@ -872,6 +872,7 @@ export const ensurePanelsAnchor = (a: DockviewApi): void => {
     tabComponent: 'openTab',
     minimumWidth: RAIL_MIN_WIDTH,
     maximumWidth: NO_MAXIMUM,
+    initialWidth: RAIL_DEFAULT_WIDTH,
     params: { region: 'panels' },
     position: { referencePanel: 'workspace', direction: 'right' },
   })

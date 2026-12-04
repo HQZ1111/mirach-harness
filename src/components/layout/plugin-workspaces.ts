@@ -96,6 +96,7 @@ export function openPluginWorkspace(id: string, options: PluginWorkspaceOptions 
       component: 'plugin-workspace',
       title,
       minimumWidth: CHAT_MIN_WIDTH,
+      initialWidth: Math.max(CHAT_MIN_WIDTH, Math.round(a.width / 2)),
       params: { workspaceId: id },
       ...(workspaceDropPosition(a) ? { position: workspaceDropPosition(a) } : {}),
     })
