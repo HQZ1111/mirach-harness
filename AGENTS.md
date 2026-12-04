@@ -8136,3 +8136,22 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `style.width`（clamp 80..170）；仍用 flex-shrink 让窄栏回落到 80。
   签间距 6px 实测、80px 下「文件树」「定时任务」完整。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（五十七）默认签换成自绘 PanelTabHeader（架构修正）
+
+- 用户问"为什么哪个标签都显示不全、关闭钮还这么大，是架构问题吗"——
+  **是**。此前一直是给 dockview 内建 `.dv-tab > .dv-default-tab` 打 CSS
+  补丁：
+  - dockview 内建 tab 的 `.dv-default-tab` 写死 `width:100%`，与 `width:auto`
+    互为循环；我们又给 `.dv-tab` 加 `container-type:inline-size`（行内尺寸
+    包含），固有宽彻底丢失 → 宽度只能靠 JS 写死/下限 80，字一长就截；
+  - 关闭钮是 dockview 的 `role=button` + 28×28 **实心填充路径**，缩到
+    14px 仍显粗大；DSH 是 14px 的 IconClose 组件；
+  - 遮罩公式按“关闭钮压住标题 14px”写，短标题没占满时会从文字中间开始
+    淡出，看起来被切。
+- **架构修法**：`defaultTabComponent={PanelTabHeader}` 自绘 chip（标题
+  flex、类型图标、✕ 20px/14 glyph/absolute right4、`useLayoutEffect` 用
+  Range 量文字宽写外层 `.dv-tab` 80..170）。dockview 只保留外层拖拽/落点。
+  标题遮罩改为只淡关闭钮实际覆盖的尾部（16→4），短标题完整。
+- 签间距 6px（容器 gap），✕ 显隐仍是选中/悬停/聚焦。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

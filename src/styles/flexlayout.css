@@ -211,8 +211,6 @@
   /* 宽度跟内容（上限 156）：空签不被撑成等宽空块，标签条保持紧凑；
      长标题到上限后截断。 */
   /* 不滚动：所有签等分可用的条宽（上限 156），窄签让内容截断 */
-  container-name: tab;
-  container-type: inline-size;
   /* 基宽随内容、超额才按比例收缩：短标题不再被等分成块截断 */
   /* 不吸满剩余：签只占内容宽（下限 100、上限 156），标签之间不会出现
      大段空盒；不够放时再收缩/滚动 */
@@ -233,6 +231,83 @@
   min-width: 0;
   overflow: hidden;
 }
+/* 自绘默认签（PanelTabHeader）：标题占剩余宽、图标/✕ 固定；✕ 绝对定位
+   不占布局，常态 16px 渐隐、显形 30→14。 */
+.aui-tab-chip {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+  height: var(--tab-height);
+  overflow: hidden;
+  padding: 0 10px;
+  position: relative;
+  width: auto;
+}
+.dv-tab.dv-active-tab .aui-tab-chip {
+  background: var(--select-wash);
+  box-shadow: 0 1px 2px -1px rgb(0 0 0 / 0.08);
+  color: var(--text);
+}
+.dv-tab:not(.dv-active-tab) .aui-tab-chip:hover {
+  background: var(--hover-wash);
+}
+.aui-tab-icon {
+  flex: none;
+  height: var(--size-icon-md);
+  width: var(--size-icon-md);
+}
+.aui-tab-title {
+  display: block;
+  flex: 1 1 auto;
+  line-height: 1.4;
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dv-tab.dv-active-tab .aui-tab-title,
+.dv-tab:hover .aui-tab-title,
+.dv-tab:focus-within .aui-tab-title {
+  /* 只淡 ✕ 实际覆盖的尾部 8px；短标题完整，长标题才在钮下消失 */
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 16px),
+    transparent calc(100% - 4px)
+  );
+}
+.aui-tab-close {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-3);
+  display: flex;
+  height: 20px;
+  justify-content: center;
+  opacity: 0;
+  padding: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  transition: opacity var(--dur-hover);
+  width: 20px;
+}
+.dv-tab.dv-active-tab .aui-tab-close,
+.dv-tab:hover .aui-tab-close,
+.dv-tab:focus-within .aui-tab-close {
+  opacity: 1;
+  pointer-events: auto;
+}
+.aui-tab-close:hover {
+  background: var(--hover-wash);
+  color: var(--text-2);
+}
+.aui-tab-close svg {
+  height: 14px;
+  width: 14px;
+}
+
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-default-tab,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-open-tab {
   align-items: center;
@@ -291,10 +366,11 @@
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-content,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:hover .dv-default-tab .dv-default-tab-content,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:focus-within .dv-default-tab .dv-default-tab-content {
+  /* 只淡 ✕ 实际覆盖的尾部 8px；短标题完整，长标题才在钮下消失 */
   mask-image: linear-gradient(
     to right,
-    #000 calc(100% - 30px),
-    transparent calc(100% - 14px)
+    #000 calc(100% - 16px),
+    transparent calc(100% - 4px)
   );
 }
 /* ✕：绝对定位到签右内缘——不占布局宽度，窄签/长标题也不会被它挤掉

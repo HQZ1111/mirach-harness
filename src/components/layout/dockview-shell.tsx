@@ -28,8 +28,9 @@ import {
   type DockviewApi,
   type SerializedDockview,
 } from 'dockview-react'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LogicalSize } from '@tauri-apps/api/window'
+import { FileIcon, FolderTreeIcon, RadioIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 
 import { Titlebar } from '@/app/shell/titlebar'
 import { BottomWave } from '@/components/bottom-wave'
@@ -250,6 +251,61 @@ const ensureWindowFitsColumns = (a: DockviewApi): void => {
  * （存档里存着旧值，见 hydrate 注释）、`OpenTabHeader` 的兜底。
  */
 const OPEN_PANEL_TITLE = '面板'
+
+/**
+ * 默认面板签（2026-12-04）：不再用 dockview 内建 `.dv-default-tab`（100%
+ * 宽、内建 28 笔画 ✕、容器查询下固有宽丢失），改为自绘 chip——标题
+ * flex 撑开、14px 图标/✕、20px 命中盒，与 DSH dockkit 同构。外层 `.dv-tab`
+ * 仍由 dockview 提供拖拽/落点。
+ */
+const PanelTabHeader = (props: IDockviewPanelHeaderProps) => {
+  const [title, setTitle] = useState(props.api.title ?? props.api.id)
+  useEffect(() => {
+    const disposable = props.api.onDidTitleChange((e) => setTitle(e.title))
+    return () => disposable.dispose()
+  }, [props.api])
+  const titleRef = useRef<HTMLSpanElement>(null)
+  const id = String(props.api.id)
+  // 量文字宽写外层 .dv-tab（80..170）：dockview 的 width:auto 链拿不到
+  // 自定义内容的固有宽，必须显式给；✕ 不占布局，只算左右 10 + 图标 19。
+  useLayoutEffect(() => {
+    const el = titleRef.current
+    const tab = el?.closest<HTMLElement>('.dv-tab')
+    if (!el || !tab) return
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const textWidth = range.getBoundingClientRect().width
+    const width = Math.min(170, Math.max(80, textWidth + 20 + (/^(files|radio|terminal(-\d+)?)$/.test(id) ? 19 : 0)))
+    tab.style.width = `${width}px`
+  }, [title, id])
+  const Icon = id === 'files'
+    ? FolderTreeIcon
+    : id === 'radio'
+      ? RadioIcon
+      : /^terminal(-\d+)?$/.test(id)
+        ? SquareTerminalIcon
+        : FileIcon
+  return (
+    <div className="aui-tab-chip">
+      <Icon className="aui-tab-icon" aria-hidden />
+      <span className="aui-tab-title" ref={titleRef} title={title}>
+        {title}
+      </span>
+      <button
+        aria-label="关闭"
+        className="aui-tab-close"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          props.api.close()
+        }}
+        type="button"
+      >
+        <XIcon />
+      </button>
+    </div>
+  )
+}
 
 /** 打开页签头（根面板不可关：无 ✕ 的自定义 tab）。 */
 const OpenTabHeader = (props: IDockviewPanelHeaderProps) => (
@@ -1035,24 +1091,8 @@ export function DockviewShell() {
         const tab = p.group.element.querySelector<HTMLElement>(
           `.dv-tab[data-tab-panel-id="${CSS.escape(p.id)}"]`,
         )
-        // 宽度随标题内容撑开（80..170；container-type 让 CSS 拿不到固有宽，
-        // 这里量 scrollWidth 后给显式宽）。✕ 不占布局，故只加左右 10px，
-        // 有类型图标的签再加 18px。
-        const fit = () => {
-          const content = tab?.querySelector<HTMLElement>('.dv-default-tab-content')
-          if (!tab || !content) return
-          const icon = tab.matches(
-            "[data-tab-panel-id='files'], [data-tab-panel-id='terminal'], [data-tab-panel-id^='terminal-']",
-          )
-          const width = Math.min(170, Math.max(80, content.scrollWidth + 20 + (icon ? 18 : 0)))
-          tab.style.width = `${width}px`
-        }
-        requestAnimationFrame(fit)
         if (tab) tab.setAttribute('title', p.title ?? p.id)
-        p.api.onDidTitleChange((e) => {
-          tab?.setAttribute('title', e.title)
-          requestAnimationFrame(fit)
-        })
+        p.api.onDidTitleChange((e) => tab?.setAttribute('title', e.title))
       })
       // 语义归属准入（v8.1 拖拽平移轮，2026-10-14）：M1 的 onWillDragPanel/
       // onWillDragGroup 全禁撤除——面板栏标签拖出分栏/浮动恢复原生（用户
@@ -1565,6 +1605,7 @@ const GroupDragGhost = ({ group }: IDockviewGroupDragGhostProps) => {
             // ReactPart 抛 "Only React.memo..." → fromJSON 整体回退空布局）
             components={{ ...components, open: () => <OpenPage onOpen={onOpen} /> }}
             tabComponents={{ openTab: OpenTabHeader }}
+            defaultTabComponent={PanelTabHeader}
             groupDragGhostComponent={GroupDragGhost}
             // 标签条溢出样式（用户 2026-10-15："面板栏的标签页样式不是 tabs
             // 里的 overflow 样式吗，之前的下拉选标签页的组件也保留"）：
