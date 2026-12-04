@@ -275,7 +275,7 @@ const PanelTabHeader = (props: IDockviewPanelHeaderProps) => {
     const range = document.createRange()
     range.selectNodeContents(el)
     const textWidth = range.getBoundingClientRect().width
-    const width = Math.min(170, Math.max(80, textWidth + 20 + (/^(files|radio|terminal(-\d+)?)$/.test(id) ? 19 : 0)))
+    const width = Math.min(170, Math.max(96, textWidth + 38 + (/^(files|radio|terminal(-\d+)?)$/.test(id) ? 19 : 0)))
     tab.style.width = `${width}px`
   }, [title, id])
   const Icon = id === 'files'

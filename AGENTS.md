@@ -8155,3 +8155,12 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   标题遮罩改为只淡关闭钮实际覆盖的尾部（16→4），短标题完整。
 - 签间距 6px（容器 gap），✕ 显隐仍是选中/悬停/聚焦。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（五十八）自绘签的圆角/文字/关闭钮收口
+
+- 自绘 chip 首次漏了圆角（旧圆角在被替换的 `.dv-default-tab` 上）——
+  补 `border-radius: var(--radius-control)`。
+- 文字仍不全：✕ 无布局位时标题遮罩会切字。改为**右侧实留 28px**
+  （16 ✕ + 12 间隙），标题不再走遮罩、短标题完整；宽度下限 96、
+  量文字宽时 +38。✕ glyph 12px / `stroke-width:1.75`，20px 命中盒不变。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

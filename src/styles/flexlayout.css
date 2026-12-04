@@ -216,7 +216,7 @@
      大段空盒；不够放时再收缩/滚动 */
   flex: 0 1 auto;
   max-width: 170px;
-  min-width: 80px;
+  min-width: 96px;
   width: auto;
   padding: 0;
 }
@@ -236,10 +236,11 @@
 .aui-tab-chip {
   align-items: center;
   display: flex;
+  border-radius: var(--radius-control);
   gap: 5px;
   height: var(--tab-height);
   overflow: hidden;
-  padding: 0 10px;
+  padding: 0 28px 0 10px;
   position: relative;
   width: auto;
 }
@@ -260,21 +261,11 @@
   display: block;
   flex: 1 1 auto;
   line-height: 1.4;
-  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
 }
-.dv-tab.dv-active-tab .aui-tab-title,
-.dv-tab:hover .aui-tab-title,
-.dv-tab:focus-within .aui-tab-title {
-  /* 只淡 ✕ 实际覆盖的尾部 8px；短标题完整，长标题才在钮下消失 */
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - 16px),
-    transparent calc(100% - 4px)
-  );
-}
+
 .aui-tab-close {
   align-items: center;
   background: transparent;
@@ -304,8 +295,9 @@
   color: var(--text-2);
 }
 .aui-tab-close svg {
-  height: 14px;
-  width: 14px;
+  height: 12px;
+  stroke-width: 1.75;
+  width: 12px;
 }
 
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab .dv-default-tab,
@@ -357,7 +349,6 @@
   width: auto;
   /* 关闭钮显形时标题右端让出的渐隐带（0 = 不渐隐） */
   /* 常态也淡出最后 16px（DSH .tabTitle）；✕ 显形时改 30→14 让出圆钮 */
-  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
