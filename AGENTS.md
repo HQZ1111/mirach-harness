@@ -8164,3 +8164,11 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   （16 ✕ + 12 间隙），标题不再走遮罩、短标题完整；宽度下限 96、
   量文字宽时 +38。✕ glyph 12px / `stroke-width:1.75`，20px 命中盒不变。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（五十九）恢复标签插入落点（2px 品牌色竖线）
+
+- 前面整组隐藏了原生落点导致拖签无反馈。现只恢复**标签条内**的
+  `.dv-drop-target-selection`：去背景/虚线框，用 `::before` 画 2px 品牌色
+  竖线（left/right 各贴对应边缘，上下各缩 10，覆盖在签边界上）；内容区
+  和整组落点仍隐藏。拖签实测竖线出现，重排正常。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

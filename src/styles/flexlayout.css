@@ -1023,6 +1023,29 @@
   display: none !important;
 }
 
+/* 签插入落点：dockview 的 tab drop selection 是半签宽的虚线块；只恢复
+   标签条内的这一种，画成 2px 品牌色竖线（内容区/整组落点仍隐藏）。 */
+.dv-tabs-container .dv-drop-target-selection {
+  background: transparent !important;
+  border: 0 !important;
+  display: block !important;
+}
+.dv-tabs-container .dv-drop-target-selection::before {
+  background: var(--brand);
+  border-radius: 1px;
+  bottom: 10px;
+  content: '';
+  position: absolute;
+  top: 10px;
+  width: 2px;
+}
+.dv-tabs-container .dv-drop-target-selection.dv-drop-target-left::before {
+  left: -1px;
+}
+.dv-tabs-container .dv-drop-target-selection.dv-drop-target-right::before {
+  right: -1px;
+}
+
 /* 滚动条始终隐藏（箭头是滚动通道 UI；3px 原生细条与新设计语言冲突） */
 .dv-tabs-container {
   scrollbar-width: none;
