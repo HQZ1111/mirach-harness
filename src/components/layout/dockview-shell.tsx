@@ -1032,11 +1032,27 @@ export function DockviewShell() {
       a.onDidAddPanel((p) => {
         revealActiveTab(p.group)
         // 窄签会截断标题：把完整标题挂成原生 title（悬停可读）。
-        const tab = p.group.element.querySelector(
+        const tab = p.group.element.querySelector<HTMLElement>(
           `.dv-tab[data-tab-panel-id="${CSS.escape(p.id)}"]`,
         )
+        // 宽度随标题内容撑开（80..170；container-type 让 CSS 拿不到固有宽，
+        // 这里量 scrollWidth 后给显式宽）。✕ 不占布局，故只加左右 10px，
+        // 有类型图标的签再加 18px。
+        const fit = () => {
+          const content = tab?.querySelector<HTMLElement>('.dv-default-tab-content')
+          if (!tab || !content) return
+          const icon = tab.matches(
+            "[data-tab-panel-id='files'], [data-tab-panel-id='terminal'], [data-tab-panel-id^='terminal-']",
+          )
+          const width = Math.min(170, Math.max(80, content.scrollWidth + 20 + (icon ? 18 : 0)))
+          tab.style.width = `${width}px`
+        }
+        requestAnimationFrame(fit)
         if (tab) tab.setAttribute('title', p.title ?? p.id)
-        p.api.onDidTitleChange((e) => tab?.setAttribute('title', e.title))
+        p.api.onDidTitleChange((e) => {
+          tab?.setAttribute('title', e.title)
+          requestAnimationFrame(fit)
+        })
       })
       // 语义归属准入（v8.1 拖拽平移轮，2026-10-14）：M1 的 onWillDragPanel/
       // onWillDragGroup 全禁撤除——面板栏标签拖出分栏/浮动恢复原生（用户

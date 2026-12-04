@@ -217,13 +217,10 @@
   /* 不吸满剩余：签只占内容宽（下限 100、上限 156），标签之间不会出现
      大段空盒；不够放时再收缩/滚动 */
   flex: 0 1 auto;
-  max-width: var(--tab-max-w);
-  /* 100 以内放得下类型图标 + 三个字 + ✕；更窄就截断 */
-  min-width: 100px;
+  max-width: 170px;
+  min-width: 80px;
   width: auto;
   padding: 0;
-  /* 签与签固定 10px 间距 */
-  margin-right: 10px;
 }
 /* 自定义签（tabComponent: openTab）外层还有 dockview 的 .dv-react-part
    block 壳——不改成 flex 的话胶囊被压顶（实测 open-tab 0..27 悬顶）。
@@ -249,8 +246,7 @@
   /* 右侧给 ✕ 预留命中盒 + 间隙（16+6）——关闭钮是 absolute，不预留时
      会在窄签上直接压住文字（用户实报）。左侧保持 8。 */
   /* 右侧只留 12：✕ 视觉 8px 落在这段，文字可用宽最大化 */
-  /* 右 28 = ✕ 16 命中盒 + 间隙，文字与 ✕ 互不侵占 */
-  padding: 0 28px 0 10px;
+  padding: 0 10px;
   /* 关闭钮绝对定位在签内的锚点（见下方 ✕ 规则） */
   position: relative;
   width: auto;
@@ -285,12 +281,8 @@
   flex: 1 1 auto;
   width: auto;
   /* 关闭钮显形时标题右端让出的渐隐带（0 = 不渐隐） */
-  --tab-close-reveal: 0px;
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - var(--tab-close-reveal)),
-    transparent 100%
-  );
+  /* 常态也淡出最后 16px（DSH .tabTitle）；✕ 显形时改 30→14 让出圆钮 */
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent 100%);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -299,7 +291,11 @@
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-content,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:hover .dv-default-tab .dv-default-tab-content,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:focus-within .dv-default-tab .dv-default-tab-content {
-  --tab-close-reveal: var(--tab-fade-offset);
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 30px),
+    transparent calc(100% - 14px)
+  );
 }
 /* ✕：绝对定位到签右内缘——不占布局宽度，窄签/长标题也不会被它挤掉
    文字。显隐与 ZCode 逐条一致：非选中 = opacity:0 + pointer-events:none，
@@ -316,11 +312,10 @@
   pointer-events: none;
   position: absolute;
   right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 4px;
   transition: opacity var(--dur-hover);
   visibility: visible;
-  width: var(--tab-close-hit);
+  width: 20px;
 }
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab.dv-active-tab .dv-default-tab .dv-default-tab-action,
 .dv-groupview > .dv-tabs-and-actions-container:not([style*='display: none']) .dv-tab:hover .dv-default-tab .dv-default-tab-action,
@@ -736,8 +731,8 @@
   margin-bottom: 2px;
   min-height: 32px;
   outline: none;
-  /* 右 28 = ✕ 16 命中盒 + 间隙，文字与 ✕ 互不侵占 */
-  padding: 0 28px 0 10px;
+  padding: 0 10px;
+  width: 100%;
 }
 .tab-overview-item:last-child {
   margin-bottom: 0;
@@ -932,6 +927,9 @@
 }
 /* 标签容器吃掉两侧动作区的剩余宽（默认为 shrink-to-fit，会只剩一百
    多 px，标签全被压在 + 下面）。放不下时容器自己横滚。 */
+.dv-tabs-and-actions-container .dv-tabs-container {
+  gap: 6px;
+}
 .dv-tabs-and-actions-container .dv-scrollable {
   flex: 1 1 auto;
   min-width: 0;

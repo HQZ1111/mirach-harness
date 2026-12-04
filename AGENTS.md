@@ -8122,3 +8122,17 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 改 `flex: 0 1 auto`：签只占内容宽（下限 100、上限 156），签间距就是
   `margin-right:10px`；实测相邻签边界差 = 前签宽 + 10。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（五十六）签尺寸/遮罩按 DSH dockkit 对齐
+
+- 用户："标签间距改成6，里面遮罩在对一下，文字被当，标签宽度不能自动
+  撑开吗，看看dsh的"。照 `G:\dsh-master\...\ui-dockkit` 的 TabPanel：
+  签 `flex:0 1 auto / min 80 / max 170 / padding 0 10`，签间距 6px
+  （容器 gap，不是 margin）；✕ 20×20 / glyph14 / absolute right4 top4，
+  **不占布局**；标题常态 fade 16px，✕ 显形时 fade 30→14，文字在钮下
+  自然淡出而不是被盖住。
+- 宽度自动撑开：`container-type` 让 CSS 拿不到固有宽，于是在 panel 加入 /
+  标题变化时量 `content.scrollWidth + 20 (+18 若有类型图标)`，写
+  `style.width`（clamp 80..170）；仍用 flex-shrink 让窄栏回落到 80。
+  签间距 6px 实测、80px 下「文件树」「定时任务」完整。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。
