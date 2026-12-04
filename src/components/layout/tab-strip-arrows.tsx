@@ -148,10 +148,7 @@ export const TabStripLeftArrow: FC<IDockviewHeaderActionsProps> = (props) => (
  * 所以"加号在标签右边"要挂 `leftHeaderActionsComponent`。
  */
 export const TabStripLeading: FC<IDockviewHeaderActionsProps> = (props) => (
-  <>
-    <TabOverviewButton {...props} />
-    <TabStripArrow side="left" {...props} />
-  </>
+  <TabOverviewButton {...props} />
 )
 
 /**
@@ -165,6 +162,9 @@ export const TabStripTrailing: FC<IDockviewHeaderActionsProps> = (props) => (
 )
 
 /** 右动作位组合：右滚动箭头（溢出时出现）。 */
-export const TabStripRightSide: FC<IDockviewHeaderActionsProps> = (props) => (
-  <TabStripArrow side="right" {...props} />
-)
+/** 滚动箭头撤除（用户 2026-12-04："标签还有滚动的按钮"）：条只留
+ *  总览 + 加号，放不下时签自行收缩。 */
+export const TabStripRightSide: FC<IDockviewHeaderActionsProps> = (props) => {
+  void props
+  return null
+}

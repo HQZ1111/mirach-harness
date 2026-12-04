@@ -8191,3 +8191,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 实机：开/关 bots 的 0/30/100/300/900/1500ms 采样，left=300/panels=300
   恒定；设 320 关开恢复 320。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-04（六十一）拖签落点可见性 + 撤掉滚动按钮
+
+- 用户："拖标签的落点位置怎么不显示了，标签还有滚动的按钮"。
+- 落点：①标签内插入线加粗到 3px、`z-index:10`（在幽灵之下仍可见）；
+  ②**恢复内容区落点**（此前一并隐藏了）：`.dv-content-container` 内的
+  selection 画品牌色 10% 底 + 55% 虚线框，拖到对话/内容区有明确目标。
+- 滚动按钮：右箭头组件已返回 null，`rightHeaderActionsComponent` 整个撤掉；
+  条只留总览 + 加号。
+- 注意：同一组只有 1 张签时拖拽不会有插入线（插入位与自身相同，dockview
+  不画），有 2 张以上才出现。
+- 门禁：tsc 0 / vitest 106 文件 1209 过。

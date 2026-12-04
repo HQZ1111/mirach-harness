@@ -216,7 +216,7 @@
      大段空盒；不够放时再收缩/滚动 */
   flex: 0 1 auto;
   max-width: 170px;
-  min-width: 96px;
+  min-width: 80px;
   width: auto;
   padding: 0;
 }
@@ -1025,19 +1025,27 @@
 
 /* 签插入落点：dockview 的 tab drop selection 是半签宽的虚线块；只恢复
    标签条内的这一种，画成 2px 品牌色竖线（内容区/整组落点仍隐藏）。 */
+.dv-content-container .dv-drop-target-selection {
+  background: color-mix(in srgb, var(--brand) 10%, transparent) !important;
+  border: 1px dashed color-mix(in srgb, var(--brand) 55%, transparent) !important;
+  display: block !important;
+}
+
 .dv-tabs-container .dv-drop-target-selection {
   background: transparent !important;
+  z-index: 10;
   border: 0 !important;
   display: block !important;
 }
 .dv-tabs-container .dv-drop-target-selection::before {
   background: var(--brand);
   border-radius: 1px;
-  bottom: 10px;
+  bottom: 6px;
   content: '';
   position: absolute;
-  top: 10px;
-  width: 2px;
+  top: 6px;
+  width: 3px;
+  z-index: 10;
 }
 .dv-tabs-container .dv-drop-target-selection.dv-drop-target-left::before {
   left: -1px;

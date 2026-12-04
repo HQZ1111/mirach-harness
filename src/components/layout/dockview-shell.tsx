@@ -75,7 +75,7 @@ import {
   setSessionTabOpener,
   type SessionTabDropPosition,
 } from '@/components/panes/session-manage/session-tab-bridge'
-import { TabStripLeading, TabStripRightSide, TabStripTrailing } from './tab-strip-arrows'
+import { TabStripLeading, TabStripTrailing } from './tab-strip-arrows'
 import { AssistantRuntime } from '@/components/assistant-ui/runtime'
 import {
   alignVisibleToOrder,
@@ -275,7 +275,7 @@ const PanelTabHeader = (props: IDockviewPanelHeaderProps) => {
     const range = document.createRange()
     range.selectNodeContents(el)
     const textWidth = range.getBoundingClientRect().width
-    const width = Math.min(170, Math.max(96, textWidth + 38 + (/^(files|radio|terminal(-\d+)?)$/.test(id) ? 19 : 0)))
+    const width = Math.min(170, Math.max(80, textWidth + 38 + (/^(files|radio|terminal(-\d+)?)$/.test(id) ? 19 : 0)))
     tab.style.width = `${width}px`
   }, [title, id])
   const Icon = id === 'files'
@@ -1643,7 +1643,6 @@ const GroupDragGhost = ({ group }: IDockviewGroupDragGhostProps) => {
             //   right  → dv-right-actions-container = 条最右 → 溢出箭头
             prefixHeaderActionsComponent={TabStripLeading}
             leftHeaderActionsComponent={TabStripTrailing}
-            rightHeaderActionsComponent={TabStripRightSide}
             // 落点方位判定 = hermes radial 几何（drop-geometry.ts）：dockview
             // 内置 quadrant 是固定 20% 带 + 先横后纵（左下角 (15%,90%) 判
             // left），用户报「上下分栏判定不灵敏」的根因——换径向判定：
