@@ -52,6 +52,7 @@ export function describe(root, program, options, d) {
     /declares '([^']+)' locally, but it is not exported/.exec(out.message) ??
     /^Property '([^']+)' does not exist on type 'typeof import/.exec(out.message) ??
     /^Export '([^']+)' is not defined in module/.exec(out.message) ??
+    /^'([^']+)' cannot be used as a value because it was (?:imported|exported) using '(?:import|export) type'/.exec(out.message) ??
     null
   if (m) {
     const name = m[1]
