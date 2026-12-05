@@ -13,7 +13,8 @@
     "tauri:build": "tauri build --config src-tauri/tauri.prod.conf.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deadcode": "node scripts/dead-code-report.mjs"
+    "deadcode": "node scripts/dead-code-report.mjs",
+    "shake": "node scripts/source-tree-shake.mjs"
   },
   "dependencies": {
     "@assistant-ui/ai-sdk": "^0.0.8",

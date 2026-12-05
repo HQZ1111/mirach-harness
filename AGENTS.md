@@ -8275,21 +8275,27 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 用户："27万也很多吧，能把真正用的拆分，没有用的删除吗？状态管理类的
   统一放在rust侧，这样纯ui的应该不多了"。
 - 新脚本 `scripts/dead-code-report.mjs`（`npm run deadcode`；跑一次真实 Vite
-  构建 `write:false`，约 1–2 分钟；`--list 桶名` 列文件）：把 src 下每个
-  ts/tsx/css 分进**唯一**的桶——
-  · 在跑 1131 文件 / 27.0 万行（72%）：打包模块图（入口 `src/main.tsx`，
-    含动态 import 与 `import.meta.glob`）；
-  · 仅类型 228 / 4.1 万（11%）：活代码只以 `import type` 引用（含传递闭包），
-    编译期要、不进包；
-  · 仅测试用 168 / 4.5 万（12%）：应用不引用，只有门禁测试运行时依赖；
-  · 测试 126 / 1.7 万（5%）：门禁 107 + 非门禁（上游对照）19；
-  · 孤儿 0（出现即退出码 1）；ambient `.d.ts` 2（vite-env / novnc-shim）。
-- **结论：没有能直接删的文件。** 12-03 两轮（三十四/三十五）已删 544 个
-  文件；上一条答复里说的「8.6 万行没进打包」= 仅类型 4.1 万 + 仅测试用
-  4.5 万，都有用途。要再减只有两条路，都是取舍不是清理：
-  ① 删仅类型一桶 = 先改 243 个活文件里的 264 处类型引用（等于推翻 12-02
-  「单一类型宇宙」：不手写近似类型、一律指上游真身）；
-  ② 删仅测试用一桶 = 删掉依赖它们的上游对照测试。
+  构建 `write:false`，约 1 分钟；`--list 桶名` 列文件；`--dump 文件` 导出逐
+  文件明细）把 src 下每个 ts/tsx/css 分进**唯一**的桶。**v2 口径（当前）**——
+  运行时可达只认 Rollup 模块图（`scripts/lib/build-graph.mjs` 在构建里挂只读
+  插件取 `getModuleIds/getModuleInfo` 与各 chunk 的 `modules`），类型引用用
+  TypeScript AST 补（`import type` / 内联 `type` 说明符 / `export type … from`
+  / `import('x').T`）：
+  · 在跑 1131 文件 / 27.0 万行（72%）：chunk.modules 里有渲染代码，进安装包；
+  · 零代码 161 / 4.05 万行（11%）：被在跑代码 import、Rollup 也加载了，但
+    整文件没渲染出一行（导出全被摇掉且无副作用；155 个/4.04 万行是镜像）；
+  · 仅类型 228 / 4.4 万行（12%）：活代码只以类型身份引用，不进包；
+  · 仅测试用 **0**；仅测试类型 7 / 0.12 万；测试 126 / 1.7 万（门禁 107 +
+    非门禁上游对照 19，全在 `shared/`）；孤儿 0（出现即退出码 1）。
+  在跑文件内部（估算，按顶层声明行）：interface/type 声明 1.27 万行 + 被
+  Rollup 摇掉的导出声明 1.7 万行，真正进包的约 24 万行。
+- **v1 的桶标签是错的（2026-12-05 当天更正）**：v1 用正则数 import，把
+  `import { type X } from` 与类型位置的 `import('…').T` 当成运行时引用，于是
+  报出「仅测试用 168 文件 / 4.5 万行」——实际那批是只被引用类型的文件，
+  「仅测试用」根本不存在。教训：**运行时引用只能问打包器，类型引用只能问
+  编译器，正则两头都不准**。
+- **数据结论（v2）**：约 8.5 万行（23%）hermes 代码在运行时完全用不到，只是
+  为了类型检查留在树里；处理办法见（六十四）「源码级摇树」。
 - 在跑的 27 万行构成（按文件性质）：UI 组件 tsx 11.0 万（41%）/ 样式 0.9 万
   / 状态层 5.0 万（18%：镜像 nanostores 3.7 万 + 宿主 zustand·xstate·
   tanstack 1.2 万）/ 其他逻辑 8.7 万 / 文案语言包 1.4 万。按来源：镜像
@@ -8301,13 +8307,18 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   文件 1.2 万行（在跑代码的 4.5%），UI + 样式已占 44%。搬状态的价值在消灭
   「前端镜像 + 轮询对账」一类 bug（如 12-03 的"不同会话显示一样"），不在减
   行数；镜像那 3.7 万行 nanostores 只要还在用复制的 hermes 组件就删不掉。
-- 分析脚本的三次踩坑（都导致第一版结论是错的，已用 brute-force grep 交叉
-  验证后才对）：①脚本工作目录不是仓库根时相对路径 `existsSync` 全假 →
-  导入一条都解析不到；②Windows `path.resolve` 出反斜杠，与清单的正斜杠键
-  对不上 → 相对导入全丢（镜像内部大量是相对导入）；③heredoc 写含正则的
-  JS 吃反斜杠（12-02 已记过，再犯）→ 一律用写文件工具。**做这类统计先用
-  grep 抽样交叉验证，再信结论。**
-- 产品构建既有噪音（未修）：`vite build` 报 2 条 esbuild CSS 警告
-  （`.[@container/composer(max-width:479px)]:hidden` / `:inline-flex`
-  "Unexpected token Delim('/')"）——打包版这两条容器查询规则可能被丢弃。
+- 分析脚本的踩坑（都导致第一版结论是错的）：①脚本工作目录不是仓库根时相对
+  路径 `existsSync` 全假 → 导入一条都解析不到；②Windows `path.resolve` 出反
+  斜杠，与清单的正斜杠键对不上 → 相对导入全丢；③heredoc 写含正则的 JS 吃
+  反斜杠（12-02 已记过，再犯）→ 一律用写文件工具；④Rollup `ModuleInfo` 的
+  字段是 `importedIds/dynamicallyImportedIds/importers`（没有 `imports` 数组），
+  且带 `ast/code`，同进程连跑三次构建会 OOM → `build-graph.mjs` 默认起子
+  进程、只回传小字段。**做这类统计先交叉验证再信结论。**
+- 产品构建既有噪音（2026-12-05 已修）：`vite build` 曾报 esbuild CSS 警告
+  （`conversation-background-work-trigger.tsx` 里两条 Tailwind v3 写法的任意
+  容器查询变体，生成出嵌在类规则里的非法 `@container/composer …`）。已换成
+  上游 ZCode 现行写法 `@max-[480px]/composer:hidden` / `@max-[480px]/composer:inline-flex`。
+  **注意 Tailwind v4 会扫描仓库根的 AGENTS.md 等文档**：文档里只要出现
+  完整的「变体:工具类」字面量就会进产物（修完源码后警告仍在，根因就是本文
+  旧版本里抄了一句类名）——写文档时不要贴可被识别的候选类名。
 - 门禁：src 未动（只加脚本与文档）；tsc 0 / vitest 107 文件 1210 过。
