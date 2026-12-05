@@ -933,7 +933,7 @@ cargo check 通过 / cargo test 747 过 1 ignored / npm test 1152 过（98 文
 
 ```
 npx tsc --noEmit                 # 注意：本分支 hermes-mirror 仍有历史缺模块错误（见 2026-11-22 节）
-npm test                         # 当前 1224 用例 / 103 文件（2026-11-30）
+npm test                         # 当前 1210 用例 / 107 文件（2026-12-06）
 cd src-tauri && cargo test       # 当前 756 过 / 1 ignored（2026-11-30）
 cd src-tauri && cargo check      # 0 错误（既有 warning 是上游/未用代码 lint）
 ```

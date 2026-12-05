@@ -80,7 +80,7 @@ const walk = (dir, out) => {
 }
 const all = walk(SRC, []).map(toRel).sort()
 const lineCount = new Map(all.map((p) => [p, readFileSync(SRC + '/' + p, 'utf8').split('\n').length]))
-const isGateTest = (p) => isTest(p) && gateTestMatcher(p)
+const isGateTest = (p) => isTest(p) && gateTestMatcher("src/" + p)
 const gateTests = all.filter(isGateTest)
 const otherTests = all.filter((p) => isTest(p) && !isGateTest(p))
 
