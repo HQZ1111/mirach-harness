@@ -94,7 +94,6 @@ import {
 import {
   applySessionPanels,
   captureSessionPanels,
-  deleteSessionPanels,
   loadSessionPanels,
   saveSessionPanels,
 } from './session-panel-layout'

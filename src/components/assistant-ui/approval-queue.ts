@@ -92,9 +92,6 @@ export const approvalQueue = createStore<ApprovalQueueState>((set) => ({
       return { bySession: next }
     }),
 }))
-
-export const useApprovalQueue = approvalQueue
-
 // dev 期实机注入入口（HMR 后页面里再 import 会拿到另一个 store 实例；
 // 单测无 window，靠 typeof 守卫）。
 if (import.meta.env.DEV && typeof window !== 'undefined') {

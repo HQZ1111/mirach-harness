@@ -30,20 +30,4 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     </CheckboxPrimitive.Root>
   )
 }
-
-/** The Checkbox look without a control, for rows that are themselves the toggle
- *  (a real Checkbox is a button and can't nest inside one). */
-function CheckboxMark({ checked, className }: { checked: boolean; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(BOX, 'grid place-items-center', className)}
-      data-slot="checkbox-mark"
-      data-state={checked ? 'checked' : 'unchecked'}
-    >
-      {checked && <Codicon name="check" size="0.875rem" />}
-    </span>
-  )
-}
-
-export { Checkbox, CheckboxMark }
+export { Checkbox }

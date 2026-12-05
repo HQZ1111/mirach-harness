@@ -13,30 +13,8 @@ import { arraysEqual } from '@/hermes-mirror/lib/storage'
 const APP_WINDOW_QUERIES = ['standalone', 'minimal-ui', 'window-controls-overlay'].map(
   mode => `(display-mode: ${mode})`
 )
-
-interface UserAgentBrands {
-  brands?: readonly { brand: string }[]
-}
-
-function isChromium(): boolean {
-  // userAgentData is secure-context only (absent on a plain-http LAN origin),
-  // and absent in Firefox and Safari; their UA strings carry no Chrome/ token.
-  const brands = (navigator as Navigator & { userAgentData?: UserAgentBrands }).userAgentData?.brands
-
-  return brands ? brands.some(entry => entry.brand === 'Chromium') : /Chrom(e|ium)\//.test(navigator.userAgent)
-}
-
 // Node test environments import the keybind store with no window at all.
 const canWatch = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-
-export function inChromiumAppWindow(): boolean {
-  return (
-    canWatch() &&
-    isChromium() &&
-    APP_WINDOW_QUERIES.some(query => window.matchMedia(query).matches)
-  )
-}
-
 /** Runs `listener` whenever the window's display mode changes. */
 export function onBrowserWindowKindChange(listener: () => void): () => void {
   if (!canWatch()) {

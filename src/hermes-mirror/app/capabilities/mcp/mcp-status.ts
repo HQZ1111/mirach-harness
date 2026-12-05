@@ -64,16 +64,6 @@ export function statusOf(server: McpServerEntry, probe: Probe | undefined): Serv
 
   return NEEDS_AUTH_RE.test(probe.error ?? '') ? 'needs-auth' : 'error'
 }
-
-export const STATUS_DOT = {
-  ok: 'bg-emerald-500',
-  error: 'bg-red-500',
-  'needs-auth': 'bg-amber-500',
-  probing: 'animate-pulse bg-foreground/40',
-  off: 'bg-foreground/20',
-  unknown: 'bg-foreground/20'
-} satisfies Record<ServerStatus, string>
-
 export function canAuthenticate(server: McpServerEntry, status: ServerStatus): boolean {
   const hasHeaderAuth = server.headers instanceof Object
 
@@ -83,63 +73,6 @@ export function canAuthenticate(server: McpServerEntry, status: ServerStatus): b
     !hasHeaderAuth &&
     (server.auth === 'oauth' ? status === 'needs-auth' || status === 'error' : !server.auth && status === 'needs-auth')
   )
-}
-
-export function capabilitySummary(
-  m: Translations['settings']['mcp'],
-  probe: McpTestResult,
-  server?: McpServerEntry,
-  cost?: ServerCost
-): string {
-  const toolCount = server
-    ? countEnabledTools(
-        server,
-        probe.tools.map(tool => tool.name)
-      )
-    : probe.tools.length
-
-  const parts = [m.capabilitySummary(toolCount, probe.prompts ?? 0, probe.resources ?? 0)]
-
-  if (cost && cost.tokens !== null && cost.tokens > 0) {
-    parts.push(m.costTokens(compactNumber(cost.tokens)))
-  }
-
-  if (cost && cost.uses !== null) {
-    parts.push(m.usage30d(compactNumber(cost.uses)))
-  }
-
-  return parts.join(', ')
-}
-
-export function statusLine(
-  m: Translations['settings']['mcp'],
-  status: ServerStatus,
-  probe: Probe | undefined,
-  server?: McpServerEntry,
-  cost?: ServerCost
-): string {
-  switch (status) {
-    case 'ok': {
-      const ok = okProbe(probe)
-
-      return ok ? capabilitySummary(m, ok, server, cost) : ''
-    }
-
-    case 'probing':
-      return m.statusConnecting
-
-    case 'needs-auth':
-      return m.statusNeedsAuth
-
-    case 'error':
-      return m.statusError
-
-    case 'off':
-      return m.statusOff
-
-    default:
-      return ''
-  }
 }
 
 export function serverCost(

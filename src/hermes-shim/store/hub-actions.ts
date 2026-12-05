@@ -8,8 +8,7 @@ import {
   installSkillFromHub,
   type ProfileScope,
   scanSkillHub,
-  uninstallSkillFromHub,
-  updateSkillsFromHub
+  updateSkillsFromHub,
 } from '@/hermes-shim/hermes'
 import { translateNow } from '@/hermes-mirror/i18n'
 import { queryClient } from '@/hermes-shim/lib/query-client'
@@ -172,19 +171,9 @@ async function runHubAction(
 export function installHubSkill(identifier: string, profile?: ProfileScope): Promise<void> {
   return runHubAction(identifier, 'install', () => installSkillFromHub(identifier, profile), profile)
 }
-
-export function uninstallHubSkill(identifier: string, name: string, profile?: ProfileScope): Promise<void> {
-  return runHubAction(identifier, 'uninstall', () => uninstallSkillFromHub(name, profile), profile)
-}
-
 export function updateHubSkills(profile?: ProfileScope): Promise<void> {
   return runHubAction(UPDATE_ALL_KEY, 'update', () => updateSkillsFromHub(profile), profile)
 }
-
-export function closeHubLog(): void {
-  $hubActiveLog.set(null)
-}
-
 // `hermes skills install` exits non-zero when the security scan gate refuses,
 // and its printed tail is the only signal the Desktop gets, so parse it into a
 // structured failure the toast can explain (tools-runtime-21). `--force` has

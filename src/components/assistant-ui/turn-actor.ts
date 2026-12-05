@@ -344,15 +344,6 @@ function syncRunSegment(
   }
   return messages
 }
-
-/** 本 run 段是否已有可见内容（RUN_ERROR 清段判定）。 */
-function runRowsHaveVisibleContent(rows: readonly ConversationRow[]): boolean {
-  return rows.some((row) => {
-    if (row.kind === 'text' || row.kind === 'thinking') return (row.text ?? '').trim() !== ''
-    return row.kind === 'tool' || row.kind === 'image'
-  })
-}
-
 /** 会话用量快照（ContextDisplay 数据面；RUN_FINISHED.usage 原样投影；
  * cacheWriteTokens / costUsd 为可选增补字段） */
 export interface TurnUsage {

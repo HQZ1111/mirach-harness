@@ -347,19 +347,6 @@ const liveSources = new Map<string, string>()
 
 const liveSourceKey = (profile: null | string | undefined, storedSessionId: string) =>
   `${normalizeProfileKey(profile)}\n${storedSessionId}`
-
-/** `profile`'s `session.active_list` named `storedSessionId`'s source. */
-export function noteLiveSessionSource(
-  storedSessionId: string,
-  source: null | string | undefined,
-  profile: null | string | undefined
-) {
-  if (source) {
-    liveSources.set(liveSourceKey(profile, storedSessionId), source)
-    trimOldest(liveSources)
-  }
-}
-
 /** A messaging conversation delivers its completion to its own platform; a
  *  Desktop observer is not an unread recipient of it at the busy-to-idle edge. Looks in every loaded
  *  slice, the project tree included: it lists messaging rows and is the only loaded copy of one older
@@ -447,68 +434,6 @@ export function ackStoredSessionId(storedSessionId: null | string, profileHint?:
 
   if (next.length !== markers.length) {
     setMarkerBucket(profile, next)
-  }
-}
-
-/** Sidebar "Mark all as read" — ack every LOADED row (watermark := its current
- *  count, markers retired) so the persisted layer doesn't repaint the dots the
- *  user just dismissed on the next list refresh. Rows not loaded keep their
- *  state: an unseen session in a collapsed profile stays honestly unread. */
-export function ackAllSessionsRead(): void {
-  for (const row of rowsFor([$sessions.get(), $cronSessions.get(), $messagingSessions.get()])) {
-    ackSessionRow(row)
-  }
-}
-
-/** DELETE/ARCHIVE CLEANUP — the session is gone from the user's world, so its
- *  watermark and marker are dead weight. Drops every candidate id (stored id,
- *  live id, lineage root) from both persisted records in `profile`'s bucket
- *  and from the transient atom. Same-id sessions in other profiles survive. */
-export function forgetSessionUnread(
-  candidateIds: readonly (null | string | undefined)[],
-  profile?: null | string
-): void {
-  const ids = new Set(candidateIds.filter((id): id is string => Boolean(id)))
-
-  if (!ids.size) {
-    return
-  }
-
-  const key = normalizeProfileKey(profile)
-  const seen = $sessionSeenCounts.get()
-  const counts = seen[key]
-
-  if (counts) {
-    const kept = Object.fromEntries(Object.entries(counts).filter(([id]) => !ids.has(id)))
-
-    if (Object.keys(kept).length !== Object.keys(counts).length) {
-      const next = { ...seen }
-
-      if (Object.keys(kept).length) {
-        next[key] = kept
-      } else {
-        delete next[key]
-      }
-
-      $sessionSeenCounts.set(next)
-    }
-  }
-
-  const markers = $unreadFinishedMarkers.get()[key]
-
-  if (markers) {
-    const kept = markers.filter(id => !ids.has(id))
-
-    if (kept.length !== markers.length) {
-      setMarkerBucket(key, kept)
-    }
-  }
-
-  const current = $unreadFinishedSessionIds.get()
-  const nextIds = current.filter(id => !ids.has(id))
-
-  if (nextIds.length !== current.length) {
-    $unreadFinishedSessionIds.set(nextIds)
   }
 }
 

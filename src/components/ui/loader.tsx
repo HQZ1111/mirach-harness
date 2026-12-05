@@ -2,7 +2,7 @@ import { type ComponentProps, useEffect, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
 
-export const LOADER_TYPES = [
+const LOADER_TYPES = [
   'original-thinking',
   'thinking-five',
   'thinking-nine',

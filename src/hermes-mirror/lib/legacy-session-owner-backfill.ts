@@ -32,12 +32,6 @@ import { resolveLegacyOwnerBackfillScope } from '@/hermes-mirror/lib/session-own
 import { $connectionsRegistry, hasRegistryTopology } from '@/hermes-mirror/store/connection-registry-state'
 
 const attemptedScopes = new Set<string>()
-
-/** Test seam: forget which scopes were already backfilled this renderer. */
-export function resetLegacyOwnerBackfillAttempts(): void {
-  attemptedScopes.clear()
-}
-
 function scopeKey(connectionId: null | string, profile: null | string): string {
   return `${connectionId ?? 'local'}::${profile ?? ''}`
 }

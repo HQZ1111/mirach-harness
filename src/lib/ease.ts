@@ -89,8 +89,6 @@ const readEase = (name: string, fb: readonly [number, number, number, number]) =
 }
 
 export const EASE_OUT = readEase('--beui-ease-out', [0.16, 1, 0.3, 1] as const)
-export const EASE_IN_OUT = readEase('--beui-ease-in-out', [0.77, 0, 0.175, 1] as const)
-export const EASE_DRAWER = readEase('--beui-ease-drawer', [0.32, 0.72, 0, 1] as const)
 
 /** CSS string form of EASE_OUT for inline style transitions.（令牌同源值） */
 export const EASE_OUT_CSS = 'cubic-bezier(0.16, 1, 0.3, 1)'
@@ -106,48 +104,18 @@ export const SLIDE_EASE_CSS = 'cubic-bezier(0.22, 0.61, 0.36, 1)'
 
 /** Press feedback on buttons and other tappable surfaces. */
 export const SPRING_PRESS = springOf('press', { stiffness: 500, damping: 30, mass: 0.6 })
-
-/** Content swaps — label/icon slots trading places inside a control. */
-export const SPRING_SWAP = springOf('swap', { stiffness: 460, damping: 30, mass: 0.55 })
-
 /** Overlay panel entrances — modals and sheets summoned by pointer. */
 export const SPRING_PANEL = springOf('panel', { stiffness: 420, damping: 40, mass: 0.5 })
 
 /** Shared-layout glides — pills, indicators and panels morphing between positions. */
 export const SPRING_LAYOUT = springOf('layout', { stiffness: 360, damping: 32, mass: 0.6 })
 
-/** Cursor-follow physics for decorative mouse tracking (magnetic, tilt, dock). */
-export const SPRING_MOUSE = springOf('mouse', { stiffness: 200, damping: 15, mass: 0.3 })
-
-/** Dragged handles and fills (sliders) — critically damped `useSpring` config,
- * so the value follows the pointer butterily and never rebounds off an end. */
-export const SPRING_GLIDE = springOf('glide', { stiffness: 700, damping: 50, mass: 0.5 })
-
-// ── 组件特异 spring（2026-10-16 令牌统一版：原散落在各 vendored 组件的
-//    本地常量全部收拢到 tokens.css「spring 组」，此处读取、组件改 import——
-//    数值唯一源头。原组件本地常量删除，头注释注明令牌来源） ──
-
-/** Tabs 指示器（刻意无过冲：可滚动列表里过冲=瞬时滚动条+布局抖动） */
-export const SPRING_TABS = springOf('tabs', { stiffness: 245, damping: 36, mass: 1.2 })
 
 /** Toast 堆叠（layout/进出） */
 export const SPRING_TOAST_STACK = springOf('toast', { stiffness: 420, damping: 34, mass: 0.75 })
 
-// goo（液滴粘性合并）相关的 POPOVER_GOO* 导出随 goo-layer.tsx 一起删除
-// （2026-11-22 用户："这个弹窗效果组件就不要了，换成默认的弹窗效果"）：
-// 菜单/popover 现在走 tw-animate 的默认 fade+zoom。
 
-/** Select 展开（visualDuration 式） */
-export const SELECT_OPEN = visualSpringOf('unfold', { dur: 0.2, bounce: 0.12 })
 
-/** Bouncy Accordion（duration 式：行位移不许 y 过冲——会漂出落点） */
-export const ACCORDION_ROW = durSpringOf('accordion-row', { dur: 0.55, bounce: 0.38 })
-export const ACCORDION_OPEN = durSpringOf('accordion-open', { dur: 0.58, bounce: 0.32 })
-export const ACCORDION_CLOSE = durSpringOf('accordion-close', { dur: 0.46, bounce: 0.26 })
-export const ACCORDION_CHEVRON = durSpringOf('accordion-chevron', { dur: 0.42, bounce: 0.28 })
 
-/** Color Picker 放大镜升起 */
-export const MAGNIFIER_RISE = springOf('loupe', { stiffness: 520, damping: 24, mass: 0.6 })
 
-/** Popover-Morph 进场（非回弹 spring 260ms 内静止，比 SPRING_PANEL 慢尾更合） */
-export const MORPH_ENTER = durSpringOf('morph', { dur: 0.26, bounce: 0 })
+

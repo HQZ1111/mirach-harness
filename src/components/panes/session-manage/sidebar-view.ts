@@ -268,18 +268,6 @@ export function loadInitialManual(
   if (manualRaw !== null) return parseManual(manualRaw)
   return Object.keys(orderRecord).length > 0
 }
-
-// ── 排序纯函数（hermes store/sidebar-sort.ts 的 $sidebarSessionRankIds
-//    同构：updated → 空排名，recency 即到达序；created → started_at 降序
-//    （rankBy 'created' = -started_at）；status → sessionStatusRank 升序
-//    （sidebar-sort.ts:25-27）；tokens → -(input+output) 降序
-//    （sidebar-sort.ts:28-29）。tie = recency（hermes 依赖 [...sessions]
-//    的新近基准序 + 稳定 sort；此处显式补二级键）────────────────────────
-
-/** 行的参与排序名（空/缺省标题按 'New Chat'，与 matchesTitleSearch 同约定）。 */
-export const sessionSortTitle = (title: string | undefined): string =>
-  title && title.length > 0 ? title : 'New Chat'
-
 const idCompare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 /** 创建时间降序（hermes rankBy 'created'：-started_at——同毫秒按 id 定序）。 */

@@ -12,24 +12,6 @@
 
 /** Managed field keys the guided builder can edit. */
 export type PersonaFieldKey = 'personality' | 'voice' | 'about';
-
-interface PersonaSectionDef {
-  key: PersonaFieldKey;
-  /** Canonical `## ` heading text this field maps to inside SOUL.md. */
-  heading: string;
-}
-
-/**
- * The sections the guided builder owns. `Personality` and `Voice` already ship
- * in the bundled SOUL.md; `About You` is created on demand the first time the
- * user fills it in. Anything not listed here is preserved verbatim.
- */
-const PERSONA_SECTIONS: readonly PersonaSectionDef[] = [
-  { key: 'personality', heading: 'Personality' },
-  { key: 'voice', heading: 'Voice' },
-  { key: 'about', heading: 'About You' },
-] as const;
-
 type PersonaFields = Record<PersonaFieldKey, string>;
 
 const HEADING_FOR: Record<PersonaFieldKey, string> = {
@@ -117,13 +99,4 @@ export function applyPersonaField(soul: string, key: PersonaFieldKey, value: str
   if (!nextBody) return soul;
   const base = soul.replace(/\n*$/, '\n');
   return `${base}\n## ${heading}\n\n${nextBody}\n`;
-}
-
-/** Apply every managed field at once (used for save-all / tests). */
-export function applyPersonaFields(soul: string, fields: PersonaFields): string {
-  let next = soul;
-  for (const { key } of PERSONA_SECTIONS) {
-    next = applyPersonaField(next, key, fields[key]);
-  }
-  return next;
 }

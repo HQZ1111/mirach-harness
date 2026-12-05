@@ -9,12 +9,8 @@
  */
 
 import { findGroupOfPane } from '@/hermes-mirror/components/pane-shell/tree/model'
-import { $activeTreeGroup, $layoutTree } from '@/hermes-mirror/components/pane-shell/tree/store'
+import { $activeTreeGroup } from '@/hermes-mirror/components/pane-shell/tree/store'
 import type { RightRailTabId } from '@/hermes-mirror/store/layout'
-
-/** Pane id prefix for a preview tab. Must match `preview-tile.tsx`. */
-export const PREVIEW_TILE_PREFIX = 'preview-tile'
-
 type ExplicitOpen = {
   tabId: RightRailTabId
   /** `$activeTreeGroup` when the open happened. Unchanged means follow is
@@ -28,42 +24,4 @@ let explicit: ExplicitOpen | null = null
  *  follow from that select already sees the guard. */
 export function noteExplicitPreviewOpen(tabId: RightRailTabId): void {
   explicit = { activeGroupAtSelect: $activeTreeGroup.get(), tabId }
-}
-
-export function clearExplicitPreviewOpen(): void {
-  explicit = null
-}
-
-function paneGroupId(tabId: string): null | string {
-  const tree = $layoutTree.get()
-
-  if (!tree) {
-    return null
-  }
-
-  return findGroupOfPane(tree, `${PREVIEW_TILE_PREFIX}:${tabId}`)?.id ?? null
-}
-
-/**
- * True when copying `sourceGroupId`'s preview would overwrite an explicit
- * open that lives in a different group, and the user has not focused a
- * different zone since that open.
- */
-export function explicitOpenBlocksZone(sourceGroupId: null | string, openTabIds: readonly string[]): boolean {
-  if (!explicit || !openTabIds.includes(explicit.tabId)) {
-    return false
-  }
-
-  if (sourceGroupId !== explicit.activeGroupAtSelect) {
-    return false
-  }
-
-  const openedIn = paneGroupId(explicit.tabId)
-
-  // Not placed yet: the stale zone must not win the race with reveal.
-  if (!openedIn) {
-    return true
-  }
-
-  return openedIn !== sourceGroupId
 }

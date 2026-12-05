@@ -145,10 +145,5 @@ const writeHermesConfigCache =
       // carried over explicitly here.
       return record ? retainConfigReadOrigin(record, previous) : record
     })
-
-export const setHermesConfigCache = writeHermesConfigCache(() => hermesConfigKey())
 export const hermesConfigCacheWriter = (profile?: ProfileScope) =>
   writeHermesConfigCache(() => hermesConfigKey(profile))
-
-export const invalidateHermesConfig = (profile?: ProfileScope) =>
-  queryClient.invalidateQueries({ queryKey: hermesConfigKey(profile) })

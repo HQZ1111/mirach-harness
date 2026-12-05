@@ -33,14 +33,6 @@ export function queueSendNow(id: string): Promise<void> {
   }
   return handlers.sendNow(id)
 }
-
-export function queueSteer(id: string): Promise<void> {
-  if (!handlers) {
-    return Promise.reject(new Error('[queue] runtime 尚未就绪——无法引导'))
-  }
-  return handlers.steer(id)
-}
-
 /** composer 侧登记「把文本放进输入框并聚焦」的实现（队列项「退回来修改」）。 */
 let composerTextHandler: ((text: string) => void) | null = null
 

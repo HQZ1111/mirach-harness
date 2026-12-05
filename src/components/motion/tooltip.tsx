@@ -57,16 +57,6 @@ const TimingContext = createContext<TooltipTiming>({ delay: 120, closeDelay: 0, 
 export interface TooltipProviderProps extends Partial<TooltipTiming> {
   children: ReactNode;
 }
-
-/** Shared timing for every tooltip inside it. Optional: tooltips work without one. */
-export function TooltipProvider({ children, ...timing }: TooltipProviderProps) {
-  const parent = useContext(TimingContext);
-  const { delay = parent.delay, closeDelay = parent.closeDelay, skipDelay = parent.skipDelay } =
-    timing;
-  const value = useMemo(() => ({ delay, closeDelay, skipDelay }), [delay, closeDelay, skipDelay]);
-  return <TimingContext.Provider value={value}>{children}</TimingContext.Provider>;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Root                                                                       */
 /* -------------------------------------------------------------------------- */

@@ -1,5 +1,5 @@
 export { hasAnsi, sanitizeAnsiForRender, stripAnsi } from './ansi'
-export { backendScopeKey, backendScopePrefix, LOCAL_CONNECTION_ID, registryBackendScopeKey } from './backend-scope'
+export { backendScopeKey, LOCAL_CONNECTION_ID, registryBackendScopeKey } from './backend-scope'
 export {
   BILLING_REFUSAL_POLICY,
   type BillingRecovery,
@@ -28,8 +28,8 @@ export type {
   UsageModelData
 } from './billing-types'
 export { groupCatalogPlugins, PLUGIN_CATEGORIES, PLUGIN_CATEGORY_ORDER, sortCatalogPlugins } from './catalog-browse'
-export { type FeaturedCandidate, featuredPicks, isOfficialSkillSource, OFFICIAL_SKILL_SOURCES, pickFeatured } from './catalog-featured'
-export { pluginCatalogInstallUrl, skillCatalogInstallIdentifier, skillCatalogInstallUrl } from './catalog-install'
+export { type FeaturedCandidate, featuredPicks, isOfficialSkillSource, OFFICIAL_SKILL_SOURCES } from './catalog-featured'
+export { skillCatalogInstallIdentifier } from './catalog-install'
 export {
   driveChargeSettlement,
   SETTLEMENT_MAX_RETRY_AFTER_MS,
@@ -40,15 +40,13 @@ export {
 } from './charge-settlement'
 export {
   contrastRatio,
-  darken,
   ensureContrast,
-  lighten,
   mix,
   parseColor,
   readableOn,
   relativeLuminance,
   type Rgb,
-  toHex
+  toHex,
 } from './color'
 export {
   createCronTriggerController,
@@ -67,7 +65,7 @@ export { fileUrlToNativePath } from './file-url'
 export { compactNumber } from './format'
 export { type FuzzyMatch, fuzzyRank, fuzzyScore, fuzzyScoreMulti, type RankedItem } from './fuzzy'
 export * from './gateway-events'
-export { HERMES_CLOUD_MANAGED, isHermesCloudUrl } from './hermes-cloud'
+export { isHermesCloudUrl } from './hermes-cloud'
 export {
   applyDocumentLocale,
   type EndonymLocale,
@@ -81,12 +79,10 @@ export {
   DEFAULT_HEARTBEAT_DEADLINE_MS,
   DEFAULT_HEARTBEAT_INTERVAL_MS,
   type GatewayRequestId,
-  isUndeliveredCorrectionRefusal,
   JSON_RPC_INTERNAL_ERROR,
   JSON_RPC_METHOD_NOT_FOUND,
   jsonRpcErrorFromFrame,
   type JsonRpcErrorPayload,
-  jsonRpcErrorReason,
   type JsonRpcFrame,
   JsonRpcGatewayError,
   JsonRpcRequestChannel,
@@ -95,16 +91,15 @@ export {
   type ServerRequest,
   type ServerRequestHandler,
   type ServerRequestParams,
-  wireFrameText
+  wireFrameText,
 } from './json-rpc-channel'
 export {
-  APPROVAL_RESPOND_TIMEOUT_MS,
   type ConnectionState,
   type GatewayClientOptions,
   GatewayEventHub,
   isGatewayWebSocketUrl,
   JsonRpcGatewayClient,
-  type WebSocketLike
+  type WebSocketLike,
 } from './json-rpc-gateway'
 export { modelSearchText } from './model-search-text'
 export {
@@ -126,12 +121,9 @@ export {
   usageTone
 } from './plan-usage'
 export {
-  DEFAULT_REASONING_EFFORT,
-  isReasoningEffort,
-  REASONING_EFFORT_VALUES,
   REASONING_EFFORTS,
   type ReasoningEffort,
-  type ReasoningEffortValue
+  type ReasoningEffortValue,
 } from './reasoning-effort'
 export {
   isStableOpen,
@@ -154,17 +146,11 @@ export {
   type AliasCommandDispatchResponse,
   type CommandDispatchResponse,
   type ExecCommandDispatchResponse,
-  hyphenatedSlashName,
-  looksLikeSlashCommand,
-  lookupSlashName,
-  parseCommandDispatch,
   type ParsedSlashCommand,
-  parseSlashCommand,
   type PrefillCommandDispatchResponse,
-  registeredSlashKey,
   type SendCommandDispatchResponse,
   type SkillCommandDispatchResponse,
-  SLASH_COMMAND_RE
+  SLASH_COMMAND_RE,
 } from './slash'
 
 export {
@@ -174,36 +160,24 @@ export {
   type ThemePresetPalette
 } from './theme-presets'
 export {
-  backgroundMaterialFor,
   clampIntensity,
   DEFAULT_GLASS_MATERIAL,
   DEFAULT_GLASS_SCOPE,
   GLASS_MATERIALS,
   GLASS_SCOPES,
-  glassActive,
   type GlassMaterial,
   glassMaterialForPicker,
   glassMaterialsFor,
   type GlassScope,
-  glassSupportedOn,
   glassSurfaceKeep,
   normalizeMaterial,
   normalizeMode,
   normalizeScope,
-  normalizeState,
-  TRANSLUCENCY_CURVE,
   TRANSLUCENCY_MAX,
   TRANSLUCENCY_MIN,
-  TRANSLUCENCY_OPACITY_FLOOR,
-  TRANSLUCENCY_STEP,
   type TranslucencyMode,
   type TranslucencyState,
-  translucencySupportedOn,
-  vibrancyFor,
-  windowOpacityFor,
-  WINDOWS_BACKGROUND_MATERIALS,
-  WINDOWS_GLASS_MIN_BUILD,
-  type WindowsBackgroundMaterial
+  type WindowsBackgroundMaterial,
 } from './translucency'
 
 export { type UpdateDebt, updateDebt, type UpdateDebtReceipt, type UpdateDebtStep } from './update-debt'
@@ -217,7 +191,6 @@ export {
 } from './usage-tick'
 export {
   BROWSER_NATIVE_DIAL,
-  buildHermesWebSocketUrl,
   type GatewayAuthMode,
   GatewayReauthRequiredError,
   type GatewayWsConnection,
@@ -227,5 +200,5 @@ export {
   normalizeBasePath,
   resolveGatewayWsUrl,
   type ResolveGatewayWsUrlDeps,
-  type WebSocketAuthParam
+  type WebSocketAuthParam,
 } from './websocket-url'

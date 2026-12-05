@@ -138,31 +138,6 @@ export function unflattenMessages(flat: FlatMessages, base?: unknown): Record<st
 
   return root
 }
-
-/** Every leaf's dotted path, sorted. Function-valued leaves are keys too
- *  (a pack overrides them with a positional-placeholder string); arrays are
- *  one leaf. This is the key set `locales/_keys.<surface>.json` publishes for
- *  pack validation. */
-export function flattenMessageKeys(tree: unknown, prefix = ''): string[] {
-  if (!isRecord(tree)) {
-    return prefix ? [prefix] : []
-  }
-
-  const keys: string[] = []
-
-  for (const [key, value] of Object.entries(tree)) {
-    const path = prefix ? `${prefix}.${key}` : key
-
-    if (isRecord(value)) {
-      keys.push(...flattenMessageKeys(value, path))
-    } else {
-      keys.push(path)
-    }
-  }
-
-  return keys.sort()
-}
-
 // Endonyms (native names) for the language pickers so users recognize their
 // language regardless of the current UI language. No country flags: languages
 // are not countries (English ≠ GB, Portuguese ≠ PT, Chinese variants ≠ any

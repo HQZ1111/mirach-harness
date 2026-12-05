@@ -17,7 +17,7 @@
  * .gitkeep）——设置页行下用 note 明示，不假装全站已翻译。
  */
 
-export const LOCALES = ['zh-CN', 'en'] as const
+const LOCALES = ['zh-CN', 'en'] as const
 export type AppLocale = (typeof LOCALES)[number]
 
 /** 语言选项（上游 LanguageSelect 的 flag + label 形态，只留两种）。 */
@@ -104,10 +104,4 @@ export function readTimezone(): string {
 
 export function setTimezonePref(tz: string): void {
   writeRaw(TIMEZONE_KEY, tz)
-}
-
-/** 实际生效的 IANA 时区（'device' → 设备时区）。 */
-export function effectiveTimeZone(): string {
-  const pref = readTimezone()
-  return pref === 'device' ? deviceTimeZone() : pref
 }

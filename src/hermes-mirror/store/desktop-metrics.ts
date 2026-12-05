@@ -39,35 +39,8 @@ import { $workspaceMode } from '@/hermes-mirror/components/pane-shell/workspace-
 import { KEYBIND_ACTION_IDS, KEYBIND_READONLY } from '@/hermes-mirror/lib/keybinds/actions'
 import { readJson, writeJson } from '@/hermes-mirror/lib/storage'
 
-import { type DesktopFrameConsent, DesktopFrameMetrics } from './desktop-metrics-frames'
+import { DesktopFrameMetrics } from './desktop-metrics-frames'
 import type { SharedMetricsRequester } from './shared-metrics'
-
-// ── closed vocabularies ───────────────────────────────────────────────────────
-
-/** Settings views (SETTINGS_VIEWS in app/settings/index.tsx) → area. */
-const SETTINGS_AREAS: Record<string, DesktopFeatureArea> = {
-  about: 'settings_about',
-  billing: 'settings_billing',
-  'config:advanced': 'settings_config_advanced',
-  'config:appearance': 'settings_config_appearance',
-  'config:browser': 'settings_config_browser',
-  'config:chat': 'settings_config_chat',
-  'config:memory': 'settings_config_memory',
-  'config:model': 'settings_config_model',
-  'config:safety': 'settings_config_safety',
-  'config:voice': 'settings_config_voice',
-  'config:workspace': 'settings_config_workspace',
-  // Legacy alias: the Connections tab redirects to Gateways.
-  connections: 'settings_gateway',
-  gateway: 'settings_gateway',
-  keybinds: 'settings_keybinds',
-  keys: 'settings_keys',
-  notifications: 'settings_notifications',
-  providers: 'settings_providers',
-  sessions: 'settings_sessions',
-  vault: 'settings_vault'
-}
-
 export type DesktopFeatureArea =
   | 'agents'
   | 'artifacts'
@@ -116,43 +89,6 @@ export type DesktopFeatureArea =
   | 'voice_conversation'
   | 'voice_dictation'
   | 'webhooks'
-
-/** First path segment of a full-page route (APP_ROUTES) → area. Chat paths carry session ids and map to nothing. */
-const ROUTE_AREAS: Record<string, DesktopFeatureArea> = {
-  agents: 'agents',
-  artifacts: 'artifacts',
-  capabilities: 'capabilities',
-  'command-center': 'command_center',
-  cron: 'cron',
-  kanban: 'kanban',
-  messaging: 'messaging',
-  profiles: 'profiles',
-  'session-import': 'session_import',
-  settings: 'settings_other',
-  starmap: 'starmap',
-  webhooks: 'webhooks'
-}
-
-export function settingsArea(view: string): DesktopFeatureArea {
-  return SETTINGS_AREAS[view] ?? 'settings_other'
-}
-
-/** The area a full-page route opens, or null for chat/session routes. Contributed
- *  plugin pages (one-segment paths the core does not own) are `extension_page`. */
-export function routeArea(pathname: string, contributedPaths: readonly string[] = []): DesktopFeatureArea | null {
-  const segment = pathname.replace(/^\/+/, '').split(/[/?#]/)[0] ?? ''
-
-  if (!segment || segment === 'settings') {
-    return null
-  }
-
-  if (ROUTE_AREAS[segment]) {
-    return ROUTE_AREAS[segment]
-  }
-
-  return contributedPaths.includes(`/${segment}`) ? 'extension_page' : null
-}
-
 export type DesktopFrictionKind =
   'backend_disconnect' | 'error_toast' | 'notice_dismissed' | 'renderer_crash' | 'slow_frame'
 
@@ -198,63 +134,12 @@ export type DesktopNoticeId =
   | 'voice_live_unavailable'
   | 'voice_stop_hint'
 
-/** Stable toast ids the Desktop code passes to notify() → notice id. */
-const NOTICE_IDS: Record<string, DesktopNoticeId> = {
-  'artifacts-partial-load': 'artifacts_partial_load',
-  'backend-contract-skew': 'backend_skew',
-  'client-update-after-backend': 'client_behind',
-  'composer-queue-stuck': 'composer_queue_stuck',
-  'desktop-build-discontinued': 'build_discontinued',
-  'desktop-update-available': 'update_available',
-  'gui-contract-skew': 'gui_skew',
-  'install-method-not-supported': 'install_method',
-  'runtime-not-ready': 'runtime_not_ready',
-  'terminal-backend-unavailable': 'terminal_backend',
-  'voice-live-unavailable': 'voice_live_unavailable',
-  'voice-stop-hint': 'voice_stop_hint'
-}
-
-/** Toast ids with a data suffix (session id, provider, server key): only the prefix counts. */
-const NOTICE_PREFIXES: readonly (readonly [string, DesktopNoticeId])[] = [
-  ['billing-block:', 'billing_block'],
-  ['composer-background-queue-stuck-', 'background_queue_stuck'],
-  ['credits.', 'credits'],
-  ['gateway-error:', 'gateway_error'],
-  ['mcp-health-', 'mcp_health'],
-  ['model-warning-confirm-', 'model_warning'],
-  ['session-compress:', 'session_compress']
-]
-
-export function noticeIdForToast(id: string): DesktopNoticeId {
-  return NOTICE_IDS[id] ?? NOTICE_PREFIXES.find(([prefix]) => id.startsWith(prefix))?.[1] ?? 'other'
-}
-
 export type RendererCrashDetail = 'crash' | 'killed' | 'oom' | 'other'
 export type BackendDisconnectDetail = 'backend_exit' | 'network' | 'other' | 'timeout'
 export type SlowFrameBucket = '100ms_to_250ms' | '1s_to_5s' | '250ms_to_1s' | 'gte_5s'
-
-export function slowFrameBucket(durationMs: number): SlowFrameBucket | null {
-  if (!(durationMs >= 100)) {
-    return null
-  }
-
-  return durationMs < 250
-    ? '100ms_to_250ms'
-    : durationMs < 1000
-      ? '250ms_to_1s'
-      : durationMs < 5000
-        ? '1s_to_5s'
-        : 'gte_5s'
-}
-
 /** Long-animation-frame histogram buckets: the browser reports frames of 50 ms and up, so the first
  *  band sits below the 100 ms slow_frame threshold; the rest match slowFrameBucket. */
 export type LongFrameBucket = '50ms_to_100ms' | SlowFrameBucket
-
-export function longFrameBucket(durationMs: number): LongFrameBucket | null {
-  return durationMs >= 50 && durationMs < 100 ? '50ms_to_100ms' : slowFrameBucket(durationMs)
-}
-
 export type DesktopFrictionDetail =
   BackendDisconnectDetail | DesktopNoticeId | ErrorToastCategory | RendererCrashDetail | SlowFrameBucket
 
@@ -333,10 +218,7 @@ const FRICTION_DAILY_CAP = 20
 const SLOW_FRAME_DAILY_CAP = 5
 const DISLIKE_DAILY_CAP = 20
 const QUICK_CLOSE_MS = 5000
-const RAGE_CLICK_WINDOW_MS = 1000
-const RAGE_CLICK_COUNT = 3
-/** A gap between interactions longer than this is idle, not active time. */
-export const ACTIVE_IDLE_GAP_MS = 5 * 60_000
+
 const PENDING_DAYS_MAX = 7
 
 const LONG_FRAME_BUCKETS: readonly LongFrameBucket[] = [
@@ -348,9 +230,6 @@ const LONG_FRAME_BUCKETS: readonly LongFrameBucket[] = [
 ]
 
 const QUEUE_MAX = 50
-const PRE_CONSENT_MAX = 100
-const DROP_SETTLE_MS = 3000
-
 // ── state ─────────────────────────────────────────────────────────────────────
 
 interface ModeDay {
@@ -389,17 +268,11 @@ const LAUNCH_ID = randomUuid()
 let scope = scopeKey('|default')
 let request: SharedMetricsRequester | null = null
 let queue: [string, Record<string, unknown>][] = []
-let flushingDays = false
-/** Onboarding transitions before the consent answer (memory only); null once the answer is known. */
-let preConsent: (() => void)[] | null = []
 let botCount = 0
-let lastInteractionAt = 0
 const areaOpenedAt = new Map<string, number>()
 const openFlows = new Map<DesktopFlowId, boolean>()
 let pendingDrop: { detail: BackendDisconnectDetail; timer: ReturnType<typeof setTimeout> } | null = null
-let lastBackendExitAt = 0
 const recentClicks = new Map<string, number[]>()
-let visibleMaxSpanMs = 0
 let frameMetrics: DesktopFrameMetrics | null = null
 let gateOwner = 0
 
@@ -617,7 +490,7 @@ export function recordFeatureUse(area: DesktopFeatureArea, now = Date.now()): vo
 }
 
 /** An area closed: within QUICK_CLOSE_MS of opening it is a quick_close dislike. */
-export function noteAreaClosed(area: DesktopFeatureArea, now = Date.now()): void {
+function noteAreaClosed(area: DesktopFeatureArea, now = Date.now()): void {
   const openedAt = areaOpenedAt.get(area)
 
   areaOpenedAt.delete(area)
@@ -635,25 +508,6 @@ export function trackArea(area: DesktopFeatureArea, open: boolean, now = Date.no
     noteAreaClosed(area, now)
   }
 }
-
-/** A flow/dialog opened (true) or closed (false). Closing one that never
- *  reached `completeFlow` is a `cancelled` dislike. */
-export function trackFlow(flow: DesktopFlowId, open: boolean): void {
-  if (open) {
-    openFlows.set(flow, false)
-
-    return
-  }
-
-  const completed = openFlows.get(flow)
-
-  openFlows.delete(flow)
-
-  if (completed === false) {
-    recordDislike('cancelled', flow)
-  }
-}
-
 /** The open flow did what it was opened for (a palette command ran, a model was picked). */
 export function completeFlow(flow: DesktopFlowId): void {
   if (openFlows.has(flow)) {
@@ -661,43 +515,8 @@ export function completeFlow(flow: DesktopFlowId): void {
   }
 }
 
-/** The primary gateway socket dropped after a healthy boot. Classified a few
- *  seconds later: a backend process exit around it makes it `backend_exit`, a
- *  gateway switch starting in the window (Restart Hermes recycles the backend
- *  before the switch flag rises) cancels it. */
-export function noteBackendDrop(reason: 'timeout' | null, now = Date.now()): void {
-  if (pendingDrop || $desktopMetricsGate.get() !== 'on') {
-    return
-  }
-
-  const detail: BackendDisconnectDetail =
-    now - lastBackendExitAt < DROP_SETTLE_MS ? 'backend_exit' : (reason ?? 'network')
-
-  pendingDrop = {
-    detail,
-    timer: setTimeout(() => {
-      const settled = pendingDrop
-
-      pendingDrop = null
-
-      if (settled) {
-        recordFriction('backend_disconnect', settled.detail)
-      }
-    }, DROP_SETTLE_MS)
-  }
-}
-
-/** Main reported the local backend process exited (not during a switch). */
-export function noteBackendExited(now = Date.now()): void {
-  lastBackendExitAt = now
-
-  if (pendingDrop) {
-    pendingDrop.detail = 'backend_exit'
-  }
-}
-
 /** A deliberate gateway switch began: a drop still settling was part of it. */
-export function cancelPendingBackendDrop(): void {
+function cancelPendingBackendDrop(): void {
   if (pendingDrop) {
     clearTimeout(pendingDrop.timer)
     pendingDrop = null
@@ -731,375 +550,6 @@ export function recordDislike(
   })
 }
 
-const MAX_SETTING_KEYS_PER_SAVE = 10
-
-/** Dotted leaf keys of a config patch (`display.show_reasoning`). Arrays are leaves. */
-export function configPatchKeys(patch: unknown, prefix = ''): string[] {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
-    return prefix ? [prefix] : []
-  }
-
-  return Object.entries(patch as Record<string, unknown>).flatMap(([key, value]) =>
-    configPatchKeys(value, prefix ? `${prefix}.${key}` : key)
-  )
-}
-
-/** A Settings autosave landed. Only keys the config schema publishes go out (never a key below a
- *  user-named container such as `providers.<name>`); the backend reads the saved values itself and
- *  records whether each moved to or away from its default. */
-export function recordSettingsSaved(
-  patch: unknown,
-  published: Readonly<Record<string, unknown>>,
-  profile?: null | string
-): void {
-  const keys = configPatchKeys(patch).filter(key => Object.hasOwn(published, key))
-
-  for (const key of keys.slice(0, MAX_SETTING_KEYS_PER_SAVE)) {
-    recordDislike('setting_off_default', 'setting', key, profile)
-  }
-}
-
-/** A shipped feature toggled. Only the on→off edge is a signal. */
-export function recordFeatureToggle(toggle: DesktopFeatureToggle, wasOn: boolean, isOn: boolean): void {
-  if (wasOn && !isOn) {
-    recordDislike('feature_disabled', toggle)
-  }
-}
-
-/** A button/shortcut/palette/menu press, aggregated per day and reported once in the daily report. */
-export function recordAction(rawAction: string, via: DesktopActionVia, now = Date.now()): void {
-  const action = ACTION_IDS.has(rawAction) ? rawAction : 'other'
-
-  void withState(current => {
-    const key = `${action}|${via}`
-
-    current.today.actions[key] = (current.today.actions[key] ?? 0) + 1
-  })
-
-  if (via !== 'click' || $desktopMetricsGate.get() !== 'on') {
-    return
-  }
-
-  const clicks = [...(recentClicks.get(action) ?? []).filter(at => now - at < RAGE_CLICK_WINDOW_MS), now]
-
-  if (clicks.length >= RAGE_CLICK_COUNT) {
-    recentClicks.delete(action)
-    recordDislike('rage_click', action)
-  } else {
-    recentClicks.set(action, clicks)
-  }
-}
-
-/** A user interaction (pointer/key/wheel): active time accrues to the current
- *  Desktop mode for every gap up to ACTIVE_IDLE_GAP_MS; a longer gap was idle. */
-export function noteInteraction(now = Date.now(), mode: DesktopMode = $workspaceMode.get()): void {
-  const gap = lastInteractionAt ? now - lastInteractionAt : 0
-
-  lastInteractionAt = now
-
-  void withState(current => {
-    const entry = (current.today.modes[mode] ??= { activeMs: 0, messages: 0 })
-
-    if (gap > 0 && gap <= ACTIVE_IDLE_GAP_MS) {
-      entry.activeMs += gap
-    }
-  })
-}
-
-/** The user sent a message from a session in `mode` (a bot-owned tile is `bots`). */
-export function noteMessageSent(mode: DesktopMode = $workspaceMode.get()): void {
-  void withState(current => {
-    const entry = (current.today.modes[mode] ??= { activeMs: 0, messages: 0 })
-
-    entry.messages += 1
-
-    return current.onboarding.sent.some(key => !key.startsWith('first_message:'))
-  }, onboarded => {
-    if (onboarded) {
-      recordOnboarding('first_message', 'completed')
-    }
-  })
-}
-
-/** A batch of long animation frames seen while the window was visible (durations in ms). */
-export function recordLongFrames(durations: readonly number[]): void {
-  if ($desktopMetricsGate.get() === 'on') {
-    frameMetrics?.record(durations.map(longFrameBucket).filter((bucket): bucket is LongFrameBucket => bucket !== null))
-  }
-}
-
-/** Main-window lifetime; spans longer than the tick period plus slack are uncredited suspend gaps. */
-export function trackDesktopVisibleTime(maxSpanMs: number): () => void {
-  visibleMaxSpanMs = maxSpanMs
-  frameMetrics?.track(maxSpanMs)
-
-  return () => {
-    frameMetrics?.track(0)
-    visibleMaxSpanMs = 0
-  }
-}
-
-/** Configured bots (Bot Mode roster = Hermes profiles) — a count, never names. */
-export function setDesktopBotCount(count: number): void {
-  const observed = Math.max(0, Math.floor(finite(count)))
-
-  botCount = observed
-  void withState(current => {
-    current.today.botCount = Math.max(current.today.botCount, observed)
-  })
-}
-
-/** Hold a first-run transition until the consent answer: true when held (or dropped: no is known). */
-function heldForConsent(replay: () => void): boolean {
-  if ($desktopMetricsGate.get() === 'on') {
-    return false
-  }
-
-  if (preConsent && preConsent.length < PRE_CONSENT_MAX) {
-    preConsent.push(replay)
-  }
-
-  return true
-}
-
-function updateOnboarding(current: MetricsState, step: DesktopOnboardingStep, event: DesktopOnboardingEvent): boolean {
-  if (event === 'reached') {
-    current.onboarding.open[step] = LAUNCH_ID
-  } else {
-    delete current.onboarding.open[step]
-  }
-
-  const key = `${step}:${event}`
-  const fresh = !current.onboarding.sent.includes(key)
-
-  if (fresh) {
-    current.onboarding.sent.push(key)
-  }
-
-  return fresh
-}
-
-/** One first-run step transition, once per (step, event) per profile. A step
- *  reached but not completed is remembered; if it is still open on a later
- *  load, it was abandoned. */
-export function recordOnboarding(step: DesktopOnboardingStep, event: DesktopOnboardingEvent): void {
-  if (heldForConsent(() => recordOnboarding(step, event))) {
-    return
-  }
-
-  void withState(current => updateOnboarding(current, step, event), fresh => {
-    if (fresh) {
-      send('shared_metrics.desktop_onboarding', { event, step })
-    }
-  })
-}
-
-/** A step ended without an event of its own (skipped past, cancelled): no
- *  longer open, so the next launch does not call it abandoned. */
-export function closeOnboardingStep(step: DesktopOnboardingStep): void {
-  if (heldForConsent(() => closeOnboardingStep(step))) {
-    return
-  }
-
-  void withState(current => {
-    const open = { ...current.onboarding.open }
-
-    delete open[step]
-    current.onboarding.open = open
-  })
-}
-
-// ── lifecycle ─────────────────────────────────────────────────────────────────
-
-function reportAbandonedSteps(): void {
-  void withState(current => {
-    const abandoned: DesktopOnboardingStep[] = []
-
-    for (const [step, launch] of Object.entries(current.onboarding.open)) {
-      if (launch !== LAUNCH_ID && updateOnboarding(current, step as DesktopOnboardingStep, 'abandoned')) {
-        abandoned.push(step as DesktopOnboardingStep)
-      }
-    }
-
-    return abandoned
-  }, abandoned => {
-    for (const step of abandoned) {
-      send('shared_metrics.desktop_onboarding', { event: 'abandoned', step })
-    }
-  })
-}
-
-function flushFrameDays(owner: string, requester: SharedMetricsRequester, collector: DesktopFrameMetrics | null): void {
-  if (collector && scope === owner && request === requester && $desktopMetricsGate.get() === 'on') {
-    const key = stateKey()
-
-    const current = () =>
-      frameMetrics === collector && scope === owner && request === requester && $desktopMetricsGate.get() === 'on'
-
-    // Checked per day under the freeze lock: a receipt that lands after midnight makes a new day eligible.
-    void collector.flush(requester, current, day => {
-      const state = readState(key, collector, botCount)
-
-      return ![state.today, ...state.pending].some(entry => entry.day === day && (entry.frames || entry.visibleMs))
-    })
-  }
-}
-
-async function flushPendingDays(): Promise<void> {
-  if (flushingDays || !request) {
-    return
-  }
-
-  flushingDays = true
-
-  try {
-    // Pinned to the profile and gateway that started the flush: a switch mid-await stops it.
-    const [owner, requester, collector] = [scope, request, frameMetrics]
-
-    await collector?.ready
-
-    if (scope !== owner || request !== requester || frameMetrics !== collector) {
-      return
-    }
-
-    for (
-      let day = await withState(current => current.pending[0], undefined, collector);
-      day;
-      day = await withState(current => current.pending[0], undefined, collector)
-    ) {
-      const reported = day.day
-
-      const settled = () => scope === owner && request === requester && frameMetrics === collector &&
-        $desktopMetricsGate.get() === 'on' && collector?.isCurrent() === true
-
-      if (!settled()) {
-        return
-      }
-
-      if (dayHasDailyUse(day)) {
-        const recorded = await sendDaily(requester, day).catch(() => false)
-
-        if (!settled()) {
-          return
-        }
-
-        if (!recorded) {
-          flushFrameDays(owner, requester, collector)
-
-          return
-        }
-
-        // A consent withdrawal purges the entry, including an off→on flip during the await.
-        const kept = await withState(current => {
-          const entry = current.pending.find(pending => pending.day === reported)
-
-          if (entry) {
-            entry.actions = {}
-            entry.modes = {}
-          }
-
-          return entry !== undefined
-        }, undefined, collector)
-
-        if (!kept) {
-          return
-        }
-      }
-
-      if (day.frames || day.visibleMs) {
-        const adopted = collector?.adopt(day.day, { frames: day.frames ?? {}, visibleMs: day.visibleMs ?? 0 })
-
-        if (!adopted) {
-          break
-        }
-      }
-
-      await withState(current => {
-        current.pending = current.pending.filter(entry => entry.day !== reported)
-      }, undefined, collector)
-    }
-
-    flushFrameDays(owner, requester, collector)
-  } catch {
-    // A flap: the day stays pending for the next attach.
-  } finally {
-    flushingDays = false
-  }
-}
-
-async function sendDaily(requester: SharedMetricsRequester, day: DayAggregate): Promise<boolean> {
-  const result = await requester<{ recorded?: boolean }>('shared_metrics.desktop_daily', {
-    actions: Object.entries(day.actions)
-      .filter(([, count]) => count > 0)
-      .map(([key, count]) => {
-        const at = key.lastIndexOf('|')
-
-        return { action: key.slice(0, at), count, via: key.slice(at + 1) }
-      }),
-    bot_count: day.botCount,
-    day: day.day,
-    modes: (['bots', 'sessions'] as const)
-      .filter(mode => day.modes[mode])
-      .map(mode => ({ active_ms: day.modes[mode]!.activeMs, messages_sent: day.modes[mode]!.messages, mode }))
-  })
-
-  return result?.recorded === true
-}
-
-/** Renderer crashes main persisted while this renderer (or its predecessor) was gone. */
-async function drainRendererCrashes(): Promise<void> {
-  const bridge = window.hermesDesktop?.desktopMetrics
-
-  try {
-    const pending = await bridge?.takeRendererCrashes?.()
-
-    if (!pending) {
-      return
-    }
-
-    let sent = false
-
-    try {
-      for (const reason of pending.reasons) {
-        recordFriction('renderer_crash', reason)
-      }
-
-      sent = $desktopMetricsGate.get() === 'on'
-    } finally {
-      await bridge?.ackRendererCrashes?.(sent)
-    }
-  } catch {
-    // Telemetry never surfaces.
-  }
-}
-
-/** Send everything waiting: queued events, finished days, abandoned steps, crashes. */
-export function flushDesktopMetrics(): void {
-  if ($desktopMetricsGate.get() !== 'on' || !request || !frameMetrics?.isCurrent()) {
-    return
-  }
-
-  const waiting = queue
-
-  queue = []
-
-  for (const [method, params] of waiting) {
-    send(method, params)
-  }
-
-  reportAbandonedSteps()
-  void flushPendingDays()
-  void drainRendererCrashes()
-}
-
-/** Main records this window's renderer crashes only while its profile is on; off drops that profile's. */
-function tellMain(on: boolean): void {
-  try {
-    Promise.resolve(window.hermesDesktop?.desktopMetrics?.setEnabled?.(on, scope)).catch(() => undefined)
-  } catch {
-    // An older shell without the bridge.
-  }
-}
 
 function forgetInMemory(): void {
   gateOwner += 1
@@ -1111,134 +561,6 @@ function forgetInMemory(): void {
 
   frameMetrics?.stop()
   frameMetrics = null
-}
-
-function closeDesktopMetricsGate(decided: boolean): void {
-  if (decided) {
-    preConsent = null
-  }
-
-  $desktopMetricsGate.set('off')
-  forgetInMemory()
-  tellMain(false)
-}
-
-/** Capture before an asynchronous consent read/write. A withdrawal owns its original permit
- * even after a rename or focus change; a positive result never authorizes a newer bound owner. */
-export async function captureDesktopMetricsGate(profileScope?: string): Promise<(
-  next: DesktopMetricsGate,
-  decided?: boolean
-) => Promise<boolean>> {
-  const ownerScope = profileScope === undefined ? scope : scopeKey(profileScope)
-  const key = `${STATE_KEY}:${ownerScope}`
-  const collector = ownerScope === scope ? frameMetrics : null
-  const owner = gateOwner
-  const captured = await DesktopFrameMetrics.captureCoordinated(key)
-  const ownsView = () => ownerScope === scope && owner === gateOwner && collector === frameMetrics
-  const sameCohort = (value: DesktopFrameConsent) => value.epoch === captured.epoch && value.consent === captured.consent
-
-  async function withdrawCapturedConsent(decided: boolean): Promise<boolean> {
-    const currentOwner = ownsView() && sameCohort(DesktopFrameMetrics.capture(key))
-
-    if (currentOwner) {
-      closeDesktopMetricsGate(decided)
-    }
-
-    const closedOwner = gateOwner
-
-    const revoked = await DesktopFrameMetrics.purge(key, captured)
-    const current = DesktopFrameMetrics.capture(key)
-    const after = revoked.after ?? captured
-
-    // The receipt distinguishes our own epoch retirement from another renderer replacing
-    // this same scope while we awaited ownership. A stale Off still revokes its old permit.
-    return currentOwner && ownerScope === scope && gateOwner === closedOwner && frameMetrics === null &&
-      (!revoked.before || sameCohort(revoked.before)) &&
-      current.epoch === after.epoch && current.consent === after.consent &&
-      (!revoked.after || current.active === revoked.after.active)
-  }
-
-  return async (next, decided = true) => {
-    if (next === 'off') {
-      return withdrawCapturedConsent(decided)
-    }
-
-    // Validation must not mint a replacement cohort for an old asynchronous result.
-    const current = await DesktopFrameMetrics.captureCoordinated(key, false)
-
-    if (!ownsView() || current.epoch !== captured.epoch || current.consent !== captured.consent ||
-      (captured.active && !current.active)) {
-      return false
-    }
-
-    setDesktopMetricsGate(next, captured)
-    const acceptedOwner = gateOwner
-    const acceptedCollector = frameMetrics
-
-    await acceptedCollector?.ready
-
-    if (ownerScope !== scope || gateOwner !== acceptedOwner || frameMetrics !== acceptedCollector) {
-      return false
-    }
-
-    // A failed telemetry initializer is not a failed consent save. Only a newer persisted
-    // owner/withdrawal invalidates the accepted view, not storage or coordinator availability.
-    if (next === 'on' && !acceptedCollector?.isCurrent()) {
-      const settled = DesktopFrameMetrics.capture(key)
-
-      return settled.epoch === captured.epoch && settled.consent === captured.consent &&
-        (!captured.active || settled.active)
-    }
-
-    return true
-  }
-}
-
-/** Only an accepted, captured consent result may create a collector. */
-function setDesktopMetricsGate(next: Exclude<DesktopMetricsGate, 'off'>, captured: DesktopFrameConsent): void {
-  if (next === $desktopMetricsGate.get()) {
-    if (next !== 'on' || frameMetrics?.isCurrent()) {
-      return
-    }
-
-    forgetInMemory()
-  }
-
-  $desktopMetricsGate.set(next)
-
-  if (next !== 'on') {
-    frameMetrics?.stop()
-    frameMetrics = null
-  }
-
-  if (next === 'on') {
-    const held = preConsent ?? []
-
-    preConsent = null
-    gateOwner += 1
-    frameMetrics = new DesktopFrameMetrics(stateKey(), captured)
-    frameMetrics.track(visibleMaxSpanMs)
-    tellMain(true)
-    flushDesktopMetrics()
-    held.forEach(replay => replay())
-  }
-}
-
-/** The requester for the focused profile's gateway (null while it is down: events queue in memory).
- *  `profileScope` (`connection|profile`) other than the bound one forgets the gate until that
- *  profile's switch is read. */
-export function bindDesktopMetrics(next: SharedMetricsRequester | null, profileScope?: string): void {
-  const nextScope = profileScope === undefined ? scope : scopeKey(profileScope)
-
-  if (nextScope !== scope) {
-    forgetInMemory()
-    scope = nextScope
-    preConsent = []
-    $desktopMetricsGate.set(null)
-  }
-
-  request = next
-  flushDesktopMetrics()
 }
 
 /** Profile deletion also revokes sleeping windows before their next frame checkpoint. */
@@ -1274,31 +596,4 @@ export async function migrateDesktopMetricsForProfile(from: string, to: string):
   }
 }
 
-/** Periodic/visibility tick: roll the day over and send what finished. */
-export function tickDesktopMetrics(): void {
-  void withState()
-  void flushPendingDays()
-}
 
-/** Test-only: forget in-memory state (localStorage is the test's to clear). */
-export function resetDesktopMetricsForTests(): void {
-  scope = scopeKey('|default')
-  preConsent = []
-  request = null
-  queue = []
-  flushingDays = false
-  botCount = 0
-  lastInteractionAt = 0
-  frameMetrics?.stop()
-  frameMetrics = null
-  visibleMaxSpanMs = 0
-  areaOpenedAt.clear()
-  openFlows.clear()
-  recentClicks.clear()
-  cancelPendingBackendDrop()
-  lastBackendExitAt = 0
-  $desktopMetricsGate.set(null)
-}
-
-/** Prefix of the per-profile local record (`<prefix>:<scope hash>`). */
-export const DESKTOP_METRICS_STATE_KEY = STATE_KEY

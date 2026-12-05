@@ -8,14 +8,6 @@ export type InputModality = 'keyboard' | 'pointer' | 'touch'
 
 let current: InputModality = 'pointer'
 
-export function getInputModality(): InputModality {
-  return current
-}
-
-export function setInputModality(next: InputModality): void {
-  current = next
-}
-
 /**
  * 上游同名 API：最近一次 pointerdown/keydown 的设备。
  *
@@ -25,15 +17,4 @@ export function setInputModality(next: InputModality): void {
  */
 export function lastInputModality(): 'keyboard' | 'pointer' {
   return current === 'keyboard' ? 'keyboard' : 'pointer'
-}
-
-/** 全局监听一次（幂等）。 */
-let installed = false
-export function installInputModalityTracking(): void {
-  if (installed || typeof window === 'undefined') return
-  installed = true
-  window.addEventListener('keydown', () => { current = 'keyboard' }, true)
-  window.addEventListener('pointerdown', (e) => {
-    current = (e as PointerEvent).pointerType === 'touch' ? 'touch' : 'pointer'
-  }, true)
 }

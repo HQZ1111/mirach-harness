@@ -112,21 +112,14 @@ export {
   deleteCronJob,
   getAutomationBlueprints,
   getCronDeliveryTargets,
-  getCronJob,
   getCronJobRuns,
   getCronJobs,
-  getCronTickerState,
   instantiateAutomationBlueprint,
   pauseCronJob,
   resumeCronJob,
   triggerCronJob,
   updateCronJob,
 } from '@/hermes-shim/api/cron'
-
-/** 当前请求所属的连接（上游 `api/client.ts:765`）。宿主恒 `null`——
- *  只有一个本机引擎。镜像来的 `cron-actions.ts` 用它拼作用域键。 */
-export { getApiRequestConnection } from '@/hermes-shim/api/client'
-
 /** Upstream api/mcp.ts declares its own McpTestResult: the shared
  *  `McpServerTestResponse` plus the capability-count fields the MCP tab reads
  *  (absent on older backends). Declared here for the same reason as
@@ -144,7 +137,6 @@ import type {
   ActionStatusResponse,
   AnalyticsResponse,
   ComputerUseStatus,
-  EnvVarInfo,
   HermesConfigRecord,
   LogsResponse,
   McpCatalogResponse,
@@ -152,18 +144,12 @@ import type {
   OfficialSkillInfo,
   ProfileInfo,
   ProfilesResponse,
-  SkillHubInstalledEntry,
-  SkillHubPreview,
-  SkillHubResult,
   SkillHubScanResult,
-  SkillHubSearchResponse,
-  SkillHubSource,
-  SkillHubSourcesResponse,
   SkillInfo,
   TerminalBackendsResponse,
   ToolsetConfig,
   ToolsetInfo,
-  ToolsetModelsResponse
+  ToolsetModelsResponse,
 } from '@/hermes-mirror/types/hermes'
 
 // ── Profile scope ───────────────────────────────────────────────────────────
@@ -229,11 +215,6 @@ const UNSUPPORTED: HostUnsupported[] = []
 function unsupported(feature: string, reason: string): void {
   if (!UNSUPPORTED.some(entry => entry.feature === feature)) UNSUPPORTED.push({ feature, reason })
 }
-
-export function hostUnsupportedFeatures(): readonly HostUnsupported[] {
-  return UNSUPPORTED
-}
-
 // ── IPC shapes (src-tauri/src/pi_capabilities.rs / pi_mcp.rs / pi_usage.rs) ─
 
 interface PiSkillRow {
@@ -417,45 +398,12 @@ export async function installSkillFromHub(identifier: string, profile?: ProfileS
   })
   return noteLocalAction(identifier, [`已安装「${res.name ?? name}」→ ${res.path ?? `~/.rpi/agent/skills/${name}`}`])
 }
-
-/** 卸载一个本地技能：删除目标环境 home 的 `skills/<name>` 目录（不在场 = 幂等
- *  的 removed:false，如实记一行，不当失败）。 */
-export async function uninstallSkillFromHub(name: string, profile?: ProfileScope): Promise<ActionResponse> {
-  const res = await invokeOnce<{ removed?: boolean; name?: string }>('pi_skill_remove', {
-    name,
-    profile: profileScopeName(profile),
-  })
-  return noteLocalAction(
-    name,
-    [res.removed === false ? `「${res.name ?? name}」本来就不在场` : `已删除「${res.name ?? name}」`]
-  )
-}
-
 /** 本地目录随安装包分发（同一次打包里快照固定），没有远端版本可比——如实报
  *  「没有可更新项」，不假装成功（规矩 12）。 */
 export async function updateSkillsFromHub(_profile?: ProfileScope): Promise<ActionResponse> {
   throw new Error('本宿主没有远端技能源：技能目录随安装包分发，没有可更新项')
 }
 
-/** hermes 的 Skills Hub = 它自己的远端技能源（社区索引、来源锁、安全扫描）。
- *  宿主没有这个源——技能市场就是上面的本地目录，所以这里如实空。 */
-export async function getSkillHubSources(_profile?: null | string): Promise<SkillHubSourcesResponse> {
-  unsupported('skills.hub.sources', '本宿主没有远端技能源；技能市场 = 本地技能目录（见「技能」页）')
-  return { featured: [], index_available: false, installed: {}, sources: [] }
-}
-
-export async function searchSkillsHub(
-  _query: string,
-  _source?: string,
-  _limit?: number,
-  _profile?: null | string
-): Promise<SkillHubSearchResponse> {
-  return { installed: {}, results: [], source_counts: {}, timed_out: [] }
-}
-
-export async function previewSkillHub(_identifier: string, _profile?: ProfileScope): Promise<SkillHubPreview> {
-  throw new Error('本宿主没有 Skills Hub，无法预览技能')
-}
 
 export async function scanSkillHub(_identifier: string, _profile?: null | string): Promise<SkillHubScanResult> {
   throw new Error('本宿主没有 Skills Hub，无法扫描技能')
@@ -913,17 +861,6 @@ export async function getUsageAnalytics(days: number, _profile?: ProfileScope): 
     }
   }
 }
-
-// ── Env vars (toolset provider credentials) ─────────────────────────────────
-
-/** hermes stores toolset provider credentials as env vars. pi's credentials live
- *  in auth.json / the OS keyring (see pi_keys.rs), keyed by provider — not env
- *  vars, so this list is empty rather than invented. */
-export async function getEnvVars(_profile?: ProfileScope): Promise<{ env: EnvVarInfo[] }> {
-  unsupported('env.vars', 'pi 的凭据存 auth.json / OS 钥匙串（设置页的提供方凭据），不是环境变量')
-  return { env: [] }
-}
-
 export async function setEnvVar(_key: string, _value: string, _profile?: ProfileScope): Promise<{ ok: boolean }> {
   unsupported('env.set', 'pi 的凭据存 auth.json / OS 钥匙串（设置页的提供方凭据），不是环境变量')
   return { ok: false }
@@ -965,3 +902,4 @@ export async function pollOAuthSession(
   )
   throw new Error(`提供方登录请到设置页「提供方凭据」完成（pi_login）；没有 ${sessionId} 这样的会话轮询`)
 }
+export { getApiRequestConnection } from '@/hermes-shim/api/client'

@@ -3,8 +3,6 @@
 import type { ComponentProps } from "react";
 import { ArrowUpIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { inkButton, paper } from "./surfaces";
-
 export function EmptyState({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -34,78 +32,4 @@ export function EmptyStateGreeting({
   );
 }
 
-export function EmptyStateSuggestions({
-  className,
-  ...props
-}: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="empty-state-suggestions"
-      className={cn("flex flex-wrap justify-center gap-2", className)}
-      {...props}
-    />
-  );
-}
 
-export function EmptyStateSuggestion({
-  index = 0,
-  className,
-  style,
-  ...props
-}: ComponentProps<"button"> & { index?: number }) {
-  return (
-    <button
-      type="button"
-      data-slot="empty-state-suggestion"
-      style={{ animationDelay: `${120 + index * 70}ms`, ...style }}
-      className={cn(
-        paper,
-        "fade-in slide-in-from-bottom-2 animate-in fill-mode-both pressable-sm focus-visible:ring-foreground/20 rounded-full px-4 py-2 text-[13px] outline-none hover:-translate-y-px focus-visible:ring-1 motion-reduce:animate-none",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export function EmptyStateComposer({
-  placeholder,
-  onSend,
-  className,
-  style,
-  ...props
-}: Omit<ComponentProps<"div">, "children" | "placeholder"> & {
-  placeholder: string;
-  onSend?: () => void;
-}) {
-  return (
-    <div
-      data-slot="empty-state-composer"
-      style={{ animationDelay: "360ms", ...style }}
-      className={cn(
-        paper,
-        /* 罐头输入框描边保留（与 ComposerBar 同族：输入框类不动；paper 已
-           全局去描边，这里补回保证输入框形状可见）。shadow-none 抵消
-           paper 新增的 shadow-sm，保持输入框与去描边前逐像素一致。 */
-        "border-border/60 border shadow-none",
-        "fade-in slide-in-from-bottom-2 animate-in fill-mode-both flex h-13 w-full items-center justify-between rounded-full py-2 ps-5 pe-2.5 duration-500 motion-reduce:animate-none",
-        className,
-      )}
-      {...props}
-    >
-      <span className="text-foreground/35 text-[15px]">{placeholder}</span>
-      <button
-        type="button"
-        aria-label="Send"
-        onClick={onSend}
-        disabled={!onSend}
-        className={cn(
-          inkButton,
-          "flex size-8 items-center justify-center rounded-full disabled:pointer-events-none disabled:opacity-30",
-        )}
-      >
-        <ArrowUpIcon className="size-[var(--size-icon-lg)]" />
-      </button>
-    </div>
-  );
-}

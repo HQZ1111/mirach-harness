@@ -10,7 +10,7 @@
  * （不估算、不假装——token 明细照实展示）。
  * zustand vanilla 模式，照抄 usage-bridge / connection-store。
  */
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 /** 最近一次收尾 run 的成本明细（cost-meter 的 runCost/lines 数据源） */
 export interface CostRun {
@@ -88,5 +88,3 @@ export const costBridge = createStore<CostBridgeState>((set) => ({
   resetSession: (sessionId) =>
     set({ activeSessionId: sessionId, lastRun: null }),
 }))
-
-export const useCostBridge = () => useStore(costBridge)

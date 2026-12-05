@@ -34,8 +34,3 @@ export function registryBackendScopeKey(
 
   return connection ? `conn:${connection}::${profileKey}` : profileKey
 }
-
-/** All pool keys owned by a connection share this prefix (teardown on remove). */
-export function backendScopePrefix(connectionId: string): string {
-  return `conn:${String(connectionId).trim()}::`
-}

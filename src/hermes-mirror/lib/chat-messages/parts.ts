@@ -282,26 +282,6 @@ export function renderMediaTags(text: string): string {
     })
     .replace(MEDIA_TAG_RE, (match, value: string) => mediaLink(value) ?? match)
 }
-
-/** Raw `MEDIA:` values in `text`, quotes intact — the one parser Artifacts and chat share.
- *  Bare captures shed trailing sentence punctuation (same rule as
- *  {@link renderMediaTags}); degenerate non-path captures are dropped. */
-export function mediaTagValues(text: string): string[] {
-  return [...text.matchAll(MEDIA_TAG_RE)]
-    .map(match => match[1] ?? '')
-    .flatMap(value => {
-      const { path, punctuation } = splitTrailingPunctuation(unquoteMediaPath(value))
-
-      if (!isPlausibleMediaPath(path)) {
-        return []
-      }
-
-      // Bare captures shed the prose punctuation (it trails the raw value
-      // too); quoted captures keep every character inside their quotes.
-      return [punctuation ? value.slice(0, -punctuation.length || undefined) : value]
-    })
-}
-
 export function assistantTextPart(text: string, timestamp?: number): ChatMessagePart {
   return textPart(renderMediaTags(text), timestamp)
 }
@@ -312,21 +292,6 @@ export function partsText(parts: ChatMessagePart[]): string {
     .map(part => part.text)
     .join('')
 }
-
-/** The bubble's last non-empty text part, trimmed. A hydrated tool-call turn
- *  folds several messages into one bubble; this is the newest of them. */
-export function lastTextPartText(message: ChatMessage): string {
-  for (let index = message.parts.length - 1; index >= 0; index -= 1) {
-    const part = message.parts[index]
-
-    if (part.type === 'text' && part.text.trim()) {
-      return part.text.trim()
-    }
-  }
-
-  return ''
-}
-
 export function chatMessageText(message: ChatMessage): string {
   return partsText(message.parts)
 }
@@ -339,68 +304,7 @@ export interface UnspokenTurnSpeech {
   /** All unspoken assistant text in message order, bubbles joined on a blank line. */
   text: string
 }
-
-/**
- * Collect every unspoken assistant bubble after `lastSpokenId`, in order.
- *
- * A turn with tool calls produces several assistant bubbles — narration
- * ("Let me check…") sealed as interims, then the final answer as a fresh
- * bubble. Voice conversation speaks a turn through ONE live session bound to
- * one response id, so it needs all of that text as a single growing string;
- * selecting only one bubble silently drops everything after it. The blank-line
- * join is a sentence boundary for the server's cutter, so a sealed bubble's
- * tail is flushed as soon as the next bubble starts.
- *
- * If `lastSpokenId` is missing or stale (session id assigned mid-turn,
- * live-tail rewrite missed), do **not** fall back to index -1 — that replays
- * every earlier assistant turn as one speech string. Bound to the current
- * turn (assistant bubbles after the last user message) instead. Hidden user
- * rows count: a widget intent (`display_kind: hidden`) is a real turn for the
- * agent even though no bubble renders. A slice with no user row (mid-turn
- * interims only) still collects those assistants.
- */
-export function collectUnspokenTurnSpeech(
-  messages: ChatMessage[],
-  lastSpokenId: string | null
-): UnspokenTurnSpeech | null {
-  let spokenIndex = lastSpokenId ? messages.findLastIndex(m => m.id === lastSpokenId) : -1
-
-  if (spokenIndex < 0) {
-    const lastUser = messages.findLastIndex(m => m.role === 'user')
-
-    if (lastUser >= 0) {
-      spokenIndex = lastUser
-    }
-  }
-
-  let id: string | null = null
-  let pending = false
-  const parts: string[] = []
-
-  for (const message of messages.slice(spokenIndex + 1)) {
-    if (message.role !== 'assistant' || message.hidden) {
-      continue
-    }
-
-    pending = Boolean(message.pending)
-    const text = chatMessageText(message).trim()
-
-    if (!text) {
-      continue
-    }
-
-    id ??= message.id
-    parts.push(text)
-  }
-
-  if (!id) {
-    return null
-  }
-
-  return { id, pending, text: parts.join('\n\n') }
-}
-
-export const normalizeWs = (value: string) => value.replace(/\s+/g, ' ').trim()
+const normalizeWs = (value: string) => value.replace(/\s+/g, ' ').trim()
 
 type TextPart = Extract<ChatMessagePart, { type: 'text' }>
 const isTextPart = (part: ChatMessagePart): part is TextPart => part.type === 'text'
@@ -456,101 +360,6 @@ export function dedupeRepeatedTextInParts(parts: ChatMessagePart[]): ChatMessage
 
   return rowDeduped.filter((_, index) => index !== previous.index)
 }
-
-/**
- * Merge the final assistant text into a message's parts.
- *
- * - Preserves earlier tool-delimited responses: a missed interim frame must
- *   not make their public text disposable.
- * - Replaces provisional text only in the latest response with its authoritative
- *   final text, retaining confirmed text/reasoning boundaries.
- * - Keeps `reasoning` parts, but drops one that the final text fully covers
- *   (reasoning ⊆ final) — the final restates it. A short final ("Done.") must
- *   NOT swallow a longer reasoning block that merely starts with it (#61447).
- * - Keeps all other part types (tool-call, image, etc.).
- * - Appends the final text as a new text part.
- */
-export function mergeFinalAssistantText(
-  parts: ChatMessagePart[],
-  finalText: string,
-  fallbackTimestamp?: number
-): ChatMessagePart[] {
-  // Empty / whitespace-only completion is not authoritative — keep streamed
-  // text, reasoning, and tool parts (#95514).
-  if (!finalText.trim()) {
-    return parts
-  }
-
-  const dedupeReference = normalizeWs(finalText)
-
-  const streamedText = normalizeWs(partsText(parts))
-
-  // An authoritative final that is exactly the concatenation of streamed text
-  // confirms the content without erasing text↔reasoning activity boundaries.
-  if (streamedText && streamedText === dedupeReference) {
-    return parts
-  }
-
-  // A tool call is an explicit model-response boundary even when no
-  // message.interim frame sealed the earlier text into a separate bubble.
-  // Only the suffix after the last call belongs to this authoritative final.
-  const lastToolIndex = parts.findLastIndex(part => part.type === 'tool-call')
-
-  if (lastToolIndex >= 0) {
-    const earlier = parts.slice(0, lastToolIndex + 1)
-
-    const earlierText = partsText(earlier)
-
-    // Some terminal frames carry cumulative text. Strip only an exact prefix;
-    // fuzzy similarity is not proof that two assistant messages are the same.
-    const responseText =
-      earlierText && finalText.startsWith(earlierText) ? finalText.slice(earlierText.length) : finalText
-
-    const suffix = parts.slice(lastToolIndex + 1)
-
-    // A cumulative final can stop exactly at the pre-tool update. The suffix
-    // draft is still provisional; the ordinary empty-final path keeps drafts.
-    if (earlierText && finalText === earlierText) {
-      return [...earlier, ...suffix.filter(part => part.type !== 'text')]
-    }
-
-    return [...earlier, ...mergeFinalAssistantText(suffix, responseText, fallbackTimestamp)]
-  }
-
-  const previousText = parts.findLast(part => part.type === 'text')
-
-  const kept = parts.filter(part => {
-    if (part.type === 'text') {
-      // The tool-delimited prefix was retained above. This suffix is
-      // provisional text from the response being finalized.
-      return false
-    }
-
-    if (part.type !== 'reasoning' || !dedupeReference) {
-      return true
-    }
-
-    // Reasoning is a restatement only when the final FULLY covers it.
-    // The reverse direction is not considered — a short final must not
-    // swallow a longer reasoning block (#61447).
-    const r = normalizeWs(part.text)
-
-    return !(r && dedupeReference.startsWith(r))
-  })
-
-  if (!finalText) {
-    return kept
-  }
-
-  const finalPart = assistantTextPart(finalText, previousText?.timestamp ?? fallbackTimestamp)
-
-  if (previousText?.completedAt !== undefined) {
-    finalPart.completedAt = previousText.completedAt
-  }
-
-  return [...kept, finalPart]
-}
-
 /** Seal every still-open visible activity when the assistant turn stops. */
 export function completeOpenTimelineParts(parts: ChatMessagePart[], completedAt: number): ChatMessagePart[] {
   return parts.map(part =>
@@ -587,75 +396,4 @@ export function finalizeInterruptedMessages(
           }
         : message
     )
-}
-
-// Coalesce only adjacent deltas of the same channel. Switching between text
-// and reasoning is a real timeline boundary and must remain visible even when
-// both channels arrive inside one batched renderer flush.
-function appendStreamPart(
-  parts: ChatMessagePart[],
-  type: 'reasoning' | 'text',
-  delta: string,
-  timestamp?: number
-): { index: number; parts: ChatMessagePart[] } {
-  const next = [...parts]
-
-  const tailIndex = next.length - 1
-  const tail = next[tailIndex]
-
-  if (tail?.type === type && tail.completedAt === undefined) {
-    next[tailIndex] = { ...tail, text: `${tail.text}${delta}` } as ChatMessagePart
-
-    return { index: tailIndex, parts: next }
-  }
-
-  if (
-    timestamp !== undefined &&
-    (tail?.type === 'text' || tail?.type === 'reasoning') &&
-    tail.completedAt === undefined
-  ) {
-    next[tailIndex] = { ...tail, completedAt: timestamp } as ChatMessagePart
-  }
-
-  const STREAM_PART: Record<'reasoning' | 'text', (text: string, timestamp?: number) => ChatMessagePart> = {
-    reasoning: reasoningPart,
-    text: textPart
-  }
-
-  next.push(STREAM_PART[type](delta, timestamp))
-
-  return { index: next.length - 1, parts: next }
-}
-
-export function appendReasoningPart(parts: ChatMessagePart[], delta: string, timestamp?: number): ChatMessagePart[] {
-  return appendStreamPart(parts, 'reasoning', delta, timestamp).parts
-}
-
-export function appendAssistantTextPart(
-  parts: ChatMessagePart[],
-  delta: string,
-  timestamp?: number
-): ChatMessagePart[] {
-  const { index, parts: next } = appendStreamPart(parts, 'text', delta, timestamp)
-  const part = next[index]
-
-  if (part?.type !== 'text') {
-    return next
-  }
-
-  // Re-render from the raw stream, never from the previous render: an unquoted
-  // spaced path (`MEDIA:/tmp/AI Brain/report.pdf`) split across deltas would
-  // otherwise settle on a card for `/tmp/AI` and keep the rest as prose (#96657).
-  const previous = parts[index]
-  const source = `${previous?.type === 'text' ? (previous.mediaSource ?? previous.text) : ''}${delta}`
-
-  if (!source.includes('MEDIA:')) {
-    return next
-  }
-
-  const rendered = renderMediaTags(source)
-
-  next[index] = rendered === source ? { ...part, text: source } : { ...part, mediaSource: source, text: rendered }
-
-  return next
 }

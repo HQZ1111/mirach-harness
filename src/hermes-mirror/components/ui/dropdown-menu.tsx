@@ -17,9 +17,6 @@ import { cn } from '@/lib/utils'
 // Reuse these instead of re-deriving per menu so every searchable/compact menu
 // reads identically.
 export const dropdownMenuRow = 'gap-2 rounded-none px-2.5 py-1 text-xs'
-export const dropdownMenuSectionLabel =
-  'px-2.5 pt-1 pb-0.5 text-[0.625rem] font-medium uppercase tracking-wide text-(--ui-text-secondary)'
-
 // Keys that must reach Radix's menu handler (navigation/close). Everything else
 // is a filter keystroke and is stopped so the menu's typeahead doesn't hijack it.
 const DROPDOWN_NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'])
@@ -172,68 +169,9 @@ function useRowSearchHover(props: RowPointerHandlers) {
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }
-
-function DropdownMenuPortal({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {
-  return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
-}
-
 function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
   return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
 }
-
-/**
- * Borderless filter input for a searchable dropdown. Autofocuses, keeps the
- * menu's typeahead from eating keystrokes, and still lets arrow/enter/escape
- * drive the list. Drop it in as the first child of a `DropdownMenuContent`.
- */
-function DropdownMenuSearch({
-  className,
-  onChange,
-  onKeyDown,
-  onValueChange,
-  ...props
-}: Omit<React.ComponentProps<'input'>, 'type'> & {
-  onValueChange?: (value: string) => void
-}) {
-  const hoverSubmenus = React.useContext(HoverSubmenusContext)
-
-  return (
-    <div
-      className="px-2.5 py-1.5 has-[>input:focus]:shadow-[inset_0_-1px_0_var(--color-ring)]"
-      data-slot="dropdown-menu-search"
-    >
-      <input
-        autoFocus
-        className={cn(
-          'h-4 w-full bg-transparent text-xs leading-none text-foreground placeholder:text-(--ui-text-tertiary) focus:outline-hidden',
-          className
-        )}
-        onChange={event => {
-          onChange?.(event)
-          onValueChange?.(event.target.value)
-        }}
-        onKeyDown={event => {
-          if (!DROPDOWN_NAV_KEYS.has(event.key)) {
-            event.stopPropagation()
-          }
-
-          // Radix focuses a submenu that opens after a keypress; a hover-open
-          // still pending while the user types would take the caret with it.
-          hoverSubmenus?.cancelOpen()
-
-          onKeyDown?.(event)
-        }}
-        // Search fields here filter ids, slugs, and model names — dictionary
-        // squiggles under them are noise (matching the composer/settings
-        // inputs, which already disable spellcheck).
-        spellCheck={false}
-        type="text"
-        {...props}
-      />
-    </div>
-  )
-}
-
 function DropdownMenuContent({
   className,
   collisionPadding = 8,
@@ -274,11 +212,6 @@ function DropdownMenuContent({
     </DropdownMenuPrimitive.Portal>
   )
 }
-
-function DropdownMenuGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Group>) {
-  return <DropdownMenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
-}
-
 function DropdownMenuItem({
   className,
   inset,
@@ -308,68 +241,6 @@ function DropdownMenuItem({
   )
 }
 
-function DropdownMenuCheckboxItem({
-  className,
-  children,
-  checked,
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {
-  const hoverProps = useRowSearchHover(props)
-
-  return (
-    <DropdownMenuPrimitive.CheckboxItem
-      checked={checked}
-      className={cn(
-        menuItemClass,
-        menuItemFocusClass,
-        searchHoverClass,
-        'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        className
-      )}
-      data-slot="dropdown-menu-checkbox-item"
-      {...props}
-      {...hoverProps}
-    >
-      {children}
-      <DropdownMenuPrimitive.ItemIndicator className="ml-auto flex items-center pl-2 text-foreground">
-        <Codicon name="check" size="0.75rem" />
-      </DropdownMenuPrimitive.ItemIndicator>
-    </DropdownMenuPrimitive.CheckboxItem>
-  )
-}
-
-function DropdownMenuRadioGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
-  return <DropdownMenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />
-}
-
-function DropdownMenuRadioItem({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
-  const hoverProps = useRowSearchHover(props)
-
-  return (
-    <DropdownMenuPrimitive.RadioItem
-      className={cn(
-        menuItemClass,
-        menuItemFocusClass,
-        searchHoverClass,
-        'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        className
-      )}
-      data-slot="dropdown-menu-radio-item"
-      {...props}
-      {...hoverProps}
-    >
-      {children}
-      <DropdownMenuPrimitive.ItemIndicator className="ml-auto flex items-center pl-2 text-foreground">
-        <Codicon name="check" size="0.75rem" />
-      </DropdownMenuPrimitive.ItemIndicator>
-    </DropdownMenuPrimitive.RadioItem>
-  )
-}
-
 function DropdownMenuLabel({
   className,
   inset,
@@ -396,17 +267,6 @@ function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typ
     />
   )
 }
-
-function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<'span'>) {
-  return (
-    <span
-      className={cn('ml-auto text-xs tracking-widest text-muted-foreground', className)}
-      data-slot="dropdown-menu-shortcut"
-      {...props}
-    />
-  )
-}
-
 function DropdownMenuSub({
   defaultOpen = false,
   onOpenChange,
@@ -537,19 +397,12 @@ function DropdownMenuSubContent({
 
 export {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuPortal,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSearch,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
 }

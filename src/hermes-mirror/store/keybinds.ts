@@ -1,4 +1,4 @@
-import { atom, computed } from 'nanostores'
+import { atom } from 'nanostores'
 
 import { $registryVersion } from '@/hermes-mirror/contrib/registry'
 import { allKeybindActions, defaultBindings, keybindAction, type KeybindBindings } from '@/hermes-mirror/lib/keybinds/actions'
@@ -122,67 +122,8 @@ export function bindingsFor(id: string, bindings: KeybindBindings = $bindings.ge
   return bindings[id] ?? storedOverrides[id] ?? [...(keybindAction(id)?.defaults ?? [])]
 }
 
-// Reverse lookup combo → action ids for dispatch, in KEYBIND_ACTIONS order.
-// The first action runs; a `passthrough` action that declines hands the chord
-// to the next one. Keys go through `canonicalizeCombo` so a `ctrl+…` binding
-// resolves everywhere. Recomputes on registry mutations so contributed
-// actions dispatch live.
-export const $comboIndex = computed([$bindings, $registryVersion], bindings => {
-  const index = new Map<string, string[]>()
 
-  for (const action of allKeybindActions()) {
-    for (const combo of bindingsFor(action.id, bindings)) {
-      const key = canonicalizeCombo(combo)
-      const ids = index.get(key)
 
-      if (ids) {
-        ids.push(action.id)
-      } else {
-        index.set(key, [action.id])
-      }
-    }
-  }
-
-  return index
-})
-
-export function setBinding(actionId: string, combos: string[]): void {
-  const action = keybindAction(actionId)
-
-  if (!action) {
-    return
-  }
-
-  // Picking the current default again is a reset, not a pin.
-  if (arraysEqual(combos, [...action.defaults])) {
-    explicitIds.delete(actionId)
-  } else {
-    explicitIds.add(actionId)
-  }
-
-  $bindings.set({ ...$bindings.get(), [actionId]: [...combos] })
-}
-
-/** Drop every combo. Empty is persisted, so a shipped default stays unbound. */
-export function clearBinding(actionId: string): void {
-  setBinding(actionId, [])
-}
-
-export function resetBinding(actionId: string): void {
-  const action = keybindAction(actionId)
-
-  if (!action) {
-    return
-  }
-
-  explicitIds.delete(actionId)
-  $bindings.set({ ...$bindings.get(), [actionId]: [...action.defaults] })
-}
-
-export function resetAllBindings(): void {
-  explicitIds.clear()
-  $bindings.set(defaultBindings())
-}
 
 // Other actions that already use `combo` (excluding `actionId` itself). A
 // `passthrough` action layered over a later one shares the chord by design,
@@ -216,37 +157,5 @@ export function conflictsFor(actionId: string, combo: string, bindings = $bindin
     .map(action => action.id)
 }
 
-// ── Capture ─────────────────────────────────────────────────────────────────
-// `$capture` is the action currently listening for its next keypress (a panel
-// row armed for rebinding). Session-only — never persisted.
-
-export const $capture = atom<string | null>(null)
-
-export function beginCapture(actionId: string): void {
-  $capture.set(actionId)
-}
-
-export function endCapture(): void {
-  $capture.set(null)
-}
 
 export type CaptureStep = { type: 'cancel' } | { type: 'set'; combos: string[] } | { type: 'wait' }
-
-// Capture-mode keydown. Backspace/Delete record an empty combo so a shipped
-// chord (sidebar mod+b) can be unbound. Escape cancels. A modifier-only press
-// (`combo == null`) keeps waiting for a real key.
-export function captureStep(key: string, combo: string | null): CaptureStep {
-  if (key === 'Escape') {
-    return { type: 'cancel' }
-  }
-
-  if (key === 'Backspace' || key === 'Delete') {
-    return { type: 'set', combos: [] }
-  }
-
-  if (!combo) {
-    return { type: 'wait' }
-  }
-
-  return { type: 'set', combos: [combo] }
-}

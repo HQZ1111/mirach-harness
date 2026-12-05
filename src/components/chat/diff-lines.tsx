@@ -462,22 +462,6 @@ function TokenizedDiffBody({
     </>
   )
 }
-
-interface DiffLinesProps {
-  className?: string
-  text: string
-}
-
-export function DiffLines({ className, text }: DiffLinesProps) {
-  const lines = useMemo(() => parseDiff(text), [text])
-
-  return (
-    <pre className={cn(DIFF_BOX_CLASS, className)} data-slot='diff-lines'>
-      <DiffBody lines={lines} />
-    </pre>
-  )
-}
-
 // Coalesce consecutive same-kind changed rows into runs, each placed by line
 // fraction (no DOM measurement). Context rows produce no tick.
 function overviewRuns(lines: DiffLine[]): { kind: 'add' | 'remove'; sizePct: number; startPct: number }[] {

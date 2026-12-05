@@ -32,10 +32,6 @@ export const CHAT_FONT_SUGGESTIONS = [
 
 export const ACCENT_SWATCHES = ['#006fff', '#f97316', '#ef4444', '#10b981', '#94a3b8', '#a855f7'] as const
 export type AccentColor = (typeof ACCENT_SWATCHES)[number] | (string & {})
-
-/** 文字颜色预设：与主题色同一组；空字符串 = 跟随主题。 */
-export const TEXT_COLOR_SWATCHES = ACCENT_SWATCHES
-
 export interface BuiltinBackdrop {
   path: string
   label: string

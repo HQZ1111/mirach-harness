@@ -9,10 +9,6 @@
  */
 import { useStore } from 'zustand'
 import { createStore } from 'zustand'
-
-/** 视口外挂载缓冲（rootMargin）：±2500px ≈ 前后各几屏。 */
-const GATE_ROOT_MARGIN = '2500px 0px 2500px 0px'
-
 /** 高度缓存（sessionKey:turnKey → px）。 */
 const heightCache = new Map<string, number>()
 
@@ -25,5 +21,3 @@ export const findActiveBridge = createStore<FindActiveState>((set) => ({
   active: false,
   setActive: (active) => set({ active }),
 }))
-
-export const useFindActive = () => useStore(findActiveBridge, (s) => s.active)

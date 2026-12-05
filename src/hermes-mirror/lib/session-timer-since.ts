@@ -9,41 +9,6 @@ export interface TileSessionFocusStamp {
   since: number
   storedId: string
 }
-
-/** Pick the LiveDuration `since` for the statusbar Session item. Never row age. */
-export function resolveSessionTimerSince(input: {
-  focusedStoredSessionId: null | string
-  primaryFocused: boolean
-  primarySessionStartedAt: number | null
-  tileFocus: null | TileSessionFocusStamp
-  /** Runtime-cache anchor for the focused tile, when one exists (#64990). */
-  fallbackRuntimeStartedAt?: null | number
-}): number | null {
-  if (input.primaryFocused) {
-    return input.primarySessionStartedAt
-  }
-
-  const focused = input.focusedStoredSessionId
-  const tile = input.tileFocus
-
-  if (!focused) {
-    return null
-  }
-
-  // A tile with live runtime state anchors to the session's own runtime
-  // start, so a warm-cache reopen or a branch keeps its true elapsed time
-  // instead of the parent row's stored age (#64990).
-  if (input.fallbackRuntimeStartedAt != null) {
-    return input.fallbackRuntimeStartedAt
-  }
-
-  if (!tile || tile.storedId !== focused) {
-    return null
-  }
-
-  return tile.since
-}
-
 /**
  * Stamp "focused since" when a non-primary tile is the focused surface.
  * Returns null while primary is focused so the caller leaves the previous

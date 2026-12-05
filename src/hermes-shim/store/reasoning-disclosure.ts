@@ -12,24 +12,7 @@ const $reasoningCollapsedByDefaultPref = atom(storedBoolean(REASONING_COLLAPSED_
 
 $reasoningCollapsedByDefaultPref.subscribe(value => persistBoolean(REASONING_COLLAPSED_BY_DEFAULT_STORAGE_KEY, value))
 
-export const $reasoningCollapsedByDefault = modeBound(
-  'reasoningCollapsedByDefault',
-  $reasoningCollapsedByDefaultPref,
-  value => $reasoningCollapsedByDefaultPref.set(value)
-)
 
-export function setReasoningCollapsedByDefault(value: boolean) {
-  $reasoningCollapsedByDefault.set(value)
-}
-
-// Mirrors `display.show_reasoning` (Settings → Chat → Reasoning Blocks). On
-// by default like DEFAULT_CONFIG; a quoted "false" in config.yaml still
-// means off (sibling: display-timestamps.ts).
-export const $showReasoning = atom(true)
-
-export function setShowReasoningFromConfig(value: unknown): void {
-  $showReasoning.set(!(value === false || value === 'false' || value === 0))
-}
 
 /** The `display.show_reasoning` a local surface uses: a local session's `/reasoning show|hide` saves the
  *  per-platform `display.platforms.cli` key (the gateway's key for local sessions), which wins over the

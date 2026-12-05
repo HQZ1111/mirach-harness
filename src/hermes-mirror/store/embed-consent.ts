@@ -28,10 +28,3 @@ export function allowProvider(provider: string) {
   }
 }
 
-export function setEmbedMode(mode: EmbedMode) {
-  $embedMode.set(mode)
-}
-
-export function clearEmbedAllowed() {
-  $embedAllowed.set([])
-}

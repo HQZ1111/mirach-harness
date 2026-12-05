@@ -13,7 +13,7 @@
  * - 能力门：speechSynthesis 不存在（无语音引擎环境）→ 不注册适配器
  *   （capabilities.speech=false → UI 钮隐藏），console.info 一次。
  */
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 import type { SpeechSynthesisAdapter } from '@assistant-ui/react'
 

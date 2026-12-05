@@ -85,8 +85,6 @@ const spec = (
 ): ToolSpec => ({ phrase, icon, category, ...extra })
 
 export const FALLBACK_ICON = WrenchIcon
-export const INTEGRATION_ICON = PlugIcon
-
 /** pi 内核工具（`tools.rs` 注册表逐名核对，2026-10-17）。 */
 export const EXACT_TOOL_SPECS: Record<string, ToolSpec> = {
   // ── 文件与代码 ────────────────────────────────────────────────────────

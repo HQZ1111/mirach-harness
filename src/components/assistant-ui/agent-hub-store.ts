@@ -14,7 +14,7 @@
  *   zustand vanilla 模式，照抄 checkpoint-store。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 /** pi `agent_hub::ChildEntry`（serde camelCase 逐字段实锤）：
  * - id: `<agent>-<seq>`（registry 内单调）
@@ -172,5 +172,3 @@ export const agentHubBridge = createStore<AgentHubBridgeState>((set) => ({
   },
   resetProjection: () => set({ children: [] }),
 }))
-
-export const useAgentHubBridge = () => useStore(agentHubBridge)

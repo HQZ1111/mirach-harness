@@ -26,18 +26,3 @@ export const serverFingerprint = (server: Record<string, unknown>): string =>
 export const probeKey = (name: string, server: Record<string, unknown> | undefined, profileKey: string): string =>
   `${profileKey}::${name}::${serverFingerprint(server ?? {})}`
 
-/** Read a still-fresh cached probe result, or null (miss / expired). */
-export function freshProbe(key: string, now = Date.now()): McpTestResult | null {
-  const cached = probeCache.get(key)
-
-  return cached && now - cached.at < PROBE_TTL_MS ? cached.result : null
-}
-
-/** Classify a finished probe the way the MCP page's status dot does. */
-export function classifyProbe(result: McpTestResult): 'error' | 'needs-auth' | 'ok' {
-  if (result.ok) {
-    return 'ok'
-  }
-
-  return NEEDS_AUTH_RE.test(result.error ?? '') ? 'needs-auth' : 'error'
-}

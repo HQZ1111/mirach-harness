@@ -149,11 +149,6 @@ const BOOT_PROFILE_KEY = typeof window === 'undefined' ? 'default' : (localDispl
 const storedSkin = (profile: string): string =>
   skinPref.stored(profile) ??
   (profile === BOOT_PROFILE_KEY ? (localDisplaySkinName ?? HOST_THEME_NONE) : HOST_THEME_NONE)
-
-/** The live profile's committed theme: what the ThemeProvider paints without a preview. */
-export const committedTheme = (): DesktopTheme =>
-  resolveTheme(normalizeSkin(storedSkin(normalizeProfileKey($activeGatewayProfile.get())))) ?? nousTheme
-
 /** Everything a peer window could change that this one has to repaint for. */
 const APPEARANCE_KEYS = new Set([SKIN_KEY, PROFILE_SKINS_KEY, MODE_KEY, PROFILE_MODES_KEY])
 

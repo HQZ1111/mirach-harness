@@ -13,7 +13,7 @@
  */
 
 import { translateNow } from '@/hermes-mirror/i18n'
-import type { PluginCatalogEntry, PluginCatalogLookupError } from '@/hermes-shim/lib/plugin-catalog'
+import type { PluginCatalogEntry } from '@/hermes-shim/lib/plugin-catalog'
 
 import { $agentPlugins } from './agent-plugins'
 import { notify } from './notifications'
@@ -42,25 +42,3 @@ export function openCatalogPluginInstall(
     ...options
   })
 }
-
-const DEEP_LINK_ERROR_KEYS: Record<PluginCatalogLookupError, string> = {
-  invalid_name: 'skills.plugins.deepLinkCatalogInvalidName',
-  unavailable: 'skills.plugins.deepLinkCatalogUnavailable',
-  unknown: 'skills.plugins.deepLinkCatalogUnknown'
-}
-
-/**
- * `hermes://plugin/install?catalog=<name>` — upstream resolves the name against
- * the backend's live catalog (pinned SHA + provenance). The host's catalog is
- * the awesome lists, which carry no per-name pin, and there is no deep-link
- * handler installed (no `hermes://` protocol registration), so this REJECTS
- * with the reason instead of resolving to a made-up repo.
- */
-export async function requestPluginCatalogInstallFromDeepLink(name: string): Promise<void> {
-  throw new Error(
-    `插件目录深链「${name}」在本宿主不可用：目录源是 awesome 列表（无逐名 pin），且没有注册 hermes:// 协议处理器`
-  )
-}
-
-/** Kept so the error-key table above stays referenced by upstream's own copy. */
-export const DEEP_LINK_ERROR_KEYS_FOR_TESTS = DEEP_LINK_ERROR_KEYS

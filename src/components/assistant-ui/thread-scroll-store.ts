@@ -15,7 +15,7 @@
  * 本 store 只提供 API + 恢复查询接口；视口的 onScroll 采样与恢复执行
  * 是 thread.aui 侧的 3 行订阅（本轮不动 thread.aui，挂载 patch 见交接）。
  */
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 /** 距底部 ≤ 此像素视为「停在底部」（阈值刻意紧——贴着底边停下的阅读者
  * 不该被记成 offset 后在恢复时被拽离边缘） */
@@ -77,10 +77,6 @@ export const threadScrollBridge = createStore<ThreadScrollBridgeState>(() => ({
       s.scrollRestoreRequest?.seq === seq ? { scrollRestoreRequest: null } : s,
     ),
 }))
-
-export const useScrollRestoreRequest = () =>
-  useStore(threadScrollBridge, (s) => s.scrollRestoreRequest)
-
 // ── 保存面（内存 Map + localStorage LRU-50）─────────────────────────────
 
 const positions = new Map<string, ThreadScrollState>()

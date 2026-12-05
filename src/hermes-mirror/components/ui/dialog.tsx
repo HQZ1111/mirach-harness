@@ -54,21 +54,6 @@ const DIALOG_BANNER_TONES: Record<DialogBannerTone, string> = {
   warn: 'bg-primary/12 text-primary',
   info: 'bg-[color-mix(in_srgb,var(--ui-chat-bubble-background),white_30%)] text-[color-mix(in_srgb,var(--ui-chat-bubble-background),black_60%)] dark:bg-[color-mix(in_srgb,var(--ui-chat-bubble-background),black_20%)] dark:text-[color-mix(in_srgb,var(--ui-chat-bubble-background),white_60%)]'
 }
-
-// Radix focuses the first focusable element inside Dialog.Content on open. In
-// most dialogs that's a real input and the default autofocus is exactly what
-// we want, so it's opt-in rather than a shared default here. In dialogs with
-// no input (e.g. the updates overlay's idle/error views), the first focusable
-// element ends up being the close button, and since Tip shows on focus as well
-// as hover, that autofocus makes the "Close" tip appear immediately with no
-// pointer ever near the button. Dialogs like that should pass this in
-// explicitly as `onOpenAutoFocus={preventCloseButtonAutoFocus}`. Note it leaves
-// focus wherever it was — outside the dialog — so a dialog that answers keys
-// (Enter to confirm) must focus something of its own instead.
-export function preventCloseButtonAutoFocus(event: Event) {
-  event.preventDefault()
-}
-
 // The dialog's top-right X. Radix Close routes through the modal's
 // onOpenChange, same path as Escape. Exported for bespoke Radix shells (the
 // boot-failure overlay) that can't use DialogContent but want the same X.

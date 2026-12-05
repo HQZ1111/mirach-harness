@@ -42,14 +42,6 @@ function hostLocale(): 'en' | 'zh' {
     return 'zh'
   }
 }
-
-interface MappedQuestion {
-  question: ClarifyQuestion
-  header?: string
-  /** 展示文案（label + 描述 + 建议后缀）→ wire label，应答原样回 plugin。 */
-  labelByDisplay: Map<string, string>
-}
-
 function AskCard({ item }: { item: PendingAsk }) {
   const { t } = useI18n()
   const copy = t.assistant.clarify

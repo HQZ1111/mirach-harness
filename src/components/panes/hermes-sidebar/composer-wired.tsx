@@ -33,7 +33,6 @@ import {
   ComposerSend,
   ComposerToolbar,
   ComposerVoice,
-  ComposerVoiceButton,
   useSlashMatches,
   type ComposerPerson,
 } from '@/components/assistant-ui/elements/composer'

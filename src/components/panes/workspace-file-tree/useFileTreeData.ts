@@ -15,11 +15,10 @@ import {
 import { replaceSetValue, toError } from "@/components/panes/workspace-file-tree/helpers";
 import {
   getWorkspaceFileDirectoryChildDepth,
-  getWorkspaceFileParentDirectory,
   isWorkspaceFileTreeAutoFlattenableDirectory,
   isWorkspaceFilePathInside,
   type WorkspaceFileTreeNode,
-} from "@/components/panes/workspace-file-tree/model";
+} from "@/components/panes/workspace-file-tree/model"
 import { listWorkspaceDirectory } from "@/components/panes/workspace-file-tree/fs-adapter";
 import { getWorkspaceFileTreeRefreshDirectoryPaths } from "@/components/panes/workspace-file-tree/refreshDirectories";
 import { useWorkspaceFileTreeRows } from "@/components/panes/workspace-file-tree/useFileTreeRows";

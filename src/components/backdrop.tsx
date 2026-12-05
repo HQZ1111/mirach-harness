@@ -86,22 +86,3 @@ export function GlobalBackdrop() {
     </div>
   )
 }
-
-/** 旧对话栏内背景（保留导出；全局层已经覆盖所有栏）。 */
-export function Backdrop() {
-  const on = useStore(appearanceStore, (s) => s.backdrop)
-  const src = useBackdropSrc()
-
-  if (!on || !src) return null
-
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 z-2 opacity-[0.025] mix-blend-difference">
-      <img
-        alt=""
-        className="h-[160dvh] w-auto min-w-dvw object-cover object-left-top [filter:invert(var(--backdrop-invert-mul,1))]"
-        fetchPriority="low"
-        src={src}
-      />
-    </div>
-  )
-}

@@ -1,7 +1,6 @@
 import { atom, computed, type ReadableAtom } from 'nanostores'
 
-import { $clarifyRequest, $clarifyRequests } from './clarify'
-import { isSessionGone, isSessionGoneForBackgroundPolling, markSessionGone } from './runtime-gone'
+import { $clarifyRequest } from './clarify'
 import { respondToServerRequest } from './server-requests'
 import { $activeSessionId } from './session'
 import { setSessionsWaitingOnCard } from './session-card-wait'
@@ -117,9 +116,6 @@ export interface ApprovalNetworkTarget {
 }
 
 export type ApprovalTarget = ApprovalAccessTarget | ApprovalNetworkTarget
-
-type ApprovalKindFields = Pick<ApprovalRequest, 'kind' | 'risk' | 'target'>
-
 // Code points that draw nothing, end the line or reorder the text around them: controls, format
 // characters (zero-width, bidirectional marks, overrides and isolates), unassigned and private-use
 // code points, line and paragraph separators, and the blank glyphs. A card shows them as escapes,
@@ -156,76 +152,13 @@ const nameText = (value: unknown): string | undefined =>
         .replace(LOOKALIKE_SPACES, escapeHiddenChar)
         .replace(/^ +| +$/g, spaces => '\u2423'.repeat(spaces.length))
     : undefined
-
-/** `name` for a place that may draw a run of spaces as one blank (a system notification, a
- *  toast): each space after the first of a run becomes a no-break space, which is always drawn. */
-export const withSpaceRuns = (name: string): string =>
-  name.replace(/ {2,}/g, spaces => ` ${'\u00a0'.repeat(spaces.length - 1)}`)
-
-/** The kind, target and risk an approval payload carries (live request params,
- *  `approval.pending` entries, resume snapshots). Missing or unknown kinds read
- *  as a command, so an older or newer backend never gets a blank card. */
-export function approvalKindFields(raw: Record<string, unknown> | null | undefined): ApprovalKindFields {
-  if (!raw || (raw.kind !== 'access' && raw.kind !== 'network')) {
-    return {}
-  }
-
-  const risk = wireText(raw.risk)
-  const fields: ApprovalKindFields = { kind: raw.kind, ...(risk ? { risk } : {}) }
-
-  if (raw.kind === 'access') {
-    const path = nameText(raw.path)
-    const access = raw.access === 'read' || raw.access === 'read_write' ? raw.access : undefined
-
-    return path ? { ...fields, target: { path, ...(access ? { access } : {}) } } : fields
-  }
-
-  const host = nameText(raw.host)
-  const label = nameText(raw.label)
-
-  return host ? { ...fields, target: { host, ...(label ? { label } : {}) } } : fields
-}
-
 export const isCommandApproval = (request: Pick<ApprovalRequest, 'kind'>): boolean =>
   !request.kind || request.kind === 'command'
 
 /** A folder or site request that names no folder or site. It is refused and never parked:
  *  its card would offer Allow for something the user cannot read. */
-export const approvalNamesNothing = (request: Pick<ApprovalRequest, 'kind' | 'target'>): boolean =>
+const approvalNamesNothing = (request: Pick<ApprovalRequest, 'kind' | 'target'>): boolean =>
   !isCommandApproval(request) && !request.target
-
-export const accessTarget = (request: ApprovalRequest): ApprovalAccessTarget | null =>
-  request.kind === 'access' && request.target && 'path' in request.target && !('host' in request.target)
-    ? (request.target as ApprovalAccessTarget)
-    : null
-
-export const networkTarget = (request: ApprovalRequest): ApprovalNetworkTarget | null =>
-  request.kind === 'network' && request.target && 'host' in request.target
-    ? (request.target as ApprovalNetworkTarget)
-    : null
-
-/** How a network card names its site: the sender's label, else the host. */
-export const networkTargetName = (target: ApprovalNetworkTarget): string => target.label || target.host
-
-interface ApprovalGateway {
-  request: (method: string, params: Record<string, unknown>) => Promise<unknown>
-}
-
-interface PendingApprovalPayload {
-  access?: unknown
-  allow_permanent?: boolean
-  choices?: unknown
-  command?: unknown
-  description?: unknown
-  host?: unknown
-  kind?: unknown
-  label?: unknown
-  path?: unknown
-  request_id?: unknown
-  risk?: unknown
-  smart_denied?: boolean
-}
-
 export interface SudoRequest extends KeyedPrompt {
   command?: string
   requestId: string
@@ -367,247 +300,27 @@ export interface VaultCodeRequest extends KeyedPrompt {
 }
 
 const vaultCode = keyedPromptStore<VaultCodeRequest>()
-
-export const $approvalRequests = approval.$all
 export const $approvalRequest = computed(
   [approval.$all, $activeSessionId],
   (all, activeId) => all[keyFor(activeId)] ?? null
 )
-export const setApprovalRequest = approval.set
-export const clearApprovalRequest = approval.clear
-
-export async function receiveApprovalRequest(gateway: ApprovalGateway | null, request: ApprovalRequest): Promise<void> {
-  // Nothing is parked for it, so nothing is acknowledged either.
-  if (approvalNamesNothing(request)) {
-    return
-  }
-
-  // A prompt restored from `approval.pending` must not clobber the live server
-  // request that already carries the same queue entry (it knows how to answer).
-  const current = $approvalQueues.get()[keyFor(request.sessionId)]?.find(item => item.requestId === request.requestId)
-
-  if (
-    current?.requestId &&
-    current.requestId === request.requestId &&
-    current.serverRequestId &&
-    !request.serverRequestId
-  ) {
-    return
-  }
-
-  setApprovalRequest(request)
-
-  if (gateway && request.requestId && request.sessionId) {
-    try {
-      await requestForOwnedSession(request.sessionId, ambientRequestFor(gateway), 'approval.received', {
-        request_id: request.requestId,
-        session_id: request.sessionId
-      })
-    } catch (error) {
-      if (isSessionGoneForBackgroundPolling(error)) {
-        markSessionGone(request.sessionId)
-
-        return
-      }
-
-      throw error
-    }
-  }
-}
-
-export async function replayPendingApproval(gateway: ApprovalGateway | null, sessionId: string | null): Promise<void> {
-  if (!gateway || !sessionId || isSessionGone(sessionId)) {
-    return
-  }
-
-  const revision = approvalRevision
-  const sessionRevision = sessionApprovalRevisions.get(keyFor(sessionId))
-  const previous = $approvalQueues.get()[keyFor(sessionId)]
-  let rawResult: unknown
-
-  try {
-    rawResult = await requestForOwnedSession(sessionId, ambientRequestFor(gateway), 'approval.pending', {
-      session_id: sessionId
-    })
-  } catch (error) {
-    if (isSessionGoneForBackgroundPolling(error)) {
-      markSessionGone(sessionId)
-
-      return
-    }
-
-    throw error
-  }
-
-  const result =
-    rawResult && typeof rawResult === 'object' ? (rawResult as { approvals?: PendingApprovalPayload[] }) : {}
-
-  if (
-    revision !== approvalRevision ||
-    sessionRevision !== sessionApprovalRevisions.get(keyFor(sessionId)) ||
-    previous !== $approvalQueues.get()[keyFor(sessionId)]
-  ) {
-    return
-  }
-
-  if (!Array.isArray(result.approvals)) {
-    return
-  }
-
-  const ids = new Set(result.approvals.map(pending => pending.request_id))
-
-  for (const request of previous ?? EMPTY_APPROVALS) {
-    if (request.requestId && !ids.has(request.requestId)) {
-      clearApprovalRequest(sessionId, request.requestId)
-    }
-  }
-
-  await Promise.all(
-    result.approvals.map(pending => {
-      if (typeof pending.request_id !== 'string') {
-        return
-      }
-
-      return receiveApprovalRequest(gateway, {
-        allowPermanent: pending.allow_permanent !== false,
-        choices: Array.isArray(pending.choices)
-          ? pending.choices.filter(choice => typeof choice === 'string')
-          : undefined,
-        command: typeof pending.command === 'string' ? pending.command : '',
-        description: typeof pending.description === 'string' ? pending.description : 'dangerous command',
-        requestId: pending.request_id,
-        sessionId,
-        smartDenied: pending.smart_denied === true,
-        ...approvalKindFields(pending as Record<string, unknown>)
-      })
-    })
-  )
-}
-
-/**
- * Resolve an approval: answer the live server request when it is still open
- * (the response frame goes back over the socket it arrived on — the owner by
- * construction), else the queue-level `approval.respond` RPC for a prompt that
- * was restored from `approval.pending` or is being answered from another
- * surface. Returns after the backend has the decision.
- */
-
-// #55433: the backend honors an answer for the whole `approvals.timeout` window
-// (default 300s), but `approval.respond` otherwise rides the generic 30s RPC
-// deadline. During a long LLM stream the gateway's WS writes can stall well past
-// 30s while the turn is still live and the approval is still pending — the
-// client gives up with "request timed out: approval.respond" long before the
-// backend would. Give the RPC a deadline that covers the backend window (300s
-// plus margin for the write to drain), and retry once on a deadline failure:
-// `resolve_gateway_approval` pops the queue entry before committing, so a
-// duplicate resolve is a harmless `resolved: 0`.
-export const APPROVAL_RESPOND_REQUEST_TIMEOUT_MS = 330_000
-
-function isRequestTimeoutError(error: unknown): boolean {
-  return error instanceof Error && /request timed out/i.test(error.message)
-}
-
-/** `reason`: why the user denied a folder or site card, passed back with the
- *  answer. Command approvals never send one. */
-export async function answerApproval(
-  gateway: ApprovalGateway | null,
-  request: Pick<ApprovalRequest, 'requestId' | 'serverRequestId' | 'sessionId'>,
-  choice: string,
-  all = false,
-  reason?: string
-): Promise<void> {
-  const why = reason?.trim() ? { reason: reason.trim() } : {}
-
-  if (respondToServerRequest(request.serverRequestId, { choice, ...(all ? { all: true } : {}), ...why })) {
-    return
-  }
-
-  if (!gateway) {
-    throw new Error('Hermes gateway is not connected')
-  }
-
-  const params = {
-    all,
-    choice,
-    ...why,
-    ...(request.requestId ? { request_id: request.requestId } : {}),
-    session_id: request.sessionId ?? undefined
-  }
-
-  try {
-    await requestForOwnedSession(
-      request.sessionId,
-      ambientRequestFor(gateway),
-      'approval.respond',
-      params,
-      APPROVAL_RESPOND_REQUEST_TIMEOUT_MS
-    )
-  } catch (error) {
-    if (!isRequestTimeoutError(error)) {
-      throw error
-    }
-
-    // The deadline fired while the approval may still be pending server-side
-    // (WS stall behind a long LLM stream). Resolve is idempotent: re-send once.
-    await requestForOwnedSession(
-      request.sessionId,
-      ambientRequestFor(gateway),
-      'approval.respond',
-      params,
-      APPROVAL_RESPOND_REQUEST_TIMEOUT_MS
-    )
-  }
-}
-
-/** The prompt request for one specific session — the tile counterpart of the
- *  active-session `$*Request` views (same map, fixed key). */
-export const sessionApprovalStackSize = (sessionId: string | null) =>
-  computed($approvalStackSizes, sizes => sizes[keyFor(sessionId)] ?? 0)
-export const sessionApprovalRequests = (sessionId: string | null) =>
-  computed($approvalQueues, all => all[keyFor(sessionId)] ?? EMPTY_APPROVALS)
-export const sessionApprovalRequest = (sessionId: string | null) =>
-  computed(approval.$all, all => all[keyFor(sessionId)] ?? null)
-/** True while the session holds a command approval. Folder and site cards are
- *  not about the turn's tool rows, so they never stand in for them. */
-export const sessionCommandApprovalPending = (sessionId: string | null) =>
-  computed($approvalQueues, all => (all[keyFor(sessionId)] ?? EMPTY_APPROVALS).some(isCommandApproval))
-/** A session's sudo card, else the app-level one (a Bot Screen package install is raised with no
- *  session: it belongs to the connection, not to a turn, so whichever chat is focused shows it). */
-export const sessionSudoRequest = (sessionId: string | null) =>
-  computed(sudo.$all, all => all[keyFor(sessionId)] ?? (sessionId ? (all[keyFor(null)] ?? null) : null))
-export const sessionSecretRequest = (sessionId: string | null) =>
-  computed(secret.$all, all => all[keyFor(sessionId)] ?? null)
-
 export const $sudoRequest = sudo.$active
-export const $sudoRequests = sudo.$all
-export const setSudoRequest = sudo.set
-export const clearSudoRequest = sudo.clear
+
 
 export const $secretRequest = secret.$active
-export const $secretRequests = secret.$all
-export const setSecretRequest = secret.set
-export const clearSecretRequest = secret.clear
+
 
 export const $vaultUnlockRequest = vaultUnlock.$active
-export const setVaultUnlockRequest = vaultUnlock.set
-export const clearVaultUnlockRequest = vaultUnlock.clear
-export const $vaultUnlockRequests = vaultUnlock.$all
-export const sessionVaultUnlockRequest = (sessionId: string | null) =>
-  computed(vaultUnlock.$all, all => all[keyFor(sessionId)] ?? null)
+
+
 
 export const $vaultSaveLoginRequest = vaultSave.$active
-export const setVaultSaveLoginRequest = vaultSave.set
-export const clearVaultSaveLoginRequest = vaultSave.clear
-export const $vaultSaveLoginRequests = vaultSave.$all
-export const sessionVaultSaveLoginRequest = (sessionId: string | null) =>
-  computed(vaultSave.$all, all => all[keyFor(sessionId)] ?? null)
+
+
 
 export const $vaultCodeRequest = vaultCode.$active
-export const setVaultCodeRequest = vaultCode.set
-export const clearVaultCodeRequest = vaultCode.clear
-export const $vaultCodeRequests = vaultCode.$all
-export const sessionVaultCodeRequest = (sessionId: string | null) =>
-  computed(vaultCode.$all, all => all[keyFor(sessionId)] ?? null)
+
+
 
 // True when the active session is blocked on the user (clarify question or an
 // approval / sudo / secret prompt). Mirrors the pet's `awaitingInput` concept
@@ -628,53 +341,6 @@ export const $activeSessionAwaitingInput = computed(
     Boolean(clarify || approval || sudo || secret || vault || save || code)
 )
 
-/** True when `sessionId` is parked on a blocking prompt that typing cannot
- *  answer (approval / sudo / secret). Clarify is deliberately excluded: typed
- *  text answers a clarify's next question (the composer locks it through
- *  `answerParkedCard`), but no message text can approve a command or supply a
- *  password. Imperative read — the composer checks this on Enter,
- *  not on every render. */
-export const hasBlockingPromptRequest = (sessionId: string | null | undefined): boolean => {
-  const key = keyFor(sessionId)
-
-  return Boolean(
-    approval.$all.get()[key] ||
-    sudo.$all.get()[key] ||
-    secret.$all.get()[key] ||
-    vaultUnlock.$all.get()[key] ||
-    vaultSave.$all.get()[key] ||
-    vaultCode.$all.get()[key]
-  )
-}
-
-/** Reactive twin of `hasBlockingPromptRequest`, for the composer's busy-action
- *  affordance (the primary button must advertise queue, not steer, while the
- *  turn is parked on a prompt Enter can't answer). */
-export const sessionBlockingPrompt = (sessionId: string | null) =>
-  computed(
-    [approval.$all, sudo.$all, secret.$all, vaultUnlock.$all, vaultSave.$all, vaultCode.$all],
-    (approvals, sudos, secrets, vaults, saves, codes) => {
-      const key = keyFor(sessionId)
-
-      return Boolean(approvals[key] || sudos[key] || secrets[key] || vaults[key] || saves[key] || codes[key])
-    }
-  )
-
-/** Per-session `awaitingInput` — the tile composer's counterpart of
- *  `$activeSessionAwaitingInput` (same sources, fixed session instead of the
- *  active one). */
-export function sessionAwaitingInput(sessionId: string | null) {
-  return computed(
-    [$clarifyRequests, approval.$all, sudo.$all, secret.$all, vaultUnlock.$all, vaultSave.$all, vaultCode.$all],
-    (clarify, approvals, sudos, secrets, vaults, saves, codes) => {
-      const key = keyFor(sessionId)
-
-      return Boolean(
-        clarify[key] || approvals[key] || sudos[key] || secrets[key] || vaults[key] || saves[key] || codes[key]
-      )
-    }
-  )
-}
 
 // Drop in-flight prompts for `sessionId` across every kind — or every parked
 // prompt when no session is given (global reset / tests). `turn-end` is for a
@@ -682,23 +348,3 @@ export function sessionAwaitingInput(sessionId: string | null) {
 // approvals outlive it because the sandbox, not the turn, waits on them. Stop,
 // close and reclaim use `all`.
 export type ClearPromptsMode = 'all' | 'turn-end'
-
-export function clearAllPrompts(sessionId?: string | null, mode: ClearPromptsMode = 'all'): void {
-  if (sessionId === undefined) {
-    approval.reset()
-    sudo.reset()
-    secret.reset()
-    vaultUnlock.reset()
-    vaultSave.reset()
-    vaultCode.reset()
-
-    return
-  }
-
-  approval.clear(sessionId, undefined, mode === 'turn-end' ? isCommandApproval : undefined)
-  sudo.clear(sessionId)
-  secret.clear(sessionId)
-  vaultUnlock.clear(sessionId)
-  vaultSave.clear(sessionId)
-  vaultCode.clear(sessionId)
-}

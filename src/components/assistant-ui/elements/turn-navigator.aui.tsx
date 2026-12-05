@@ -29,9 +29,6 @@ import {
 
 /** 判定线 = 视口高度 40%（滚动到这个位置以上算"已读"） */
 const ACTIVE_LINE_RATIO = 0.4;
-/** 显示下限（ZCode CONVERSATION_TURN_NAVIGATOR_MIN_WIDTH_PX） */
-const MIN_WIDTH_PX = 864;
-
 /** 从消息 state 取纯文本（string 直取；parts 拼全部 text） */
 function messageText(m: { content: unknown } | undefined): string {
   if (!m) return "";

@@ -46,17 +46,6 @@ export const $collapsedStatusDrawers = persistentAtom<string[]>(
       : []
   )
 )
-
-export function setStatusDrawerCollapsed(key: string, collapsed: boolean): void {
-  const next = $collapsedStatusDrawers.get().filter(saved => saved !== key)
-
-  if (collapsed) {
-    next.push(key)
-  }
-
-  $collapsedStatusDrawers.set(next.slice(-MAX_SAVED_DRAWERS))
-}
-
 export function migrateStatusDrawersForProfile(from: string, to: string): void {
   const renamed = $collapsedStatusDrawers.get().map(key => {
     const scope = decodeScope(key)

@@ -211,22 +211,6 @@ export function currentBindings(): Record<string, string[]> {
   return merged
 }
 
-/** 指定 action 的当前组合。 */
-export function bindingsFor(actionId: string): string[] {
-  return currentBindings()[actionId] ?? []
-}
-
-/** 组合冲突检测：返回同样绑定了该组合的其它 action id。 */
-export function conflictsFor(combo: string, excludeActionId: string): string[] {
-  const bindings = currentBindings()
-  const out: string[] = []
-  for (const [id, combos] of Object.entries(bindings)) {
-    if (id === excludeActionId) continue
-    if (combos.includes(combo)) out.push(id)
-  }
-  return out
-}
-
 interface KeybindStore {
   /** 生效绑定（覆盖合并后的快照；写操作后重新派生）。 */
   bindings: Record<string, string[]>

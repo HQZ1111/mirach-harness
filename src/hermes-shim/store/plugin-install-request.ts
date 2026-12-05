@@ -34,7 +34,3 @@ export const $pluginInstallRequest = atom<PluginInstallRequest | null>(null)
 export function openPluginInstallRequest(request: PluginInstallRequest): void {
   $pluginInstallRequest.set(request)
 }
-
-export function closePluginInstallRequest(): void {
-  $pluginInstallRequest.set(null)
-}

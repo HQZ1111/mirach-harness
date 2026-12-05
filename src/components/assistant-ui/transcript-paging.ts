@@ -78,11 +78,6 @@ const RETAINED_PAGES = 3
 let lastTrimAt = 0
 
 export const transcriptTailStore = createStore<TranscriptTailState>(() => emptyTail)
-
-/** 组件订阅：是否有更老的消息可补。 */
-export const useTranscriptTail = () =>
-  useStore(transcriptTailStore, (s) => s.hasMore)
-
 /** 水合回调：type 用 TurnEvent 的形态，由调用方交给 XState actor。 */
 export interface TranscriptHydrator {
   send(

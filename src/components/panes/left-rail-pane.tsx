@@ -11,7 +11,6 @@ import { AssistantSessionsPane } from '@/components/panes/assistant-sessions-pan
 import { RailLogoLeading } from '@/components/layout/rail-logo-leading'
 import { ProfileSwitcher } from '@/components/layout/profile-rail'
 import {
-  botsPanelStore,
   syncBotsPanelOpen,
   toggleBotsPanel,
   useBotsPanelOpen,

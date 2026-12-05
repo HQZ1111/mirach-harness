@@ -16,7 +16,7 @@ let inflight: Promise<void> | null = null
 // previous profile's graph must not publish it, nor clear the newer slot.
 let starmapEpoch = 0
 
-export async function loadStarmapGraph(force = false): Promise<void> {
+async  function loadStarmapGraph(force = false): Promise<void> {
   if (inflight) {
     return inflight
   }
@@ -53,26 +53,6 @@ export async function loadStarmapGraph(force = false): Promise<void> {
 
   return inflight
 }
-
-/** Drop one node from the cached graph immediately; return rollback. */
-export function evictStarmapNode(id: string): () => void {
-  const prev = $starmapGraph.get()
-
-  if (!prev) {
-    return () => {}
-  }
-
-  const next: StarmapGraph = {
-    ...prev,
-    nodes: prev.nodes.filter(node => node.id !== id),
-    edges: prev.edges.filter(edge => edge.source !== id && edge.target !== id)
-  }
-
-  $starmapGraph.set(next)
-
-  return () => $starmapGraph.set(prev)
-}
-
 /** Drop the cache (and strand any in-flight load) so the next load scans the new scope. Does not
  *  reload: a gateway switch resets before the new connection is active; callers reload an open
  *  view once the new request scope is published (reloadOpenStarmapGraph). */
@@ -92,16 +72,5 @@ let openStarmapViews = 0
 export function reloadOpenStarmapGraph(): void {
   if (openStarmapViews > 0) {
     void loadStarmapGraph()
-  }
-}
-
-/** Load the graph for a mounted Star Map view and keep it loaded across profile/gateway resets
- *  while the view stays open. Returns the unmount cleanup. */
-export function watchStarmapGraph(): () => void {
-  openStarmapViews += 1
-  void loadStarmapGraph()
-
-  return () => {
-    openStarmapViews -= 1
   }
 }

@@ -39,11 +39,6 @@ function blub(ac: AudioContext, freq: number) {
   osc.start(t0)
   osc.stop(t0 + dur + 0.02)
 }
-
-export function isThinkingSoundActive(): boolean {
-  return timer !== null
-}
-
 /** Start the repeating thinking blips (idempotent). Best-effort, never throws. */
 export function startThinkingSound(): void {
   if (timer !== null || !$thinkingSoundEnabled.get()) {

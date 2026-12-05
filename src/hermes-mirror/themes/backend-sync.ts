@@ -84,15 +84,6 @@ export const $pendingSkinApply = atom<string | null>(null)
 // records without painting, so if the activation event was missed (backend
 // restart / disconnected), an explicit re-affirm must repaint, not no-op.
 let lastSynced: { applied: boolean; name: string } | null = null
-
-/** Test-only: reset the module's apply guard + registry between cases. */
-export function __resetBackendSkinSync(): void {
-  lastSynced = null
-  $backendThemes.set({})
-  $pendingSkinApply.set(null)
-  $backendCustomCSS.set({})
-}
-
 /**
  * Fold a resolved skin into the desktop. `apply: false` (connect-time seed) only
  * records the baseline; `apply: true` (runtime change / poll) repaints on a name

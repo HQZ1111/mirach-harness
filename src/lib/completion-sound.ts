@@ -48,11 +48,6 @@ export function hapticsMuted(): boolean {
     return false
   }
 }
-
-export function setHapticsMuted(muted: boolean): void {
-  window.localStorage.setItem(MUTED_KEY, muted ? 'true' : 'false')
-}
-
 // ── AudioContext 单例（hermes lib/audio-context 同语义）──────────────
 let sharedCtx: AudioContext | null = null
 function getAudioContext(): AudioContext | null {
@@ -478,21 +473,6 @@ function playVariant(variantId: number) {
 export function previewCompletionSound(variantId?: number) {
   playVariant(resolveCompletionSoundVariantId(variantId ?? completionSoundVariantId()))
 }
-
-/** 运行期播放（回合完成）。派发端接线前无调用方——保留与 hermes 同
-    语义的守卫（静音/无 → 不播）。跨窗口去重（hermes ownsAmbientCue）
-    不适用：单窗口应用。 */
-export function playCompletionSound(dedupeKey?: string) {
-  void dedupeKey
-  if (hapticsMuted()) {
-    return
-  }
-  if (completionSoundVariantId() === NO_COMPLETION_SOUND_VARIANT_ID) {
-    return
-  }
-  playVariant(completionSoundVariantId())
-}
-
 interface AirPuffSpec {
   decay: number
   freq: number

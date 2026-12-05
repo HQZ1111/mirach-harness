@@ -37,30 +37,6 @@ export function confirm(request: ConfirmRequest): Promise<boolean> {
     $confirmRequest.set({ ...request, id: ++nextRequestId, resolve })
   })
 }
-
-/** Run the captured request, not a replacement that arrived during I/O. */
-export async function runConfirm(pending: PendingConfirm): Promise<void> {
-  if ($confirmRequest.get() !== pending || pending.phase) {
-    return
-  }
-
-  if (!pending.onConfirm) {
-    settleConfirm(true, pending)
-
-    return
-  }
-
-  pending.phase = 'running'
-
-  try {
-    await pending.onConfirm()
-    pending.phase = 'done'
-  } catch (error) {
-    delete pending.phase
-    throw error
-  }
-}
-
 /** Answer the open request, if there still is one. Idempotent. */
 export function settleConfirm(confirmed: boolean, expected?: PendingConfirm): void {
   const pending = $confirmRequest.get()

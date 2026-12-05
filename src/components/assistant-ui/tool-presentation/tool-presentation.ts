@@ -15,7 +15,7 @@
  */
 import type { LucideIcon } from 'lucide-react'
 
-import { chip as chipRules, genericChip, truncateChip, type ToolArgs } from './tool-chips'
+import { genericChip, truncateChip, type ToolArgs } from './tool-chips'
 import { TOOL_PHRASES, type ToolPhraseId, type ToolPhraseTense } from './tool-phrases'
 import {
   ACTION_TOOL_SPECS,

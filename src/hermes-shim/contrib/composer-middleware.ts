@@ -35,26 +35,12 @@ export interface ComposerAtCompletionItem {
   meta?: string
   handles?: string[]
 }
-
-interface AtCompletionSource {
-  provide?: (query: string) => ComposerAtCompletionItem[]
-}
-
 export interface ComposerDraft {
   text: string
   attachments?: readonly unknown[]
 }
 
 type MiddlewareHandler = (draft: ComposerDraft) => ComposerDraft | null | Promise<ComposerDraft | null>
-
-/** 当前注册的 @ 补全源（enabled/when 过滤由 registry.getArea 负责）。 */
-export function composerAtCompletionSources(): AtCompletionSource[] {
-  return registry
-    .getArea(COMPOSER_AT_COMPLETIONS_AREA)
-    .map((c) => c.data as AtCompletionSource)
-    .filter((d): d is AtCompletionSource => typeof d?.provide === 'function')
-}
-
 /**
  * 跑 composer.middleware 管线。返回 null = 取消发送；否则返回改写后的
  * draft。handler 抛错按透传处理（上游语义；错误 console 可见）。

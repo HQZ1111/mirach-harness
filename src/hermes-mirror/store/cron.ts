@@ -69,12 +69,6 @@ export function commitCronJobsRequest(request: CronJobsRequest, jobs: CronJob[])
 
   return true
 }
-
-export const setCronJobs = (jobs: CronJob[]) => {
-  cronJobsRequestGeneration += 1
-  $cronJobs.set(jobs)
-}
-
 // In-place edit so the cron overlay's mutations (create/edit/delete/pause/…)
 // land in the same atom the sidebar renders — no stale list until the next poll.
 export const updateCronJobs = (fn: (jobs: CronJob[]) => CronJob[]) => {
@@ -88,7 +82,3 @@ export const updateCronJobs = (fn: (jobs: CronJob[]) => CronJob[]) => {
 export const $cronFocusJobId = atom<null | string>(null)
 export const setCronFocusJobId = (id: null | string) => $cronFocusJobId.set(id)
 
-// Shell-owned one-shot intent for stores without router context. Do not set a
-// focus id here: the cron overlay's first fetch may not have loaded that row.
-export const $cronReviewRequest = atom(0)
-export const requestCronReview = () => $cronReviewRequest.set($cronReviewRequest.get() + 1)

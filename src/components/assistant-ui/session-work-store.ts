@@ -15,7 +15,7 @@
  *  - 流对账：**busy 的会话不关流**（事件间歇期误关会丢增量）；
  *  - actor 淘汰：busy 的 actor 永不驱逐（hermes `evictable()` 同语义）。
  */
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 /** 停浪判定阈值（> 引擎最长静默：工具执行/长思考都给事件）。 */
 export const STALL_MS = 90_000
@@ -91,13 +91,6 @@ export const noteStallIfAny = (key: string, now = Date.now()): boolean => {
   )
   return true
 }
-
-export const useSessionBusy = (key: string): boolean =>
-  useStore(
-    sessionWork,
-    (s) => (s.byKey[key]?.actorStreaming ?? false) || (s.byKey[key]?.laneBusy ?? false),
-  )
-
 /** 测试隔离。 */
 export function resetSessionWorkForTests(): void {
   sessionWork.setState({ byKey: {} })

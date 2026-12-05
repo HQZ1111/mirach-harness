@@ -62,13 +62,6 @@ export interface CronRunRow {
   sessionPath: null | string
   outputPath: null | string
 }
-
-/** 调度器是否在跑（前端「调度器状态」；上游没有这个字段）。 */
-export async function getCronTickerState(): Promise<boolean> {
-  const snap = await invokeOnce<JobsSnapshot>('pi_cron_jobs')
-  return snap.tickerRunning
-}
-
 /**
  * 作业列表。
  *
@@ -80,13 +73,6 @@ export async function getCronJobs(_profile?: string): Promise<CronJob[]> {
   const snap = await invokeOnce<JobsSnapshot>('pi_cron_jobs')
   return snap.jobs
 }
-
-/** 单个作业 + 运行历史。`limit` 是最近 N 次（上游默认 20）。 */
-export async function getCronJob(jobId: string): Promise<CronJob> {
-  const detail = await invokeOnce<JobDetail>('pi_cron_job', { id: jobId })
-  return detail.job
-}
-
 /**
  * 作业的运行历史。
  *

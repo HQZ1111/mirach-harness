@@ -10,12 +10,6 @@ import { $workspaceIsPage } from '@/hermes-mirror/app/routes'
 import { queryAllVisible } from '@/components/pane-shell/pane-visibility'
 import { $activeTreeGroup, $hoveredTreeGroup } from '@/hermes-mirror/components/pane-shell/tree/store'
 import { switcherActive } from '@/hermes-mirror/store/session-switcher'
-
-import { isEditableTarget, isFocusWithin, OVERLAY_SURFACE } from './combo'
-
-/** `composer.focus` defaults that need the surface/target gate. */
-export const isComposerFocusSoftCombo = (combo: string) => combo === '/' || combo === 'enter'
-
 const ENTER_ACTIVATES = [
   'a[href]',
   'button',
@@ -89,102 +83,6 @@ export const visibleClarifyCard = (): HTMLElement | null => {
   return cards[0]
 }
 
-/** True when the focused control would normally handle Enter itself. */
-export function isActivateOnEnterTarget(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
 
-  return Boolean(el && el !== document.body && el !== document.documentElement && el.closest(ENTER_ACTIVATES))
-}
 
-/**
- * True when a live clarify card binds THIS key, so type-to-focus must yield it.
- *
- * The card owns Enter plus the shortcuts it actually renders — `1..N` and
- * `A..` for its N choices. It does NOT own the
- * rest of the alphabet: typing a real message instead of picking an option is a
- * legitimate answer ("none of these"), and blanket-blocking every printable
- * left the user unable to start that message at all — the first letter vanished
- * and the composer never focused. Out-of-range keys fall through to the
- * composer, which skips the question on send.
- *
- * The choice count rides in the attribute's value, so this stays a DOM read
- * with no store coupling.
- */
-export function clarifyCardOwnsKey(event: KeyboardEvent): boolean {
-  const card = visibleClarifyCard()
 
-  if (!card) {
-    return false
-  }
-
-  if (event.key === 'Enter') {
-    return true
-  }
-
-  // "Other" is the row past the last choice.
-  const rows =
-    Number(card.getAttribute('data-clarify-choices')) + (card.getAttribute('data-clarify-other') === 'false' ? 0 : 1)
-
-  if (!Number.isFinite(rows)) {
-    return false
-  }
-
-  const key = event.key.toLowerCase()
-
-  if (key.length !== 1) {
-    return false
-  }
-
-  const index = /^[1-9]$/.test(key) ? Number(key) - 1 : key >= 'a' && key <= 'z' ? key.charCodeAt(0) - 97 : -1
-
-  return index >= 0 && index < rows
-}
-
-/**
- * Dialogs, menus, terminal, full pages, session switcher, and any open overlay —
- * they keep their keys, so type-to-focus / soft `/` / Enter stand down rather
- * than stealing keystrokes those surfaces own (or leaking them into the composer
- * mounted behind an overlay). A live clarify card is handled per-key by
- * `clarifyCardOwnsKey`, not here — it only owns its own shortcuts.
- */
-export function composerFocusBlockedBySurface(): boolean {
-  return (
-    switcherActive() ||
-    $workspaceIsPage.get() ||
-    isFocusWithin('[data-terminal]') ||
-    Boolean(document.querySelector(OVERLAY_SURFACE))
-  )
-}
-
-/** Printable `event.key` for type-to-focus, or null (modifiers / non-printables / IME). */
-export function typeToFocusChar(event: KeyboardEvent): string | null {
-  if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) {
-    return null
-  }
-
-  // Length 1 ⇒ letter/digit/punct/space; Enter/Tab/Arrows/Dead/F-keys are longer.
-  return event.key.length === 1 ? event.key : null
-}
-
-/**
- * Whether soft focus / type-to-focus may run.
- * `combo` is `/` | `enter` | `'type'` (unbound printable); other chords pass.
- */
-export function composerFocusKeysAllowed(event: KeyboardEvent, combo: string): boolean {
-  if (combo !== 'type' && !isComposerFocusSoftCombo(combo)) {
-    return true
-  }
-
-  if (
-    event.defaultPrevented ||
-    event.isComposing ||
-    isEditableTarget(event.target) ||
-    composerFocusBlockedBySurface() ||
-    clarifyCardOwnsKey(event)
-  ) {
-    return false
-  }
-
-  // Space activates focused buttons too; it must not become a composer draft.
-  return !((combo === 'enter' || event.key === ' ') && isActivateOnEnterTarget(event.target))
-}

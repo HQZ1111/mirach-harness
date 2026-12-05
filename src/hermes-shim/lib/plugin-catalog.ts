@@ -22,9 +22,6 @@ export const PLUGIN_CATALOG_DOCS_URL = 'https://github.com/punkpeye/awesome-mcp-
 export const SKILLS_DOCS_URL = 'https://github.com/hesreallyhim/awesome-claude-code'
 /** Upstream submit-a-mod PR link; the awesome lists take PRs the same way. */
 export const SUBMIT_MOD_URL = 'https://github.com/hesreallyhim/awesome-claude-code/blob/main/CONTRIBUTING.md'
-
-export const PLUGIN_CATALOG_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
-
 /** Upstream `lib/plugin-catalog.ts::PluginCatalogEntry` — the fields an install
  *  needs (the same ones the embedded picker posts on a pick). Copied field for
  *  field because `openCatalogPluginInstall` reads them by name. */
@@ -44,17 +41,3 @@ export interface PluginCatalogEntry {
 export type PluginCatalogLookupError = 'invalid_name' | 'unavailable' | 'unknown'
 
 export type PluginCatalogLookup = { ok: false; error: PluginCatalogLookupError } | { ok: true; entry: PluginCatalogEntry }
-
-/**
- * Upstream resolves a catalog NAME against the backend's live, pinned catalog.
- * The host's catalog is the awesome lists: they carry no per-name pin and no
- * backend lookup RPC, so a name cannot be resolved to a reviewed SHA. The honest
- * answer is `unavailable` — not a guess at a repo (rule 12).
- */
-export async function lookupPluginCatalogEntry(name: string): Promise<PluginCatalogLookup> {
-  if (!PLUGIN_CATALOG_NAME_RE.test(name)) {
-    return { ok: false, error: 'invalid_name' }
-  }
-
-  return { ok: false, error: 'unavailable' }
-}

@@ -10,7 +10,7 @@
  * 迁移）+ 标题/描述 + 选中列表 + 底部「取消 / 上一步 / 下一步 / 开始迁移」。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, LoaderCircle, X } from 'lucide-react'
+import { LoaderCircle, X } from 'lucide-react'
 
 import { invoke } from '@tauri-apps/api/core'
 

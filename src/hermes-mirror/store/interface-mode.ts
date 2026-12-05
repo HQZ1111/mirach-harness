@@ -35,10 +35,6 @@ import { isBrowserWindow, isHudWindow, isSecondaryWindow } from '@/hermes-mirror
 // filter. Both keep the policy table below the single owner of the answer.
 
 export type InterfaceMode = 'advanced' | 'simple'
-
-/** Picker order — the quiet option first. */
-export const INTERFACE_MODES: readonly InterfaceMode[] = ['simple', 'advanced']
-
 export const DEFAULT_INTERFACE_MODE: InterfaceMode = 'advanced'
 
 const INTERFACE_MODE_STORAGE_KEY = 'hermes.desktop.interfaceMode.v1'
@@ -60,15 +56,6 @@ export const modeLayout = createLayoutPersistence(
   $interfaceMode.get(),
   !isSecondaryWindow() && !isBrowserWindow() && !isHudWindow()
 )
-
-export function setInterfaceMode(mode: InterfaceMode) {
-  modeLayout.change(mode, () => $interfaceMode.set(mode))
-}
-
-/** The ⌘K row and the rebindable `view.toggleSimpleMode` action. */
-export function toggleSimpleMode() {
-  setInterfaceMode($interfaceMode.get() === 'simple' ? 'advanced' : 'simple')
-}
 
 // ---------------------------------------------------------------------------
 // Policy: every preference a mode may shadow, typed by what it holds.
@@ -215,32 +202,7 @@ export function modeBound<K extends ModePolicyKey>(
 // a shadowed write is dropped rather than turned into a session reveal — and
 // Simple still never writes a preference.
 let layoutIntent = false
-
-export function asLayoutIntent(run: () => void) {
-  layoutIntent = true
-
-  try {
-    run()
-  } finally {
-    layoutIntent = false
-  }
-}
-
 const shadowedCache = new Map<ModePolicyKey, ReadableAtom<boolean>>()
-
-/** Is the surface's value the mode's, not the user's? Settings rows read it to
- *  say who set their value. Cached per key so `useStore` keeps one subscription. */
-export function $modeShadowed(key: ModePolicyKey): ReadableAtom<boolean> {
-  let cached = shadowedCache.get(key)
-
-  if (!cached) {
-    cached = computed($interfaceMode, mode => shadows(key, mode))
-    shadowedCache.set(key, cached)
-  }
-
-  return cached
-}
-
 // ---------------------------------------------------------------------------
 // Tiers: list surfaces declare which items are instrumentation.
 // ---------------------------------------------------------------------------
@@ -252,10 +214,3 @@ export interface Tiered {
   tier?: InterfaceTier
 }
 
-/** Predicate for the filter a list already runs: `items.filter(shownInMode(mode))`. */
-export function shownInMode(mode: InterfaceMode): (item: Tiered) => boolean {
-  return item => item.tier === undefined || item.tier === mode
-}
-
-/** The one derived boolean for surfaces that are a single element, not a list. */
-export const $showsAdvancedChrome: ReadableAtom<boolean> = computed($interfaceMode, mode => mode === 'advanced')

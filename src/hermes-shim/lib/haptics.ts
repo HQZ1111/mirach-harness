@@ -95,11 +95,6 @@ let lastSelectionAt = 0
 const RATE_WINDOW = 1000
 const RATE_LIMIT = 5
 let recentFires: number[] = []
-
-export function registerHapticTrigger(trigger: HapticTrigger | null) {
-  registeredTrigger = trigger
-}
-
 export function triggerHaptic(intent: HapticIntent = 'selection') {
   if ($hapticsMuted.get() || !registeredTrigger) {
     return

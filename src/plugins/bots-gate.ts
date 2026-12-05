@@ -35,13 +35,6 @@ export function useBotsFeatureDesired(): boolean {
   useStore($pluginDecisions)
   return pluginActive(BOTS_PLUGIN_ID)
 }
-
-/** 真正可用 = 用户启用 + 插件注册成功。 */
-export function botsFeatureEnabledNow(): boolean {
-  if (!pluginActive(BOTS_PLUGIN_ID)) return false
-  return $botsRuntimeLoaded.get()
-}
-
 export function useBotsFeatureEnabled(): boolean {
   const loaded = useStore($botsRuntimeLoaded)
   return pluginActive(BOTS_PLUGIN_ID) && loaded

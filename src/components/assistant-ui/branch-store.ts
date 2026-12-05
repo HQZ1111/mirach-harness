@@ -17,7 +17,7 @@
  * 模式（createStore + useStore 订阅），照抄 connection-store / approval-bridge。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 /** pi_list_sibling_branches 行（兄弟分支） */
 export interface BranchRow {
@@ -279,5 +279,3 @@ export const branchBridge = createStore<BranchBridgeState>(() => ({
   setComposerPrefill: (text) =>
     branchBridge.setState({ composerPrefill: { seq: nextSeq(), text } }),
 }))
-
-export const useBranchBridge = () => useStore(branchBridge)

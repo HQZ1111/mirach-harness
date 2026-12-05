@@ -95,16 +95,6 @@ function suffixFor(entry: Pick<ScopedEntry<unknown>, 'includeProfile'>): string 
 export function activeConnectionScopeSuffix(): string {
   return activeSuffix
 }
-
-/** Observe gateway-identity changes (fires BEFORE scoped atoms that
- *  follow the connection reload, so pin-sync bookkeeping can reset).
- *  Profile-only switches do not fire: pin state is gateway-wide. */
-export function onConnectionScopeChange(listener: () => void): () => void {
-  scopeListeners.add(listener)
-
-  return () => void scopeListeners.delete(listener)
-}
-
 function loadEntry<T>(entry: ScopedEntry<T>): T {
   const raw = readKey(entry.key + suffixFor(entry))
 

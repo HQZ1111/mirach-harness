@@ -142,14 +142,3 @@ export function useSearchParams(): [URLSearchParams, SetSearchParams] {
   return [params, setParams]
 }
 
-/** Test/teardown helper: return to the initial location. */
-export function resetShimLocation(): void {
-  location = INITIAL_LOCATION
-  emit()
-}
-
-/** 上游 `useInRouterContext`：是否处于 Router 上下文内。宿主单路由——shim
- *  就是应用唯一的 router（无嵌套路由场景），所有镜像渲染都在它之下，恒 true。 */
-export function useInRouterContext(): boolean {
-  return true
-}

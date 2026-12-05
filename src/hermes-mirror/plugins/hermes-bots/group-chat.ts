@@ -112,11 +112,6 @@ const GROUP_CHAT_TOMBSTONES_KEY = 'group-chat-tombstones'
 // Names fence only reads already in flight; they never become durable tombstones.
 let disbandVersion = 0
 const disbandedNames = new Map<string, number>()
-
-export function groupChatTombstoneMemory(): Record<string, number> {
-  return { ...groupChatTombstones }
-}
-
 /** Remember a disband durably — ONLY by roomId. A name key would outlive the
  *  room: a same-name recreate starts at syncRevision 0 and the memory is
  *  applied on every pull with `deletedRevision >= syncRevision`, so the
@@ -1741,14 +1736,6 @@ export function appendGroupChatEntry(
 
   return entry
 }
-
-/** Fresh room identity for a group. Independent of the editable display
- *  name: a disbanded-and-recreated group mints a new roomId even when the
- *  display name is identical, so member sessions never resume by title. */
-export function mintGroupRoomId(): string {
-  return `r${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
-}
-
 /** Unique display name for a NEW group. Collisions get a " 2", " 3", …
  *  suffix; the BASE is truncated (never the joined string), so a 64-char
  *  base keeps its suffix instead of colliding with the original. */

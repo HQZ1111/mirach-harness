@@ -16,7 +16,7 @@
  * **到顶/到底自动停**，反馈环在源头不存在。容器 = 带
  * data-sortable-scroll-container 标记的最近祖先（ThreadListItems）。
  */
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { useSensors } from '@dnd-kit/core'
 import { closestCenter, DndContext, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'

@@ -51,15 +51,6 @@ export function displayUrl(url: string): string {
     return truncateChip(url);
   }
 }
-
-export function hostnameOf(url: string): string | undefined {
-  try {
-    return new URL(url).hostname || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Rule factories, so the spec tables stay declarative. */
 export const chip = {
   text:

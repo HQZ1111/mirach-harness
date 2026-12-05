@@ -66,7 +66,6 @@ import {
   Brain,
   Cable,
   Cpu,
-  Folder,
   Globe,
   Info,
   Keyboard,
@@ -955,12 +954,6 @@ const SESSIONS_CHILD_IDS = new Set<string>([
 
 /** 扁平化后的可选节（键盘 ↑/↓ 的遍历顺序 = 组顺序 + 组内顺序）。 */
 const NAV_ITEMS: readonly NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
-
-// ── 插件贡献的设置页（2026-11-07）：settings.page 区的消费点 ──────────
-// 贡献 id = `plugin:<pluginId>:<pageId>` → NavItem id 同串（SectionId 的
-// `plugin:${string}` 臂），空组（插件集成）的 items 在此填充。
-const PLUGIN_PAGE_PREFIX = 'plugin:'
-
 function pluginNavItems(): readonly (NavItem & { sectionId: `plugin:${string}` })[] {
   const { contributions } = activateBundledPlugins()
   return contributions['settings.page'].map((c) => ({

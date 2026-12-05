@@ -11,7 +11,7 @@
  * 默认值 = 宿主工程目录（与旧文件树缺省一致）；持久化到 localStorage，
  * 重启保留用户最后一次选择的目录。
  */
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 export const WORKSPACE_ROOT_KEY = 'mirach.harness.workspaceRoot.v1'
 export const DEFAULT_WORKSPACE_ROOT = 'G:/mirach-harness'
@@ -29,9 +29,6 @@ function readInitial(): string {
 export const workspaceRootStore = createStore<{ root: string }>(() => ({
   root: readInitial(),
 }))
-
-export const useWorkspaceRoot = (): string => useStore(workspaceRootStore, (s) => s.root)
-
 export function setWorkspaceRoot(root: string): void {
   const next = root.trim()
   if (!next) return

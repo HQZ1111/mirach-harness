@@ -22,7 +22,6 @@ import {
 export {
   DEFAULT_EFFORT_OPTIONS,
   modelSelectorTriggerVariants,
-  resolveModelEffort,
   useModelSelectorEfforts,
   ModelSelectorRoot,
   ModelSelectorTrigger,
@@ -36,7 +35,7 @@ export {
   ModelSelectorSeparator,
   ModelSelectorItem,
   ModelSelectorEffort,
-} from "./model-selector";
+} from "./model-selector"
 
 export type {
   ModelOption,

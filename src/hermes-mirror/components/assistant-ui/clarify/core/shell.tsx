@@ -20,17 +20,3 @@ export function ClarifyShell({ children, className, ...props }: ComponentProps<'
     </div>
   )
 }
-
-export function ClarifyLine({
-  children,
-  className,
-  icon: Icon,
-  ...props
-}: ComponentProps<'div'> & { icon: typeof MessageQuestion }) {
-  return (
-    <div className={cn('flex items-start gap-2', className)} {...props}>
-      <div className="min-w-0 flex-1">{children}</div>
-      <Icon aria-hidden className={CLARIFY_ICON_CLASS} />
-    </div>
-  )
-}

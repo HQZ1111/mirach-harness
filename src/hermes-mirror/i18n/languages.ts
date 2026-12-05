@@ -7,8 +7,7 @@ import {
   type AppLocaleSource,
   isRegisteredLocale,
   normalizeLocaleId,
-  registeredLocaleIds,
-  registeredLocaleMeta
+  registeredLocaleMeta,
 } from './registry'
 import type { BundledLocale, Locale } from './types'
 
@@ -63,30 +62,6 @@ export function localeMeta(locale: Locale): Pick<LanguageOption, 'endonym' | 'en
 export function isRtlLocale(locale: Locale): boolean {
   return localeMeta(locale).rtl
 }
-
-// The endonym (native name) is what the picker shows so users recognize their
-// language regardless of the current UI language. No country flags: languages
-// are not countries. `englishName` is search-only (not shown) so an English
-// speaker can type "japanese"/"traditional" to filter the list.
-/** Every selectable language: bundled ∪ registered (plugin packs, backend
- *  `i18n.languages`). Bundled keep their curated picker order; registered-only
- *  ids follow, sorted. */
-export function languageOptions(): LanguageOption[] {
-  const options: LanguageOption[] = LOCALE_OPTIONS.map(option => ({
-    id: option.id,
-    ...localeMeta(option.id),
-    source: 'bundled'
-  }))
-
-  for (const id of registeredLocaleIds()
-    .filter(id => !isBundledLocale(id))
-    .sort()) {
-    options.push({ id, ...localeMeta(id), source: registeredLocaleMeta(id)[0]?.source ?? 'app' })
-  }
-
-  return options
-}
-
 const LOCALE_ALIASES: Record<string, BundledLocale> = {
   en: 'en',
   'en-us': 'en',
@@ -110,13 +85,6 @@ const LOCALE_ALIASES: Record<string, BundledLocale> = {
   zh_hant_tw: 'zh',
   'zh-hant-hk': 'zh',
   zh_hant_hk: 'zh'}
-
-/** A language the app can render right now: bundled or registered. Aliases
- *  (`zh-CN`) are not ids — see `isSupportedLocaleValue`. */
-export function isLocale(value: unknown): value is Locale {
-  return isBundledLocale(value) || isRegisteredLocale(value)
-}
-
 /** Alias table first (`zh-TW` → `zh-hant`), then any registered id as-is
  *  (lowercased, `_` → `-`), else English. */
 export function normalizeLocale(value: unknown): Locale {

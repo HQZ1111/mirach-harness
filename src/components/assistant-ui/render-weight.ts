@@ -49,39 +49,6 @@ export interface PaintWeightPartLike {
   result?: unknown;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
-
-/**
- * 任意 payload 的字符成本：有界（budget 用尽即停）、抗循环（WeakSet）、
- * 不把对象结构夸张成 JSON 字符串（只数字符串/数字叶子的长度近似）。
- */
-function payloadCharacters(roots: readonly unknown[], budget: number): number {
-  const seen = new WeakSet<object>();
-  const pending: unknown[] = [...roots];
-  let characters = 0;
-  while (pending.length > 0 && characters < budget) {
-    const value = pending.pop();
-    if (typeof value === "string") {
-      characters += value.length;
-      continue;
-    }
-    if (typeof value === "number" || typeof value === "bigint") {
-      characters += String(value).length;
-      continue;
-    }
-    if (!value || typeof value !== "object" || seen.has(value)) continue;
-    seen.add(value);
-    if (Array.isArray(value)) {
-      for (const item of value) pending.push(item);
-      continue;
-    }
-    for (const item of Object.values(value as Record<string, unknown>)) pending.push(item);
-  }
-  return Math.min(characters, budget);
-}
-
 /** 单个部件（text / reasoning / tool-call / 其它）的绘制成本。 */
 export function partPaintWeight(part: PaintWeightPartLike): number {
   const type = typeof part.type === "string" ? (part.type as string) : "";
@@ -111,13 +78,4 @@ export function messagePaintWeight(message: {
     if (weight >= MAX_MEASURED_MESSAGE_CHARS) break;
   }
   return Math.min(weight, MAX_MEASURED_MESSAGE_CHARS);
-}
-
-/** 兼容 hermes 的 store 口径（payload 近似），宿主会话水合后消息已在内存，
- *  该口径仅用于把「按 payload 计价」与「按挂载计价」区分记录；窗口一律用
- *  messagePaintWeight。 */
-export function messageStoreWeight(message: {
-  parts?: readonly PaintWeightPartLike[];
-}): number {
-  return messagePaintWeight(message);
 }

@@ -19,7 +19,7 @@
  * （落库行如实显示发送内容，不造假旁路）。
  */
 import { FC, useEffect, useRef } from 'react'
-import { useAui, useAuiState } from '@assistant-ui/react'
+import { useAui } from '@assistant-ui/react'
 
 import { nextSpeechChunk, sanitizeTextForSpeech } from '@/lib/speech-text'
 import { isTtsEcho } from '@/hermes-mirror/lib/voice-tts-echo'
@@ -31,8 +31,7 @@ export function notifyUserSpeech(): void { onUserSpeech?.() }
 /** 最近一段 TTS 文本（回声抑制比较基线；单语音会话）。 */
 let lastSpokenText = ''
 import {
-  delegationPrompt,
-  type LiveTranscriptFragment
+  type LiveTranscriptFragment,
 } from '@/lib/voice-live'
 
 import { getActiveSession, useVoiceLive, voiceLiveStore } from './voice-live-store'

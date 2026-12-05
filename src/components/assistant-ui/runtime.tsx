@@ -8,7 +8,7 @@
  * 会话列表（§7-4）：threadListAdapter 接 pi SessionIndex——threadId =
  * pi 会话 id，切换 = pi_open_session + HYDRATE 注入历史（真相在 pi）。
  */
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   AssistantRuntimeProvider,
   MessageNotSentError,
@@ -18,10 +18,9 @@ import {
 } from '@assistant-ui/react'
 import { invoke } from '@tauri-apps/api/core'
 import { useSelector } from '@xstate/react'
-import { createActor, type Actor } from 'xstate'
 import { useStore } from 'zustand'
 
-import { turnMachine, type TurnContext, type TurnMessage, type TurnUsage } from './turn-actor'
+import { type TurnMessage, type TurnUsage } from './turn-actor'
 import {
   $hostActiveSessionId,
   $hostFocusedSessionOwner,
@@ -72,7 +71,7 @@ import { costBridge } from './cost-bridge'
 import { isQueueParked, sessionQueue } from './session-queue-store'
 import { setQueueBridge } from './queue-bridge'
 import { sendOutbox } from './send-outbox'
-import { isSessionBusy, noteStallIfAny, sessionWork } from './session-work-store'
+import { noteStallIfAny, sessionWork } from './session-work-store'
 import { resumeBackoffMs, sessionResume } from './session-resume-state'
 import { clearComposerDraft } from './composer-draft-store'
 import { conversationDisplayStore } from './conversation-display-store'
@@ -141,13 +140,11 @@ import { useAutoSpeakReplies } from './auto-speak'
 import { sessionThreadKey, NEW_CHAT_THREAD_KEY } from './session-thread-key'
 
 import {
-  ACTOR_CAP,
   actorLastUsed,
   actorRegistry,
   armAcceptedInputGrace,
   closeMuxStream,
   dropActor,
-  freshTurnContext,
   getOrCreateActor,
   hydratedKeys,
   muxState,

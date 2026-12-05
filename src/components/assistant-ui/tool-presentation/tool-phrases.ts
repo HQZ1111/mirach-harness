@@ -257,13 +257,3 @@ export const TOOL_PHRASES = {
 export type ToolPhraseId = keyof typeof TOOL_PHRASES;
 export type ToolPhraseTense = 'active' | 'done';
 
-/** The i18n key a phrase is served under. */
-export function phraseKey(id: ToolPhraseId, tense: ToolPhraseTense): string {
-  return `conversations.tools.${id}.${tense}`;
-}
-
-/** Substitute `{name}` placeholders. Unknown placeholders are left in place. */
-export function fillPlaceholders(template: string, params?: Record<string, string>): string {
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => params[name] ?? match);
-}

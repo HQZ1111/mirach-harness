@@ -19,11 +19,6 @@ import { persistBoolean, storedBoolean } from '@/hermes-mirror/lib/storage'
 const KEY = 'hermes.desktop.alwaysExternalLinks.v1'
 
 export const $alwaysExternalLinks = atom<boolean>(typeof window === 'undefined' ? false : storedBoolean(KEY, false))
-
-export function setAlwaysExternalLinks(on: boolean): void {
-  $alwaysExternalLinks.set(on)
-}
-
 if (typeof window !== 'undefined') {
   persistStore($alwaysExternalLinks, (on, options) => persistBoolean(KEY, on, options), false)
 

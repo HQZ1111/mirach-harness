@@ -159,8 +159,7 @@ import {
   type ComponentType,
   type FC,
   type PropsWithChildren,
-  type ReactNode,
-} from "react";
+} from "react"
 import { useStore } from "zustand";
 import { createPortal } from "react-dom";
 import { appearanceStore } from "@/lib/appearance-prefs";

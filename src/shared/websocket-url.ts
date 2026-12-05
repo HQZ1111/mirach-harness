@@ -135,15 +135,6 @@ export interface HermesWebSocketUrlOptions {
   /** Host with optional port; defaults to window.location.host. */
   host?: string
 }
-
-function readWindowLocation(): { host: string; protocol: string } {
-  if (typeof window === 'undefined') {
-    return { host: '', protocol: 'http:' }
-  }
-
-  return { host: window.location.host, protocol: window.location.protocol }
-}
-
 export function normalizeBasePath(basePath: string | undefined): string {
   if (!basePath) {
     return ''
@@ -152,26 +143,4 @@ export function normalizeBasePath(basePath: string | undefined): string {
   const withLead = basePath.startsWith('/') ? basePath : `/${basePath}`
 
   return withLead.replace(/\/+$/, '')
-}
-
-function normalizeEndpointPath(path: string): string {
-  return path.startsWith('/') ? path : `/${path}`
-}
-
-export function buildHermesWebSocketUrl(options: HermesWebSocketUrlOptions): string {
-  const loc = readWindowLocation()
-  const protocol = options.protocol ?? loc.protocol
-  const host = options.host ?? loc.host
-  const wsScheme = protocol === 'https:' || protocol === 'wss:' ? 'wss:' : 'ws:'
-  const qs = new URLSearchParams(options.params ?? {})
-
-  if (options.authParam) {
-    const [name, value] = options.authParam
-    qs.set(name, value)
-  }
-
-  const query = qs.toString()
-  const suffix = query ? `?${query}` : ''
-
-  return `${wsScheme}//${host}${normalizeBasePath(options.basePath)}${normalizeEndpointPath(options.path)}${suffix}`
 }

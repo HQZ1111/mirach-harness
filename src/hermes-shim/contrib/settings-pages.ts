@@ -97,41 +97,6 @@ export interface PluginSettingsTarget {
  *  (standalone or folded under its package's desktop page). */
 export type PluginSettingsRoute = { agent: string } | { page?: string; plugin: string }
 
-/** The route that reaches `child` (or the entry's landing page). */
-export function pluginSettingsRouteOf(entry: PluginSettingsEntry, child?: PluginSettingsNode): PluginSettingsRoute {
-  if (child?.agentKey) {
-    return { agent: child.agentKey }
-  }
-
-  if (entry.kind === 'agent') {
-    return { agent: entry.key }
-  }
-
-  return child ? { page: child.id, plugin: entry.key } : { plugin: entry.key }
-}
-
-/** Read the route from Settings' query string (`null` = the overview). */
-export function pluginSettingsRouteFrom(params: URLSearchParams): null | PluginSettingsRoute {
-  const agent = params.get('agent')
-
-  if (agent) {
-    return { agent }
-  }
-
-  const plugin = params.get('plugin')
-
-  return plugin ? { page: params.get('ppage') ?? undefined, plugin } : null
-}
-
-/** Rail identity of a node: disjoint across kinds, and a folded schema form
- *  keeps the identity its standalone page would have had. */
-export function pluginSettingsNavId(entry: PluginSettingsEntry, child?: PluginSettingsNode): string {
-  if (child?.agentKey) {
-    return `plugins:agent:${child.agentKey}`
-  }
-
-  return child ? `plugins:${entry.uid}:${child.id}` : `plugins:${entry.uid}`
-}
 
 /** Shape a registration into a registry contribution (the plugin context
  *  namespaces the id and stamps the source). */
@@ -150,30 +115,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
-
-/** Runtime plugins are untrusted JS: validate the sub-page list rather than
- *  trusting the TypeScript shape. Malformed and duplicate ids are dropped. */
-function subpagesOf(data: unknown): PluginSettingsNode[] {
-  const raw = isRecord(data) && Array.isArray(data.children) ? data.children : []
-  const seen = new Set<string>()
-  const nodes: PluginSettingsNode[] = []
-
-  for (const child of raw) {
-    if (!isRecord(child) || !nonEmpty(child.id) || !nonEmpty(child.title) || typeof child.render !== 'function') {
-      continue
-    }
-
-    if (seen.has(child.id)) {
-      continue
-    }
-
-    seen.add(child.id)
-    nodes.push({ id: child.id, render: child.render as () => ReactNode, title: child.title })
-  }
-
-  return nodes
-}
-
 const pluginIdOf = (source: string | undefined) =>
   source?.startsWith('plugin:') ? source.slice('plugin:'.length) : undefined
 
@@ -187,119 +128,6 @@ export interface PluginSettingsEntriesInput {
   /** Desktop plugin id → its package folder name (the agent row's `name`),
    *  for unified packages. */
   packageOf?: (pluginId: string) => null | string | undefined
-}
-
-export function pluginSettingsEntries({
-  configTitle,
-  contributions,
-  packageOf,
-  rows
-}: PluginSettingsEntriesInput): PluginSettingsEntry[] {
-  const entries: PluginSettingsEntry[] = []
-
-  for (const contribution of contributions) {
-    if (!nonEmpty(contribution.title) || typeof contribution.render !== 'function') {
-      continue
-    }
-
-    const icon = isRecord(contribution.data) && nonEmpty(contribution.data.icon) ? contribution.data.icon : undefined
-
-    entries.push({
-      children: subpagesOf(contribution.data),
-      icon,
-      id: contribution.id,
-      key: contribution.id,
-      kind: 'desktop',
-      order: typeof contribution.order === 'number' ? contribution.order : 0,
-      pluginId: pluginIdOf(contribution.source),
-      render: contribution.render,
-      title: contribution.title,
-      uid: `desktop:${contribution.id}`
-    })
-  }
-
-  for (const row of rows) {
-    if (!row.key || !row.settings_schema?.length) {
-      continue
-    }
-
-    const owner = entries.find(entry => {
-      if (!entry.pluginId || entry.agentKey) {
-        return false
-      }
-
-      const pkg = packageOf?.(entry.pluginId)
-
-      return row.name === pkg || row.name === entry.pluginId || row.key === entry.pluginId
-    })
-
-    if (owner) {
-      if (!owner.children.some(child => child.agentKey)) {
-        owner.children.push({ agentKey: row.key, id: row.key, title: configTitle })
-      }
-
-      continue
-    }
-
-    entries.push({
-      agentKey: row.key,
-      children: [],
-      id: row.key,
-      key: row.key,
-      kind: 'agent',
-      order: 0,
-      title: row.name || row.key,
-      uid: `agent:${row.key}`
-    })
-  }
-
-  return entries.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
-}
-
-/** Resolve a route to an entry (+ sub-page). `plugin` matches desktop
- *  entries only (by contribution id, then plugin id) and `page` only their
- *  plugin-chosen sub-pages; `agent` matches the agent key's schema form,
- *  standalone or folded under a desktop page. Null = show the overview. */
-export function resolvePluginSettingsTarget(
-  entries: readonly PluginSettingsEntry[],
-  route: null | PluginSettingsRoute
-): null | PluginSettingsTarget {
-  if (!route) {
-    return null
-  }
-
-  if ('agent' in route) {
-    const standalone = entries.find(entry => entry.kind === 'agent' && entry.key === route.agent)
-
-    if (standalone) {
-      return { entry: standalone }
-    }
-
-    for (const entry of entries) {
-      const child = entry.kind === 'desktop' ? entry.children.find(node => node.agentKey === route.agent) : undefined
-
-      if (child) {
-        return { child, entry }
-      }
-    }
-
-    return null
-  }
-
-  const desktop = entries.filter(entry => entry.kind === 'desktop')
-
-  const entry =
-    desktop.find(candidate => candidate.key === route.plugin) ??
-    desktop.find(candidate => candidate.pluginId === route.plugin)
-
-  if (!entry) {
-    return null
-  }
-
-  return {
-    child: route.page ? entry.children.find(child => !child.agentKey && child.id === route.page) : undefined,
-    entry
-  }
 }
 
 /** Settings ▸ Plugins href for a route, optionally handing Settings the
@@ -322,9 +150,4 @@ export function pluginSettingsRouteHref(route: null | PluginSettingsRoute, profi
   }
 
   return `/settings?${params}`
-}
-
-/** Hash-route path to Settings ▸ Plugins (▸ entry (▸ sub-page)). */
-export function pluginSettingsHref(plugin?: string, page?: string): string {
-  return pluginSettingsRouteHref(plugin ? { page, plugin } : null)
 }

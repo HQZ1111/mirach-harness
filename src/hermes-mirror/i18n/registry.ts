@@ -153,65 +153,9 @@ export function registerAppLocale(
     bump()
   }
 }
-
-/** Drop every language one source registered (the backend layer on a profile
- *  switch, a plugin on unload). */
-export function unregisterAppLocaleSource(source: AppLocaleSource): void {
-  if (dropSource(source)) {
-    bump()
-  }
-}
-
-/** Atomically swap one source's whole set of languages — one version bump,
- *  so a refresh never paints an intermediate "no languages" state. */
-export function replaceAppLocaleSource(
-  source: AppLocaleSource,
-  registrations: ReadonlyArray<{ id: string } & AppLocaleRegistration>
-): void {
-  dropSource(source)
-
-  for (const { id: rawId, ...registration } of registrations) {
-    const id = normalizeLocaleId(rawId)
-
-    if (id) {
-      const list = entries.get(id) ?? []
-      list.push(makeEntry(id, registration, source))
-      entries.set(id, list)
-    }
-  }
-
-  bump()
-}
-
-function dropSource(source: AppLocaleSource): boolean {
-  let changed = false
-
-  for (const [id, list] of entries) {
-    const next = list.filter(entry => entry.source !== source)
-
-    if (next.length !== list.length) {
-      changed = true
-
-      if (next.length) {
-        entries.set(id, next)
-      } else {
-        entries.delete(id)
-      }
-    }
-  }
-
-  return changed
-}
-
 export function isRegisteredLocale(value: unknown): value is Locale {
   return typeof value === 'string' && entries.has(value)
 }
-
-/** Ids at least one source registered, in registration order. */
-export function registeredLocaleIds(): Locale[] {
-  return [...entries.keys()]
-}
-
 /** Per-source metadata for one id (registration order). */
 export function registeredLocaleMeta(locale: Locale): RegisteredLocaleMeta[] {
   return (entries.get(locale) ?? []).map(({ endonym, englishName, rtl, source }) => ({
@@ -246,10 +190,4 @@ export function resolveTranslations(locale: Locale): Translations {
   resolved.set(locale, { version, value })
 
   return value
-}
-
-/** Test seam: forget every registration. */
-export function resetAppLocaleRegistry(): void {
-  entries.clear()
-  bump()
 }

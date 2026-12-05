@@ -28,16 +28,6 @@ import { DialReadiness, GATEWAY_NOT_CONNECTED_MESSAGE, remainingRequestBudget } 
 // keep the short default so a genuinely-dead backend is still detected fast.
 export const STARTUP_REQUEST_TIMEOUT_MS = 60_000
 const DEFAULT_GATEWAY_REQUEST_TIMEOUT_MS = 30_000
-// prompt.submit is effectively fire-and-forget: turn completion is signaled by
-// stream / message.complete events, NOT by the RPC return. A long turn (MoA
-// presets running references + aggregator in series, deep reasoning, large tool
-// chains) can legitimately take minutes to ACK, so bounding the ack by the
-// generic 30s default surfaces a false "request timed out" toast while the turn
-// is still running and will succeed (issue #55024). Match the backend's
-// agent-turn ceiling (agent.gateway_timeout = 1800s) so the ack timeout only
-// ever fires when the turn itself would have been abandoned server-side.
-export const PROMPT_SUBMIT_REQUEST_TIMEOUT_MS = 1_800_000
-
 export { GATEWAY_NOT_CONNECTED_MESSAGE }
 
 // Canonical shared prompts (`gateway/session_pending_controls.py`) travel as

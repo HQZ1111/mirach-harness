@@ -8322,3 +8322,59 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   完整的「变体:工具类」字面量就会进产物（修完源码后警告仍在，根因就是本文
   旧版本里抄了一句类名）——写文档时不要贴可被识别的候选类名。
 - 门禁：src 未动（只加脚本与文档）；tsc 0 / vitest 107 文件 1210 过。
+
+### 2026-12-06（六十四）源码级摇树：删掉「三种构建都未渲染」的代码，零代码文件转 .d.ts
+
+用户："先把发现的问题先解决了，之前把整个hermes前端放进来了，我觉得很多代码都是用不到的啊"。
+
+- 工具 `scripts/source-tree-shake.mjs`（`npm run shake -- <命令>`；`--dry` 只出计划）：
+  · `exports` 删三种构建都未渲染的导出（Rollup `removedExports`；prod / dev
+    （`mode=development`）/ probe（`VITE_PERF_PROBE=1`）**三者都**被摇掉才算死——
+    dev 分支与性能探针分支在对应形态里是活的）。删完跑 tsc：门禁测试引用 →
+    永久保留（state.protect）；活代码引用 → 本轮保留；本文件内局部引用 → 只去掉
+    `export` 保留声明（state.unexport）；桶文件/转手模块里被摘掉的再导出项按
+    记录（state.pruned）溯源，引用方被保下来时自动还原。
+  · `locals` 删 tsc `noUnusedLocals` 证明从未被读的**顶层**局部声明与未用导入；
+    初始化带副作用（call/new/await/赋值）或只被写入的不删；改错的文件整份还原。
+  · `deadfiles` 三种构建都没渲染代码的文件：值引用图（import / `export … from` /
+    动态 import / `vi.mock`，`import type` 不算）做不动点——引用方会留在树里
+    （任一构建有渲染代码 / 门禁测试 / 被它们钉住的 dead 文件）目标就留作源码。
+    其余用 tsc `emitDeclarationOnly` 一次出声明：有引用的写成同目录 `.d.ts`
+    （带生成头注释），没人引用的直接删；最后清掉无引用的生成声明。不在门禁里的
+    上游对照测试（`shared/**`，从不运行）值引用到待删代码时连测试一起删。
+  · `verify` 跑 tsc + 构建对比；`baseline` 在动 src 之前记产物哈希；`resume`
+    读完即删，用于回滚中途崩掉后续跑。
+- 结果：`src` 1655 → 1490 个文件、37.4 万 → 30.3 万行（−18.9%）；删 312 个源
+  文件（142 个换成 `.d.ts`、166 个直接删、其余是引用死代码的对照测试），净删
+  8.7 万行。
+- 门禁：tsc 0 / vitest 107 文件 1210 过（与被摇前一致）/ dev 实机 reload 正常
+  （24 行会话、4 个面板、0 console error）。
+- 产物等价性（一次性对比，未固化成工具）：按 Rollup chunk 的 `moduleHashes`
+  对比 HEAD 与摇树后的产品构建——**新增模块 0**；仍渲染的模块里 86 个只有
+  标识符去冲突 / chunk 引用占位符差异（抽查 `main.tsx` / `bots-store` / `sdk-host`
+  归一化后逐字相同）；少渲染 30 个 src 模块 + 90 个 vendor 模块（都是被删死
+  引用链带来的）；总体积 57.41MB → 56.34MB。chunk 分组会变（少了死动态 import
+  的边界），**文件级 sha 对比不再适用**，要按 moduleHashes 比。
+- **操作规矩**：
+  · 带「类型声明（scripts/source-tree-shake.mjs 生成）」头的 `.d.ts` = 运行时
+    代码已删的 hermes 模块。要它的运行时实现时**从上游真源重新 vendor**
+    （`D:\hermes-agent-main`），不要手写；
+  · 镜像文件现在是「按宿主实际引用裁剪过的上游副本」：以后同步上游先 vendor
+    整文件，再跑 `shake`，不要手工 merge；
+  · 跑之前 `git status` 必须干净；中途崩了用 `resume` 或 `git checkout -- src`
+    重来；基线在 `%TEMP%\mirach-source-tree-shake\state.json`（换机/清临时目录
+    后先 `shake baseline`）。
+  · 删掉的模块里有 20 来个带模块级订阅/读写（connections / sidebar-archive /
+    free-tier / onboarding-presence / slash-completion-cache / reactions-local /
+    keybinds / native-notifications …），它们的副作用随死引用链一起消失——都是
+    镜像侧网关/云/引导逻辑，宿主有自己的实现；真要用某个功能时从旧提交
+    （`c56f181` 之前）或上游恢复对应文件，不要照着 d.ts 反推。
+- 工具踩坑（都踩过，别再犯）：①`applyEdits` 相邻语句的删除区间在「上一条结尾 ~
+  换行」处重叠，从后往前应用要截断终点（不然连删三条各多吃 2 个换行，把后面的
+  `export` 切成 `port`）；②`ts.resolveModuleName` 第二个参数是**所在文件**不是
+  目录，传目录会让相对导入全部解析失败；③`export` 被删光的文件会退化成脚本
+  （顶层声明变全局）→ 补 `export {}`；④locals 对「只被写入从未被读」的变量也报
+  未读 → 删前查写入点；⑤Rollup 的 `ModuleInfo` 字段是 `importedIds` /
+  `dynamicallyImportedIds`（没有 `imports` 数组），同进程连跑三次构建会 OOM →
+  构建一律走子进程、只回传小字段；⑥Tailwind v4 会扫 AGENTS.md，文档里贴完整
+  「变体:类名」字面量会进产物。

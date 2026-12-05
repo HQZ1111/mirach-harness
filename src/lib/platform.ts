@@ -29,21 +29,6 @@ export function isMobilePlatform(): boolean {
   return /Macintosh/.test(ua) && touchPoints > 1
 }
 
-// ── hermes `lib/platform.ts` 全量并入（2026-12-01）──────────────────────
-// 镜像图里的 sandboxed-frame / client-identity / initialGatewayProfile 等
-// 消费这些函数；逐字移植（不是壳）。宿主桥 window.hermesDesktop 由
-// lib/translucency-host.ts 安装；browser-host 判定在 Tauri 下恒 false。
-// 宿主自有的 isMobilePlatform 保留在上面（上游没有这个函数）。
-export const isMacPlatform = (): boolean =>
-  typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '')
-
-// Not `/win/i` — that matches the substring inside `darwin`, which is jsdom's
-// default userAgent. Win32 / Windows NT are the real tokens.
-export const isWindowsPlatform = (): boolean =>
-  typeof navigator !== 'undefined' && /win32|windows/i.test(navigator.platform || navigator.userAgent || '')
-
-export const isLinuxPlatform = (): boolean =>
-  typeof navigator !== 'undefined' && /linux/i.test(navigator.platform || navigator.userAgent || '')
 
 /** Globals the Hermes web server injects into the page it serves. */
 export interface BrowserHostGlobals {

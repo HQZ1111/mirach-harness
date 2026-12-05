@@ -11,11 +11,10 @@ import {
   Codicon,
   ComposerBar,
   ComposerSend,
-  GHOST_ICON_BTN,
   GlyphSpinner,
   relativeTime,
   Tip,
-  useI18n
+  useI18n,
 } from '@hermes/plugin-sdk'
 import { type ComponentProps, type FormEvent, type ReactNode, useLayoutEffect, useReducer, useSyncExternalStore } from 'react'
 
@@ -358,16 +357,6 @@ export function RoomComposer({ above, aboveSurface, attach, canSend, children, o
 
 /** Where an attachment control sits inside a `RoomComposer` surface. */
 export const ROOM_COMPOSER_AREAS = { button: '[grid-area:attach]', files: 'min-w-0 [grid-area:files]' } as const
-
-/** The ghost `+` the main composer uses for attachments. */
-export function RoomAttachButton({ disabled, label, onClick }: { disabled?: boolean; label: string; onClick: () => void }) {
-  return <Tip label={label}>
-    <Button aria-label={label} className={GHOST_ICON_BTN} disabled={disabled} onClick={onClick} size="icon" type="button" variant="ghost">
-      <Codicon name="add" size="0.875rem" />
-    </Button>
-  </Tip>
-}
-
 /** `Replying to Ada: first line…` above the composer, dismissible. */
 export function RoomReplyChip({ cancelLabel, label, onCancel, quote }: { cancelLabel: string; label: string; onCancel: () => void; quote?: string }) {
   return <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-(--chrome-action-hover) px-2 py-1 text-[0.6875rem]" data-room-reply="">

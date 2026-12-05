@@ -10,7 +10,7 @@
  *    优先级高于它）；重试身份 = 队列条目的 id（drain 重试沿用同 id →
  *    turn-actor 的 appendUser 幂等门挡重复）。
  */
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 const STORAGE_KEY = 'mirach:send-outbox.v1'
 const MAX_SESSIONS = 30
@@ -116,12 +116,6 @@ export const sendOutbox = createStore<SendOutboxState>()((set, get) => {
 /** 未退场的最后一条（恢复成草稿用；不存在 = null）。 */
 export const lastPendingSend = (key: string): OutboxEntry | null =>
   sendOutbox.getState().bySession[key]?.at(-1) ?? null
-
-export const usePendingSends = (key: string): OutboxEntry[] =>
-  useStore(sendOutbox, (s) => s.bySession[key] ?? EMPTY_SENDS)
-
-const EMPTY_SENDS: OutboxEntry[] = []
-
 /** 测试隔离。 */
 export function resetSendOutboxForTests(): void {
   sendOutbox.setState({ bySession: {} })

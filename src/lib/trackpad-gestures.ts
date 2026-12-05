@@ -21,38 +21,5 @@ export function isSmartZoomWheel(event: WheelLike): boolean {
   return event.ctrlKey && event.deltaX === 0 && event.deltaY === 0
 }
 
-/** Pinch-to-zoom（或 ctrl+鼠标滚轮）：ctrl+wheel 且带 delta。 */
-export function isPinchZoomWheel(event: WheelLike): boolean {
-  return event.ctrlKey && (event.deltaX !== 0 || event.deltaY !== 0)
-}
 
-export const DOUBLE_TAP_MS = 300
 
-/**
- * 有状态双击检测（tap-to-click 关闭的触控板可能没有原生 dblclick）。
- * 每次离散点击调用一次；两次点击间隔小于阈值返回 true 并重置。
- */
-export function createDoubleTapDetector(
-  thresholdMs: number = DOUBLE_TAP_MS,
-): (now?: number) => boolean {
-  let last = 0
-  return (now: number = Date.now()): boolean => {
-    if (now - last < thresholdMs) {
-      last = 0
-      return true
-    }
-    last = now
-    return false
-  }
-}
-
-export function detectGesture(event: WheelEvent): null | TrackpadGesture {
-  if (event.ctrlKey) {
-    if (event.deltaX === 0 && event.deltaY === 0) return null
-    return event.deltaY < 0 ? 'pinch-out' : 'pinch-in'
-  }
-  if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && Math.abs(event.deltaX) > 20) {
-    return event.deltaX > 0 ? 'swipe-right' : 'swipe-left'
-  }
-  return null
-}

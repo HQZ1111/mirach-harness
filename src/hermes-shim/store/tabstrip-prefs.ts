@@ -20,12 +20,7 @@ const codec: Codec<TabStripDefault> = {
  * A zone that states its own preference still wins — this is the fallback, not
  * an override — and neither value can strand a pane (see resolveTabStripVisible).
  */
-export const $tabStripDefault = persistentAtom<TabStripDefault>(TAB_STRIP_DEFAULT_STORAGE_KEY, 'auto', codec)
-
-export function setTabStripDefault(value: TabStripDefault) {
-  $tabStripDefault.set(value)
-}
-
+const $tabStripDefault = persistentAtom<TabStripDefault>(TAB_STRIP_DEFAULT_STORAGE_KEY, 'auto', codec)
 /** The mode a zone resolves against: its own choice, else the app default. */
 export function effectiveTabStripMode(zoneMode: TabStripMode | undefined): TabStripMode | undefined {
   if (zoneMode) {

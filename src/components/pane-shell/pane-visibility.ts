@@ -17,17 +17,10 @@ import { atom } from 'nanostores'
  */
 export {
   PANE_HIDDEN_ATTR,
-  hiddenPaneProps,
   PaneVisibleContext,
   usePaneVisible,
-  PaneLifecycleContext,
-  usePaneLifecycle,
-  NO_PANE_GROUP,
-  PaneGroupContext,
-  usePaneGroup,
   isElementInHiddenPane,
   queryAllVisible,
-  queryVisible,
 } from '@/hermes-mirror/components/pane-shell/pane-visibility'
 
 /** 某 panel 是否可见（响应式）。 */

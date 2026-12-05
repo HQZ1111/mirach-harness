@@ -14,35 +14,7 @@ export const $onboardingSurfaces = atom<ReadonlySet<OnboardingSurface>>(EMPTY)
  */
 export const $onboardingDecided = atom(false)
 
-/** How long after `gateway.ready` the boot overlay waits on the due check before it offers Continue.
- *  The backend waits up to 8 s on its boot record, then works the answer out live. */
-export const ONBOARDING_DECIDE_OFFER_MS = 15_000
 
-export function markOnboardingDecided(): void {
-  $onboardingDecided.set(true)
-}
-
-export function resetOnboardingDecided(): void {
-  $onboardingDecided.set(false)
-}
-
-export function setOnboardingSurfaceActive(surface: OnboardingSurface, active: boolean): void {
-  const current = $onboardingSurfaces.get()
-
-  if (current.has(surface) === active) {
-    return
-  }
-
-  const next = new Set(current)
-
-  if (active) {
-    next.add(surface)
-  } else {
-    next.delete(surface)
-  }
-
-  $onboardingSurfaces.set(next.size === 0 ? EMPTY : next)
-}
 
 /** Nothing first-run owns the screen: the due check answered and no onboarding surface is open. */
 export const $onboardingSurfaceClear = computed(

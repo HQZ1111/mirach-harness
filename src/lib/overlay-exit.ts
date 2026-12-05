@@ -68,5 +68,3 @@ export function useOverlayExit(onClose: () => void): {
 
   return { closing, requestClose, reset }
 }
-
-export const OVERLAY_EXIT_MS = EXIT_MS

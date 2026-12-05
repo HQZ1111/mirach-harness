@@ -11,14 +11,6 @@ import { isMacPlatform } from '@/hermes-mirror/lib/platform'
 
 export type KeybindCategory = 'composer' | 'profiles' | 'session' | 'navigation' | 'view'
 
-// The self-referential opener — bound + dispatched like any action, but shown in
-// the panel subtitle (not as its own row).
-export const KEYBIND_PANEL_ACTION = 'keybinds.openPanel'
-
-// `composer` is read-only; the rest are rebindable. `view` is the catch-all for
-// layout, appearance, and the panel-opener.
-export const KEYBIND_CATEGORIES: readonly KeybindCategory[] = ['composer', 'profiles', 'session', 'navigation', 'view']
-
 export interface KeybindActionMeta {
   id: string
   category: KeybindCategory
@@ -230,7 +222,7 @@ export const KEYBIND_ACTION_IDS: readonly string[] = KEYBIND_ACTIONS.map(action 
 // The built-in actions a plugin may run by id (`ctx.runAction`, see
 // plugin-actions.ts): view / navigation only. Nothing destructive, nothing
 // that switches profile / model, spawns a shell, or opens native dialogs.
-export const PLUGIN_APP_ACTIONS = [
+const PLUGIN_APP_ACTIONS = [
   // Panels and layout
   'view.showBrowser',
   'view.showFiles',
@@ -268,7 +260,7 @@ const ACTION_BY_ID = new Map(KEYBIND_ACTIONS.map(action => [action.id, action]))
 // they dispatch, appear in the panel, are rebindable, and their overrides
 // persist exactly like built-ins. Built-in ids can't be shadowed.
 
-export const KEYBINDS_AREA = 'keybinds'
+const KEYBINDS_AREA = 'keybinds'
 
 /** Payload of a `keybinds` data contribution. */
 export interface KeybindContribution {
@@ -284,7 +276,7 @@ export interface KeybindContribution {
 // React consumers pass their `useContributions(KEYBINDS_AREA)` snapshot in:
 // with React Compiler enabled, an independently-called `contributedKeybinds()`
 // can stay memoized across a late registration the subscription DID deliver.
-export function contributedKeybinds(
+function contributedKeybinds(
   contributions: readonly Contribution[] = registry.getArea(KEYBINDS_AREA)
 ): KeybindContribution[] {
   return contributions
@@ -323,12 +315,6 @@ function comboHasNonShiftModifier(combo: string): boolean {
 export function keybindActionAllowedInEditableTarget(id: string, combo: string): boolean {
   return keybindAction(id)?.editableTargetPolicy === 'modified' && comboHasNonShiftModifier(combo)
 }
-
-/** The contributed handler for an action id (built-ins wire theirs in use-keybinds). */
-export function contributedKeybindHandler(id: string): (() => void) | undefined {
-  return contributedKeybinds().find(k => k.id === id)?.run
-}
-
 export type KeybindBindings = Record<string, string[]>
 
 export function defaultBindings(): KeybindBindings {

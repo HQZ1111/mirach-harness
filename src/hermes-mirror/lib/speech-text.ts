@@ -295,29 +295,6 @@ export function cutSentences(
 
   return { sentences, rest }
 }
-
-/** Incremental wrapper over cutSentences() for the sync (non-streaming
- *  provider) fallback. Deliberately a pure accumulator — like the streaming
- *  session's ingest (voice-playback.ts) — because the reply text it is fed is
- *  already text-parts-only (reasoning lives in separate parts). */
-export class IncrementalSpeechSentenceBuffer {
-  private buffer = ''
-
-  append(delta: string): string[] {
-    const { sentences, rest } = cutSentences(this.buffer + delta, false)
-    this.buffer = rest
-
-    return sentences
-  }
-
-  flush(): string[] {
-    const { sentences } = cutSentences(this.buffer, true)
-    this.buffer = ''
-
-    return sentences
-  }
-}
-
 export function sanitizeTextForSpeech(text: string): string {
   // Tables first: their right-align marker is a trailing colon (":-"), and
   // closing colons before the table detector runs would mangle it.

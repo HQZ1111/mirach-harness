@@ -84,7 +84,6 @@ const COMMIT_DEFAULT_KEY = 'mirach.desktop.reviewCommitDefault'
 const SELECTED_KEY = 'mirach.desktop.reviewSelectedPath'
 
 const REVIEW_REFRESH_DEBOUNCE_MS = 100
-const SHIP_INFO_STALE_MS = 30_000
 /** 轮次基线表上限（上游 MAX_TURN_BASES 同值）。 */
 const MAX_TURN_BASES = 8
 
@@ -107,12 +106,6 @@ function writeLocal(key: string, value: string | null): void {
     console.error(`[review] localStorage 写入失败（${key}）`, e)
   }
 }
-
-/** 单文件最大变更行数（驱动每行的 churn 条：相对最大值按比例缩放）。 */
-export function maxChurnOf(files: readonly ReviewFile[]): number {
-  return files.reduce((max, f) => Math.max(max, f.added + f.removed), 0)
-}
-
 // ── 状态 ────────────────────────────────────────────────────────────────
 
 export interface ReviewState {
@@ -466,13 +459,6 @@ async function afterMutation(): Promise<void> {
   const file = selectedPath ? files.find((f) => f.path === selectedPath) : null
   if (file) void selectFile(file)
 }
-
-function refreshShipInfoIfStale(): void {
-  if (Date.now() - shipInfoLastCheckedAt > SHIP_INFO_STALE_MS) {
-    void reviewStore.getState().refreshShipInfo()
-  }
-}
-
 /** 100ms 防抖刷新（上游 scheduleReviewRefresh 同语义）。 */
 export function scheduleReviewRefresh(): void {
   if (refreshTimer) clearTimeout(refreshTimer)
@@ -493,50 +479,6 @@ async function openExternal(url: string): Promise<void> {
   }
 }
 
-/**
- * 面板入口动作（上游 openReview / closeReview / toggleReview / revealReview
- * 的宿主形态）。
- *
- * 上游是 pane-shell 的面板树：open 置 `$reviewOpen`，reveal 还要 front/
- * un-minimize。宿主审查面板是 dockview 的 `review` 面板，开关走 dockview
- * api——但 store 不该依赖布局层（上游也不依赖），所以这里只做数据侧
- * （确保 cwd 与刷新），面板显隐由调用方用 dockview api 完成。
- */
-export function openReview(): void {
-  const cwd = activeSessionCwd()
-  if (cwd) {
-    // setRepoCwd 内部已经触发 refresh + refreshShipInfo（换仓库要先清列表）。
-    reviewStore.getState().setRepoCwd(cwd)
-    return
-  }
-  // 无活动会话 / cwd 未变：只补一次刷新（幂等，不重复打 IPC）。
-  void reviewStore.getState().refresh()
-  void reviewStore.getState().refreshShipInfo()
-}
-
-export function closeReview(): void {
-  reviewStore.getState().clearSelection()
-}
-
-/**
- * 打开审查面板并定位到一个文件（转写区「改动的文件」卡片用；上游
- * `openReviewForPath` 同语义——工具报的路径可能是绝对路径而 git 报的是
- * 仓库相对路径，按尾部匹配）。
- */
-export async function openReviewForPath(path: string): Promise<void> {
-  openReview()
-  const cwd = repoCwdOf()
-  const refreshed = await reviewStore.getState().refresh()
-  if (!refreshed || repoCwdOf() !== cwd) return
-
-  const target = path.replace(/\\/g, '/').replace(/\/+$/, '')
-  if (!target) return
-  const file = reviewStore.getState().files.find((f) => {
-    const candidate = f.path.replace(/\\/g, '/')
-    return candidate === target || target.endsWith(`/${candidate}`) || candidate.endsWith(`/${target}`)
-  })
-  if (file) await reviewStore.getState().selectFile(file)
-}
 
 /** 活动会话的 cwd（`pi_list_sessions` 的 SessionMeta.cwd）。 */
 export function activeSessionCwd(): string | null {

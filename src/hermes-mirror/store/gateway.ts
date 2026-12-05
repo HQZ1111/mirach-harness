@@ -15,11 +15,6 @@ import type { MirachConnection } from '@/hermes-mirror/global'
 import { MirachGateway } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { UnservedProfileError } from '@/hermes-mirror/lib/browser-served-profiles'
-import {
-  decideLivenessForceClose,
-  LIVENESS_REPROBE_DELAY_MS,
-  probeGatewayLiveness
-} from '@/hermes-mirror/lib/gateway-liveness-policy'
 import { isMissingRpcMethod } from '@/hermes-mirror/lib/gateway-rpc'
 import { traceIdentityChange } from '@/hermes-mirror/lib/identity-trace'
 import { isPermanentLocalGatewayEnsureError } from '@/hermes-mirror/lib/local-gateway-ensure-failure'
@@ -44,8 +39,6 @@ import { notifyError, RECOVERY_ACTIONS } from '@/hermes-mirror/store/notificatio
 import { markNativeNotifyBaseline } from '@/hermes-mirror/store/notify-baseline'
 import { setConnection, setGatewayState } from '@/hermes-mirror/store/session'
 import { stampSecondaryProfileOwner } from '@/hermes-mirror/store/session-event-provenance'
-export { useGatewayActivationEpoch } from '@/hermes-mirror/store/gateway-activation-epoch'
-
 // ── Multi-profile gateway routing ──────────────────────────────────────────
 // Concurrent sessions across profiles need concurrent sockets: the renderer's
 // event handler is already session-keyed, so the only thing stopping two
@@ -97,20 +90,6 @@ const reactivatingScopes = (): Set<string> => (g.reactivatingScopes ??= new Set<
 // reload of this module hands back the SAME atom subscribers are already wired
 // to. (A fresh `atom()` per reload would orphan existing subscriptions.)
 export const $gateway = g.$gateway
-
-// The profile the ACTIVE gateway is actually routed to. Registry-owned: the
-// only writer is applyActive(), which sets it in the same synchronous step
-// that selects the socket — so a consumer that reads this and then calls
-// activeGateway() always gets a matching (profile, socket) pair. Renderer
-// surfaces (store/profile.ts's $activeGatewayProfile) mirror this atom
-// instead of writing their own copy.
-export const $activeGatewayRoute = g.$activeProfile
-
-/** Bare profile name the active gateway serves (never a composite scope). */
-export function activeGatewayProfileKey(): string {
-  return g.$activeProfile.get()
-}
-
 /** Never dials or asks main: the socket a request for (connectionId, profile) would ride (`primary:<profile>` for the
  *  window primary and profiles known to share its backend, else the pooled scope), and that socket only while open. */
 export function gatewayRouteState(
@@ -124,21 +103,6 @@ export function gatewayRouteState(
   const gateway = primary ? g.primaryGateway : (g.secondaries.get(scope)?.gateway ?? null)
 
   return { gateway: isOpen(gateway) ? gateway : null, key: primary ? `primary:${key}` : scope, open: isOpen(gateway) }
-}
-
-export function configureGatewayRegistry(cfg: RegistryConfig): void {
-  g.config = cfg
-}
-
-/**
- * Feed a synthetic event through the exact same fan-out a real socket frame
- * takes (`config.onEvent` → the desktop's `handleGatewayEvent`). Used by
- * dev-only tooling to exercise the real event branches (e.g. the credit-notice
- * demo) without a backend that can produce the event on demand. No-op until a
- * registry is configured.
- */
-export function emitLocalGatewayEvent(event: GatewayEvent): void {
-  g.config?.onEvent(event)
 }
 
 /** A server→client request tagged with the registry source it arrived from (like `GatewayEvent.profile`). */
@@ -163,12 +127,6 @@ function dispatchServerRequest(request: ServerRequest, profile: string, connecti
 
   return true
 }
-
-/** Fan a primary-socket server request into the registry handler with the active source tags. */
-export function dispatchPrimaryServerRequest(request: ServerRequest, profile: string): boolean {
-  return dispatchServerRequest(request, profile, g.config?.activeConnectionId?.() ?? null)
-}
-
 /** Registry source currently served by the window primary socket, when known. */
 function primaryConnectionId(): null | string {
   return $primaryGatewayRoute.get().connectionId
@@ -177,56 +135,6 @@ function primaryConnectionId(): null | string {
 // Taken BEFORE a route await, so a hint learned across a re-home stays bound
 // to the primary the route was resolved against.
 const primaryIdentity = (): PrimaryIdentity => ({ connectionId: primaryConnectionId(), gateway: g.primaryGateway })
-
-export function setPrimaryGateway(gateway: MirachGateway | null, profile = 'default'): void {
-  const next = normKey(profile)
-
-  if (g.primaryGateway !== gateway) {
-    $primaryGatewayRoute.set({ connectionId: null, mode: null })
-  }
-
-  // Route identity is exact-scope, never bare-name (#93892 follow-up): when
-  // the active route IS the primary and the primary re-homes to another
-  // profile, the active key must follow it. Leaving the old bare profile name
-  // behind lets a later same-named LOCAL secondary inherit the active-route
-  // spare in pruneSecondaryGateways — a remote tile keep-set of composite
-  // scopes then appears to "pin" that unrelated local socket forever.
-  if (g.activeKey === g.primaryProfile) {
-    g.activeKey = next
-  }
-
-  g.primaryGateway = gateway
-  g.primaryProfile = next
-
-  if (g.activeKey === g.primaryProfile) {
-    publishRequestConnection(primaryConnectionId(), g.primaryProfile)
-  }
-}
-
-export function setPrimaryGatewayConnectionId(
-  connectionId: null | string | undefined,
-  mode: 'local' | 'remote' | null | undefined = undefined,
-  profile?: string
-): void {
-  // Every caller publishes the window's OWN primary socket (boot, reconnect,
-  // connection apply, HMR survivor), so record it even while a secondary is
-  // foregrounded. Refusing it there left the primary route naming the
-  // machine the primary socket had just left, and owner routing then sent
-  // that machine's requests to the other one. What belongs to the active
-  // scope is the AMBIENT request connection (#95628), which moves only while
-  // the primary is in front.
-  const id = (connectionId ?? '').trim() || null
-  const primaryMode = mode === 'local' || mode === 'remote' ? mode : null
-  $primaryGatewayRoute.set({ connectionId: id, mode: primaryMode })
-
-  // A re-home names the profile the primary will serve on its new machine;
-  // pairing the new connection with the OLD machine's primary profile let a
-  // scope listener (the version poller) ask that machine for a profile it
-  // does not have while the ticket/connect was in flight.
-  if (g.activeKey === g.primaryProfile) {
-    publishRequestConnection(id, profile ? normKey(profile) : g.primaryProfile)
-  }
-}
 
 /**
  * Mode of the socket this window already dialed for `(connectionId, profile)`,
@@ -247,15 +155,6 @@ export function dialedGatewayModeFor(connectionId: null | string, profile: strin
 
   return mode === 'local' || mode === 'remote' ? mode : null
 }
-
-/** Publish the registry source owned by the window primary socket. */
-export function setPrimaryGatewayConnection(
-  connection: Pick<MirachConnection, 'connectionId' | 'mode'> | null,
-  profile?: string
-): void {
-  setPrimaryGatewayConnectionId(connection?.connectionId, connection?.mode, profile)
-}
-
 function traceAgentRoute(scope: string, via: string): void {
   traceIdentityChange('gateway-route', scope, `via=${via} primary=${primaryConnectionId() ?? '-'}/${g.primaryProfile}`)
 }
@@ -336,12 +235,6 @@ async function requestOnPrimaryGateway<T>(
 export function isActivePrimary(): boolean {
   return g.activeKey === g.primaryProfile
 }
-
-/** The profile this window's primary socket serves (its own record, not main's). */
-export function primaryGatewayProfile(): string {
-  return g.primaryProfile
-}
-
 /** Changes on every active route selection, including same-profile source swaps. */
 export function gatewayActivationEpoch(): number {
   return Number.isFinite($gatewayActivationEpoch.get()) ? $gatewayActivationEpoch.get() : 0
@@ -359,35 +252,6 @@ export function activeGateway(): MirachGateway | null {
   // re-pointing the active key at the primary when they evict it.
   return g.secondaries.get(g.activeKey)?.gateway ?? null
 }
-
-/** Passive ordering barrier for a runtime's transcript reads. Inspect only
- * existing sockets: waiting must never dial, activate, or retain a backend.
- * Each client names its own replaying runtime IDs; no ambient route is used
- * to decide which session's events are safe to paint over. A pruned
- * secondary keeps its closed socket's watermarks but will never reopen to
- * replay them, so it must not veto reads forever. */
-export function pendingSessionReplay(runtimeId: string): Promise<boolean> | undefined {
-  const reconnectable = [...g.secondaries.values()].filter(entry => entry.wantOpen)
-  const clients = new Set([g.primaryGateway, ...reconnectable.map(entry => entry.gateway)])
-
-  // A closed socket's false means only that IT cannot replay yet. When another
-  // open socket already serves this runtime, that socket orders the read.
-  const servedOpen = [...clients].some(client => isOpen(client) && client?.getSeqWatermarks?.()[runtimeId] != null)
-
-  const pending = [...clients].flatMap(client => {
-    if (servedOpen && !isOpen(client)) {
-      return []
-    }
-
-    // A dev-HMR survivor can predate the barrier method.
-    const barrier = client?.sessionReplayBarrier?.(runtimeId)
-
-    return barrier ? [barrier] : []
-  })
-
-  return pending.length ? Promise.all(pending).then(results => results.every(Boolean)) : undefined
-}
-
 /**
  * The registry connection serving the gateway the user is currently looking
  * at. A registry-backed primary takes its identity from the published primary
@@ -411,33 +275,6 @@ function activeRouteProfile(): string {
     ? g.primaryProfile
     : (g.secondaries.get(g.activeKey)?.profile ?? g.primaryProfile)
 }
-
-/** The (connection, bare profile) the active socket serves, read from the
- *  registry itself. A $gateway listener can run before applyActive publishes
- *  the route's profile ($activeGatewayRoute), so pairing activeGatewayConnectionId()
- *  with that atom there named the new gateway with the OLD route's profile. */
-export function activeGatewayRoute(): { connectionId: null | string; profile: string } {
-  return { connectionId: activeGatewayConnectionId(), profile: activeRouteProfile() }
-}
-
-/**
- * Registry connections currently served by a live (open-socket) secondary.
- * Used by the reconnect path when the restarted primary's own registry
- * identity is unknown: Bot runtimes owned by these connections are provably
- * NOT the restarted backend and keep their bindings; everything else re-resumes.
- */
-export function liveSecondaryConnectionIds(): Set<string> {
-  const live = new Set<string>()
-
-  for (const entry of g.secondaries.values()) {
-    if (entry.connectionId && isOpen(entry.gateway)) {
-      live.add(entry.connectionId)
-    }
-  }
-
-  return live
-}
-
 // Mirror a backend's connection state into the global composer state, but only
 // when that backend is the one the user is currently looking at. Lets the
 // composer reflect the active profile's socket without a background reconnect
@@ -453,11 +290,6 @@ function reportGatewayState(profile: string, state: ConnectionState): void {
     setGatewayState(state)
   }
 }
-
-export function reportPrimaryGatewayState(state: ConnectionState): void {
-  reportGatewayState(g.primaryProfile, state)
-}
-
 function setActive(profile: string): void {
   const activationEpoch = beginGatewayActivation()
   applyActive(profile, activationEpoch)
@@ -1253,62 +1085,6 @@ function reopenAfterRedial(entry: Secondary, wasActive: boolean): void {
       reactivatingScopes().delete(entry.scope)
     })
 }
-
-/**
- * Pin the pooled socket for one relay route open across drain ticks. Returns
- * a once-only release. Local routes (null/empty or explicit `local` source)
- * are deliberately EXEMPT and get a no-op release: a relay pin would keep a
- * local socket open past the point where retireLocalProfileGateways means to
- * drop it (see that note). Local relay traffic is
- * either the primary socket (no churn) or a short-lived local dial — never
- * the remote reconnect flood this retention exists to stop.
- */
-export function retainGatewayForRelay(connectionId: null | string, profile: string): () => void {
-  const key = normKey(profile)
-  const connection = String(connectionId ?? '').trim()
-
-  if (!connection || connection === 'local') {
-    return () => undefined
-  }
-
-  const scope = registryBackendScopeKey(connection, key)
-  const entry = g.secondaries.get(scope) ?? createSecondary(key, connection)
-
-  if (!Number.isFinite(entry.relayRetainCount)) {
-    entry.relayRetainCount = 0
-  }
-
-  entry.relayRetainCount += 1
-
-  if (!g.reauthFailures.has(entry.scope)) {
-    rearmSecondary(entry)
-  }
-
-  let released = false
-
-  return () => {
-    if (released) {
-      return
-    }
-
-    released = true
-    entry.relayRetainCount = Math.max(0, (entry.relayRetainCount || 0) - 1)
-
-    if (
-      !drainPendingConnectionRedial(entry) &&
-      !pinnedOpen(entry) &&
-      entry.activeRequests === 0 &&
-      !entry.retained &&
-      !foregroundPinned(entry) &&
-      g.activeKey !== entry.scope &&
-      g.secondaries.get(entry.scope) === entry
-    ) {
-      disposeSecondary(entry)
-      g.secondaries.delete(entry.scope)
-    }
-  }
-}
-
 /**
  * Hold `profile`'s socket open across a multi-RPC sequence without activating
  * it (#93602). Every requestGatewayForProfile/requestGatewayForAgent call is a
@@ -1855,12 +1631,6 @@ export async function ensureActiveGatewayOpen({
 // How long ensureActiveGatewayOpen waits out an in-flight secondary
 // activation before reporting the gateway as unavailable.
 const ACTIVE_GATEWAY_OPEN_WAIT_MS = 8_000
-
-// Grace period before the live-work pruner may dispose a freshly opened
-// secondary socket; see the min-lifetime guard in pruneSecondaryGateways
-// (#94769 prune ↔ redial race). Exported for the tests that age a socket past it.
-export const SECONDARY_MIN_LIFETIME_MS = 30_000
-
 // A deferred liveness re-probe for one entry: cleared when the probe is
 // answered, the socket is redialed (fresh streak), or the entry is disposed.
 function clearSecondaryLivenessReprobe(entry: Secondary): void {
@@ -1869,130 +1639,6 @@ function clearSecondaryLivenessReprobe(entry: Secondary): void {
     entry.livenessReprobeTimer = null
   }
 }
-
-// Probe a live-in-use secondary instead of blind-closing it on a forced wake,
-// and close it only when the probe proves it not alive. A half-open TCP
-// connection (sleep/wake, silent network drop) reports connectionState
-// 'open' forever and fires no close event, so without this close an in-flight
-// request rides a dead transport until its per-call timeout — prompt.submit's
-// is 30 minutes. Closing arms the entry's ordinary reconnect backoff via its
-// onState('closed') handler; a healthy-but-busy backend answers the ping and
-// keeps its socket (#94769 review).
-function probeSecondaryLiveness(entry: Secondary): void {
-  void probeGatewayLiveness(entry.gateway).then(
-    () => {
-      entry.livenessProbeFailures = 0
-      clearSecondaryLivenessReprobe(entry)
-    },
-    (error: unknown) => {
-      // -32601 (method not found) = a version-skewed but HEALTHY backend that
-      // predates the ping method — the same compatibility carve-out the
-      // primary's probe makes in use-gateway-boot.
-      if (isMissingRpcMethod(error)) {
-        entry.livenessProbeFailures = 0
-        clearSecondaryLivenessReprobe(entry)
-
-        return
-      }
-
-      // The entry may have been pruned or redialed while the probe was
-      // pending; only the very same socket may be torn down.
-      if (g.secondaries.get(entry.scope) !== entry || !isOpen(entry.gateway)) {
-        return
-      }
-
-      // ONE missed ping is not proof of death: a live backend mid tool call
-      // can starve its event loop past the probe budget, and force-closing it
-      // feeds the backend's ws_orphan_reap, interrupting the valid turn
-      // (#94769 review). Apply the SAME streak policy as the primary's probe
-      // (decideLivenessForceClose): defer the first failure while work is
-      // in flight behind a bounded re-probe, close only when the streak is
-      // exhausted — or immediately when nothing is in flight to protect.
-      entry.livenessProbeFailures += 1
-
-      // Counted RPCs alone under-report in-flight work: prompt.submit returns
-      // before the turn ends, so a foreground turn mid tool call shows
-      // activeRequests 0. The registry's live-scope hook supplies the turn.
-      const liveScopes = g.config?.liveScopes?.()
-
-      const turnInFlight =
-        liveScopes && (liveScopes.has(entry.scope) || (!entry.connectionId && liveScopes.has(entry.profile))) ? 1 : 0
-
-      const decision = decideLivenessForceClose({
-        workingSessionCount: entry.activeRequests + turnInFlight,
-        consecutiveFailures: entry.livenessProbeFailures
-      })
-
-      if (!decision.close) {
-        if (entry.livenessReprobeTimer === null) {
-          entry.livenessReprobeTimer = setTimeout(() => {
-            entry.livenessReprobeTimer = null
-
-            // The entry may have been pruned or redialed while the re-probe
-            // waited; only the same open socket may be probed again.
-            if (g.secondaries.get(entry.scope) !== entry || !isOpen(entry.gateway)) {
-              return
-            }
-
-            probeSecondaryLiveness(entry)
-          }, LIVENESS_REPROBE_DELAY_MS)
-        }
-
-        return
-      }
-
-      entry.livenessProbeFailures = 0
-      clearSecondaryLivenessReprobe(entry)
-      entry.gateway.close()
-    }
-  )
-}
-
-// Recovery signal: nudge every live secondary back open. Power-resume/network
-// signals can force sockets that still report open to retire before redialing.
-export function reconnectSecondaryGateways({ forceOpenSockets = false }: { forceOpenSockets?: boolean } = {}): void {
-  for (const entry of g.secondaries.values()) {
-    // A backend main retired for a foreground open stays parked: redialing it
-    // from a focus/wake nudge would queue a background spawn for the slot the
-    // retirement just freed. Its tile still shows; the next click re-arms it.
-    if (g.reauthFailures.has(entry.scope)) {
-      continue
-    }
-
-    // A parked entry (stall budget spent) is still pinned by its surface, or
-    // the pruner would have removed it. This nudge is an explicit recovery
-    // signal (online / focus / wake), so it re-arms with a fresh budget.
-    rearmSecondary(entry)
-
-    if (isOpen(entry.gateway)) {
-      if (!forceOpenSockets) {
-        continue
-      }
-
-      // A forced wake (power resume / network online) used to close EVERY open
-      // secondary socket before redialing. Closing one that is mid-use detaches
-      // its runtime → the backend orphan-reaps it → `session.reclaimed` → the
-      // surface re-resumes on a fresh socket the same signal may close again:
-      // the #94769 flicker loop. But a live socket also cannot simply be
-      // SKIPPED: a half-open socket never fires a close event, so an in-flight
-      // request would hang until its per-call timeout. Probe liveness instead —
-      // a healthy-but-busy backend answers and keeps its socket; a dead
-      // transport is closed and healed by the ordinary reconnect backoff.
-      if (entry.activeRequests > 0 || pinnedOpen(entry) || foregroundPinned(entry)) {
-        probeSecondaryLiveness(entry)
-
-        continue
-      }
-
-      entry.gateway.close()
-    }
-
-    entry.reconnectAttempt = 0
-    clearTimer(entry)
-    void reconnectSecondary(entry)
-  }
-}
-
 // Tear a secondary down: stop its reconnect loop, detach listeners, close the
 // socket. Caller handles removal from the map.
 function disposeSecondary(entry: Secondary): void {
@@ -2031,308 +1677,6 @@ function restoreActiveToPrimaryIfEvicted(): void {
     setActive(g.primaryProfile)
   }
 }
-
-// Close + evict secondaries whose scope is neither active nor in `keep`
-// (scopes with a running / needs-input session). Bounds cost to live work.
-// `keep` carries PROFILE names for local/legacy entries and composite
-// registryBackendScopeKey(connectionId, profile) scopes for registry-sourced live
-// work. A registry-scoped entry matches ONLY on its composite key: every
-// source exposes a 'default' profile, so matching a non-local entry on the
-// bare profile name kept gateway B's 'default' socket alive off gateway A's
-// 'default' activity (and vice versa) — cross-connection attribution.
-//
-// Live work is not the only thing worth a socket: an idle tile still holds a
-// resumed runtime on its owner's socket, and closing that socket makes the
-// backend detach and orphan-reap the runtime, whose `session.reclaimed`
-// unbinds the tile and re-resumes it on a fresh socket that the next
-// recompute closes again — a spinner loop with no terminal state (#93892).
-// Foreground-bound scopes come from the registry's `foregroundScopes` hook
-// (foregroundPinned), not from `keep`, so every dispose path sees the same
-// pin. `entry.retained` is deliberately NOT consulted here (see the field's
-// doc).
-export function pruneSecondaryGateways(keep: Set<string>): void {
-  const now = Date.now()
-
-  for (const [key, entry] of [...g.secondaries]) {
-    if (drainPendingConnectionRedial(entry)) {
-      continue
-    }
-
-    if (
-      key === g.activeKey ||
-      keep.has(key) ||
-      (!entry.connectionId && keep.has(entry.profile)) ||
-      // pinnedOpen: the bot relay pins its remote routes for its active lifetime (#93594) and a
-      // kept route stays connected for the window's lifetime (gateway-kept-routes); the pruner
-      // must undo neither.
-      pinnedOpen(entry) ||
-      // A mounted tile / the primary thread is bound to a runtime on this
-      // socket (#93892) — pinned for as long as that surface is mounted.
-      foregroundPinned(entry) ||
-      // Mid-dial activation target: the profile being switched TO is not yet
-      // active and has no live work, so without this lease any recompute
-      // during its cold spawn disposed the entry and the click died silently
-      // (#89622). Number guard: dev-HMR entries predate the field. Bounded:
-      // an orphaned lease expires on its own.
-      (Number.isFinite(entry.activationLeaseUntil) && entry.activationLeaseUntil > now)
-    ) {
-      continue
-    }
-
-    // Min-lifetime grace: an idle prune can race an on-demand dial (prune →
-    // redial → prune) and dispose a socket that opened moments ago, before
-    // its consumer registered in the keep-set — closing it detaches the
-    // runtime, the backend orphan-reaps it, and the reclaimed surface
-    // re-resumes on a fresh socket the next recompute closes again: the
-    // #94769 flicker loop. A young socket rides one prune tick; the keepalive
-    // tick recomputes the keep-set so an idle one is still reaped within a minute.
-    if (now - entry.lastOpenedAt < SECONDARY_MIN_LIFETIME_MS) {
-      continue
-    }
-
-    // The route is no longer live work. Release turn leases first so their
-    // counted request holds cannot outlive a disposed route or leave a stale
-    // release closure attached to a later same-key socket.
-    releaseTurnLeasesForScope(key)
-
-    if (g.secondaries.get(key) !== entry) {
-      continue
-    }
-
-    if (entry.activeRequests > 0) {
-      continue
-    }
-
-    disposeSecondary(entry)
-    g.secondaries.delete(key)
-  }
-
-  restoreActiveToPrimaryIfEvicted()
-}
-
-function closeSecondariesWhere(shouldClose: (entry: Secondary) => boolean): void {
-  for (const [scope, entry] of [...g.secondaries]) {
-    if (!shouldClose(entry)) {
-      continue
-    }
-
-    disposeSecondary(entry)
-    g.secondaries.delete(scope)
-  }
-
-  restoreActiveToPrimaryIfEvicted()
-}
-
-function isLegacySecondary(entry: Secondary): boolean {
-  // Every v2 registry route is created with an explicit connection id,
-  // including the registry's `local` source. A missing id is reserved for the
-  // old profile-only pool; the loose null check also retires HMR entries from
-  // builds that predate the field instead of leaving an old legacy socket
-  // behind during a mode apply.
-  return entry.connectionId == null
-}
-
-/**
- * Close only profile sockets that follow the legacy v1 connection config.
- *
- * A global mode apply re-homes the primary backend, but registered connection
- * sockets are independent sources in the v2 registry. Closing every secondary
- * here would detach their sessions and arm `ws_orphan_reap` even though those
- * sources remain valid and reusable. Legacy profile sockets still need to be
- * retired because their endpoint is derived from the v1 config being changed.
- */
-export function closeLegacySecondaryGateways(): void {
-  for (const [scope, failure] of g.reauthFailures) {
-    if (failure.connectionId === null) {
-      g.reauthFailures.delete(scope)
-    }
-  }
-
-  for (const [scope, failure] of g.dialFailures) {
-    if (failure.connectionId === null) {
-      g.dialFailures.delete(scope)
-    }
-  }
-
-  closeSecondariesWhere(isLegacySecondary)
-}
-
-/**
- * A plugin moved one profile's backend (host.setProfileBackend /
- * clearProfileBackend): retire that profile's own sockets and, when one was
- * the active route, dial the new one at once. The window stays on the profile
- * (no hop to the primary, no session-list wipe), unlike a connection apply.
- * The profile is this computer's and has two scopes in a window: the legacy
- * one and that of the explicit `local` connection. A same-named profile of a
- * gateway on another computer has a scope of its own and did not move.
- *
- * `shown`: the window shows this profile. It may ride the shared primary
- * socket: moved to a plugin's backend it must leave that socket now, or the
- * host backend gets its requests; moved back, it rides it again and stays shown.
- */
-export async function redialProfileGateway(profile: string, { shown = false } = {}): Promise<void> {
-  const key = normKey(profile)
-  // Whether the window shows the profile without a socket of its own.
-  let rides = shown
-
-  for (const scope of [registryBackendScopeKey('local', key), key]) {
-    const entry = g.secondaries.get(scope)
-
-    // What failed on the route the profile left says nothing about its new one.
-    g.reauthFailures.delete(scope)
-    g.dialFailures.delete(scope)
-
-    if (!entry || (scope === key && !isLegacySecondary(entry))) {
-      continue
-    }
-
-    const wasActive = scope === g.activeKey
-    reactivatingScopes().add(scope)
-    disposeSecondary(entry)
-    g.secondaries.delete(scope)
-
-    try {
-      if (wasActive && scope === key) {
-        rides = false
-        await ensureGatewayForProfile(key, { keepShown: shown })
-      } else if (wasActive) {
-        // Through its own door. A route that rides the window's primary
-        // socket lands on it, and the profile stays shown (below).
-        rides = true
-        await ensureGatewayForAgent('local', key)
-      }
-    } finally {
-      reactivatingScopes().delete(scope)
-      restoreActiveToPrimaryIfEvicted()
-    }
-  }
-
-  // Not on a socket of its own: its next dial reads the new route.
-  if (rides && key !== g.primaryProfile && g.activeKey === g.primaryProfile) {
-    await ensureGatewayForProfile(key, { keepShown: true })
-  }
-}
-
-export function closeSecondaryGateways(): void {
-  // Full teardown releases every routed-turn lease (class-2 #94284) and the
-  // renderer-generation ledger; the predicate close leaves live sources'
-  // leases alone (their sockets stay open).
-  for (const timer of g.turnLeaseReleaseTimers.values()) {
-    clearTimeout(timer)
-  }
-
-  g.turnLeaseReleaseTimers.clear()
-
-  for (const release of [...g.turnLeases.values()]) {
-    release()
-  }
-
-  g.turnLeases.clear()
-  g.dialFailures.clear()
-
-  closeSecondariesWhere(() => true)
-  openedSecondaryScopes().clear()
-  g.reauthFailures.clear()
-}
-
-// A local profile can have two renderer-owned sockets: the legacy bare
-// profile scope and the explicit `local` registry scope. Profile deletion
-// stops their Electron backend processes, but a retained Secondary otherwise
-// sees that shutdown as a transient disconnect and starts its reconnect loop,
-// resurrecting the backend that was just deleted. Retire both local scopes
-// before the DELETE request while preserving same-named agents on remote,
-// cloud, or SSH connections.
-export function retireLocalProfileGateways(profile: string): void {
-  const name = String(profile || '').trim()
-
-  if (!name) {
-    return
-  }
-
-  const key = normKey(name)
-  const scopes = new Set([key, registryBackendScopeKey('local', key)])
-  let activeInvalidated = false
-
-  // A profile-only owner is a claim about the legacy local pool, not durable
-  // session identity. Clear it with that pool before a delayed session action
-  // can recreate the deleted/old-name backend. Exact remote owners are
-  // descriptors and remain routable even when they share this profile name.
-  g.config?.onLocalProfileRetired?.(key)
-
-  for (const scope of scopes) {
-    const entry = g.secondaries.get(scope)
-
-    if (!entry) {
-      continue
-    }
-
-    activeInvalidated ||= scope === g.activeKey
-    disposeSecondary(entry)
-    g.secondaries.delete(scope)
-  }
-
-  restoreActiveToPrimaryIfEvicted()
-
-  if (activeInvalidated) {
-    g.config?.onActiveConnectionInvalidated?.(g.primaryProfile, gatewayActivationEpoch())
-  }
-}
-
-// Registry lifecycle: a connection was removed or materially edited. Removal disposes every scoped
-// secondary immediately (a removed remote/cloud source has no local process to die, so otherwise its
-// WebSocket streams ghost events). A material edit redials each profile through the normal open path so
-// fresh sockets target the NEW endpoint, but request/relay leases and mounted foreground runtimes keep
-// their old socket until they drain (a keep pin does not: relayLeased, not pinnedOpen); the active
-// scope re-activates when its replacement is safe to publish.
-export function disposeSecondariesForConnection(connectionId: string, opts: { redial?: boolean } = {}): void {
-  const id = String(connectionId || '').trim()
-  let activeInvalidated = false
-
-  if (!id) {
-    return
-  }
-
-  for (const [scope, failure] of g.reauthFailures) {
-    if (failure.connectionId === id) {
-      g.reauthFailures.delete(scope)
-    }
-  }
-
-  // Replacing a connection is a fresh start: its old failures must not hold back the new dial.
-  for (const [scope, failure] of g.dialFailures) {
-    if (failure.connectionId === id) {
-      g.dialFailures.delete(scope)
-    }
-  }
-
-  for (const [key, entry] of [...g.secondaries]) {
-    if (entry.connectionId !== id) {
-      continue
-    }
-
-    const wasActive = key === g.activeKey
-    activeInvalidated ||= wasActive
-
-    if (opts.redial && (entry.activeRequests > 0 || relayLeased(entry) || foregroundPinned(entry))) {
-      entry.pendingConnectionRedial = true
-
-      continue
-    }
-
-    disposeSecondary(entry)
-    g.secondaries.delete(key)
-
-    if (opts.redial) {
-      reopenAfterRedial(entry, wasActive)
-    }
-  }
-
-  if (activeInvalidated && !opts.redial) {
-    setActive(g.primaryProfile)
-    g.config?.onActiveConnectionInvalidated?.(g.primaryProfile, gatewayActivationEpoch())
-  }
-}
-
 // Self-accept so editing this module (or a fan-out that lands here) is an
 // in-place hot update instead of a full page reload — the live sockets in `g`
 // survive the swap. Dev-only: production strips import.meta.hot.

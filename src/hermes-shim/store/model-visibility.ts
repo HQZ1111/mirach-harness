@@ -97,9 +97,6 @@ export const $visibleModels = atom<Set<string> | null>(loadKeySet(STORAGE_KEY))
 /** Keys the user has seen, or null when nothing has been recorded yet (a fresh
  *  install, or a store written before the snapshot existed). */
 export const $knownModels = atom<Set<string> | null>(loadKeySet(KNOWN_STORAGE_KEY))
-
-export const $modelVisibilityOpen = atom(false)
-
 /** Every collapsed-family key across `providers`. */
 function allFamilyKeys(providers: readonly ModelOptionProvider[]): Set<string> {
   const keys = new Set<string>()
@@ -130,65 +127,6 @@ function persistKnownModels(known: Set<string>): void {
   $knownModels.set(known)
   persistString(KNOWN_STORAGE_KEY, JSON.stringify([...known]))
 }
-
-/** One-time adoption for a visible set persisted before the known snapshot
- *  existed. The old store predates the snapshot machinery, so "absent from the
- *  allowlist" is ambiguous: a deliberate hide and a model that arrived after
- *  the user last curated look identical. Recording everything in the catalog
- *  as judged therefore strands catalog-present defaults behind a stale
- *  allowlist forever (https://github.com/NousResearch/hermes-agent/issues/122053)
- *  — so the curated defaults the old allowlist does NOT contain stay unknown,
- *  and the default rule re-admits them on the next resolve. The one-time cost
- *  is that a deliberately hidden default comes back once; the user's next save
- *  records the re-hide properly and it locks. Non-default models keep the
- *  verbatim-hide semantics — the default rule never showed them anyway — and
- *  a provider hidden outright (sentinel) is skipped entirely. Never a running
- *  union — that would mark a newcomer judged on the very render that first
- *  shows it. Call when the catalog has loaded. */
-export function seedKnownModels(providers: readonly ModelOptionProvider[]): void {
-  const stored = $visibleModels.get()
-
-  if ($knownModels.get() !== null || stored === null || providers.length === 0) {
-    return
-  }
-
-  const known = allFamilyKeys(providers)
-
-  for (const provider of providers) {
-    if (stored.has(emptyProviderSentinelKey(provider.slug))) {
-      continue
-    }
-
-    const defaults = new Set<string>()
-    expandProviderDefaults(provider, defaults)
-
-    for (const key of defaults) {
-      if (!stored.has(key)) {
-        known.delete(key)
-      }
-    }
-  }
-
-  persistKnownModels(known)
-}
-
-/** Back to "never customized": the curated defaults apply again and the known
- *  snapshot starts over. The snapshot records what was LISTED at each persist,
- *  not what the user chose, so a model hidden when it was recorded (e.g. by the
- *  one-time adoption above) stays hidden through every later catalog change.
- *  This is the user's way out of that without a global storage-key bump; Edit
- *  Models reaches it through `resetModelVisibilityKeepingCustoms`. */
-export function resetModelVisibility(): void {
-  $visibleModels.set(null)
-  persistString(STORAGE_KEY, null)
-  $knownModels.set(null)
-  persistString(KNOWN_STORAGE_KEY, null)
-}
-
-export function setModelVisibilityOpen(open: boolean): void {
-  $modelVisibilityOpen.set(open)
-}
-
 /** The default-visible key set: the curated top-N per provider. Used both as
  *  the dropdown fallback and to seed the Edit Models dialog. */
 export function defaultVisibleKeys(providers: readonly ModelOptionProvider[]): Set<string> {
@@ -274,102 +212,4 @@ export function resolveVisibleKeys(
   return next
 }
 
-/** Resolve which keys are currently visible for DISPLAY: the resolved working
- *  set with bookkeeping sentinels stripped (they are not real models). */
-export function effectiveVisibleKeys(
-  stored: Set<string> | null,
-  providers: readonly ModelOptionProvider[],
-  known: Set<string> | null = $knownModels.get()
-): Set<string> {
-  const next = resolveVisibleKeys(stored, providers, known)
 
-  // Strip sentinel keys — they are bookkeeping, not real visibility entries.
-  for (const key of [...next]) {
-    if (isProviderSentinel(key)) {
-      next.delete(key)
-    }
-  }
-
-  return next
-}
-
-/** Compute the next persisted visibility set when one model row is toggled.
- *  Seeds from `resolveVisibleKeys` (NOT `effectiveVisibleKeys`) so other
- *  providers' hide-all sentinels survive the persist. When the last visible
- *  model of a provider is toggled off, a sentinel records the explicit
- *  hide-all; re-enabling a model clears THAT provider's sentinel (only). */
-export function toggleModelVisibility(
-  stored: Set<string> | null,
-  providers: readonly ModelOptionProvider[],
-  providerSlug: string,
-  model: string,
-  known: Set<string> | null = $knownModels.get()
-): Set<string> {
-  // `resolveVisibleKeys` always returns a fresh Set, so we can mutate it directly.
-  const next = resolveVisibleKeys(stored, providers, known)
-  const key = modelVisibilityKey(providerSlug, model)
-  const sentinel = emptyProviderSentinelKey(providerSlug)
-
-  if (next.has(key)) {
-    next.delete(key)
-
-    // Check if this was the last real model for this provider.
-    const remainingForProvider = [...next].some(k => k.startsWith(`${providerSlug}::`) && !isProviderSentinel(k))
-
-    if (!remainingForProvider) {
-      next.add(sentinel)
-    }
-  } else {
-    // Re-enabling promotes a previously hidden-all provider to an explicit
-    // set of exactly the one re-enabled model — the curated defaults are NOT
-    // restored. Intentional: "you hid everything, you get back only what you
-    // re-enable." (Locked in by the sentinel-clear-on-re-enable test.)
-    next.delete(sentinel)
-    next.add(key)
-  }
-
-  return next
-}
-
-/** Compute the next persisted visibility set when a provider's master switch is
- *  flipped. `visible=true` enables every one of the provider's collapsed model
- *  families (and clears its hide-all sentinel); `visible=false` removes them all
- *  and records the sentinel so the defaults are not silently re-expanded.
- *  Seeds from `resolveVisibleKeys` so other providers' state (including their
- *  sentinels) survives the persist, mirroring `toggleModelVisibility`. */
-export function setProviderVisibility(
-  stored: Set<string> | null,
-  providers: readonly ModelOptionProvider[],
-  providerSlug: string,
-  visible: boolean,
-  known: Set<string> | null = $knownModels.get()
-): Set<string> {
-  const next = resolveVisibleKeys(stored, providers, known)
-  const sentinel = emptyProviderSentinelKey(providerSlug)
-  const provider = providers.find(p => p.slug === providerSlug)
-  const families = collapseModelFamilies(provider?.models ?? [])
-
-  // Drop every existing entry for this provider (real keys + sentinel); we
-  // rebuild its state from scratch below.
-  for (const key of [...next]) {
-    if (key.startsWith(`${providerSlug}::`)) {
-      next.delete(key)
-    }
-  }
-
-  if (visible) {
-    for (const family of families) {
-      next.add(modelVisibilityKey(providerSlug, family.id))
-    }
-
-    // A provider with zero models can't be "all on" — leave it empty rather
-    // than stranding a sentinel that reads as an explicit hide-all.
-    if (families.length === 0) {
-      next.delete(sentinel)
-    }
-  } else {
-    next.add(sentinel)
-  }
-
-  return next
-}

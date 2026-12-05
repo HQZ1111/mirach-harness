@@ -11,17 +11,15 @@ import { $apiRequestScope, connectionScoped, profileScoped } from '@/hermes-mirr
 import type {
   DesktopUpdateApplyOptions,
   DesktopUpdateApplyResult,
-  DesktopUpdateProgress,
   DesktopUpdateStage,
   DesktopUpdateStatus,
   DesktopVersionInfo,
-  MirachConnection
+  MirachConnection,
 } from '@/hermes-mirror/global'
 import { checkHermesUpdate, getActionStatus, updateHermes } from '@/hermes-mirror/hermes'
 import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/hermes-mirror/lib/storage'
 import { cloudOwnsUpdates, updateTargetFor } from '@/hermes-mirror/store/cloud-updates'
-import { $connectionsRegistry, refreshConnectionsRegistry } from '@/hermes-mirror/store/connections'
 import { reconnectGateway } from '@/hermes-mirror/store/gateway-reconnect'
 import { dismissNotification, notify } from '@/hermes-mirror/store/notifications'
 import { $connection } from '@/hermes-mirror/store/session'
@@ -63,13 +61,13 @@ export const $updateStatus = atom<DesktopUpdateStatus | null>(null)
 
 // Client and backend are independently updatable; each keeps its own state.
 export const $backendUpdateStatus = atom<DesktopUpdateStatus | null>(null)
-export const $backendUpdateApply = atom<UpdateApplyState>(IDLE)
+const $backendUpdateApply = atom<UpdateApplyState>(IDLE)
 export const $backendUpdateChecking = atom<boolean>(false)
 
 export type UpdateTarget = 'client' | 'backend'
 export const $updateOverlayTarget = atom<UpdateTarget>('client')
 
-export const setUpdateOverlayOpen = (open: boolean) => $updateOverlayOpen.set(open)
+const setUpdateOverlayOpen = (open: boolean) => $updateOverlayOpen.set(open)
 
 export const openUpdateOverlayFor = (target: UpdateTarget): void => {
   if (cloudOwnsUpdates(target)) {
@@ -81,7 +79,7 @@ export const openUpdateOverlayFor = (target: UpdateTarget): void => {
   void (target === 'backend' ? checkBackendUpdates({ force: true }) : checkUpdates({ force: true }))
 }
 
-export const resetUpdateApplyState = () => {
+const resetUpdateApplyState = () => {
   $updateApply.set(IDLE)
   $backendUpdateApply.set(IDLE)
 }
@@ -122,7 +120,7 @@ function isUpdateToastSnoozed(): boolean {
 // v7: requires JSON-RPC server->client requests for every blocking prompt
 //     (approval/clarify/sudo/secret/vault/MCP setup); a v6 backend's
 //     `<kind>.request` notifications would never render a card.
-export const REQUIRED_BACKEND_CONTRACT = 8
+const REQUIRED_BACKEND_CONTRACT = 8
 const SKEW_TOAST_ID = 'backend-contract-skew'
 const GUI_SKEW_TOAST_ID = 'gui-contract-skew'
 // The contract check runs on every session.resume (applyRuntimeInfo), so
@@ -407,81 +405,6 @@ export function openUpdatesWindow(target: UpdateTarget = activeUpdateTarget()): 
   openUpdateOverlayFor(target)
 }
 
-/**
- * Start applying the available update for the active target right away. Opens
- * the updates overlay first so the user sees apply progress (the overlay
- * renders ApplyingView once `applying` flips true), then kicks off the install.
- * Used by the "Update now" affordance on the About panel, which would otherwise
- * only be able to open the changelog overlay.
- *
- * Multi-target installs (remote mode / multi-connection registry) route
- * through the everything-flow so "update" means every machine, not just the
- * active target — the single-target ternary is what left remote-mode users
- * updating the backend forever while the GUI itself went stale.
- *
- * An explicit `target` opts out of both: the caller is acting on one named
- * machine's status and must not fan out to the others.
- */
-export function startActiveUpdate(target?: UpdateTarget): void {
-  if (cloudOwnsUpdates(target ?? activeUpdateTarget())) {
-    return
-  }
-
-  if (!target && hasMultipleUpdateTargets()) {
-    $updateOverlayOpen.set(true)
-    void applyEverythingUpdate()
-
-    return
-  }
-
-  const effective = target ?? activeUpdateTarget()
-  $updateOverlayTarget.set(effective)
-  $updateOverlayOpen.set(true)
-  void (effective === 'backend' ? applyBackendUpdate() : applyUpdates())
-}
-
-/**
- * Command-palette entry point. The About panel's "Update now" only renders once
- * we know an update is waiting; this row is always listed, so it also has to
- * handle "already current" — open the overlay for the active target and let its
- * check answer, and only apply when there's something to install. On
- * multi-target installs an update waiting on EITHER the client or the backend
- * triggers the everything-flow.
- */
-export function requestActiveUpdate(): void {
-  if (cloudOwnsUpdates(activeUpdateTarget())) {
-    return
-  }
-
-  if (hasMultipleUpdateTargets()) {
-    const clientStatus = $updateStatus.get()
-    const backendStatus = cloudOwnsUpdates('backend') ? null : $backendUpdateStatus.get()
-
-    const anyBehind =
-      (clientStatus?.behind ?? 0) > 0 ||
-      clientStatus?.updateAvailable ||
-      (backendStatus?.behind ?? 0) > 0 ||
-      backendStatus?.updateAvailable
-
-    if (anyBehind) {
-      startActiveUpdate()
-
-      return
-    }
-  }
-
-  const target = activeUpdateTarget()
-  const status = target === 'backend' ? $backendUpdateStatus.get() : $updateStatus.get()
-
-  if ((status?.behind ?? 0) > 0 || status?.updateAvailable) {
-    startActiveUpdate(target)
-
-    return
-  }
-
-  openUpdateOverlayFor(target)
-}
-
 // Only the newest getVersion may publish, and only while the request scope
 // (connection + profile) is unchanged. A profile switch moves $apiRequestScope
 // without replacing $connection, so the connection identity alone is not enough.
@@ -685,68 +608,10 @@ export type SourceUpdateChannel = 'main' | 'stable'
 /** What a source checkout follows, for display; null where a package owns the channel. */
 export type SourceUpdateTrack = { kind: 'stable' } | { kind: 'main' } | { kind: 'branch'; name: string }
 
-export function sourceUpdateTrack(status: DesktopUpdateStatus | null): SourceUpdateTrack | null {
-  if (!status?.supported || (status.mechanism !== 'posix-handoff' && status.mechanism !== 'windows-handoff')) {
-    return null
-  }
-
-  if (status.channel === 'stable') {
-    return { kind: 'stable' }
-  }
-
-  if (status.channel !== undefined || !status.branch) {
-    return null
-  }
-
-  return status.branch === 'main' ? { kind: 'main' } : { kind: 'branch', name: status.branch }
-}
-
-/**
- * The selectable channel of a source checkout, or null where the selector must not
- * appear: packages own their channel, runtimes older than the flag cannot save one,
- * and a custom branch is neither stable releases nor every commit on main.
- */
-export function sourceUpdateChannel(status: DesktopUpdateStatus | null): SourceUpdateChannel | null {
-  const source = status?.mechanism === 'posix-handoff' || status?.mechanism === 'windows-handoff'
-
-  if (!status?.supported || !source || !status.channelSelectable) {
-    return null
-  }
-
-  if (status.channel === 'stable') {
-    return 'stable'
-  }
-
-  return status.channel === undefined && status.branch === 'main' ? 'main' : null
-}
-
-/**
- * Persist the source checkout's channel; the reply is a fresh check against it.
- * An unreachable release still returns a status naming the saved channel.
- */
-export async function setUpdateChannel(channel: SourceUpdateChannel): Promise<DesktopUpdateStatus> {
-  const setChannel = window.hermesDesktop?.updates?.setChannel
-
-  if (!setChannel) {
-    throw new Error('This installation cannot change its update channel.')
-  }
-
-  $updateChecking.set(true)
-
-  try {
-    const status = await setChannel(channel)
-    $updateStatus.set(status)
-    maybeNotifyUpdateAvailable(status, 'client')
-
-    return status
-  } finally {
-    $updateChecking.set(false)
-  }
-}
 
 const CLOUD_OWNED: DesktopUpdateApplyResult = { ok: false, error: 'cloud-managed' }
 
-export async function applyUpdates(opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
+async  function applyUpdates(opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
   if (cloudOwnsUpdates('client')) {
     return CLOUD_OWNED
   }
@@ -1156,7 +1021,7 @@ async function runBackendUpdate(): Promise<DesktopUpdateApplyResult> {
   }
 }
 
-export function applyBackendUpdate(): Promise<DesktopUpdateApplyResult> {
+function applyBackendUpdate(): Promise<DesktopUpdateApplyResult> {
   if (cloudOwnsUpdates('backend')) {
     return Promise.resolve(CLOUD_OWNED)
   }
@@ -1223,151 +1088,7 @@ export interface UpdateEverythingState {
   running: boolean
 }
 
-export const $updateEverything = atom<UpdateEverythingState>({ running: false })
-
-/** True when this install has more than one update target — a remote-mode
- *  window (backend + client) or a multi-connection registry. Gates the
- *  "Update everything" affordance so single-machine installs keep the
- *  one-button experience. */
-export function hasMultipleUpdateTargets(): boolean {
-  return isRemoteMode() || ($connectionsRegistry.get()?.connections.length ?? 0) > 1
-}
-
-let updateEverythingInFlight: Promise<void> | null = null
-
-export function applyEverythingUpdate(): Promise<void> {
-  if (updateEverythingInFlight) {
-    return updateEverythingInFlight
-  }
-
-  updateEverythingInFlight = runEverythingUpdate().finally(() => {
-    updateEverythingInFlight = null
-  })
-
-  return updateEverythingInFlight
-}
-
-/** The everything-flow's backend leg: a remote backend, unless Hermes Cloud updates it itself. */
-function backendLegApplies(): boolean {
-  return isRemoteMode() && !cloudOwnsUpdates('backend')
-}
-
-async function runEverythingUpdate(): Promise<void> {
-  $updateEverything.set({ running: true })
-
-  // Snapshot the client status before any leg runs: the backend leg's own
-  // post-update nudge re-checks the client and overwrites `$updateStatus`,
-  // including with an error row when the bridge is unreachable. Step 3 needs a
-  // pre-flow value to fall back on when its own live check can't answer.
-  const cachedClientStatus = $updateStatus.get()
-
-  try {
-    // 1. Active backend first (remote mode), with the detailed overlay flow.
-    //    Its own finish path re-checks and nudges, but the everything-flow
-    //    continues regardless of the outcome: one unreachable backend must
-    //    not strand the other machines or the client.
-    if (backendLegApplies()) {
-      $updateOverlayTarget.set('backend')
-
-      await applyBackendUpdate().catch(() => null)
-    }
-
-    // 2. Fan out to every OTHER eligible registered connection. The active
-    //    backend was just updated (excluded), and the local runtime updates
-    //    with the client in step 3 (excluded). No registry/bridge → skip.
-    const bridge = window.hermesDesktop?.connections
-    const registry = $connectionsRegistry.get() ?? (await refreshConnectionsRegistry().catch(() => null))
-    const excludeIds = ['local']
-    const activeConnectionId = $connection.get()?.connectionId
-
-    if (isRemoteMode() && activeConnectionId && !excludeIds.includes(activeConnectionId)) {
-      excludeIds.push(activeConnectionId)
-    }
-
-    const remaining = (registry?.connections ?? []).filter(connection => !excludeIds.includes(connection.id))
-
-    if (bridge?.updateAll && remaining.length > 0) {
-      try {
-        const { results } = await bridge.updateAll({ excludeIds })
-
-        for (const row of results) {
-          if (row.ok) {
-            notify({ title: row.label, message: row.detail || translateNow('updates.everythingDispatched') })
-          } else if (row.skipped) {
-            notify({
-              title: row.label,
-              message: row.detail || row.reason || translateNow('updates.everythingSkipped')
-            })
-          } else {
-            notify({
-              kind: 'warning',
-              title: row.label,
-              message: row.error || row.detail || translateNow('updates.everythingRowFailed')
-            })
-          }
-        }
-      } catch (error) {
-        notify({
-          kind: 'warning',
-          title: translateNow('updates.everythingFanoutFailedTitle'),
-          message: error instanceof Error ? error.message : String(error)
-        })
-      }
-    }
-
-    // 3. The client last — its apply relaunches or hands off the app, so it
-    //    must come after every dispatch above. Skipped when already current.
-    //    Re-check rather than trusting `$updateStatus`: the cached value can be
-    //    up to a poll interval (24h) old and was captured BEFORE the backend
-    //    update above, so a cached `behind: 0` would skip the client leg and
-    //    leave the app stale — the exact failure this flow exists to prevent.
-    //    `checkUpdates()` resolves with an error-status rather than rejecting,
-    //    so fall back to the pre-flow snapshot when the live check can't answer.
-    const freshClientStatus = await checkUpdates({ force: true }).catch((): null => null)
-    const clientStatus = freshClientStatus?.error ? cachedClientStatus : (freshClientStatus ?? cachedClientStatus)
-
-    if ((clientStatus?.behind ?? 0) > 0 || clientStatus?.updateAvailable) {
-      $updateOverlayTarget.set('client')
-      $updateOverlayOpen.set(true)
-      await applyUpdates()
-    }
-  } finally {
-    $updateEverything.set({ running: false })
-  }
-}
-
-function ingestProgress(payload: DesktopUpdateProgress): void {
-  const current = $updateApply.get()
-  const entry = { stage: payload.stage, message: payload.message, at: payload.at }
-  const log = [...current.log, entry].slice(-UPDATE_LOG_LINES)
-
-  const terminal =
-    payload.stage === 'error' ||
-    payload.stage === 'restart' ||
-    payload.stage === 'manual' ||
-    payload.stage === 'guiSkew'
-
-  $updateApply.set({
-    applying: !terminal,
-    stage: payload.stage,
-    message: payload.message,
-    // Streamed log lines carry percent: null; keep the last milestone percent
-    // (10/60/…) instead of resetting the bar to indeterminate on every line.
-    percent: payload.percent ?? current.percent,
-    error: payload.error,
-    // 'manual' carries the command to run in its message field.
-    command: payload.stage === 'manual' ? payload.message : current.command,
-    log
-  })
-}
-
-let pollerStarted = false
-let backgroundTimer: ReturnType<typeof setInterval> | null = null
-let connectionUnsub: (() => void) | null = null
-let lastConnectionKey: string | undefined
-let versionScopeUnsub: (() => void) | null = null
-let lastVersionScopeKey: string | undefined
-
+const $updateEverything = atom<UpdateEverythingState>({ running: false })
 // mode alone can't tell two remote backends apart — switching directly from
 // remote profile A to remote profile B leaves mode === 'remote' both times.
 // Key on the actual backend target so a target change re-checks even when
@@ -1382,103 +1103,3 @@ function connectionKey(conn: MirachConnection | null): string {
   return conn.profile ? `remote:${conn.baseUrl}:${conn.profile}` : `remote:${conn.baseUrl}`
 }
 
-export const BACKGROUND_UPDATE_CHECK_MS = 24 * 60 * 60 * 1000
-const FOCUS_RECHECK_KEY = 'hermes.updates.last-passive-check'
-
-function passiveCheckDue(now: number): boolean {
-  const last = Number(storedString(FOCUS_RECHECK_KEY) ?? 0)
-
-  return !Number.isFinite(last) || now - last >= BACKGROUND_UPDATE_CHECK_MS
-}
-
-function runPassiveChecks(): void {
-  persistString(FOCUS_RECHECK_KEY, String(Date.now()))
-  void checkUpdates()
-  void checkBackendUpdates()
-}
-
-/** Wire up background polling + progress streaming. Idempotent. */
-export function startUpdatePoller(): void {
-  if (pollerStarted || typeof window === 'undefined') {
-    return
-  }
-
-  const bridge = window.hermesDesktop?.updates
-
-  if (!bridge) {
-    return
-  }
-
-  pollerStarted = true
-  runPassiveChecks()
-  lastVersionScopeKey = versionScopeKey()
-  void refreshDesktopVersion()
-  bridge.onProgress(ingestProgress)
-
-  // The poller starts at mount, before the gateway connects — so the first
-  // backend check above sees mode≠remote and no-ops. Re-check once the
-  // connection resolves to remote, and again whenever the remote target
-  // itself changes (switching between two remote profiles).
-  connectionUnsub = $connection.subscribe((conn: MirachConnection | null): void => {
-    const key = connectionKey(conn)
-
-    if (key === lastConnectionKey) {
-      return
-    }
-
-    lastConnectionKey = key
-
-    if (conn?.mode === 'remote') {
-      void checkBackendUpdates()
-    }
-  })
-
-  // The reported version belongs to the request scope, local or remote. Watch
-  // both stores: a profile switch changes $apiRequestScope but not $connection.
-  const onVersionScope = (): void => {
-    const key = versionScopeKey()
-
-    if (key === lastVersionScopeKey) {
-      return
-    }
-
-    lastVersionScopeKey = key
-    void refreshDesktopVersion()
-  }
-
-  const unsubScope = $apiRequestScope.listen(onVersionScope)
-  const unsubConnection = $connection.listen(onVersionScope)
-
-  versionScopeUnsub = () => {
-    unsubScope()
-    unsubConnection()
-  }
-
-  window.addEventListener('focus', onFocus)
-  backgroundTimer = setInterval(runPassiveChecks, BACKGROUND_UPDATE_CHECK_MS)
-}
-
-export function stopUpdatePoller(): void {
-  if (backgroundTimer !== null) {
-    clearInterval(backgroundTimer)
-    backgroundTimer = null
-  }
-
-  connectionUnsub?.()
-  connectionUnsub = null
-  versionScopeUnsub?.()
-  versionScopeUnsub = null
-  lastConnectionKey = undefined
-  lastVersionScopeKey = undefined
-  versionRequestSeq++
-  window.removeEventListener('focus', onFocus)
-  pollerStarted = false
-}
-
-function onFocus(): void {
-  void refreshDesktopVersion()
-
-  if (passiveCheckDue(Date.now())) {
-    runPassiveChecks()
-  }
-}

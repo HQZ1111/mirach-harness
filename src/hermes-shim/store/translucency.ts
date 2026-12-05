@@ -37,11 +37,10 @@ import {
   setTranslucencyValues,
   TRANSLUCENCY_MAX,
   TRANSLUCENCY_MIN,
-  TRANSLUCENCY_STEP,
   type TranslucencyBook,
   type TranslucencyMode,
   type TranslucencyState,
-  type TranslucencyValues
+  type TranslucencyValues,
 } from '@hermes/shared/translucency'
 import { atom, computed } from 'nanostores'
 
@@ -56,7 +55,6 @@ export {
   glassMaterialsFor,
   TRANSLUCENCY_MAX,
   TRANSLUCENCY_MIN,
-  TRANSLUCENCY_STEP
 }
 
 export type { Appearance }
@@ -264,43 +262,7 @@ const PEEK_ATTR = 'data-hermes-translucency-peek'
 
 export const $translucencyPeek = atom<number>(0)
 
-export function beginTranslucencyPeek(): void {
-  $translucencyPeek.set($translucencyPeek.get() + 1)
-}
 
-export function endTranslucencyPeek(): void {
-  $translucencyPeek.set(Math.max(0, $translucencyPeek.get() - 1))
-}
-
-/**
- * Drop every outstanding hold at once. The settings surface calls this on
- * unmount: a pointer held on the slider when the overlay closes (Escape
- * mid-drag) never delivers its pointerup to the unmounted element, and a
- * counter stuck above zero would leave the peek attribute on <html> —
- * rendering the NEXT settings overlay ghosted at 8% opacity. Outstanding
- * pulse timers still fire endTranslucencyPeek later; the zero floor makes
- * them no-ops.
- */
-export function resetTranslucencyPeek(): void {
-  $translucencyPeek.set(0)
-}
-
-/**
- * Timed peek for one-shot changes (frost / area / mode clicks, keyboard
- * slider steps): long enough to read the effect, short enough to hand the
- * settings back without feeling stuck.
- */
-export function pulseTranslucencyPeek(ms = 900): void {
-  beginTranslucencyPeek()
-
-  if (typeof window === 'undefined') {
-    endTranslucencyPeek()
-
-    return
-  }
-
-  window.setTimeout(endTranslucencyPeek, ms)
-}
 
 const applyGlassSurfaces = ({ intensity, mode, scope }: TranslucencyState): void => {
   if (typeof document === 'undefined') {

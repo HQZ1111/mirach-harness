@@ -173,15 +173,6 @@ function applySnapshot(
   $accountOperations.set({ ...$accountOperations.get(), [next.opId]: next })
   refetchOnSettle(next)
 }
-
-export function applyAccountConnectionUpdate(payload: ConnectionUpdatePayload): void {
-  if (payload.owner.type !== 'account') {
-    return
-  }
-
-  applySnapshot(payload.op_id, payload, 'broadcast')
-}
-
 export async function syncAccountOperation(opId: string): Promise<void> {
   const operation = $accountOperations.get()[opId]
 

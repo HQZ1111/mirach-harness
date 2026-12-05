@@ -342,8 +342,6 @@ const prefersReducedMotion = (): boolean =>
 
 /** 收放动画进行中（二次点击让位——手术与补间不能交错）。 */
 let morphBusy = false
-export const columnMorphInProgress = (): boolean => morphBusy
-
 /** boot 自愈等非用户动作的面：期间关掉动画（首帧不该看到"栏滑进来"）。 */
 let morphSuppressed = false
 export const withoutColumnMorph = (fn: () => void): void => {

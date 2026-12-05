@@ -196,10 +196,3 @@ export function retintTheme(theme: DesktopTheme, color: string): DesktopTheme {
 
   return retinted
 }
-
-/** The theme's current accent hue in degrees. */
-export function themeHue(theme: DesktopTheme): number {
-  const lch = hexToOklch(theme.colors.primary)
-
-  return lch ? Math.round(lch.h) : 0
-}

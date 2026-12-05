@@ -8,7 +8,7 @@ const SERVED_SET_TTL_MS = 30_000
 // An inventory read waits at most this long for the set, then answers with the set it already has.
 // A pick's refresh of the set is capped at the same 5 s, well under the store's 20 s budget for a
 // dial's URL, so a profile that stays unserved is still refused and parked rather than timed out.
-export const SERVED_SET_READ_TIMEOUT_MS = 5_000
+const SERVED_SET_READ_TIMEOUT_MS = 5_000
 
 const profileKey = (profile?: null | string) => profile?.trim() || 'default'
 
@@ -37,7 +37,7 @@ export class UnservedProfileError extends Error {
  * `ownProfile` names the profile the gateway runs as: this tab's launch profile on the serving
  * gateway, the active one a relayed gateway reports (browser-saved-connections.ts).
  */
-export function createServedProfiles(
+function createServedProfiles(
   api: <T>(request: MirachApiRequest) => Promise<T>,
   ownProfile: () => null | Promise<null | string | undefined> | string = browserLaunchProfileOrDefault
 ) {

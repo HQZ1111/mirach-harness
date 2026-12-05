@@ -11,7 +11,7 @@
  * session、文件锁、文件不存在）；not-found 与瞬时错误暂不区分（Rust 侧
  * 结构化 code 留下一批）。
  */
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 export const MAX_RESUME_ATTEMPTS = 4
 
@@ -60,12 +60,6 @@ export const sessionResume = createStore<SessionResumeState>()((set, get) => ({
     set({ byId })
   },
 }))
-
-export const isResumeExhausted = (id: string): boolean =>
-  sessionResume.getState().byId[id]?.exhausted ?? false
-
-export const useResumeExhausted = (id: string | null): boolean =>
-  useStore(sessionResume, (s) => (id ? (s.byId[id]?.exhausted ?? false) : false))
 
 /** 测试隔离。 */
 export function resetSessionResumeForTests(): void {

@@ -13,80 +13,12 @@ import { JsonRpcGatewayError } from '@hermes/shared'
  *  this module); cycle-sensitive callers (the router, the gateway event loop)
  *  import the leaf directly. */
 const goneSessions = new Set<string>()
-
-/** Gateway JSON-RPC code for "session not found" (tui_gateway `_sess_nowait`). */
-const GATEWAY_SESSION_NOT_FOUND_CODE = 4001
-
 /** Consecutive heals per stored session id (see `runtime-gone.ts`
  *  `markRuntimeGone`). Lives here so the rebind seam below can refund it
  *  without importing the heal module. */
 export const healsByStoredId = new Map<string, number>()
 
-/** A gone session is unrecoverable for THIS runtime id; a timeout or transport
- *  blip is not. Only the former may stop a poll — misclassifying a transient
- *  failure would silently freeze a healthy session.
- *
- *  Canonical authority errors share code 4001; their reason is authoritative.
- *  Only reason `not_found` means the binding is gone. Legacy errors without a
- *  reason retain the gateway's 4001 contract. Codeless errors
- *  (the frame's structure was lost across the IPC bridge or a wrapped rethrow)
- *  are accepted only with a bare "session not found" body — a tool or report
- *  string that merely mentions the phrase must not latch a live runtime. */
-export function isSessionGoneForBackgroundPolling(error: unknown): boolean {
-  const data = error && typeof error === 'object' ? (error as { data?: unknown }).data : undefined
-  const reason = data && typeof data === 'object' ? (data as { reason?: unknown }).reason : undefined
 
-  if (typeof reason === 'string') {
-    return reason === 'not_found'
-  }
-
-  if (error instanceof JsonRpcGatewayError && typeof error.code === 'number') {
-    return error.code === GATEWAY_SESSION_NOT_FOUND_CODE
-  }
-
-  const code =
-    error && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'number'
-      ? (error as { code: number }).code
-      : undefined
-
-  if (code !== undefined) {
-    return code === GATEWAY_SESSION_NOT_FOUND_CODE
-  }
-
-  const message = (error instanceof Error ? error.message : String(error ?? ''))
-    .trim()
-    .replace(/^Error invoking remote method '[^']+':\s*Error:\s*/i, '')
-    .replace(/^Error:\s*/i, '')
-
-  return /^(?:4001\s*[:,-]?\s*)?session not found[.!]?$/i.test(message)
-}
-
-export function isSessionGone(sid: null | string | undefined): boolean {
-  return Boolean(sid && goneSessions.has(sid))
-}
-
-/** Latch `sid` off. Idempotent. */
-export function latchSessionGone(sid: string): void {
-  if (sid) {
-    goneSessions.add(sid)
-  }
-}
-
-/** Clear the gone-latch. Called with a session id when a fresh runtime binds to
- *  it (so polling resumes), or with no argument to reset everything (tests /
- *  a respawned backend that re-mints every runtime id). */
-export function resetBackgroundPollingGuard(sid?: string): void {
-  if (sid) {
-    goneSessions.delete(sid)
-
-    return
-  }
-
-  goneSessions.clear()
-  // Same lifetime as the latch: a respawned backend re-mints every runtime
-  // id, so every stored session's heal budget starts over too.
-  healsByStoredId.clear()
-}
 
 /** Ids a successful `session.resume` / `session.activate` just rebound — the
  *  stored id it was asked for and the runtime id it answered with. Empty for

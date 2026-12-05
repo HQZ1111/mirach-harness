@@ -23,12 +23,7 @@ import {
   referenceRe,
   referenceStyle,
   unwrapReferenceValue,
-  WIRE_REFERENCE_KINDS
 } from './reference-kinds'
-
-const HERMES_REF_TYPES = WIRE_REFERENCE_KINDS
-type HermesRefType = (typeof HERMES_REF_TYPES)[number]
-
 /** Icon glyphs come from the shared reference vocabulary, so the popover row
  *  and the chip can never drift apart. */
 const iconPathsFor = (type: string) => referenceStyle(type).paths

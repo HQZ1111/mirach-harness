@@ -357,15 +357,3 @@ export function dismissNotification(id: string) {
   $notifications.set($notifications.get().filter(item => item.id !== id))
   dismissed?.onDismiss?.()
 }
-
-export function clearNotifications() {
-  const all = $notifications.get()
-  const cleared = all.filter(item => !item.persistent)
-  $notifications.set(all.filter(item => item.persistent))
-
-  for (const item of cleared) {
-    window.clearTimeout(timers.get(item.id))
-    timers.delete(item.id)
-    item.onDismiss?.()
-  }
-}

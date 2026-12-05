@@ -48,7 +48,3 @@ export function detectEmbed(rawUrl: string | null | undefined): EmbedDescriptor 
 
   return null
 }
-
-export function isEmbeddableUrl(rawUrl: string | null | undefined): boolean {
-  return detectEmbed(rawUrl) !== null
-}

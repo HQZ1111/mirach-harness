@@ -81,11 +81,6 @@ export function childToSubagentItem(c: ChildEntry): SubagentItem {
 export function jobStages(_j: JobSnapshot): null {
   return null
 }
-
-/** 终态判定（与官方 TaskCardState 对齐：done/failed/cancelled 是终态） */
-export const isTerminalTaskState = (s: TaskCardState): boolean =>
-  s === 'done' || s === 'failed' || s === 'cancelled'
-
 // 未接 checkpoint-history：官方组件第三行硬编码 "{files} files"，而 pi 只有
 // messageCount（无文件数）——塞进去会把「3 条消息」显示成「3 files」（撒谎）。
 // 故 CheckpointBar 保留自己的行渲染。若上游加 unit/label 参数即可接。

@@ -591,13 +591,6 @@ export const sessionProjectId = (
   sessionProjects: Readonly<Record<string, string>>,
 ): string | undefined =>
   entry === undefined ? undefined : (sessionProjects[entry.id] ?? entry.projectId)
-
-/** 项目 id → 条目（未知 id 返回 undefined——调用方自行决定如何显示）。 */
-export const findProject = (
-  projects: readonly PiProject[],
-  id: string | undefined,
-): PiProject | undefined => (id === undefined ? undefined : projects.find((p) => p.id === id))
-
 // ── store ────────────────────────────────────────────────────────────────
 
 // 管理维度初值 = 空态（真相在 Rust session-meta.json，runtime 挂载时

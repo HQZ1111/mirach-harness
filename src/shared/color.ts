@@ -173,6 +173,3 @@ export function ensureContrast(color: string, bg: string, min: number, step = 0.
   return best
 }
 
-/** Recede toward the background pole (opposite of `readableOn`). */
-export const lighten = (color: string, t: number) => mix(color, '#ffffff', t)
-export const darken = (color: string, t: number) => mix(color, '#000000', t)

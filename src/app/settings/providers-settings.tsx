@@ -182,7 +182,7 @@ function narrowCatalog(raw: unknown): PiModelEntry[] {
 
 /** 子视图清单（hermes 同名导出；'local' 未随包——见文件头）。标签由宿主
     设置页左栏的 NAV_GROUPS 子项提供（hermes settings.nav 同源文案）。 */
-export const PROVIDER_VIEWS = ['accounts', 'keys', 'custom-endpoints'] as const
+const PROVIDER_VIEWS = ['accounts', 'keys', 'custom-endpoints'] as const
 
 export type ProviderView = (typeof PROVIDER_VIEWS)[number]
 

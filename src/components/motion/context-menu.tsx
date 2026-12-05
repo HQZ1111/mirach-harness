@@ -133,11 +133,6 @@ function getEnabledItems(container: HTMLElement | null) {
     ),
   );
 }
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max);
-}
-
 export interface ContextMenuProps {
   children: ReactNode;
   open?: boolean;
@@ -1344,21 +1339,4 @@ export function ContextMenuSeparator({
 export interface ContextMenuShortcutProps {
   children: ReactNode;
   className?: string;
-}
-
-export function ContextMenuShortcut({
-  children,
-  className,
-}: ContextMenuShortcutProps) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "ml-auto pl-4 text-[10px] font-medium tracking-wide text-muted-foreground",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
 }

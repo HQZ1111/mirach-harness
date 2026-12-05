@@ -94,25 +94,3 @@ export function findBarKeyAction(event: FindBarKeyEvent, options: { inInput?: bo
 
   return null
 }
-
-/**
- * Combos the open find bar owns, in canonical `comboFromEvent` form.
- *
- * The global keybind dispatcher (app/hooks/use-keybinds.ts) consults this
- * before routing a combo to the registry. Without it, three real collisions
- * fire alongside the find bar:
- * - `mod+g` → `view.toggleReview` (⌘G is the review pane's default).
- * - `mod+shift+g` → whatever a user has bound there.
- * - `escape` → `composer.cancel`, which would abort a running turn while the
- *   user only meant to dismiss the find bar.
- *
- * `stopPropagation` cannot solve this: both listeners sit on `window` in the
- * capture phase, and propagation control does not suppress sibling listeners
- * on the same target. Ownership has to be decided by the dispatcher, which is
- * the documented single owner of combo dispatch. This matches the
- * "keyboard ownership follows focus / one cancel gesture does one thing"
- * invariant in apps/desktop/AGENTS.md.
- */
-export function findBarClaimsCombo(combo: string): boolean {
-  return combo === 'mod+g' || combo === 'mod+shift+g' || combo === 'escape'
-}

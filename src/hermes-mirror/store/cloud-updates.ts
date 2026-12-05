@@ -32,9 +32,3 @@ export function cloudOwnsUpdates(target: UpdateTarget, connection: MirachConnect
 export function updateTargetFor(connection: MirachConnection | null): UpdateTarget {
   return connection?.mode === 'remote' && !cloudOwnsUpdates('backend', connection) ? 'backend' : 'client'
 }
-
-/** Per target: true while every update control for it must stay hidden. */
-export const $cloudOwnsUpdates = computed($connection, connection => ({
-  backend: cloudOwnsUpdates('backend', connection),
-  client: cloudOwnsUpdates('client', connection)
-}))

@@ -55,15 +55,6 @@ const toneOf = (status: string | undefined, running: boolean): string => {
   if (running) return 'text-(--text-2)'
   return STATUS_TONE[status ?? ''] ?? 'text-(--text-3)'
 }
-
-/** 输出字节数 → 人类可读（二进制单位，技术规格）。 */
-function formatBytes(n: number): string {
-  if (!Number.isFinite(n) || n < 0) return '—'
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  return `${(n / 1024 / 1024).toFixed(1)} MB`
-}
-
 function formatClock(ms: number | null | undefined): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—'
   return new Date(ms).toLocaleTimeString('zh-CN', { hour12: false })

@@ -12,7 +12,7 @@
  * 模式，照抄 branch-bridge / connection-store。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 
 /** pi_list_checkpoints 行（pi_session.rs list_checkpoints 逐字段实锤）：
  * entryId 是宿主手工带的会话树条目 id（可能为 null）；name 是 pi_rewind
@@ -137,5 +137,3 @@ export const checkpointBridge = createStore<CheckpointBridgeState>((set) => ({
   resetProjection: () =>
     set({ checkpoints: [], currentId: null }),
 }))
-
-export const useCheckpointBridge = () => useStore(checkpointBridge)

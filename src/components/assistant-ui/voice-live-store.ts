@@ -13,8 +13,7 @@ import { createStore, useStore } from 'zustand'
 
 import {
   fetchVoiceLiveStatus,
-  type VoiceChatMode,
-  type VoiceLiveStatus
+  type VoiceLiveStatus,
 } from '@/lib/voice-live'
 
 /** 会话命令面的公共形状（GPT-Live WebRTC 桥与 MOSS Live WSS 桥都满足
@@ -133,8 +132,3 @@ export const getActiveSession = (): VoiceSessionLike | null => activeSession
 
 export const useVoiceLive = <T,>(selector: (s: VoiceLiveState) => T): T =>
   useStore(voiceLiveStore, selector)
-
-/** 选中引擎（status.mode 是后端真相；宿主单连接无远程切换面——hermes
- *  setVoiceChatMode 写 gateway config，宿主的设置写入走设置页 voice 段）。 */
-export const selectedVoiceChatMode = (status: null | VoiceLiveStatus): VoiceChatMode =>
-  status?.mode ?? 'chained'

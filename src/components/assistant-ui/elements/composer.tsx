@@ -3,18 +3,10 @@
 import { type ComponentProps, useMemo } from "react";
 import {
   ArrowUpIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  FileArchiveIcon,
-  FileImageIcon,
-  FileTextIcon,
-  Loader2Icon,
-  MicIcon,
   PlusIcon,
   SquareIcon,
-  XIcon,
   type LucideIcon,
-} from "lucide-react";
+} from "lucide-react"
 import { cn } from "@/lib/utils";
 import {
   field,
@@ -23,13 +15,10 @@ import {
   iconSwap,
   iconSwapIn,
   iconSwapOut,
-  inkButton,
   mono,
   paper,
   ShimmerLabel,
-} from "./surfaces";
-import { clamp, pct } from "../utils/range";
-
+} from "./surfaces"
 export interface ComposerAttachment {
   name: string;
   meta: string;
@@ -60,16 +49,6 @@ export interface ComposerUsage {
   messages: number;
   total: number;
 }
-
-const ATTACHMENT_ICONS: Record<
-  NonNullable<ComposerAttachment["kind"]>,
-  LucideIcon
-> = {
-  image: FileImageIcon,
-  text: FileTextIcon,
-  archive: FileArchiveIcon,
-};
-
 const BARS = Array.from({ length: 14 }, (_, i) => i);
 
 function barHeight(bar: number, tick: number): number {
@@ -86,27 +65,6 @@ export function useSlashMatches(
     const query = value.slice(1).toLowerCase();
     return commands.filter((command) => command.name.startsWith(query));
   }, [commands, value]);
-}
-
-/** People matching a trailing @mention, or none when the caret is not in one. */
-export function useMentionMatches(
-  value: string,
-  people: readonly ComposerPerson[] | undefined,
-): ComposerPerson[] {
-  return useMemo(() => {
-    if (!people) return [];
-    const match = /@([\w]*)$/.exec(value);
-    if (!match) return [];
-    const query = match[1]?.toLowerCase() ?? "";
-    return people.filter((person) =>
-      person.name.toLowerCase().startsWith(query),
-    );
-  }, [people, value]);
-}
-
-/** Replaces the trailing @mention with the chosen name. */
-export function applyMention(value: string, name: string): string {
-  return value.replace(/@[\w]*$/, `@${name} `);
 }
 
 export function Composer({ className, ...props }: ComponentProps<"form">) {
@@ -246,108 +204,6 @@ export function ComposerPersonItem({
   );
 }
 
-export function ComposerAttachments({
-  className,
-  ...props
-}: ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="composer-attachments"
-      className={cn("flex flex-wrap gap-2", className)}
-      {...props}
-    />
-  );
-}
-
-export function ComposerAttachmentChip({
-  attachment,
-  onRemove,
-  className,
-  ...props
-}: Omit<ComponentProps<"div">, "children"> & {
-  attachment: ComposerAttachment;
-  onRemove?: (name: string) => void;
-}) {
-  const Icon = ATTACHMENT_ICONS[attachment.kind ?? "text"];
-  return (
-    <div
-      data-slot="composer-attachment"
-      data-state={attachment.state}
-      className={cn(
-        field,
-        "relative flex items-center gap-2.5 overflow-hidden rounded-[14px] py-1.5 ps-1.5 pe-2.5",
-        className,
-      )}
-      {...props}
-    >
-      <span className="bg-background text-foreground/45 flex size-8 shrink-0 items-center justify-center rounded-[10px] dark:bg-white/10">
-        <Icon className="size-4" />
-      </span>
-      <span className="flex flex-col">
-        <span className="max-w-36 truncate text-xs font-medium">
-          {attachment.name}
-        </span>
-        <span
-          className={cn(
-            "text-[11px]",
-            attachment.state === "error"
-              ? "text-red-600/80 dark:text-red-400/80"
-              : "text-foreground/40",
-          )}
-        >
-          {attachment.meta}
-        </span>
-      </span>
-      <span className="ms-1 flex w-5 items-center justify-end">
-        {attachment.state === "uploading" ? (
-          <Loader2Icon className="text-foreground/35 size-[var(--size-icon-md)] animate-spin motion-reduce:animate-none" />
-        ) : attachment.state === "done" && onRemove ? (
-          <button
-            type="button"
-            aria-label={`Remove ${attachment.name}`}
-            onClick={() => onRemove(attachment.name)}
-            className={cn(ghostButton, "size-5 [&_svg]:size-3")}
-          >
-            <XIcon />
-          </button>
-        ) : attachment.state === "done" ? (
-          <CheckIcon className="size-[var(--size-icon-md)] text-emerald-500" />
-        ) : null}
-      </span>
-      {attachment.state === "uploading" && (
-        <span
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-500/70 transition-[width] duration-300 dark:bg-blue-400/70"
-          style={{ width: `${pct(attachment.progress ?? 0, 100)}%` }}
-        />
-      )}
-    </div>
-  );
-}
-
-export function ComposerInput({
-  onSubmit,
-  onKeyDown,
-  className,
-  ...props
-}: Omit<ComponentProps<"input">, "onSubmit"> & { onSubmit?: () => void }) {
-  return (
-    <input
-      data-slot="composer-input"
-      onKeyDown={(event) => {
-        onKeyDown?.(event);
-        if (event.defaultPrevented) return;
-        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-        onSubmit?.();
-      }}
-      className={cn(
-        "placeholder:text-foreground/35 min-h-11 w-full bg-transparent px-3 text-[15px] caret-blue-500 outline-none dark:caret-blue-400",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
 
 export function ComposerVoice({
   recording,
@@ -450,204 +306,6 @@ export function ComposerAttachButton({
     </button>
   );
 }
-
-export function ComposerModelTrigger({
-  model,
-  open,
-  className,
-  ...props
-}: Omit<ComponentProps<"button">, "children"> & {
-  model: string;
-  open: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      data-slot="composer-model-trigger"
-      className={cn(
-        // ZCode：模型触发器 28 高、圆角 8、14px 字（不是胶囊）。
-        "text-foreground/55 hover:bg-foreground/[0.06] hover:text-foreground/90 dark:hover:bg-foreground/[0.09] flex h-[28px] items-center gap-1.5 rounded-[8px] px-2 text-[14px] transition-colors",
-        className,
-      )}
-      {...props}
-    >
-      {model}
-      <ChevronDownIcon className="size-[var(--size-icon-sm)] opacity-60" />
-    </button>
-  );
-}
-
-export function ComposerModelItem({
-  entry,
-  selected,
-  ...props
-}: Omit<ComponentProps<"button">, "children"> & {
-  entry: ComposerModel;
-  selected: boolean;
-}) {
-  return (
-    <ComposerMenuItem active={selected} {...props}>
-      <span className="flex-1 text-start">{entry.name}</span>
-      <span className={cn(mono, "text-foreground/35 tabular-nums")}>
-        {entry.meta}
-      </span>
-      <span className="flex w-4 justify-end">
-        {selected && (
-          <CheckIcon className="fade-in zoom-in-90 animate-in size-[var(--size-icon-md)] duration-200" />
-        )}
-      </span>
-    </ComposerMenuItem>
-  );
-}
-
-export function ComposerContext({
-  usage,
-  className,
-  ...props
-}: Omit<ComponentProps<"div">, "children"> & { usage: ComposerUsage }) {
-  const used = usage.system + usage.tools + usage.messages;
-  const fraction = usage.total === 0 ? 0 : used / usage.total;
-  const warn = fraction > 0.85;
-  const circumference = 2 * Math.PI * 6;
-  const segments = [
-    { label: "System", value: usage.system, className: "bg-foreground/25" },
-    { label: "Tools", value: usage.tools, className: "bg-foreground/45" },
-    { label: "Messages", value: usage.messages, className: "bg-foreground/80" },
-  ];
-
-  return (
-    <div
-      data-slot="composer-context"
-      className={cn("group/ctx relative", className)}
-      {...props}
-    >
-      <div
-        className={cn(
-          floating,
-          // 去描边（用户 2026-10-14 全局去描边：浮层不留描边线）——层次由 shadow-pop 承担
-          "absolute end-0 bottom-full z-10 mb-2 flex w-60 origin-bottom-right flex-col gap-3.5 rounded-2xl p-4 shadow-(--shadow-pop)",
-          "transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-          "pointer-events-none scale-[0.97] opacity-0",
-          "group-hover/ctx:pointer-events-auto group-hover/ctx:scale-100 group-hover/ctx:opacity-100",
-          "group-focus-within/ctx:pointer-events-auto group-focus-within/ctx:scale-100 group-focus-within/ctx:opacity-100",
-        )}
-      >
-        <div className="flex items-baseline justify-between">
-          <p className="text-[13.5px] font-medium">Context</p>
-          <p
-            className={cn(
-              mono,
-              "tabular-nums",
-              warn ? "text-red-500 dark:text-red-400" : "text-foreground/35",
-            )}
-          >
-            {Math.round(fraction * 100)}%
-          </p>
-        </div>
-        <div className="bg-foreground/[0.06] flex h-[5px] w-full gap-px overflow-hidden rounded-full">
-          {segments.map((segment) => (
-            <span
-              key={segment.label}
-              className={cn(
-                "h-full transition-[width] duration-700 motion-reduce:transition-none",
-                segment.className,
-              )}
-              style={{ width: `${pct(segment.value, usage.total)}%` }}
-            />
-          ))}
-        </div>
-        <div className="flex flex-col gap-2">
-          {segments.map((segment) => (
-            <div
-              key={segment.label}
-              className="text-foreground/55 flex items-center gap-2.5 text-[13px]"
-            >
-              <span
-                aria-hidden
-                className={cn("size-1.5 rounded-full", segment.className)}
-              />
-              <span className="flex-1">{segment.label}</span>
-              <span className={cn(mono, "text-foreground/40 tabular-nums")}>
-                {segment.value}k
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="bg-foreground/[0.06] h-px" />
-        <div className="text-foreground/55 flex items-center justify-between text-[13px]">
-          <span>Total</span>
-          <span className={cn(mono, "text-foreground/40 tabular-nums")}>
-            {used}k / {usage.total}k
-          </span>
-        </div>
-      </div>
-      <button
-        type="button"
-        aria-label="Context usage"
-        className={cn(
-          ghostButton,
-          // ZCode 实测：上下文钮 28×28、圆角 8px。
-          "size-[28px] rounded-[8px]",
-          warn && "text-red-500 dark:text-red-400",
-        )}
-      >
-        <svg viewBox="0 0 16 16" className="size-[var(--size-icon-lg)] -rotate-90" aria-hidden>
-          <circle
-            cx="8"
-            cy="8"
-            r="6"
-            fill="none"
-            strokeWidth="2.5"
-            className="stroke-foreground/10"
-          />
-          <circle
-            cx="8"
-            cy="8"
-            r="6"
-            fill="none"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            className="stroke-current transition-[stroke-dashoffset] duration-700 motion-reduce:transition-none"
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - clamp(fraction, 0, 1))}
-          />
-        </svg>
-      </button>
-    </div>
-  );
-}
-
-export function ComposerVoiceButton({
-  active,
-  className,
-  ...props
-}: Omit<ComponentProps<"button">, "children"> & { active: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-label={active ? "Stop recording" : "Start voice input"}
-      data-slot="composer-voice-button"
-      className={cn(
-        active
-          ? cn(
-              inkButton,
-              "pressable-sm flex size-[28px] shrink-0 items-center justify-center rounded-full",
-            )
-          : cn(ghostButton, "pressable-sm size-[28px] shrink-0"),
-        className,
-      )}
-      {...props}
-    >
-      {active ? (
-        <SquareIcon className="size-[var(--size-icon-sm)] fill-current" />
-      ) : (
-        <MicIcon className="size-[var(--size-icon-lg)]" />
-      )}
-    </button>
-  );
-}
-
 export function ComposerSend({
   streaming,
   idle,

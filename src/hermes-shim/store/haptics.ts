@@ -8,7 +8,3 @@
 import { atom } from 'nanostores'
 
 export const $hapticsMuted = atom(false)
-
-export function setHapticsMuted(muted: boolean): void {
-  $hapticsMuted.set(muted)
-}

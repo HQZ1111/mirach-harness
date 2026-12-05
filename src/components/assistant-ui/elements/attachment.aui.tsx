@@ -8,11 +8,10 @@ import {
 } from "react";
 import {
   XIcon,
-  PlusIcon,
   FileText,
   Loader2Icon,
   AlertCircleIcon,
-} from "lucide-react";
+} from "lucide-react"
 import {
   AttachmentPrimitive,
   ComposerPrimitive,
@@ -307,22 +306,5 @@ export const ComposerAttachments: FC = () => {
         {() => <AttachmentUI />}
       </ComposerPrimitive.Attachments>
     </div>
-  );
-};
-
-export const ComposerAddAttachment: FC = () => {
-  return (
-    <ComposerPrimitive.AddAttachment asChild>
-      <TooltipIconButton
-        tooltip="Add Attachment"
-        side="bottom"
-        variant="ghost"
-        size="icon"
-        className="aui-composer-add-attachment text-muted-foreground hover:text-foreground hover:bg-(--hover-wash)-foreground/15 dark:border-muted-foreground/15 dark:hover:bg-(--hover-wash)-foreground/30 size-7 rounded-full active:scale-[0.96] motion-reduce:transition-none"
-        aria-label="Add Attachment"
-      >
-        <PlusIcon className="aui-attachment-add-icon size-[var(--size-icon-lg)]" />
-      </TooltipIconButton>
-    </ComposerPrimitive.AddAttachment>
   );
 };

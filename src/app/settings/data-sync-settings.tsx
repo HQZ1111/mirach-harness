@@ -21,7 +21,6 @@ import { invoke } from '@tauri-apps/api/core'
 import {
   ArrowRightLeft,
   BoxIcon,
-  CheckCircle2,
   HelpCircle,
   ServerIcon,
   TerminalIcon,

@@ -5,16 +5,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
   AuiIf,
-  ThreadListItemMorePrimitive,
   ThreadListItemPrimitive,
   ThreadListPrimitive,
   useAui,
   useAuiState,
-} from "@assistant-ui/react";
+} from "@assistant-ui/react"
 import {
   ActivityIcon,
   ArchiveIcon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ClipboardIcon,
@@ -38,12 +36,11 @@ import {
   SearchIcon,
   TrashIcon,
   XIcon,
-} from "lucide-react";
+} from "lucide-react"
 import {
   createContext,
   forwardRef,
   memo,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -53,7 +50,7 @@ import {
   type FC,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-} from "react";
+} from "react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 import { useStore } from "zustand";
 import { KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
@@ -92,7 +89,7 @@ import {
   useCollapsingGroups,
   useJustExpandedGroups,
 } from "@/components/panes/session-manage/deferred-collapse";
-import { buildSessionFigures, type SessionUsageRow } from "@/components/panes/session-manage/session-figures";
+import { buildSessionFigures } from "@/components/panes/session-manage/session-figures"
 import { exportSessionHtml } from "@/components/panes/session-manage/session-export";
 import {
   buildSessionDisplay,

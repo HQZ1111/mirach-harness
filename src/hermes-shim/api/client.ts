@@ -16,8 +16,6 @@
  * and this host's failure is the same shape (no connection to reach).
  */
 
-export const STARTUP_REQUEST_TIMEOUT_MS = 60_000
-export const PROMPT_SUBMIT_REQUEST_TIMEOUT_MS = 1_800_000
 
 export const GATEWAY_NOT_CONNECTED_MESSAGE = 'Hermes gateway is not connected'
 
@@ -29,19 +27,6 @@ export const GATEWAY_NOT_CONNECTED_MESSAGE = 'Hermes gateway is not connected'
  * React Query to treat one scope as one cache row.
  */
 export type ProfileScope = undefined | null | string | { connectionId?: null | string; profile?: null | string }
-
-/** Stable cache key for a scope (upstream's scope-in-key rule). */
-export function profileScopeKey(scope?: ProfileScope): string {
-  if (scope && typeof scope === 'object') {
-    const profile = (scope.profile ?? '').trim() || 'default'
-    const connectionId = (scope.connectionId ?? '').trim()
-
-    return connectionId ? `${connectionId}::${profile}` : profile
-  }
-
-  return (scope ?? '').trim() || 'default'
-}
-
 /** Upstream attaches the active connection tag + foreground priority. With one
  *  local engine there is nothing to attach, so this is the profile pass-through
  *  with `priority: 'foreground'` — what upstream sends for an explicit pin. */
@@ -65,14 +50,6 @@ export function capabilityScoped(scope?: ProfileScope): {
 
   return { ...(profile ? { profile } : {}), priority: 'foreground' }
 }
-
-/** Upstream's legacy single-field variant; kept because api/mcp.ts imports it. */
-export function profileScoped(profile?: null | string): { priority?: 'foreground'; profile?: string } {
-  const value = (profile ?? '').trim()
-
-  return { ...(value ? { profile: value } : {}), priority: 'foreground' }
-}
-
 /**
  * Which registry connection served the current API request — upstream reads
  * `$apiRequestScope.connectionId` so a row can later be resumed on the backend
