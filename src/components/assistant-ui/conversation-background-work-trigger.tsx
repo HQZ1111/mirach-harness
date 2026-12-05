@@ -74,7 +74,7 @@ function ConversationBackgroundWorkTriggerImpl({
     >
       <span
         data-composer-background-layout="typed"
-        className="inline-flex items-center gap-1 [@container/composer(max-width:479px)]:hidden"
+        className="inline-flex items-center gap-1 @max-[480px]/composer:hidden"
         aria-hidden
       >
         {counts.bashCount > 0 ? (
@@ -98,7 +98,7 @@ function ConversationBackgroundWorkTriggerImpl({
       </span>
       <span
         data-composer-background-layout="compact"
-        className="hidden items-center gap-0.5 [@container/composer(max-width:479px)]:inline-flex"
+        className="hidden items-center gap-0.5 @max-[480px]/composer:inline-flex"
         aria-hidden
       >
         <ActivityIcon aria-hidden className="size-3.5" />
