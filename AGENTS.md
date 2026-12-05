@@ -8203,3 +8203,69 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 注意：同一组只有 1 张签时拖拽不会有插入线（插入位与自身相同，dockview
   不画），有 2 张以上才出现。
 - 门禁：tsc 0 / vitest 106 文件 1209 过。
+
+### 2026-12-05（六十二）拖拽落点框回归修复 + 会话行拖出分栏 + 分栏不再重排侧栏
+
+- 用户："不是这个，标签内的高度和标签一样高就行，1px宽，我说的是分栏时候
+  的显示出来的框" + "左侧栏的会话也没法拖出来分栏了"。
+- **根因**：e7de919（12-03）加了
+  `.dv-drop-target-anchor, .dv-drop-target-selection { display:none !important }`
+  （当时自作主张"ZCode 的签拖预览已经够了"）。这两个类是 dockview 落点
+  预览的全部三条路径：面板标签拖出分栏的内容区 sheet、**会话行跨面拖拽**
+  （`session-drag.ts` 直接调 `contentDropTarget.showOverlay`，画的就是这个
+  overlay）、浮动组/popout 的根级锚。与 2026-10-15 修过的是同一条症状
+  （"拖出标签进行分栏时候的遮罩、虚线框，都没了"）。
+  **不要再隐藏这两个类。**（五十九）（六十一）是在这条隐藏之上打的补丁，
+  本节整体取代。
+- 修（`flexlayout.css` 末尾「拖拽落点预览」节）：撤隐藏，恢复 dockview 原生
+  渲染，几何不动（分栏位 = 目标的一半，center = 整块）；颜色走文件顶部既有
+  的 `--dv-drag-over-*` 重映射。注意该重映射的选择器是
+  `.dockview-host .dockview-theme-light, .dockview-host .dockview-theme-abyss`
+  ——本来就同时覆盖根与外层 `.dv-shell`，特异性压过 dockview 自带的
+  灰块/无边框，**不需要**再钉到 overlay 元素上（中途误判过一次，已回退）。
+- 签插入线：`::before` **1px × `--tab-height`（28px）**、`top:50%` 居中，
+  selection 自身透明、`transition:none`（左右换边不横穿半张签）；选择器
+  `.dv-tab > .dv-drop-target-dropzone > .dv-drop-target-selection`。
+- 浮动组/popout 的落点不走 in-place selection，而是根级锚
+  `.dv-drop-target-anchor`（挂在 `.dv-shell` 下的 `.dv-drop-target-container`）：
+  内容区分栏（带 `dv-drop-target-content`）与 header_space（`-center`）保持
+  sheet；签插入同样只留 1px 线——**线必须画在盒内缘（left/right: 0）**：
+  dockview 给锚加了 `contain: layout paint`，盒外 1px 的伪元素被裁掉
+  （实测 `:-1px` 不显示）。
+- 会话行拖出分栏：实测预览恢复、提交正常（松手后对话区按落点新开
+  `session-…` 分栏）。丢的只是预览，同一条隐藏规则造成。
+- **分栏不再同时重排侧栏**（新文件
+  `src/components/panes/session-manage/cross-pane-release.ts` + 单测）：会话行
+  是双机器并行（跨面 pointer 会话 + dnd-kit 排序，口径"释放落在谁的合法区
+  就谁提交"），但排序侧碰撞判定是 `closestCenter`——指针在对话栏里松手时
+  `over` 仍非空，dnd-kit 的 onDragEnd 照样 arrayMove，行被甩到离指针最近处
+  （实测：拖「测试机器人」去分栏，行被排到列表顶部）。现在跨面机器提交时
+  `markCrossPaneCommit()`，`thread-list.aui.tsx` 的 `commitReorder` 用
+  `isCrossPaneRelease()`（500ms 窗口）放弃同一次松手。**用时间窗不用一次性
+  旗标**：跨面提交后排序侧不一定来提交（`over` 恰好等于自己时不触发
+  onReorder），旗标会漏到下一次合法排序上把它吞掉。侧栏内排序不受影响
+  （实测仍提交）。hermes 同构代码（`sidebar/reorderable-list.tsx` +
+  `session-row.tsx:405`）没有这层仲裁。
+- 实机（CDP + OS 截图）：五方位 sheet、签插入线左右两向、浮动组内容锚/签锚、
+  会话行 abort(Esc)/commit 均过；提交后侧栏序不变。
+- **探针方法教训**：拖拽进行中调 `SetForegroundWindow` 抢前台，Windows 会按
+  真实鼠标位置合成一次 pointermove，落点框被带偏（截图与探针数据不一致、
+  截到"半截过渡带"的来源）。顺序必须是：先抢前台（`-FocusOnly`）→ 再拖 →
+  截图时 `-NoFocus`。
+- **探针副作用与还原**：会话行拖拽的提交测试在守卫落地前会经 dnd-kit 改写
+  手动序（`session-meta.json` 的 `manualOrder`，Rust 层真相）。已通过应用
+  自己的 store（页面内动态 import `session-catalog.ts` /
+  `sidebar-view.ts` 调 `setManualOrder` / `claimManual`）还原到测试前顺序，
+  布局键从快照还原（`layout.v10` 回 1214B）。`float-probe.mjs` /
+  `session-drag.mjs` 每次运行都会覆盖 `layout-snapshot.json`——多轮探针前
+  先另存一份。
+- 遗留观察（未定论）：侧栏现在显示一行谱系子会话「└─ 请用两百字…」
+  （11-28 的 fork，`parentSessionId` 指向「请用两百字…」，当前对话区的活动
+  会话就是它）；今天早些时候的进程里这个位置只显示一行，冷启动/重载后
+  两行都显示，原因未查明（今天没有任何会话内容文件被改动，只有锁文件）。
+  会话行探针有过一次 `no-drop` 无预览，复跑 3 次未复现。
+- hermes 对照（未移植）：`tree-group.tsx::ZoneDropOverlay` 是 hermes 的落点
+  语言——拖拽期间每个可落 zone 一张安静虚线 sheet（inset 6px）、目标亮起
+  并 150ms 滑向落点半区、悬停签条时让位给插入线。dockview 只画悬停目标；
+  用户要的是把原框恢复，没有另起一套。
+- 门禁：tsc 0 / vitest 107 文件 1210 过。

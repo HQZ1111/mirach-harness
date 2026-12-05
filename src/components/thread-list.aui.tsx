@@ -83,6 +83,7 @@ import {
 import { DeleteSessionDialog, RenameSessionDialog } from "@/components/panes/session-manage/session-dialogs";
 import { openSessionTabBridge } from "@/components/panes/session-manage/session-tab-bridge";
 import { startSessionRowDrag } from "@/components/panes/session-manage/session-drag";
+import { isCrossPaneRelease } from "@/components/panes/session-manage/cross-pane-release";
 import { SessionListHoverPill } from "@/components/panes/session-manage/SessionListHoverPill";
 import { VIRTUALIZE_THRESHOLD, VirtualSessionList } from "@/components/panes/session-manage/virtual-session-list";
 import { ReorderableList, useSortableBindings } from "@/components/panes/session-manage/reorderable-list";
@@ -1359,6 +1360,10 @@ const ThreadListSections: FC<{ searchQuery: string; dndSensors?: ReturnType<type
   // ReorderableList 只回全量新序（hermes 原语签名），提交通道要 (id,
   // beforeId)——diffArrayMove 反解；无位移/形状异常不动作（禁止兜底）。
   const commitReorder = (group: SessionRowGroup, ids: string[], nextIds: string[]) => {
+    // 同一次松手已被跨面机器提交（拖到对话栏分栏）→ 这一落不归排序。
+    // dnd-kit 的 closestCenter 在指针远离列表时 over 仍非空，不拦会分栏
+    // 与重排同时提交（session-manage/cross-pane-release.ts）。
+    if (isCrossPaneRelease()) return;
     const moved = diffArrayMove(ids, nextIds);
     if (!moved) return;
     ctxValue.commitListMove(moved.movedId, group, moved.beforeId);

@@ -1016,42 +1016,66 @@
 .dv-tabs-and-actions-container .dv-void-container {
   pointer-events: none;
 }
-/* 原生落点视觉（虚线框 / 插入指示）整组隐藏：ZCode 的签拖预览本身
-   已经指示落点，dockview 的灰色虚线框是另一套语言。落点逻辑不变。 */
-.dv-drop-target-anchor,
-.dv-drop-target-selection {
-  display: none !important;
-}
+/* ── 拖拽落点预览（2026-12-05 回归修复）──
+   e7de919 把 dockview 的原生落点视觉整组 display:none（当时判断"ZCode 的签
+   拖预览已经指示落点"），结果三处落点框一起消失：面板标签拖出分栏的
+   「遮罩 + 虚线框」、左栏会话行拖出分栏的同一张预览（session-drag.ts 走
+   contentDropTarget.showOverlay，画的正是这个 overlay）、浮动组的根级锚
+   （.dv-drop-target-anchor）。这正是 2026-10-15 修过一次的同一条（"拖出
+   标签进行分栏时候的遮罩、虚线框，都没了"）。**不要再隐藏这两个类。**
 
-/* 签插入落点：dockview 的 tab drop selection 是半签宽的虚线块；只恢复
-   标签条内的这一种，画成 2px 品牌色竖线（内容区/整组落点仍隐藏）。 */
-.dv-content-container .dv-drop-target-selection {
-  background: color-mix(in srgb, var(--brand) 10%, transparent) !important;
-  border: 1px dashed color-mix(in srgb, var(--brand) 55%, transparent) !important;
-  display: block !important;
-}
+   恢复原生渲染，几何不动（dockview：分栏位 = 目标的一半，center = 整块）。
+   颜色走文件顶部的 --dv-drag-over-* 重映射（浅色 sheet + accent 虚线，.fl-
+   drop-sheet 血统，选择器同时覆盖根上的 dockview-theme-light 与外层 .dv-shell
+   的 -abyss，特异性压过 dockview 自带的灰块 + 无边框）。这里不再写具体颜色。 */
 
-.dv-tabs-container .dv-drop-target-selection {
+/* 签条内插入落点：dockview 在被悬停的签上画半签宽（窄签 = 4px）的填充块，
+   那是它内建签的填充语言；自绘签不用填充，只留签左/右缘的一条竖线——
+   1px 宽、与签胶囊等高并居中（用户 2026-12-04："标签内的高度和标签一样高
+   就行，1px宽"）。selection 自身透明只当定位盒；过渡关掉，否则左右换边时
+   这条线会横穿半张签。 */
+.dv-tab > .dv-drop-target-dropzone > .dv-drop-target-selection {
   background: transparent !important;
-  z-index: 10;
   border: 0 !important;
-  display: block !important;
+  transition: none !important;
 }
-.dv-tabs-container .dv-drop-target-selection::before {
+.dv-tab > .dv-drop-target-dropzone > .dv-drop-target-selection::before {
   background: var(--brand);
-  border-radius: 1px;
-  bottom: 6px;
   content: '';
-  position: absolute;
-  top: 6px;
-  width: 3px;
-  z-index: 10;
-}
-.dv-tabs-container .dv-drop-target-selection.dv-drop-target-left::before {
+  height: var(--tab-height);
   left: -1px;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
 }
-.dv-tabs-container .dv-drop-target-selection.dv-drop-target-right::before {
+.dv-tab > .dv-drop-target-dropzone > .dv-drop-target-selection.dv-drop-target-right::before {
+  left: auto;
   right: -1px;
+}
+/* 浮动组 / popout 里的签插入不走上面的 in-place selection，而是根级锚
+   （.dv-drop-target-anchor，没有签条上下文）——同样只留 1px 竖线。锚的类
+   里带 dv-drop-target-content 的是内容区分栏、带 dv-drop-target-center 的
+   是 header_space 落点，两者保持 sheet；剩下的 left/right 即签插入。
+   线画在盒**内**缘（left/right: 0，不是上面的 -1px）：dockview 给锚加了
+   `contain: layout paint`，盒外 1px 的伪元素会被裁掉（实测线不显示）。 */
+.dv-drop-target-anchor:not(.dv-drop-target-content):not(.dv-drop-target-center) {
+  background: transparent;
+  border: 0;
+}
+.dv-drop-target-anchor:not(.dv-drop-target-content):not(.dv-drop-target-center)::before {
+  background: var(--brand);
+  content: '';
+  height: var(--tab-height);
+  left: 0;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+}
+.dv-drop-target-anchor.dv-drop-target-right:not(.dv-drop-target-content):not(.dv-drop-target-center)::before {
+  left: auto;
+  right: 0;
 }
 
 /* 滚动条始终隐藏（箭头是滚动通道 UI；3px 原生细条与新设计语言冲突） */

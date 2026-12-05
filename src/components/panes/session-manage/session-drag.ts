@@ -26,6 +26,7 @@ import { regionOfGroup } from '@/components/layout/dockview-column-ops'
 import { ALL_DROP_ZONES, radialResolve } from '@/components/layout/drop-geometry'
 import { ESCAPE_PRIORITY, pushEscapeLayer } from '@/lib/escape-layers'
 import { createDragGhost, type DragGhost } from '@/lib/drag-ghost'
+import { markCrossPaneCommit } from './cross-pane-release'
 import type { SessionTabDropPosition } from './session-tab-bridge'
 
 const DRAG_THRESHOLD_PX = 4
@@ -296,6 +297,9 @@ export function startSessionRowDrag(e: ReactPointerEvent<Element>, spec: Session
       suppressDragClick(commit)
 
       if (commit && hover) {
+        // 这一次松手归跨面机器：排序侧（closestCenter 下 over 恒非空）据此
+        // 放弃同一次松手的 arrayMove（cross-pane-release.ts）。
+        markCrossPaneCommit()
         spec.onCommitOpenTab({
           referenceGroup: hover.target.group.id,
           direction: positionToDirection(hover.position),
