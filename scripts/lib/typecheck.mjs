@@ -33,6 +33,7 @@ export function describe(root, program, options, d) {
     line: 0,
     col: 0,
     start: 0,
+    site: null, // 'reexport-named' | 'reexport-star' | 'import'：出错位置所在语句的形态
     missing: null, // { module: 'src/…'（无扩展名）或 null（本文件）, name }
   }
   if (!d.file) return out
@@ -46,7 +47,9 @@ export function describe(root, program, options, d) {
   out.col = pos.character + 1
   const m =
     /^Cannot find name '([^']+)'/.exec(out.message) ??
-    /has no exported member '([^']+)'/.exec(out.message) ??
+    /^Cannot find namespace '([^']+)'/.exec(out.message) ??
+    /has no exported member (?:named )?'([^']+)'/.exec(out.message) ??
+    /declares '([^']+)' locally, but it is not exported/.exec(out.message) ??
     /^Property '([^']+)' does not exist on type 'typeof import/.exec(out.message) ??
     /^Export '([^']+)' is not defined in module/.exec(out.message) ??
     null
@@ -57,13 +60,17 @@ export function describe(root, program, options, d) {
       // 从出错位置向上找 import/export … from / import()，解析出目标模块
       let node = ts.getTokenAtPosition(sf, out.start)
       while (node && !ts.isSourceFile(node)) {
+        if (ts.isExportDeclaration(node) && node.moduleSpecifier)
+          out.site = node.exportClause && ts.isNamedExports(node.exportClause) ? 'reexport-named' : 'reexport-star'
+        else if (ts.isImportDeclaration(node)) out.site = 'import'
         const spec = ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
           ? node.moduleSpecifier
           : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)
             ? node.argument.literal
             : null
         if (spec) {
-          const r = ts.resolveModuleName(spec.text, path.dirname(sf.fileName), options, ts.sys).resolvedModule
+          // 第二个参数是「所在文件」而不是所在目录——传目录会再上一层，相对导入全部解析失败
+          const r = ts.resolveModuleName(spec.text, sf.fileName, options, ts.sys).resolvedModule
           out.missing.module = r ? rel(r.resolvedFileName).replace(/\.(d\.ts|ts|tsx)$/, '') : spec.text
           break
         }

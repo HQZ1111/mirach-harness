@@ -38,12 +38,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { collectBuildGraph, normId } from './lib/build-graph.mjs'
+import { loadGateTestMatcher } from './lib/vitest-include.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = path.join(ROOT, 'src').replace(/\\/g, '/')
 const toRel = (p) => normId(p).slice(SRC.length + 1)
 const isTest = (p) => /\.test\.tsx?$/.test(p)
 const isDts = (p) => /\.d\.ts$/.test(p)
+const gateTestMatcher = loadGateTestMatcher(ROOT)
 const argv = process.argv.slice(2)
 const argOf = (flag) => {
   const i = argv.indexOf(flag)
@@ -78,21 +80,7 @@ const walk = (dir, out) => {
 }
 const all = walk(SRC, []).map(toRel).sort()
 const lineCount = new Map(all.map((p) => [p, readFileSync(SRC + '/' + p, 'utf8').split('\n').length]))
-const globToRe = (glob) =>
-  new RegExp(
-    '^' +
-      glob
-        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/\*\*\//g, '(?:.+/)?')
-        .replace(/\*\*/g, '.*')
-        .replace(/\*/g, '[^/]*') +
-      '$',
-  )
-const cfg = readFileSync(path.join(ROOT, 'vitest.config.ts'), 'utf8')
-const incAt = cfg.indexOf('include: [')
-const incBlock = cfg.slice(incAt, cfg.indexOf('],', incAt))
-const includeRes = [...incBlock.matchAll(/'([^']+)'/g)].map((m) => globToRe(m[1]))
-const isGateTest = (p) => isTest(p) && includeRes.some((re) => re.test('src/' + p))
+const isGateTest = (p) => isTest(p) && gateTestMatcher(p)
 const gateTests = all.filter(isGateTest)
 const otherTests = all.filter((p) => isTest(p) && !isGateTest(p))
 
