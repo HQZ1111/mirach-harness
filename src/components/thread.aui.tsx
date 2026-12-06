@@ -95,6 +95,11 @@ import {
   useEngineAttaching,
 } from "@/components/assistant-ui/transcript-paging";
 import {
+  isEmptyLayout,
+  showAttachSkeleton,
+  showHistorySkeleton,
+} from "@/components/assistant-ui/thread-empty-layout";
+import {
   groupMessagesIntoTurns,
   isLastContentAssistantOfTurn,
 } from "@/components/assistant-ui/turn-units";
@@ -1275,7 +1280,12 @@ export const Thread: FC<ThreadProps> = ({
   scoped = false,
   sessionId = null,
 }) => {
-  const isEmpty = useAuiState(isNewChatView);
+  // 切换/装配窗口不能算「新对话」：否则布局会先按居中开场收缩、消息落地
+  // 再撑开（用户实报的上下跳），并且首帧会闪一次 MIRACH 粒子开场。
+  const newChat = useAuiState(isNewChatView);
+  const attaching = useEngineAttaching();
+  const historyLoading = useAuiState(isHistoryLoadingView);
+  const isEmpty = isEmptyLayout(newChat, attaching, historyLoading);
 
   return (
     <ThreadComponentsContext.Provider value={components}>
@@ -1510,16 +1520,16 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
               期间）——显示历史骨架，**不露空态开场**（用户 2026-11-28：
               "切换会话会先出开场标识一下"）。hermes 同语义：加载中显示
               skeleton，只有真正空的会话才显示 welcome。 */}
-          {engineAttaching && messagesEmpty ? (
+          {showAttachSkeleton(engineAttaching, messagesEmpty) ? (
             <ThreadHistorySkeleton />
-          ) : (
+          ) : !engineAttaching ? (
             <AuiIf condition={isNewChatView}>
               <ChatEmptyBody Welcome={Welcome} />
             </AuiIf>
-          )}
-          <AuiIf condition={isHistoryLoadingView}>
+          ) : null}
+          {showHistorySkeleton(engineAttaching, useAuiState(isHistoryLoadingView)) && (
             <ThreadHistorySkeleton />
-          </AuiIf>
+          )}
 
           {!scoped && (
             <>

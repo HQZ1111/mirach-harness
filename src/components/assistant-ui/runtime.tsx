@@ -1280,7 +1280,29 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       gateHeldByCaller = false,
     ) => {
     const ep = endpointRef.current
-    if (!ep) return
+    if (!ep) {
+      // 非 onNew 入口（重发/队列 drain）走到这里时草稿未必还在——放回队列
+      // 并给可见错误；端点恢复后 2s 对账会续发。
+      const sendKeyNoEp = keyAtSend ?? sessionThreadKey(currentThreadIdRef.current)
+      const itemId =
+        submissionId ?? `queued-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const alreadyQueued = (sessionQueue.getState().bySession[sendKeyNoEp] ?? []).some(
+        (q) => q.id === itemId,
+      )
+      if (!alreadyQueued) {
+        sessionQueue.getState().enqueue(sendKeyNoEp, {
+          id: itemId,
+          text: message,
+          ...(images && images.length > 0
+            ? { images: images.map((img) => ({ data: img.data, mimeType: img.mimeType })) }
+            : {}),
+        })
+      }
+      errorBridge
+        .getState()
+        .setError('消息未发送：引擎端点未就绪（启动失败或重连中）——已留在队列等待续发', false)
+      return
+    }
     // **发送落点的会话键在发起点同步捕获**（2026-11-28 实锤）：此前
     // 闭包里三处 `sessionThreadKey(currentThreadIdRef.current)` 都在 await
     // 之后求值——POST/POST 成功后的发件箱退场/drain 预算归零会落到**切换后的
@@ -2623,6 +2645,11 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       mainViewStore.getState().showChat()
       const targetKey = sessionThreadKey(id)
       const warm = hydratedKeys.has(targetKey)
+      // 冷切换的装配标记必须在第一个渲染帧之前立起来（同步写 store）：
+      // 放到 debounce/peek 之后会让"消息为空 + 未 loading"的窗口露出空态
+      // 开场（粒子首帧 + 居中收缩），随后消息落地再展开 = 上下跳。
+      // 热会话投影里已有消息，不需要骨架。
+      setEngineAttaching(!warm)
       // 落定闸：先给**上一次**未落定的切换放行（它被这次取代），再建本次的。
       switchSettledRef.current?.done()
       let settleDone: () => void = () => {}
@@ -2783,9 +2810,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
             )
           }
           // 乐观高亮已把选中态切过去，失败必须纠正回引擎真值，否则侧栏
-          // 高亮一行、聊天区却是上一个会话——比不亮更误导。
-          sessionCatalog.getState().setActive(prevThreadId)
-          setCurrentThreadId(prevThreadId)
+          // 高亮一行、聊天区却是上一个会话——比不亮更误导。被更新的切换
+          // 取代时（activeId 已换）不动选中态，也不替它撤装配标记。
+          if (sessionCatalog.getState().activeId === id) {
+            sessionCatalog.getState().setActive(prevThreadId)
+            setCurrentThreadId(prevThreadId)
+            setEngineAttaching(false)
+          }
           errorBridge.getState().setError(
             `无法打开会话：${e instanceof Error ? e.message : String(e)}`,
             false,
@@ -3041,6 +3072,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     messages,
     isRunning,
     onNew: async (m) => {
+      try {
       const raw = m.content
       let text = (typeof raw === 'string' ? raw : raw.map((c) => (c.type === 'text' ? c.text : '')).join('')).trim()
       // 语音委托：UI 文本只有用户说的话；隐藏 note/上下文经 runConfig 传入，
@@ -3203,6 +3235,18 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       postRun(submission, plan.images, submissionId, sendKey)
       // 首条消息触发会话创建 → 线程列表出现当前会话
       void refreshThreads()
+      } catch (e) {
+        // MessageNotSentError 只负责回填草稿/附件，本身不显示任何文字——
+        // 用户看到的是"点了发送什么也没发生"。错误条是唯一可见面
+        // （endpoint 未就绪 / 新会话创建失败 / 附件不完整都走这里）。
+        errorBridge
+          .getState()
+          .setError(
+            e instanceof Error ? e.message : String(e),
+            false,
+          )
+        throw e
+      }
     },
     onEdit,
     onReload,
