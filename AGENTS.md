@@ -8378,3 +8378,49 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `dynamicallyImportedIds`（没有 `imports` 数组），同进程连跑三次构建会 OOM →
   构建一律走子进程、只回传小字段；⑥Tailwind v4 会扫 AGENTS.md，文档里贴完整
   「变体:类名」字面量会进产物。
+
+### 2026-12-06（六十五）会话镜像库（redb / SQLite）+ 宿主 JSON 迁 redb
+
+用户："这个不提 pr，直接换…会话存储换 Turso + redb，其他用 json 的也能按需换成这个"。
+
+- **引擎侧只加一个可选镜像钩子**（本地补丁，1 个文件
+  `rpi-harness/src/session/session.rs`；补丁文件
+  `E:/Temp/rpi-local-patches-20261206-session-mirror.patch`，与 20261126
+  补丁层并列重放）：
+  · `SessionBinding` 增 `mirror_writer` + `set_mirror_writer()/mirror_writer()`；
+  · `commit_entry_checked_unlocked` / `commit_record_checked_unlocked` /
+    `append_record_and_entry_unlocked` / `append_record_entry_and_record_unlocked`
+    在存储提交成功后，若装了 mirror 就把同一 entry/record 追加进 journal
+    （失败传播，不吞）。
+  · 与既有 `durable_writer` 分开：后者只在显式 `*_to_durable` 调用时用，
+    **默认无 mirror = 行为与上游完全一致**，同步上游后重放这一个 patch。
+- **宿主** `src-tauri/src/session_db.rs`：`attach_session_mirror(harness, home,
+  session_id)` 在每次 harness 构建后挂载（`pi_session.rs::build_harness_impl`，
+  前台与 bot 泳道共用）：
+  · 后端 = 引擎 `rpi-durable` 的 `DurableBackend`：**redb**（缺省，纯 Rust）
+    或 **sqlite**（复用宿主已有的 bundled rusqlite；libSQL/Turso 的 schema
+    同形，要远程同步时把连接换成 `libsql` 即可，不用改表结构）；
+  · 每会话一个库：`<home>/db/sessions/<sessionId>.redb|sqlite`，表
+    `journal_frames`（sequence → JournalFrame JSON，序号由后端在单写事务里
+    CAS 分配）；
+  · 开关 `MIRACH_SESSION_DB=redb|sqlite|off`（缺省 redb）。打开/写入失败 =
+    错误传播（规矩 12），不静默退回 JSONL-only；
+  · 实机：启动后自动打开的会话生成 `~/.rpi/agent/db/sessions/01a2224d….redb`；
+    发一条消息后 `cargo run --example session-db-dump -- <库>` 打出 15 帧
+    （`session.record.operation_finished`，payload 里的会话 seq 95…135），
+    同一会话的 JSONL 仍在写（兼容面）。
+- **读取仍是 JSONL（引擎）**：DB 现在是每会话全量镜像，配合
+  `Session::load_durable_entries/records` 可回放（索引/导出/损坏恢复）。
+  要让 DB 成为唯一权威，下一步是写一个基于同一 journal 的
+  `SessionStorage` 并在 `build_session` 里恢复——本次刻意不做，先把镜像
+  跑稳；JSONL 是 pi CLI/TUI、迁移与备份的可移植面，不能先断。
+- **宿主 JSON 迁 redb** `src-tauri/src/kv.rs`：`<app_data_dir>/kv.db`，表 `kv`
+  `(store,key) -> bytes`，进程内按目录缓存 `Database` 句柄。`session_meta.rs`
+  已迁到 `session-meta/blob`：首次读时把旧 `session-meta.json` 导入库并改名
+  `.migrated` 留档（实机：kv.db 1.5MB、`session-meta.json.migrated` 4854B、
+  侧栏 24 行正常）。其他 JSON（cron jobs / bot-meta / data-sync-devices…）
+  用同一个 `kv::get/put/migrate_json_file` 逐个迁；**`data-dir.json` 不迁**
+  （必须在 agent home 解析之前可读）。
+- 门禁：`cargo check` 过；新增单测
+  `session_db::tests::redb_journal_appends_with_cas_and_reloads_in_order`、
+  `kv::tests::kv_roundtrip_and_json_migration`；dev 实机启动与 reload 正常。

@@ -963,6 +963,11 @@ pub(crate) fn build_harness_impl(
         }
         Ok::<_, String>((harness, events, reload, provider, model_id, id))
     })?;
+    // 会话库镜像（2026-12-06）：正常 entry/record 提交同时写进 redb / sqlite；
+    // 引擎的 JSONL 仍是兼容写入面。开关 MIRACH_SESSION_DB=redb|sqlite|off。
+    let home_root = home.root().map_err(|e| format!("会话 home 解析失败: {e}"))?;
+    crate::session_db::attach_session_mirror(&harness, &home_root, &id)
+        .map_err(|e| format!("会话库挂载失败: {e}"))?;
     // 会话根的真相与 build 的 `Args.session_dir` 同源：具名环境用环境目录，
     // 否则走 settings/默认解析。新建会话的反查必须在这个根里找——用默认根
     // 会找不到刚落盘的具名环境会话。

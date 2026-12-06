@@ -123,35 +123,43 @@ impl SessionMetaStore {
     }
 }
 
-fn store_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+/// 存储目录（`kv.db` 与旧 JSON 同目录；迁移后 JSON 改名 `.migrated` 留档）。
+fn store_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("app_data_dir 解析失败: {e}"))?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("app_data_dir 创建失败: {e}"))?;
-    Ok(dir.join("session-meta.json"))
+    Ok(dir)
 }
 
+fn store_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    Ok(store_dir(app)?.join("session-meta.json"))
+}
+
+/// 读：redb 的 `session-meta/blob`；首次运行时把旧 `session-meta.json` 迁移
+/// 进库并改名留档（2026-12-06 起 JSON 文件不再是读写面）。
 fn read_store(path: &PathBuf) -> Result<SessionMetaStore, String> {
-    if !path.exists() {
+    let dir = path
+        .parent()
+        .ok_or_else(|| format!("session-meta 路径非法: {}", path.display()))?;
+    let content = crate::kv::migrate_json_file(dir, "session-meta", path)?;
+    let Some(content) = content else {
+        return Ok(SessionMetaStore::default());
+    };
+    if content.iter().all(u8::is_ascii_whitespace) {
         return Ok(SessionMetaStore::default());
     }
-    let content = std::fs::read_to_string(path)
-        .map_err(|e| format!("session-meta.json 读取失败: {e}"))?;
-    if content.trim().is_empty() {
-        return Ok(SessionMetaStore::default());
-    }
-    serde_json::from_str(&content).map_err(|e| format!("session-meta.json 形状非法: {e}"))
+    serde_json::from_slice(&content).map_err(|e| format!("session-meta 形状非法: {e}"))
 }
 
-/// 原子写：先写同目录 tmp，再 rename 覆盖（半写文档不会出现）。
+/// 写：redb 写事务（单写者，事务提交即原子；不再有 tmp+rename 半写风险）。
 fn write_store(path: &PathBuf, store: &SessionMetaStore) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(store)
-        .map_err(|e| format!("session-meta.json 序列化失败: {e}"))?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json).map_err(|e| format!("session-meta.json.tmp 写入失败: {e}"))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("session-meta.json 原子替换失败: {e}"))?;
-    Ok(())
+    let dir = path
+        .parent()
+        .ok_or_else(|| format!("session-meta 路径非法: {}", path.display()))?;
+    let json = serde_json::to_vec(store).map_err(|e| format!("session-meta 序列化失败: {e}"))?;
+    crate::kv::put(dir, "session-meta", "blob", &json)
 }
 
 /// 旧前端（只发六个字段）写穿时保留项目切片。

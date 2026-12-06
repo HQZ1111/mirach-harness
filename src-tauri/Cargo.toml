@@ -43,6 +43,9 @@ rpi-tools = { path = "../../pi-rust-main/crates/rpi-tools" }
 # start|exit 等），与 rpi-cli RPC 的 execute_command 同一套 handler 契约。
 rpi-extensions = { path = "../../pi-rust-main/crates/rpi-extensions" }
 rpi-plugin-sdk = { path = "../../pi-rust-main/crates/rpi-plugin-sdk" }
+# 会话库（session_db.rs）：引擎 durable journal 契约的后端；redb = 纯 Rust，sqlite = 复用上面的 rusqlite
+rpi-durable = { path = "../../pi-rust-main/crates/rpi-durable", features = ["sqlite"] }
+redb = "2"
 # 应用级偏好（app_prefs.rs）：保持电脑唤醒 = SetThreadExecutionState
 # （Win32_System_Power）。只取这一个 feature，避免把整个 win32 元数据拖进来。
 # GDI 屏幕捕获（pi_display.rs）：Graphics_Gdi + WindowsAndMessaging（GetSystemMetrics）
