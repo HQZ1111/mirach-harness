@@ -128,7 +128,18 @@ fn is_session_jsonl(path: &Path) -> bool {
 
 /// 扫描会话根：一层 project 目录（cwd 编码目录）+ 根下直属 jsonl（兼容）。
 /// 目录不存在 = 空集合（还没聊过）；其它 IO 错误传播。
+/// 库模式的根（store 文件存在）走库内键列举；纯文件根仍读盘。
 fn collect_session_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    if crate::session_db::session_store_is_db()
+        && crate::session_db::session_store_path(root).exists()
+    {
+        let mut out: Vec<PathBuf> = crate::session_db::scan_session_paths(root)?
+            .into_iter()
+            .filter(|path| is_session_jsonl(path))
+            .collect();
+        out.sort();
+        return Ok(out);
+    }
     let mut out = Vec::new();
     let entries = match std::fs::read_dir(root) {
         Ok(entries) => entries,
@@ -345,9 +356,18 @@ struct CostProbe {
 /// 聚合一个会话文件。IO 失败传播；单行不可解析（含撕裂的 UTF-8 尾行）= 跳过
 /// ——append-only 日志的合法残尾，不是兜底。
 fn ingest_file(path: &Path, since_day: Option<i64>, agg: &mut Aggregate) -> Result<(), String> {
-    let file = std::fs::File::open(path)
-        .map_err(|e| format!("会话文件打开失败 {}: {e}", path.display()))?;
-    let mut reader = BufReader::new(file);
+    // 库内会话整段取回后走同一逐行解析器（usage 需要每条 record payload）。
+    let mut reader: Box<dyn BufRead> =
+        if crate::session_db::session_store_is_db()
+            && crate::session_db::file_meta_db(path).is_ok()
+        {
+            let bytes = crate::session_db::read_text_db(path)?;
+            Box::new(std::io::Cursor::new(bytes))
+        } else {
+            let file = std::fs::File::open(path)
+                .map_err(|e| format!("会话文件打开失败 {}: {e}", path.display()))?;
+            Box::new(BufReader::new(file))
+        };
     let mut seen_entry_ids: HashSet<String> = HashSet::new();
     let mut counted_session = false;
     let mut session_first_ts: Option<i64> = None;
@@ -802,5 +822,49 @@ mod tests {
         assert_eq!(empty.sessions, 0);
 
         std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// 库模式：会话不再落盘，ingest 必须从库里取同一份行内容。
+    #[test]
+    fn aggregates_session_from_store() {
+        let root = std::env::temp_dir().join(format!("mirach-usage-db-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        crate::session_db::test_mode_db(|| {
+            std::fs::create_dir_all(&root).unwrap();
+            let path = root.join("project").join("session.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let body = concat!(
+                "{\"kind\":\"header\",\"version\":4,\"id\":\"sdb\",\"createdAt\":1794662914759,\"cwd\":\"C:\\x\"}\n",
+                "{\"kind\":\"entry\",\"type\":\"message\",\"id\":\"a1\",\"seq\":2,\"timestamp\":1794662914793,\"message\":{\"kind\":\"assistant\",\"role\":\"assistant\",\"content\":[],\"provider\":\"DS\",\"model\":\"m-a\",\"usage\":{\"input\":100,\"output\":5,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":105,\"cost\":{\"total\":0.5}},\"timestamp\":1794662914793}}\n"
+            );
+            let fs = crate::session_db::session_fs_for(&root).unwrap();
+            futures::executor::block_on(fs.write_file(
+                &key,
+                rpi_tools::FileContent::Bytes(body.as_bytes().to_vec()),
+                None,
+            ))
+            .unwrap();
+            let mut agg = Aggregate::default();
+            ingest_file(&path, None, &mut agg).expect("ingest from store");
+            assert_eq!(agg.sessions, 1);
+            assert_eq!(agg.turns, 1);
+            assert_eq!(agg.tokens.input, 100);
+            assert_eq!(agg.tokens.total, 105);
+            assert_eq!(agg.cost, 0.5);
+        });
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 实机探针：`MIRACH_DEBUG_USAGE=1` + `RPI_CODING_AGENT_SESSION_DIR=<root>`
+    /// + `--ignored`，打印 summary（验证库模式聚合真的有数）。
+    #[test]
+    #[ignore]
+    fn debug_usage_snapshot_real() {
+        if std::env::var("MIRACH_DEBUG_USAGE").is_err() {
+            return;
+        }
+        let value = pi_usage_snapshot("all".into()).unwrap();
+        println!("USAGE summary={}", value["summary"]);
+        assert!(value["summary"]["totalTokens"].as_u64().unwrap_or(0) > 0);
     }
 }

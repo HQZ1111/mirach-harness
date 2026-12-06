@@ -8636,11 +8636,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **尾部预览（peek_session_tail）也按存储模式分流**：库模式骨架倒序取尾段、
   逐行分页取回后复用原父链裁剪（`finish_peek_chain`）；原实现纯 `std::fs`，
   db 模式必然失败。非库内路径（jsonl 文件）仍走文件版。
+- **使用统计也按存储模式分流**：`collect_session_files` 对库内根走键列举、
+  `ingest_file` 对库内会话整段取回后走原逐行聚合器。原实现纯 `std::fs`，
+  默认 db 下页面必然空。实机探针 `MIRACH_DEBUG_USAGE=1`：47 会话 / 1331 轮 /
+  443,388,649 tokens、0.65s 聚合完成。
 - **验证**：rpi-tools 191 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
   的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限/旧
   BLOB 转换/元数据回填）全过；harness `redb_fs_compat_tests` 3/3；
-  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 784 过 /
-  2 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
+  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 785 过 /
+  3 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
   双向后端补齐）；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
 - **引擎提交/补丁档**：`55941a1`；本地全量 delta =
