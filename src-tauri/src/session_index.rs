@@ -161,9 +161,13 @@ pub struct SessionHeader {
 pub fn read_session_header(path: &Path) -> Result<SessionHeader, String> {
     use std::io::BufRead;
     let display = path.display();
-    // 库模式（MIRACH_SESSION_STORE=db）：会话在 redb 里，没有真实文件。
+    // 库模式（MIRACH_SESSION_STORE=db）：会话在 redb/sqlite 里，没有真实文件。
+    // 只读 64 KiB 前缀——header 在首行，整块 blob（可到 MB 级）不进内存；
+    // 前缀可能截断最后一个多字节字符（from_utf8_lossy 会补占位符），header
+    // 行在截断点之前，不受影响。
     let first = if crate::session_db::session_store_is_db() {
-        let text = crate::session_db::read_text_db(path)
+        const HEADER_PREFIX: usize = 64 * 1024;
+        let text = crate::session_db::read_text_prefix_db(path, HEADER_PREFIX)
             .map_err(|e| format!("会话文件读取失败（{display}）：{e}"))?;
         text.lines().next().map(str::to_string).unwrap_or_default()
     } else {

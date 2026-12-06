@@ -1467,6 +1467,17 @@ fn pi_profile_ensure(name: String) -> Result<serde_json::Value, String> {
 /// `{ sessions: [{id,path,cwd,name,messageCount,lastModified,
 ///   parentSessionId,projectId,sourceRoot,source}],
 ///   skipped: [{path,root,reason}], roots: [{path,kind,exists,error?}] }`
+/// 索引结果复用窗口：1.5s（插件轮询间隔量级；比单次扫描耗时略长即可合流）。
+const INDEX_SCAN_TTL: std::time::Duration = std::time::Duration::from_millis(1500);
+
+struct IndexScanCache {
+    at: std::time::Instant,
+    key: Vec<String>,
+    scan: session_index::IndexScan,
+}
+
+static INDEX_SCAN_CACHE: std::sync::Mutex<Option<IndexScanCache>> = std::sync::Mutex::new(None);
+
 #[tauri::command(rename_all = "camelCase", async)]
 fn pi_sessions_index(
     app: tauri::AppHandle,
@@ -1476,7 +1487,6 @@ fn pi_sessions_index(
     archived: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     use std::collections::HashSet;
-
     let meta = session_meta::read_for(&app, &meta_state)?;
     let projects = meta.projects();
     if let Some(id) = project_id.as_deref() {
@@ -1492,7 +1502,39 @@ fn pi_sessions_index(
         .flat_map(|project| project.roots.iter().cloned())
         .collect();
 
-    let scan = state.engine.index_sessions(&project_roots)?;
+    // 索引结果的短 TTL 合流缓存：插件侧（host-rpc session.list）按秒轮询，
+    // 每次全量重扫 46+ 个会话；不缓存时请求到达率高于扫描耗时 → 并发堆积
+    // （2026-12-06 实机 db 模式 6 个并发 / 单次 3-7s）。这里串行化 + 1.5s
+    // 内复用同一次扫描：UI 最多晚 1.5s 看到新会话，动作路径自己的刷新照旧。
+    let mut cache = INDEX_SCAN_CACHE
+        .lock()
+        .map_err(|_| "会话索引缓存锁中毒".to_string())?;
+    let referable = matches!(
+        cache.as_ref(),
+        Some(cached)
+            if cached.at.elapsed() < INDEX_SCAN_TTL && cached.key == project_roots
+    );
+    let scan = if referable {
+        cache
+            .as_ref()
+            .map(|cached| cached.scan.clone())
+            .expect("referable implies entry")
+    } else {
+        let scan = match state.engine.index_sessions(&project_roots) {
+            Ok(scan) => scan,
+            Err(error) => {
+                eprintln!("[cmd] index ERR {error}");
+                return Err(error);
+            }
+        };
+        *cache = Some(IndexScanCache {
+            at: std::time::Instant::now(),
+            key: project_roots.clone(),
+            scan: scan.clone(),
+        });
+        scan
+    };
+    drop(cache);
     let explicit = meta.session_projects_map();
     let archived_ids: HashSet<&str> = meta.archived.iter().map(String::as_str).collect();
     // cwd 归属推断用解析后的绝对根（注册表允许相对路径；扫描侧也按同一

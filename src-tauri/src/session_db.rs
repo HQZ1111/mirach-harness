@@ -255,8 +255,55 @@ pub fn session_root_of(session_path: &Path) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-type StoreCache =
-    std::sync::Mutex<std::collections::HashMap<PathBuf, Arc<rpi_tools::redb_fs::RedbFs>>>;
+/// 打开的存储实例（同步索引访问要具体类型；FileSystem 用 as_fs）。
+#[derive(Clone)]
+enum StoreFs {
+    Redb(Arc<rpi_tools::redb_fs::RedbFs>),
+    Sql(Arc<rpi_tools::sql_fs::SqlFs>),
+}
+
+impl StoreFs {
+    fn as_fs(&self) -> Arc<dyn rpi_tools::FileSystem> {
+        match self {
+            StoreFs::Redb(fs) => Arc::clone(fs) as Arc<dyn rpi_tools::FileSystem>,
+            StoreFs::Sql(fs) => Arc::clone(fs) as Arc<dyn rpi_tools::FileSystem>,
+        }
+    }
+    fn list_keys(&self) -> Result<Vec<String>, String> {
+        match self {
+            StoreFs::Redb(fs) => fs.list_file_keys_sync().map_err(|e| e.to_string()),
+            StoreFs::Sql(fs) => fs.list_file_keys_sync().map_err(|e| e.to_string()),
+        }
+    }
+    fn read_text(&self, key: &str) -> Result<Option<Vec<u8>>, String> {
+        match self {
+            StoreFs::Redb(fs) => fs.read_bytes_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Sql(fs) => fs.read_bytes_sync(key).map_err(|e| e.to_string()),
+        }
+    }
+    /// 同步写（导入/探针；FileSystem 的异步写面走 `as_fs`）。
+    fn write(&self, key: &str, bytes: &[u8]) -> Result<(), String> {
+        match self {
+            StoreFs::Redb(fs) => fs.write_bytes_sync(key, bytes).map_err(|e| e.to_string()),
+            StoreFs::Sql(fs) => fs.write_bytes_sync(key, bytes).map_err(|e| e.to_string()),
+        }
+    }
+    /// 前缀读取（会话索引只取首行 header，不把整块 blob 搬进内存）。
+    fn prefix(&self, key: &str, max: usize) -> Result<Option<Vec<u8>>, String> {
+        match self {
+            StoreFs::Redb(fs) => fs.read_bytes_prefix_sync(key, max).map_err(|e| e.to_string()),
+            StoreFs::Sql(fs) => fs.read_bytes_prefix_sync(key, max).map_err(|e| e.to_string()),
+        }
+    }
+    fn meta(&self, key: &str) -> Result<Option<(u64, i64)>, String> {
+        match self {
+            StoreFs::Redb(fs) => fs.file_meta_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Sql(fs) => fs.file_meta_sync(key).map_err(|e| e.to_string()),
+        }
+    }
+}
+
+type StoreCache = std::sync::Mutex<std::collections::HashMap<PathBuf, StoreFs>>;
 
 fn store_cache() -> &'static StoreCache {
     static CACHE: std::sync::OnceLock<StoreCache> = std::sync::OnceLock::new();
@@ -264,25 +311,32 @@ fn store_cache() -> &'static StoreCache {
 }
 
 /// 打开/取回某个会话根的库（进程内按库路径缓存；首次导入既有 .jsonl）。
-fn ensure_redb(root: &Path) -> Result<Arc<rpi_tools::redb_fs::RedbFs>, String> {
+fn ensure_store(root: &Path) -> Result<StoreFs, String> {
     let mut guard = store_cache()
         .lock()
         .map_err(|_| "session store cache poisoned")?;
     std::fs::create_dir_all(root).map_err(|e| format!("sessions root {}: {e}", root.display()))?;
     let db = session_store_path(root);
-    if let Some(fs) = guard.get(&db) {
-        return Ok(Arc::clone(fs));
+    if let Some(store) = guard.get(&db) {
+        return Ok(store.clone());
     }
     let fresh = !db.exists();
-    let fs = Arc::new(
-        rpi_tools::redb_fs::RedbFs::open(&db, root)
-            .map_err(|e| format!("session store {}: {e}", db.display()))?,
-    );
+    let store = if crate::session_db::session_store_backend() == "sqlite" {
+        StoreFs::Sql(Arc::new(
+            rpi_tools::sql_fs::SqlFs::open(&db, root)
+                .map_err(|e| format!("session store {}: {e}", db.display()))?,
+        ))
+    } else {
+        StoreFs::Redb(Arc::new(
+            rpi_tools::redb_fs::RedbFs::open(&db, root)
+                .map_err(|e| format!("session store {}: {e}", db.display()))?,
+        ))
+    };
     if fresh {
-        import_jsonl_root(root, &fs)?;
+        import_jsonl_root(root, &store)?;
     }
-    guard.insert(db, Arc::clone(&fs));
-    Ok(fs)
+    guard.insert(db, store.clone());
+    Ok(store)
 }
 
 /// 会话根的 FileSystem（db 模式 = redb 库；否则 = OS 环境）。
@@ -292,16 +346,28 @@ pub fn session_fs_for(root: &Path) -> Result<Arc<dyn rpi_tools::FileSystem>, Str
             root.to_path_buf(),
         )));
     }
-    Ok(ensure_redb(root)? as Arc<dyn rpi_tools::FileSystem>)
+    Ok(ensure_store(root)?.as_fs())
 }
 
 /// 会话库文件（放在会话根里，随根走）。
+/// 库后端：MIRACH_SESSION_BACKEND = redb（缺省）| sqlite（= libSQL/Turso 同构 schema）
+pub fn session_store_backend() -> &'static str {
+    match std::env::var("MIRACH_SESSION_BACKEND").ok().as_deref() {
+        Some("sqlite") | Some("turso") | Some("libsql") => "sqlite",
+        _ => "redb",
+    }
+}
+
 pub fn session_store_path(root: &Path) -> PathBuf {
-    root.join(".store.redb")
+    root.join(if session_store_backend() == "sqlite" {
+        ".store.sqlite"
+    } else {
+        ".store.redb"
+    })
 }
 
 /// 一次性导入根下既有 `.jsonl`，文件改名 `.imported`（留档）。
-pub fn import_jsonl_root(root: &Path, fs: &rpi_tools::redb_fs::RedbFs) -> Result<(), String> {
+pub fn import_jsonl_root(root: &Path, store: &StoreFs) -> Result<(), String> {
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -328,8 +394,11 @@ pub fn import_jsonl_root(root: &Path, fs: &rpi_tools::redb_fs::RedbFs) -> Result
                 let bytes =
                     std::fs::read(&src).map_err(|e| format!("import {}: {e}", src.display()))?;
                 let key = src.to_string_lossy().replace('\\', "/");
-                fs.write_bytes_sync(&key, &bytes)
-                    .map_err(|e| format!("import {}: {e}", src.display()))?;
+                let written = match store {
+                    StoreFs::Redb(fs) => fs.write_bytes_sync(&key, &bytes).map_err(|e| e.to_string()),
+                    StoreFs::Sql(fs) => fs.write_bytes_sync(&key, &bytes).map_err(|e| e.to_string()),
+                };
+                written.map_err(|e| format!("import {}: {e}", src.display()))?;
                 let _ = std::fs::rename(&src, format!("{}.imported", src.display()));
             }
         }
@@ -342,12 +411,12 @@ pub fn scan_session_paths(root: &Path) -> Result<Vec<PathBuf>, String> {
     if !session_store_is_db() {
         return Ok(Vec::new());
     }
-    let fs = ensure_redb(root)?;
+    let store = ensure_store(root)?;
     let prefix = format!(
         "{}/",
         root.to_string_lossy().replace('\\', "/").trim_end_matches('/')
     );
-    let mut keys = fs.list_file_keys_sync().map_err(|e| e.to_string())?;
+    let mut keys = store.list_keys()?;
     keys.retain(|k| {
         k.starts_with(&prefix) && k.ends_with(".jsonl") && !k.ends_with(".progress.jsonl")
     });
@@ -357,21 +426,66 @@ pub fn scan_session_paths(root: &Path) -> Result<Vec<PathBuf>, String> {
 /// 库模式下同步读取一个会话文件（索引/头部解析用）。
 pub fn read_text_db(path: &Path) -> Result<String, String> {
     let root = session_root_of(path);
-    let fs = ensure_redb(&root)?;
+    let store = ensure_store(&root)?;
     let key = path.to_string_lossy().replace('\\', "/");
-    let bytes = fs
-        .read_bytes_sync(&key)
-        .map_err(|e| e.to_string())?
+    let bytes = store
+        .read_text(&key)?
         .ok_or_else(|| format!("会话库缺少 {}", path.display()))?;
     String::from_utf8(bytes).map_err(|e| format!("会话不是 UTF-8: {e}"))
+}
+
+/// 库模式下读文件前缀（会话 header 用；大文件不整块搬）。
+pub fn read_text_prefix_db(path: &Path, max: usize) -> Result<String, String> {
+    let root = session_root_of(path);
+    let store = ensure_store(&root)?;
+    let key = path.to_string_lossy().replace(char::from(92), "/");
+    let bytes = store
+        .prefix(&key, max)?
+        .ok_or_else(|| format!("会话库缺少 {}", path.display()))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// 库模式下同步取 (size, mtime)。
 pub fn file_meta_db(path: &Path) -> Result<(u64, i64), String> {
     let root = session_root_of(path);
-    let fs = ensure_redb(&root)?;
+    let store = ensure_store(&root)?;
     let key = path.to_string_lossy().replace('\\', "/");
-    fs.file_meta_sync(&key)
-        .map_err(|e| e.to_string())?
+    store
+        .meta(&key)?
         .ok_or_else(|| format!("会话库缺少 {}", path.display()))
+}
+
+#[cfg(test)]
+mod store_tests {
+    use super::*;
+
+    /// sqlite 后端（Turso/libSQL 同构 schema）的宿主读面：写 → 前缀读 →
+    /// 元数据 → 整读 → 扫描。库键与宿主索引的路径键同形（`\` 归一成 `/`）。
+    #[test]
+    fn sqlite_store_roundtrips_prefix_and_meta() {
+        std::env::set_var("MIRACH_SESSION_STORE", "db");
+        std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+        let root = std::env::temp_dir().join(format!("mirach-sql-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("--C--tmp--");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("s.jsonl");
+        let key = path.to_string_lossy().replace(char::from(92), "/");
+        let body = b"{\"kind\":\"header\"}\n{\"kind\":\"entry\"}\n";
+        let store = ensure_store(&root).unwrap();
+        store.write(&key, body).unwrap();
+        assert_eq!(store.prefix(&key, 16).unwrap().unwrap().as_slice(), &body[..16]);
+        assert_eq!(store.meta(&key).unwrap().unwrap().0, body.len() as u64);
+        assert_eq!(
+            read_text_prefix_db(&path, 16).unwrap(),
+            String::from_utf8_lossy(&body[..16])
+        );
+        assert_eq!(store.read_text(&key).unwrap().unwrap().len(), body.len());
+        let scanned = scan_session_paths(&root).unwrap();
+        assert_eq!(scanned.len(), 1);
+        assert_eq!(scanned[0].file_name().unwrap(), "s.jsonl");
+        std::env::remove_var("MIRACH_SESSION_BACKEND");
+        std::env::remove_var("MIRACH_SESSION_STORE");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

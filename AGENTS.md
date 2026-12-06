@@ -8456,10 +8456,51 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   · 单会话库帧：`cargo run --example session-db-dump` 打出 15 帧；
   · 默认模式（不设环境变量）= 原 JSONL 路径，应用正常（25 行会话、无错误浮层）。
 - **未完成（硬阻塞）**：整应用以 `MIRACH_SESSION_STORE=db` 启动会在索引阶段
-  （5 个根的扫描/快照都打完）之后 **SIGSEGV（exit 139）**，尚未定位。已排除：
+  （5 个根的扫描/快照都打完）之后 **SIGSEGV（exit 139）**，当时尚未定位。已排除：
   redb 同进程双开（返回 Err）、`read_snapshot` 本身（独立探针 OK）、存储层
-  `load`（OK）。下一步：在 db 模式下按启动命令逐个旁路（`pi_usage_snapshot` /
-  `pi_list_sessions` / `build_harness`）定位崩溃点；修好前**不要把默认切到 db**。
+  `load`（OK）。**后续见（六十七）：唯一相关异常 = 索引被插件轮询高频触发
+  （3/s 到达 vs 单次 3–7s → 并发 6）；合流缓存 + 前缀读之后未再复现，db 仍
+  opt-in——默认切 db 前先补多轮 run + 重启回归。**
 - **模式切换注意**：默认（JSONL）与 db 模式互不同步——切到 db 会一次性导入并
   改名 `.jsonl.imported`（库已存在则不再导入，之后的 JSONL 便签不会追平）；
   切回默认需把 `.imported` 改回 `.jsonl`。两边的会话内容各自演进，别混用。
+
+### 2026-12-06（六十七）db 会话存储：sqlite（Turso 同构）后端 + 索引合流缓存
+
+（六十六）的 db 模式本轮补到可用；索引侧"插件轮询 × 全量重扫"的并发堆积
+是整应用 segfault 前的唯一相关异常，已用合流缓存 + 前缀读压掉。
+
+- **sqlite 后端**（`MIRACH_SESSION_BACKEND=redb|sqlite|turso|libsql`，缺省
+  redb）：新文件 `crates/rpi-tools/src/sql_fs.rs`（feature `sql-fs`，bundled
+  rusqlite）。同一 `FileSystem` 契约，表 `files(path,bytes,mtime)` / `dirs` /
+  `leases`（`WITHOUT ROWID`），WAL + `BEGIN IMMEDIATE`（写事务即持久化边界，
+  `sync_*` 无操作）。schema 与 libSQL/Turso 同形，换连接实现即远程同步。
+  宿主 `session_db.rs::StoreFs{Redb,Sql}` 按后端分派，库文件
+  `<root>/.store.redb|.store.sqlite`。
+- **JSONL 契约的双后端一致性**：`rpi-harness` 的 `redb_fs_compat_tests` 加
+  sqlite 版（feature `sql-fs`）：create → append → stats=2 → 磁盘无 `.jsonl`
+  → 重开回读条目完整。两个后端都过。
+- **首行 header 前缀读**（db 模式性能）：`read_session_header` /
+  `read_first_line_store` 原先 `read_text_db` 读整块 blob（MB 级 × 46 会话），
+  现为 `read_bytes_prefix_sync(key, 64KiB)`：sqlite 走 SQL `substr()`（整块
+  不离开 SQLite），redb 无部分读、整值截断。前缀可能截断多字节字符 →
+  `from_utf8_lossy` 补占位符；header 在截断点之前，不受影响。
+- **索引合流缓存**（`main.rs::INDEX_SCAN_CACHE`）：`pi_sessions_index` 被
+  host-rpc `session.list`（bots 插件轮询）以 ~2–3 次/秒调用，每次全量扫
+  46+ 会话；db 模式单次 3–7s → 实测并发 6 个、队列无界增长。现在**同一
+  `project_roots` 在 1.5s 内复用结果、锁内含扫描 = 单飞**。实机（sqlite，
+  46 会话）p50 880ms → 1ms、p90 17ms；冷启动首扫仍在锁内完成。
+  代价：新会话最晚 1.5s 才出现在索引里（动作路径自己的刷新不受影响）。
+- **SIGSEGV 状态（如实）**：修复前 db 模式整应用曾 exit 139（索引阶段、64
+  次调用后；无 panic、无 WER 事件、无 dump）。排除过：redb 同进程双开、
+  `read_snapshot`/`load` 自身、存储层 conformance。唯一相关异常 = 上述并发
+  堆积（6 路 × 40MB+ blob）。合流缓存 + 前缀读之后 **3×60s 实机未复现**，
+  但因果未逐一证明（本机无 cdb/procdump）——**db 模式保持 opt-in**
+  （`MIRACH_SESSION_STORE=db`），缺省仍是 JSONL；默认切 db 前先补一个真实
+  多轮 run + 重启读回的回归。
+- **补丁档（引擎，本地层）**：`E:/Temp/rpi-local-patches-20261206-db-store.patch`
+  = 相对上游 `3fca028` 的**全量**本地 delta（11 文件 / 2155 行：镜像钩子 +
+  redb_fs + sql_fs + 后端选择 + 双后端 conformance），**取代**
+  `-session-mirror.patch`（后者只是它的子集）。同步上游时整档重放。
+- **切回默认**：`.jsonl.imported` → `.jsonl` 改名（本轮已恢复 100 个文件，
+  186 个 `.jsonl` 可用）；`.store.redb|.store.sqlite` 留着无碍。

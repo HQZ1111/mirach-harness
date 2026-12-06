@@ -399,10 +399,11 @@ fn read_first_line(path: &Path) -> Option<String> {
     }
 }
 
-/// 与 `read_first_line` 同义，但按存储模式取（库模式读 redb）。
+/// 与 `read_first_line` 同义，但按存储模式取（库模式读 redb/sqlite 前缀）。
 fn read_first_line_store(path: &Path) -> Option<String> {
     if crate::session_db::session_store_is_db() {
-        crate::session_db::read_text_db(path)
+        // 前缀读（header 在首行）：整块 blob 不进内存。
+        crate::session_db::read_text_prefix_db(path, 64 * 1024)
             .ok()?
             .lines()
             .next()
