@@ -399,6 +399,35 @@ fn read_first_line(path: &Path) -> Option<String> {
     }
 }
 
+/// 与 `read_first_line` 同义，但按存储模式取（库模式读 redb）。
+fn read_first_line_store(path: &Path) -> Option<String> {
+    if crate::session_db::session_store_is_db() {
+        crate::session_db::read_text_db(path)
+            .ok()?
+            .lines()
+            .next()
+            .map(str::to_string)
+    } else {
+        read_first_line(path)
+    }
+}
+
+/// 会话文件的 (size, mtimeMs)，按存储模式取（库模式读 redb 元数据）。
+fn session_file_meta(path: &Path) -> Result<(u64, u64), String> {
+    if crate::session_db::session_store_is_db() {
+        let (size, mtime_ms) = crate::session_db::file_meta_db(path)?;
+        return Ok((size, mtime_ms.max(0) as u64));
+    }
+    let metadata = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let modified = metadata
+        .modified()
+        .map_err(|e| e.to_string())?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_millis() as u64;
+    Ok((metadata.len(), modified))
+}
+
 /// 把引擎 transcript 条目里的 message 值序列化成 wire 数组（entryIds 与
 /// messages 逐条对应，非 message 条目跳过——与旧 messages() 口径一致）。
 fn push_message_entries(
@@ -794,15 +823,15 @@ pub(crate) fn resolve_session_root(cwd: &Path) -> PathBuf {
 }
 
 /// 会话根的 JSONL repo（列表/反查/fork 共用）。
-pub(crate) fn jsonl_repo_for(root: &Path) -> JsonlSessionRepo {
-    let fs: Arc<dyn rpi_tools::FileSystem> =
-        Arc::new(rpi_tools::OsExecutionEnv::with_cwd(root.to_path_buf()));
-    JsonlSessionRepo::with_env_cwd(JsonlSessionRepoOptions {
+pub(crate) fn jsonl_repo_for(root: &Path) -> Result<JsonlSessionRepo, String> {
+    // 库模式（MIRACH_SESSION_STORE=db）= 会话全部落 redb；否则 OS 文件。
+    let fs = crate::session_db::session_fs_for(root)?;
+    Ok(JsonlSessionRepo::with_env_cwd(JsonlSessionRepoOptions {
         fs,
         sessions_root: root.to_string_lossy().into_owned(),
         clock: Arc::new(SystemClock),
         ids: Arc::new(DefaultIdGenerator::new()),
-    })
+    }))
 }
 
 /// 按会话 id 在会话根里反查磁盘元数据。
@@ -811,7 +840,7 @@ pub(crate) fn session_meta_in(
     root: &Path,
     id: &str,
 ) -> Result<JsonlSessionMetadata, String> {
-    let repo = jsonl_repo_for(root);
+    let repo = jsonl_repo_for(root)?;
     let metas = rt
         .block_on(repo.list_typed(&JsonlSessionListOptions { cwd: None }))
         .map_err(|e| format!("会话目录扫描失败 {}: {e}", root.display()))?;
@@ -1260,7 +1289,7 @@ impl PiEngine {
     }
 
     /// 会话根的 JSONL repo（列表/反查/fork 共用）。
-    fn jsonl_repo(&self, root: &Path) -> JsonlSessionRepo {
+    fn jsonl_repo(&self, root: &Path) -> Result<JsonlSessionRepo, String> {
         jsonl_repo_for(root)
     }
 
@@ -2133,7 +2162,7 @@ impl PiEngine {
         messages: Vec<rpi_agent::message::AgentMessage>,
     ) -> Result<String, String> {
         let root = self.session_root(&PathBuf::from(cwd));
-        let repo = jsonl_repo_for(&root);
+        let repo = jsonl_repo_for(&root)?;
         let options = JsonlSessionCreateOptions {
             id: None,
             parent_session_id: None,
@@ -2576,7 +2605,23 @@ fn prompt_inner(
                 return Err(format!("会话目录读取失败 {}: {e}", base.display()))
             }
         };
-        let mut files_to_scan: Vec<(PathBuf, std::fs::Metadata)> = Vec::new();
+        let mut files_to_scan: Vec<(PathBuf, u64, u64)> = Vec::new();
+        // 库模式（MIRACH_SESSION_STORE=db）：会话在 <root>/.store.redb，目录里没有 .jsonl
+        if crate::session_db::session_store_is_db() {
+            for path in crate::session_db::scan_session_paths(&base)? {
+                let (len, mtime_ms) = crate::session_db::file_meta_db(&path)?;
+                files_to_scan.push((path, len, mtime_ms.max(0) as u64));
+            }
+        } else {
+        let dirs = match std::fs::read_dir(&base) {
+            Ok(d) => d,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(serde_json::Value::Array(Vec::new()));
+            }
+            Err(e) => {
+                return Err(format!("会话目录读取失败 {}: {e}", base.display()))
+            }
+        };
         for d in dirs.flatten() {
             if !d.path().is_dir() {
                 continue;
@@ -2605,8 +2650,15 @@ fn prompt_inner(
                     continue;
                 }
                 let meta = f.metadata().map_err(|e| e.to_string())?;
-                files_to_scan.push((path, meta));
+                let mtime_ms = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                files_to_scan.push((path, meta.len(), mtime_ms));
             }
+        }
         }
         if files_to_scan.is_empty() {
             return Ok(serde_json::Value::Array(Vec::new()));
@@ -2622,28 +2674,20 @@ fn prompt_inner(
                 .session_facts_cache
                 .lock()
                 .map_err(|_| "会话事实缓存锁中毒".to_string())?;
-            for (path, meta) in &files_to_scan {
-                let mtime_ms = meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(0);
+            for (path, len, mtime_ms) in &files_to_scan {
                 match cache.get(path) {
                     // row 只有 list_sessions 自己填；index_sessions 写入的缓存行
                     // row=Null，list 面遇到要按 miss 重新投影（不吐空行）。
-                    Some(c) if c.len == meta.len() && c.mtime_ms == mtime_ms && c.row.is_object() => {
+                    Some(c) if c.len == *len && c.mtime_ms == *mtime_ms && c.row.is_object() => {
                         rows.push(c.row.clone());
                     }
-                    _ => pending.push((path.clone(), meta.len(), mtime_ms)),
+                    _ => pending.push((path.clone(), *len, *mtime_ms)),
                 }
             }
         }
         if !pending.is_empty() {
             // 只读快照：不抢 writer lease（活动会话也能列出），reducer 与引擎同源。
-            let fs: Arc<dyn rpi_tools::FileSystem> = Arc::new(
-                rpi_tools::os_env::OsExecutionEnv::with_cwd(self.shared.cwd.clone()),
-            );
+            let fs = crate::session_db::session_fs_for(&base)?;
             let facts = self.shared.rt.block_on(async {
                 let mut out = Vec::with_capacity(pending.len());
                 for (path, len, mtime_ms) in &pending {
@@ -2679,7 +2723,7 @@ fn prompt_inner(
                 .map_err(|_| "会话事实缓存锁中毒".to_string())?;
             for (path, len, mtime_ms, name, stats) in facts {
                 // 头信息（id/cwd）从首行取：只读首行，不整文件读、不重放整棵树。
-                let first = read_first_line(&path)
+                let first = read_first_line_store(&path)
                     .and_then(|l| serde_json::from_str::<serde_json::Value>(&l).ok());
                 let (id, cwd) = match &first {
                     Some(h) => (
@@ -2838,34 +2882,13 @@ fn prompt_inner(
                         continue;
                     }
                 };
-                let metadata = match std::fs::metadata(&path) {
-                    Ok(metadata) => metadata,
+                let (size, modified) = match session_file_meta(&path) {
+                    Ok(meta) => meta,
                     Err(e) => {
                         skipped.push(si::SkippedSession {
                             path: path.to_string_lossy().into_owned(),
                             root: root.path.clone(),
                             reason: format!("会话文件元数据读取失败: {e}"),
-                        });
-                        continue;
-                    }
-                };
-                let modified = match metadata.modified() {
-                    Ok(time) => match time.duration_since(std::time::UNIX_EPOCH) {
-                        Ok(delta) => delta.as_millis() as u64,
-                        Err(e) => {
-                            skipped.push(si::SkippedSession {
-                                path: path.to_string_lossy().into_owned(),
-                                root: root.path.clone(),
-                                reason: format!("会话文件修改时间早于 Unix 纪元: {e}"),
-                            });
-                            continue;
-                        }
-                    },
-                    Err(e) => {
-                        skipped.push(si::SkippedSession {
-                            path: path.to_string_lossy().into_owned(),
-                            root: root.path.clone(),
-                            reason: format!("会话文件修改时间读取失败: {e}"),
                         });
                         continue;
                     }
@@ -2877,7 +2900,7 @@ fn prompt_inner(
                     profile: root.profile.clone(),
                     header,
                     modified,
-                    size: metadata.len(),
+                    size,
                 });
             }
         }
@@ -2886,9 +2909,13 @@ fn prompt_inner(
         // 错误在 await 之外落 skipped（避免跨 await 的 &mut 借用）。
         // **stat 未变（append-only）→ 复用 list_sessions 填过的事实缓存**，
         // 不再对每个会话整树重放——40+ 会话（含 11MB 巨文件）实测 ~8s → ms。
-        let fs: Arc<dyn rpi_tools::FileSystem> = Arc::new(
-            rpi_tools::os_env::OsExecutionEnv::with_cwd(cwd.clone()),
-        );
+        // 每个会话根一份存储（库模式 = 该根的 .store.redb；否则 = OS 环境）
+        let mut fs_by_root: std::collections::HashMap<String, Arc<dyn rpi_tools::FileSystem>> =
+            std::collections::HashMap::new();
+        for root in &roots {
+            let fs = crate::session_db::session_fs_for(Path::new(&root.path))?;
+            fs_by_root.insert(root.path.clone(), fs);
+        }
         let mut facts: Vec<Option<Result<(Option<String>, u64), String>>> =
             vec![None; candidates.len()];
         let mut misses: Vec<usize> = Vec::new();
@@ -2914,8 +2941,11 @@ fn prompt_inner(
                 let mut out = Vec::with_capacity(misses.len());
                 for index in misses {
                     let candidate = &candidates[index];
+                    let Some(fs) = fs_by_root.get(&candidate.source_root).cloned() else {
+                        continue;
+                    };
                     let storage = JsonlSessionStorage::read_snapshot(
-                        fs.clone(),
+                        fs,
                         &candidate.path.to_string_lossy(),
                         Arc::new(SystemClock),
                         Arc::new(DefaultIdGenerator::new()),
@@ -4133,7 +4163,7 @@ fn prompt_inner(
             Ok::<_, String>((text, id))
         })?;
         let source = self.session_metadata_in(&live.sessions_root, &source_id)?;
-        let repo = self.jsonl_repo(&live.sessions_root);
+        let repo = self.jsonl_repo(&live.sessions_root)?;
         let storage = self
             .shared
             .rt

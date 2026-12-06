@@ -161,12 +161,20 @@ pub struct SessionHeader {
 pub fn read_session_header(path: &Path) -> Result<SessionHeader, String> {
     use std::io::BufRead;
     let display = path.display();
-    let file = std::fs::File::open(path)
-        .map_err(|e| format!("会话文件无法打开（{display}）：{e}"))?;
-    let mut first = String::new();
-    std::io::BufReader::new(file)
-        .read_line(&mut first)
-        .map_err(|e| format!("会话文件读取失败（{display}）：{e}"))?;
+    // 库模式（MIRACH_SESSION_STORE=db）：会话在 redb 里，没有真实文件。
+    let first = if crate::session_db::session_store_is_db() {
+        let text = crate::session_db::read_text_db(path)
+            .map_err(|e| format!("会话文件读取失败（{display}）：{e}"))?;
+        text.lines().next().map(str::to_string).unwrap_or_default()
+    } else {
+        let file = std::fs::File::open(path)
+            .map_err(|e| format!("会话文件无法打开（{display}）：{e}"))?;
+        let mut line = String::new();
+        std::io::BufReader::new(file)
+            .read_line(&mut line)
+            .map_err(|e| format!("会话文件读取失败（{display}）：{e}"))?;
+        line
+    };
     let line = first.trim();
     if line.is_empty() {
         return Err(format!("会话文件为空，缺少 header（{display}）"));
@@ -292,10 +300,19 @@ pub fn scan_root(root: &ScanRoot) -> RootScan {
         files: Vec::new(),
         problems: Vec::new(),
     };
+    // 库模式：会话文件在 `<root>/.store.redb`，目录里没有 .jsonl 可扫。
+    if crate::session_db::session_store_is_db() {
+        out.report.exists = true;
+        match crate::session_db::scan_session_paths(root_path) {
+            Ok(paths) => out.files = paths,
+            Err(e) => out.report.error = Some(e),
+        }
+        out.files.sort();
+        return out;
+    }
     let meta = match std::fs::metadata(root_path) {
         Ok(meta) => meta,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return out,
-        Err(e) => {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return out,        Err(e) => {
             out.report.error = Some(format!("会话根不可访问: {e}"));
             return out;
         }

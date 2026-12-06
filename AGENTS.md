@@ -8427,3 +8427,39 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - 门禁：`cargo check` 过；新增单测
   `session_db::tests::redb_journal_appends_with_cas_and_reloads_in_order`、
   `kv::tests::kv_roundtrip_and_json_migration`；dev 实机启动与 reload 正常。
+
+### 2026-12-06（六十六）会话存储改库模式（MIRACH_SESSION_STORE=db）：机制已通，整应用启动仍崩
+
+用户："不用json了啊，什么镜像"——目标 = 会话日志不再落 `.jsonl`，直接进库。
+
+- **做法（不碰引擎 storage/replay 逻辑，只换 FileSystem）**：新增
+  `rpi-tools::redb_fs`（feature `redb-fs`）= 一个把文件内容存在 redb 里的
+  `FileSystem`（原子 append、按路径共享 Database、跨进程 writer lease + fence、
+  truncate/rename/逻辑目录、稳定代 ReadFile/AppendFile）。`JsonlSessionStorage`
+  的全部读写都走该 trait，因此 replay/reducer/租约/快照语义保持不变。
+  · 引擎 `rpi-cli::session::session_fs(root, cwd)`：`MIRACH_SESSION_STORE=db`
+    时返回 `<sessions root>/.store.redb` 的 RedbFs（进程内按库路径缓存），首次
+    打开把根下既有 `*.jsonl`（**含 `.progress.jsonl` 边车**，read_snapshot 要求
+    成对）导入库并改名 `.imported`；repo / storage / transition-snapshot 的构造
+    点全部换成它。`--fork` 的路径 canonicalize 在 db 模式跳过。
+  · 宿主 `session_db.rs` 增同款 `session_fs_for/scan_session_paths/read_text_db/
+    file_meta_db`；`jsonl_repo_for` 改为 `Result` 并走该 fs；`list_sessions` 与
+    `index_sessions` 在 db 模式从库键枚举（不再 read_dir）、头部/大小/mtime 从库
+    取；`session_index::scan_root/read_session_header` 同样分支。
+  · 补丁档：`E:/Temp/rpi-local-patches-20261206-session-mirror.patch`
+    （会话镜像钩子 + redb fs + db 模式接线；重放在 20261126 之后）。
+- **已验证**：
+  · `rpi-harness` 的 `redb-fs` conformance 测试：create → append×2 → stats=2 →
+    断言磁盘无 `.jsonl` → 从 redb 重开回读条目完整；
+  · 真实库（`~/.rpi/sessions`，46 个会话）：独立探针 `JsonlSessionStorage::load`
+    ×3、`read_snapshot` ×5 全部成功；
+  · 单会话库帧：`cargo run --example session-db-dump` 打出 15 帧；
+  · 默认模式（不设环境变量）= 原 JSONL 路径，应用正常（25 行会话、无错误浮层）。
+- **未完成（硬阻塞）**：整应用以 `MIRACH_SESSION_STORE=db` 启动会在索引阶段
+  （5 个根的扫描/快照都打完）之后 **SIGSEGV（exit 139）**，尚未定位。已排除：
+  redb 同进程双开（返回 Err）、`read_snapshot` 本身（独立探针 OK）、存储层
+  `load`（OK）。下一步：在 db 模式下按启动命令逐个旁路（`pi_usage_snapshot` /
+  `pi_list_sessions` / `build_harness`）定位崩溃点；修好前**不要把默认切到 db**。
+- **模式切换注意**：默认（JSONL）与 db 模式互不同步——切到 db 会一次性导入并
+  改名 `.jsonl.imported`（库已存在则不再导入，之后的 JSONL 便签不会追平）；
+  切回默认需把 `.imported` 改回 `.jsonl`。两边的会话内容各自演进，别混用。

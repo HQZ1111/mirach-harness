@@ -236,3 +236,142 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+// ── 会话存储模式（MIRACH_SESSION_STORE=db）──
+// 引擎的 session::build 已按同一开关把会话 IO 切到 redb；宿主这边的 repo /
+// 快照 / 扫描也必须用同一份库，否则两边看不到彼此。
+
+/// 会话存储是否在「库模式」。
+pub fn session_store_is_db() -> bool {
+    std::env::var("MIRACH_SESSION_STORE").ok().as_deref() == Some("db")
+}
+
+/// 会话文件路径 = `<root>/<bucket>/<id>.jsonl` → 反推会话根。
+pub fn session_root_of(session_path: &Path) -> PathBuf {
+    session_path
+        .ancestors()
+        .nth(2)
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+type StoreCache =
+    std::sync::Mutex<std::collections::HashMap<PathBuf, Arc<rpi_tools::redb_fs::RedbFs>>>;
+
+fn store_cache() -> &'static StoreCache {
+    static CACHE: std::sync::OnceLock<StoreCache> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+/// 打开/取回某个会话根的库（进程内按库路径缓存；首次导入既有 .jsonl）。
+fn ensure_redb(root: &Path) -> Result<Arc<rpi_tools::redb_fs::RedbFs>, String> {
+    let mut guard = store_cache()
+        .lock()
+        .map_err(|_| "session store cache poisoned")?;
+    std::fs::create_dir_all(root).map_err(|e| format!("sessions root {}: {e}", root.display()))?;
+    let db = session_store_path(root);
+    if let Some(fs) = guard.get(&db) {
+        return Ok(Arc::clone(fs));
+    }
+    let fresh = !db.exists();
+    let fs = Arc::new(
+        rpi_tools::redb_fs::RedbFs::open(&db, root)
+            .map_err(|e| format!("session store {}: {e}", db.display()))?,
+    );
+    if fresh {
+        import_jsonl_root(root, &fs)?;
+    }
+    guard.insert(db, Arc::clone(&fs));
+    Ok(fs)
+}
+
+/// 会话根的 FileSystem（db 模式 = redb 库；否则 = OS 环境）。
+pub fn session_fs_for(root: &Path) -> Result<Arc<dyn rpi_tools::FileSystem>, String> {
+    if !session_store_is_db() {
+        return Ok(Arc::new(rpi_tools::os_env::OsExecutionEnv::with_cwd(
+            root.to_path_buf(),
+        )));
+    }
+    Ok(ensure_redb(root)? as Arc<dyn rpi_tools::FileSystem>)
+}
+
+/// 会话库文件（放在会话根里，随根走）。
+pub fn session_store_path(root: &Path) -> PathBuf {
+    root.join(".store.redb")
+}
+
+/// 一次性导入根下既有 `.jsonl`，文件改名 `.imported`（留档）。
+pub fn import_jsonl_root(root: &Path, fs: &rpi_tools::redb_fs::RedbFs) -> Result<(), String> {
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !name.ends_with(".jsonl") || name.ends_with(".progress.jsonl") {
+                continue;
+            }
+            // 进度边车是存储的一部分（read_snapshot 要求成对），一并进库。
+            for src in [
+                path.clone(),
+                PathBuf::from(format!("{}.progress.jsonl", path.display())),
+            ] {
+                if !src.exists() {
+                    continue;
+                }
+                let bytes =
+                    std::fs::read(&src).map_err(|e| format!("import {}: {e}", src.display()))?;
+                let key = src.to_string_lossy().replace('\\', "/");
+                fs.write_bytes_sync(&key, &bytes)
+                    .map_err(|e| format!("import {}: {e}", src.display()))?;
+                let _ = std::fs::rename(&src, format!("{}.imported", src.display()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// 库模式下列出 root 下全部会话文件的绝对路径。
+pub fn scan_session_paths(root: &Path) -> Result<Vec<PathBuf>, String> {
+    if !session_store_is_db() {
+        return Ok(Vec::new());
+    }
+    let fs = ensure_redb(root)?;
+    let prefix = format!(
+        "{}/",
+        root.to_string_lossy().replace('\\', "/").trim_end_matches('/')
+    );
+    let mut keys = fs.list_file_keys_sync().map_err(|e| e.to_string())?;
+    keys.retain(|k| {
+        k.starts_with(&prefix) && k.ends_with(".jsonl") && !k.ends_with(".progress.jsonl")
+    });
+    Ok(keys.into_iter().map(PathBuf::from).collect())
+}
+
+/// 库模式下同步读取一个会话文件（索引/头部解析用）。
+pub fn read_text_db(path: &Path) -> Result<String, String> {
+    let root = session_root_of(path);
+    let fs = ensure_redb(&root)?;
+    let key = path.to_string_lossy().replace('\\', "/");
+    let bytes = fs
+        .read_bytes_sync(&key)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("会话库缺少 {}", path.display()))?;
+    String::from_utf8(bytes).map_err(|e| format!("会话不是 UTF-8: {e}"))
+}
+
+/// 库模式下同步取 (size, mtime)。
+pub fn file_meta_db(path: &Path) -> Result<(u64, i64), String> {
+    let root = session_root_of(path);
+    let fs = ensure_redb(&root)?;
+    let key = path.to_string_lossy().replace('\\', "/");
+    fs.file_meta_sync(&key)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("会话库缺少 {}", path.display()))
+}
