@@ -8604,14 +8604,20 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   "line 1 is not a header"）。所有 tuple range 必须
   `(path, 0)..=(path, u64::MAX)`。另一个：`||` 拼接结果是 TEXT，必须
   `CAST(... AS BLOB)`（（六十八）已记）。
-- **验证**：rpi-tools 183 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
-  的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限）8 条
-  全过；harness `redb_fs_compat_tests` 3/3；rpi-cli `session::` 94 过；
-  `experimental_durable_cli` 9 过；宿主 779 过 / 1 ignored；npm test 1210 过；
+- **索引不再整篇回放**（`fast_message_count_db`）：骨架上的 entry 带
+  `id/lane/leaf_id`，叶子 = 最后一条作用于 main 的事件（lane 行给显式
+  `leafId`，带 `lane=main` 的 entry 自身推进叶子），沿 `parentId` 回溯数
+  `type=message`，语义与引擎 `branch_overview("main")` 同值（分叉用例断言
+  两边相等）。无 main lane / 旧行缺 `id` / 悬空 / 环 → 退回 `read_snapshot`。
+  名字取引擎 `summarize_session_file`（头+尾窗，不整读）。
+- **旧行元数据一次性回填**：schema 迁移给 `entries` 加列后用 `meta` /
+  redb `META` 的 `entries_backfilled` 标记各回填一次（重抽 `id/lane/leaf_id`，
+  单条超限的行跳过并让该会话走回放）。**标记只在回填成功后写**。
+- **验证**：rpi-tools 187 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
+  的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限/旧
+  BLOB 转换/元数据回填）全过；harness `redb_fs_compat_tests` 3/3；
+  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 780 过 /
+  1 ignored（含分叉计数与引擎同值断言）；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`1b1f21e`；本地全量 delta =
-  `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  9609 行，取代上一份 entry 前版本）。
-- **仍欠**：宿主索引的 `messageCount` 仍走引擎 `read_snapshot` 全回放（骨架已
-  具备，按分支精确计数要读 `lane` leaf，下一轮）；BLOB→行表转换是一次性成本；
-  hot 后端默认仍关（`redb` 是缺省）。
+- **仍欠**：BLOB→行表转换与首次回填都是一次性成本；hot 后端默认仍关
+  （`redb` 是缺省）；行表还没有 UI 分页消费方。

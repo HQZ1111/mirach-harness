@@ -2942,30 +2942,40 @@ fn prompt_inner(
                 let mut out = Vec::with_capacity(misses.len());
                 for index in misses {
                     let candidate = &candidates[index];
-                    let Some(fs) = fs_by_root.get(&candidate.source_root).cloned() else {
-                        continue;
-                    };
-                    let storage = JsonlSessionStorage::read_snapshot(
-                        fs,
-                        &candidate.path.to_string_lossy(),
-                        Arc::new(SystemClock),
-                        Arc::new(DefaultIdGenerator::new()),
-                    )
-                    .await;
-                    let result = match storage {
-                        Ok(storage) => {
-                            let session = Session::new(
-                                Arc::new(storage)
-                                    as Arc<dyn rpi_harness::session::types::SessionStorage>,
-                                None,
-                            );
-                            let name = session.get_name().await.ok().flatten();
-                            match session.get_stats().await {
-                                Ok(stats) => Ok((name, stats.message_count)),
-                                Err(e) => Err(format!("会话统计读取失败: {e}")),
+                    // 快路径：骨架分支计数（不整篇回放）；任何不具备就退回
+                    // read_snapshot（旧行无 id / 无 main lane / 悬空等）。
+                    let result = match crate::session_db::fast_message_count_db(&candidate.path) {
+                        Ok(message_count) => Ok((
+                            rpi_cli::session::summarize_session_file(&candidate.path).name,
+                            message_count,
+                        )),
+                        Err(_) => {
+                            let Some(fs) = fs_by_root.get(&candidate.source_root).cloned() else {
+                                continue;
+                            };
+                            let storage = JsonlSessionStorage::read_snapshot(
+                                fs,
+                                &candidate.path.to_string_lossy(),
+                                Arc::new(SystemClock),
+                                Arc::new(DefaultIdGenerator::new()),
+                            )
+                            .await;
+                            match storage {
+                                Ok(storage) => {
+                                    let session = Session::new(
+                                        Arc::new(storage)
+                                            as Arc<dyn rpi_harness::session::types::SessionStorage>,
+                                        None,
+                                    );
+                                    let name = session.get_name().await.ok().flatten();
+                                    match session.get_stats().await {
+                                        Ok(stats) => Ok((name, stats.message_count)),
+                                        Err(e) => Err(format!("会话统计读取失败: {e}")),
+                                    }
+                                }
+                                Err(e) => Err(format!("会话快照读取失败: {e}")),
                             }
                         }
-                        Err(e) => Err(format!("会话快照读取失败: {e}")),
                     };
                     out.push((index, result));
                 }

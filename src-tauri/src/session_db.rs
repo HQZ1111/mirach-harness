@@ -281,6 +281,15 @@ mod mode_override {
     pub fn current() -> Option<bool> {
         DB.with(Cell::get)
     }
+
+    /// 跨 await 持久的覆盖（调用方负责用 [`restore`] 还原）。
+    pub fn swap(db: bool) -> Option<bool> {
+        DB.with(|cell| cell.replace(Some(db)))
+    }
+
+    pub fn restore(previous: Option<bool>) {
+        DB.with(|cell| cell.set(previous));
+    }
 }
 
 #[cfg(test)]
@@ -634,6 +643,71 @@ pub fn entry_page_db(
     store.entry_page(&key, after_ord, limit)
 }
 
+/// 库模式下按**骨架**算主分支 `messageCount`，不整篇回放。
+///
+/// 语义与引擎 `branch_overview("main")` 一致：取最新 `lane=main` 行的
+/// `leafId`，沿 `parentId` 回溯到根，数 `type=message` 的 entry。
+/// 任一处不具备（旧行无 `id`、无 main lane、悬空/环、解析异常）就返回 Err，
+/// 调用方退回 `read_snapshot` 全回放（正确性优先）。
+pub fn fast_message_count_db(path: &Path) -> Result<u64, String> {
+    if !session_store_is_db() {
+        return Err("jsonl mode".into());
+    }
+    let skeleton = entry_skeleton_db(path)?;
+    // 叶子 = 最后一条**作用于 main 的事件**：lane 行给显式 leafId（可 null），
+    // 带 lane=main 的 entry 自身成为新叶子（回放里 entry 推进 lane 指针，
+    // 但不一定写 lane 行）。
+    let mut leaf: Option<&str> = None;
+    let mut has_main_lane = false;
+    for row in &skeleton {
+        match row.kind.as_str() {
+            "lane" if row.lane.as_deref() == Some("main") => {
+                has_main_lane = true;
+                leaf = row.leaf_id.as_deref();
+            }
+            "entry" if row.lane.as_deref() == Some("main") => {
+                if let Some(id) = row.id.as_deref() {
+                    leaf = Some(id);
+                }
+            }
+            _ => {}
+        }
+    }
+    if !has_main_lane && leaf.is_none() {
+        return Err("no main lane row".into());
+    }
+    let mut nodes: std::collections::HashMap<&str, (Option<&str>, bool)> =
+        std::collections::HashMap::new();
+    for row in &skeleton {
+        if row.kind != "entry" {
+            continue;
+        }
+        let Some(id) = row.id.as_deref() else {
+            return Err("entry without id (pre-migration row)".into());
+        };
+        nodes.insert(
+            id,
+            (row.parent_id.as_deref(), row.entry_type.as_deref() == Some("message")),
+        );
+    }
+    let mut cursor = leaf;
+    let mut seen = std::collections::HashSet::new();
+    let mut count = 0u64;
+    while let Some(id) = cursor {
+        if !seen.insert(id) {
+            return Err("branch cycle".into());
+        }
+        let Some((parent, is_message)) = nodes.get(id) else {
+            return Err(format!("dangling branch id {id}"));
+        };
+        if *is_message {
+            count += 1;
+        }
+        cursor = *parent;
+    }
+    Ok(count)
+}
+
 #[cfg(test)]
 mod store_tests {
     use super::*;
@@ -777,5 +851,64 @@ mod store_tests {
             std::env::remove_var("MIRACH_SESSION_BACKEND");
             let _ = std::fs::remove_dir_all(&root);
         });
+    }
+
+    /// 骨架分支计数必须与引擎 `branch_overview("main")` 同值：造一个真分叉
+    /// （e1→e2→e3，再 move main 回 e1 追加 e4），分支 = e1+e4 = 2。
+    #[tokio::test(flavor = "current_thread")]
+    async fn fast_message_count_matches_engine_on_fork() {
+        use rpi_harness::session::jsonl::{JsonlSessionStorage, JsonlV4Header};
+        use rpi_harness::session::memory::{CounterIdGenerator, FakeClock};
+        use rpi_harness::session::types::{ProvisionedEntry, ProvisionedKind, SessionStorage};
+
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+        let previous_mode = mode_override::swap(true);
+        {
+            let root =
+                std::env::temp_dir().join(format!("mirach-fast-count-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("--C--tmp--");
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("fork.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let fs = session_fs_for(&root).unwrap();
+            let clock = Arc::new(FakeClock::new());
+            let ids = Arc::new(CounterIdGenerator::new());
+            let header = JsonlV4Header::new(
+                "fast-count".into(),
+                1,
+                "C:\\tmp".into(),
+                None,
+                None,
+                None,
+            );
+            let storage =
+                JsonlSessionStorage::create(fs, &key, header, clock.clone(), ids.clone())
+                    .await
+                    .unwrap();
+            let message = |id: &str| ProvisionedEntry {
+                id: id.into(),
+                kind: ProvisionedKind::Message {
+                    message: rpi_ai::UserMessage::new("x", 1).into(),
+                    terminate: None,
+                },
+            };
+            for id in ["e1", "e2", "e3"] {
+                storage.append_entry(message(id), "main").await.unwrap();
+            }
+            storage.move_lane("main", Some("e1")).await.unwrap();
+            storage.append_entry(message("e4"), "main").await.unwrap();
+
+            let engine = storage.branch_overview("main").await.unwrap();
+            let fast = fast_message_count_db(&path).unwrap();
+            assert_eq!(fast, engine.message_count);
+            assert_eq!(fast, 2, "branch e1->e4 only");
+            drop(storage);
+
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+        mode_override::restore(previous_mode);
     }
 }
