@@ -8643,12 +8643,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   1 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
   双向后端补齐）；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`bc98428`；本地全量 delta =
+- **引擎提交/补丁档**：`5c24efe`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  11015 行，取代上一份 entry 前版本）。
+  11029 行，取代上一份 entry 前版本）。
 - **实机迁移证据**：
   `MIRACH_DEBUG_DB=G:/mirach-harness/.rpi/sessions/.store.redb` 跑探针 →
   `OPEN OK keys=82`、首行骨架 `("header", Some("empty"), None)`（id 已从 v1 payload
   迁出），真实库无写失败。
+- **真实默认 hot 迁移**：`C:/Users/Administrator/.rpi/sessions/.store.sqlite`
+  由 20MB 增到含 103 键（旧 sqlite 与 redb 并集），冷读探针
+  `COLD OK keys=103`、键为真实会话；总根按缺省 hot 正常加载。
 - **仍欠**：BLOB→行表转换、首次回填与首次后端补齐都是一次性成本；会话正文
   的打开/回放仍是整篇（分页接口已就绪，引擎 replay 尚未按页懒加载）。
