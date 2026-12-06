@@ -457,10 +457,27 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
     }
     let fresh = !db.exists();
     let store = if crate::session_db::session_store_backend() == "sqlite" {
-        StoreFs::Turso(Arc::new(
+        let target = StoreFs::Turso(Arc::new(
             rpi_tools::libsql_fs::TursoFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
-        ))
+        ));
+        // 从 hot 的 redb 补缺失（切回 sqlite 不丢 hot 期会话）。
+        let sibling = session_hot_path(root);
+        if sibling.exists() {
+            if let Ok(source) = rpi_tools::redb_fs::RedbFs::open(&sibling, root) {
+                let marker = root.join(".redb-imported").to_string_lossy().replace('\\', "/");
+                if let Err(e) = futures::executor::block_on(
+                    rpi_tools::hot_fs::import_missing_from_hot(
+                        &source,
+                        target.as_fs().as_ref(),
+                        &marker,
+                    ),
+                ) {
+                    eprintln!("[session] redb → sqlite 补齐失败：{e}");
+                }
+            }
+        }
+        target
     } else if crate::session_db::session_store_backend() == "hot" {
         let hot_path = session_hot_path(root);
         let hot = Arc::new(
@@ -490,10 +507,27 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
             composite,
         }
     } else {
-        StoreFs::Redb(Arc::new(
+        let target = StoreFs::Redb(Arc::new(
             rpi_tools::redb_fs::RedbFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
-        ))
+        ));
+        // 切回 redb：把 hot 期落在 sqlite 的会话补过来（只补缺失）。
+        let sibling = root.join(".store.sqlite");
+        if sibling.exists() {
+            if let Ok(source) = rpi_tools::libsql_fs::TursoFs::open(&sibling, root) {
+                let marker = root.join(".sqlite-imported").to_string_lossy().replace('\\', "/");
+                if let Err(e) = futures::executor::block_on(
+                    rpi_tools::hot_fs::import_missing_from_hot(
+                        &source,
+                        target.as_fs().as_ref(),
+                        &marker,
+                    ),
+                ) {
+                    eprintln!("[session] sqlite → redb 补齐失败：{e}");
+                }
+            }
+        }
+        target
     };
     if fresh {
         import_jsonl_root(root, &store)?;
@@ -525,7 +559,9 @@ pub fn session_store_backend() -> &'static str {
     {
         Some("sqlite") | Some("sqlite3") | Some("turso") | Some("libsql") => "sqlite",
         Some("hot") | Some("cache") => "hot",
-        _ => "redb",
+        Some("redb") => "redb",
+        // 缺省 = hot（冷库 sqlite 是唯一真相，redb 只做热缓存）。
+        _ => "hot",
     }
 }
 
@@ -1131,6 +1167,47 @@ mod store_tests {
                 b"{\"kind\":\"header\",\"id\":\"b\"}\n"
             );
             assert!(hot.meta(&root.join(".redb-imported").to_string_lossy().replace(char::from(92), "/")).unwrap().is_some());
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        });
+    }
+
+    /// 反向：切回 redb 时把 sqlite 独有会话补过来，redb 已有键不覆盖。
+    #[test]
+    fn redb_imports_missing_from_sqlite() {
+        let _guard = lock_backend();
+        let root = std::env::temp_dir().join(format!("mirach-redb-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("--C--tmp--");
+        std::fs::create_dir_all(&dir).unwrap();
+        let key_a = dir.join("a.jsonl").to_string_lossy().replace(char::from(92), "/");
+        let key_c = dir.join("c.jsonl").to_string_lossy().replace(char::from(92), "/");
+        test_mode_db(|| {
+            std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+            store_cache().lock().unwrap().clear();
+            let redb = ensure_store(&root).unwrap();
+            redb.write(&key_a, b"{\"kind\":\"header\",\"id\":\"a\",\"c\":0}\n").unwrap();
+            drop(redb);
+
+            std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+            store_cache().lock().unwrap().clear();
+            let sqlite = ensure_store(&root).unwrap();
+            sqlite.write(&key_a, b"{\"kind\":\"header\",\"id\":\"a\",\"c\":1}\n").unwrap();
+            sqlite.write(&key_c, b"{\"kind\":\"header\",\"id\":\"c\"}\n").unwrap();
+            drop(sqlite);
+
+            std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+            store_cache().lock().unwrap().clear();
+            let back = ensure_store(&root).unwrap();
+            assert!(back.read_text(&key_a).unwrap().unwrap().ends_with(b"\"c\":0}\n"));
+            assert_eq!(
+                back.read_text(&key_c).unwrap().unwrap(),
+                b"{\"kind\":\"header\",\"id\":\"c\"}\n"
+            );
+            assert!(back
+                .meta(&root.join(".sqlite-imported").to_string_lossy().replace(char::from(92), "/"))
+                .unwrap()
+                .is_some());
             std::env::remove_var("MIRACH_SESSION_BACKEND");
             let _ = std::fs::remove_dir_all(&root);
         });

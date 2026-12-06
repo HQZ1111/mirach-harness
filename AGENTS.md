@@ -8593,8 +8593,9 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `MIRACH_ENTRY_MAX_BYTES` 覆盖）逐行校验；整文件 64 MiB 守卫保留。超限 =
   `Invalid`，不静默截断。**旧 BLOB 会话首次 append 会一次性转行表**（此后不再
   整块重写）；转换时超限同样报错。
-- **redb 热层**：`rpi_tools::hot_fs::HotCacheFs`（`MIRACH_SESSION_BACKEND=hot`
-  启用，冷库 = `.store.sqlite` 唯一真相，热缓存 = `.store.redb`）。只缓存
+- **redb 热层（缺省后端）**：`rpi_tools::hot_fs::HotCacheFs`（缺省即 hot；
+  `MIRACH_SESSION_BACKEND=redb` 显式退回纯 redb）。冷库 = `.store.sqlite`
+  唯一真相，热缓存 = `.store.redb`。只缓存
   ≤`MIRACH_HOT_MAX_BYTES`（默认 2 MiB）的整段读，缓存体 = `[mtime LE][bytes]`
   且命中要求与冷库当前 `(size, mtime)` 一致；写路径**冷写成功后**才失效热键，
   不存在热层更新的窗口。超过 256 个热文件按 mtime 最旧淘汰。元数据/前缀/
@@ -8615,6 +8616,12 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   标记）。戳记判据要求毫秒值 1e12..4e12 且载荷以 `{` 开头（裸 JSON 前 8
   字节 ≈4e18，单看 `>1e12` 会误剥）。库后端无目录行，键枚举走新增的
   `list_file_keys_recursive`。
+- **双向可逆**：切到 sqlite 时也从 redb 补缺失；显式切回 redb 时从 sqlite
+  补缺失（`.sqlite-imported`）。所有方向都只补缺失，不覆盖、可反复执行。
+- **libsql 两个语义坑（默认切 hot 后才暴露）**：`list_dir` 原先把 dirs 行
+  当普通 File 上报，仓库的递归列举看不到子目录（所有 selector 会话列不出）；
+  已按 Directory 上报并与 redb 对齐。`create_dir` 原先忽略 recursive；已补
+  祖先插入。**新后端直接复刻 redb 的目录语义，不要只实现文件面。**
 - **redb 行表换名 `entries_v2`**（实机坑）：redb 按值类型校验表，给
   `entries` 加列后旧六字段表 `open_table` 直接报类型不符，所有写入失败
   （测试形状 `Kind(NotFound)`）。当前表名 `entries_v2`，open 时把 v1 / 过渡
@@ -8632,17 +8639,16 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **验证**：rpi-tools 190 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
   的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限/旧
   BLOB 转换/元数据回填）全过；harness `redb_fs_compat_tests` 3/3；
-  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 783 过 /
-  1 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读）；
-  npm test 1210 过；
+  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 784 过 /
+  1 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
+  双向后端补齐）；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`0978f31`；本地全量 delta =
+- **引擎提交/补丁档**：`bc98428`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  10969 行，取代上一份 entry 前版本）。
+  11015 行，取代上一份 entry 前版本）。
 - **实机迁移证据**：
-  `MIRACH_DEBUG_DB=G:mirach-harness.rpisessions.store.redb` 跑探针 →
+  `MIRACH_DEBUG_DB=G:/mirach-harness/.rpi/sessions/.store.redb` 跑探针 →
   `OPEN OK keys=82`、首行骨架 `("header", Some("empty"), None)`（id 已从 v1 payload
   迁出），真实库无写失败。
-- **仍欠**：BLOB→行表转换与首次回填都是一次性成本；hot 后端默认仍关
-  （`redb` 是缺省）；会话正文的打开/回放仍是整篇（分页接口已就绪，引擎
-  replay 尚未按页懒加载）。
+- **仍欠**：BLOB→行表转换、首次回填与首次后端补齐都是一次性成本；会话正文
+  的打开/回放仍是整篇（分页接口已就绪，引擎 replay 尚未按页懒加载）。
