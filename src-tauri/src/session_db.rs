@@ -708,6 +708,58 @@ pub fn fast_message_count_db(path: &Path) -> Result<u64, String> {
     Ok(count)
 }
 
+/// 库模式下取**文件顺序首条 user 文本**（非活动会话自动命名的原料）。
+///
+/// 骨架只筛 `entry/message`，再按 `ord` 分页取那一条 payload——不整篇回放。
+/// 与 jsonl 分支同判据：20 000 条 / 4 MiB 上限，非 JSON、非 user、无文本都跳过。
+pub fn first_user_text_db(path: &Path) -> Result<Option<String>, String> {
+    if !session_store_is_db() {
+        return Err("jsonl mode".into());
+    }
+    let skeleton = entry_skeleton_db(path)?;
+    let mut total = 0usize;
+    for (index, row) in skeleton.iter().enumerate() {
+        if index >= 20_000 || total > 4 * 1024 * 1024 {
+            return Ok(None);
+        }
+        total += row.len as usize;
+        if row.kind != "entry" || row.entry_type.as_deref() != Some("message") {
+            continue;
+        }
+        let (rows, _) = entry_page_db(path, row.ord, 1)?;
+        let Some(line) = rows.first() else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&line.bytes) else {
+            continue;
+        };
+        let Some(message) = value.get("message") else {
+            continue;
+        };
+        if message.get("role").and_then(|v| v.as_str()) != Some("user") {
+            continue;
+        }
+        let text = match message.get("content") {
+            Some(serde_json::Value::String(s)) => s.clone(),
+            Some(serde_json::Value::Array(items)) => {
+                let mut out = String::new();
+                for item in items {
+                    if item.get("type").and_then(|v| v.as_str()) != Some("text") {
+                        continue;
+                    }
+                    if let Some(t) = item.get("text").and_then(|v| v.as_str()) {
+                        out.push_str(t);
+                    }
+                }
+                out
+            }
+            _ => String::new(),
+        };
+        return Ok(if text.is_empty() { None } else { Some(text) });
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod store_tests {
     use super::*;
@@ -905,6 +957,73 @@ mod store_tests {
             assert_eq!(fast, engine.message_count);
             assert_eq!(fast, 2, "branch e1->e4 only");
             drop(storage);
+
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+        mode_override::restore(previous_mode);
+    }
+
+    /// 自动命名走骨架 + 单行分页：跳过 assistant，取文件顺序首条 user 文本；
+    /// 空文本视为 null。
+    #[tokio::test(flavor = "current_thread")]
+    async fn first_user_text_uses_paged_read() {
+        use rpi_harness::session::jsonl::{JsonlSessionStorage, JsonlV4Header};
+        use rpi_harness::session::memory::{CounterIdGenerator, FakeClock};
+        use rpi_harness::session::types::{ProvisionedEntry, ProvisionedKind, SessionStorage};
+
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+        let previous_mode = mode_override::swap(true);
+        {
+            let root = std::env::temp_dir().join(format!("mirach-first-user-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("--C--tmp--");
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("title.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let fs = session_fs_for(&root).unwrap();
+            let clock = Arc::new(FakeClock::new());
+            let ids = Arc::new(CounterIdGenerator::new());
+            let header = JsonlV4Header::new("title".into(), 1, "C:\\tmp".into(), None, None, None);
+            let storage =
+                JsonlSessionStorage::create(fs, &key, header, clock.clone(), ids.clone())
+                    .await
+                    .unwrap();
+            let text = |text: &str| ProvisionedEntry {
+                id: format!("e-{text}"),
+                kind: ProvisionedKind::Message {
+                    message: rpi_ai::UserMessage::new(text, 1).into(),
+                    terminate: None,
+                },
+            };
+            storage
+                .append_entry(
+                    ProvisionedEntry {
+                        id: "model".into(),
+                        kind: ProvisionedKind::ModelChange {
+                            provider: "p".into(),
+                            model_id: "m".into(),
+                        },
+                    },
+                    "main",
+                )
+                .await
+                .unwrap();
+            storage.append_entry(text("hello title"), "main").await.unwrap();
+            storage.append_entry(text("second"), "main").await.unwrap();
+            drop(storage);
+
+            assert_eq!(
+                first_user_text_db(&path).unwrap().as_deref(),
+                Some("hello title")
+            );
+            assert_eq!(
+                crate::pi_session::PiEngine::first_user_text_at_path(&key)
+                    .unwrap()
+                    .as_deref(),
+                Some("hello title")
+            );
 
             std::env::remove_var("MIRACH_SESSION_BACKEND");
             let _ = std::fs::remove_dir_all(&root);

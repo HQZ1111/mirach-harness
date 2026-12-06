@@ -2692,6 +2692,16 @@ fn prompt_inner(
             let facts = self.shared.rt.block_on(async {
                 let mut out = Vec::with_capacity(pending.len());
                 for (path, len, mtime_ms) in &pending {
+                    // 快路径：骨架分支计数 + 摘要名字；不具备再回放。
+                    if let Ok(count) = crate::session_db::fast_message_count_db(path) {
+                        let name = Some(rpi_cli::session::summarize_session_file(path).name);
+                        let stats = Some(rpi_harness::session::types::SessionStats {
+                            message_count: count,
+                            ..Default::default()
+                        });
+                        out.push((path.clone(), *len, *mtime_ms, name, stats));
+                        continue;
+                    }
                     let storage = match JsonlSessionStorage::read_snapshot(
                         fs.clone(),
                         &path.to_string_lossy(),
@@ -3068,6 +3078,9 @@ fn prompt_inner(
     /// （返回 None），不是文件损坏。
     pub fn first_user_text_at_path(path: &str) -> Result<Option<String>, String> {
         use std::io::BufRead;
+        if crate::session_db::session_store_is_db() {
+            return crate::session_db::first_user_text_db(std::path::Path::new(path));
+        }
         let file = std::fs::File::open(path)
             .map_err(|e| format!("会话文件无法打开（{path}）：{e}"))?;
         let reader = std::io::BufReader::new(file);
