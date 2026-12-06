@@ -471,6 +471,15 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
             rpi_tools::libsql_fs::TursoFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
         );
+        // 旧 redb 库 / 既有热缓存 → 冷库缺失键单向补齐（marker 幂等）。
+        let marker = root.join(".redb-imported").to_string_lossy().replace('\\', "/");
+        if let Err(e) = futures::executor::block_on(rpi_tools::hot_fs::import_missing_from_hot(
+            hot.as_ref(),
+            cold.as_ref(),
+            &marker,
+        )) {
+            eprintln!("[session] hot 冷库补齐失败：{e}");
+        }
         let composite = Arc::new(rpi_tools::hot_fs::HotCacheFs::new(
             Arc::clone(&hot) as Arc<dyn rpi_tools::FileSystem>,
             Arc::clone(&cold) as Arc<dyn rpi_tools::FileSystem>,
@@ -1084,5 +1093,46 @@ mod store_tests {
             let _ = std::fs::remove_dir_all(&root);
         }
         mode_override::restore(previous_mode);
+    }
+
+    /// 切到 hot 时把旧 redb 的会话补进冷库；冷库已有的键不被旧副本覆盖。
+    #[test]
+    fn hot_import_fills_cold_without_overwriting() {
+        let _guard = lock_backend();
+        let root = std::env::temp_dir().join(format!("mirach-hot-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("--C--tmp--");
+        std::fs::create_dir_all(&dir).unwrap();
+        let key_a = dir.join("a.jsonl").to_string_lossy().replace(char::from(92), "/");
+        let key_b = dir.join("b.jsonl").to_string_lossy().replace(char::from(92), "/");
+        test_mode_db(|| {
+            // 1) sqlite 冷库先有一条 A。
+            std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+            store_cache().lock().unwrap().clear();
+            let cold = ensure_store(&root).unwrap();
+            cold.write(&key_a, b"{\"kind\":\"header\",\"id\":\"a\",\"c\":1}\n").unwrap();
+            drop(cold);
+
+            // 2) 旧 redb 里有旧 A 和独有 B。
+            std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+            store_cache().lock().unwrap().clear();
+            let old = ensure_store(&root).unwrap();
+            old.write(&key_a, b"{\"kind\":\"header\",\"id\":\"a\",\"c\":0}\n").unwrap();
+            old.write(&key_b, b"{\"kind\":\"header\",\"id\":\"b\"}\n").unwrap();
+            drop(old);
+
+            // 3) 切 hot：只补缺失的 B，A 保持冷库内容。
+            std::env::set_var("MIRACH_SESSION_BACKEND", "hot");
+            store_cache().lock().unwrap().clear();
+            let hot = ensure_store(&root).unwrap();
+            assert!(hot.read_text(&key_a).unwrap().unwrap().ends_with(b"\"c\":1}\n"));
+            assert_eq!(
+                hot.read_text(&key_b).unwrap().unwrap(),
+                b"{\"kind\":\"header\",\"id\":\"b\"}\n"
+            );
+            assert!(hot.meta(&root.join(".redb-imported").to_string_lossy().replace(char::from(92), "/")).unwrap().is_some());
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        });
     }
 }
