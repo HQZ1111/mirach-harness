@@ -819,6 +819,27 @@ mod store_tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// 真实根的手工探针：`MIRACH_DEBUG_ROOT=<sessions root>` + `--ignored`。
+    /// 以默认 hot 打开该根并打印补齐后的键数（供实机验证用）。
+    #[test]
+    #[ignore]
+    fn debug_import_real_root() {
+        let _guard = lock_backend();
+        let Ok(root) = std::env::var("MIRACH_DEBUG_ROOT") else {
+            return;
+        };
+        let root = std::path::PathBuf::from(root);
+        std::env::remove_var("MIRACH_SESSION_BACKEND");
+        test_mode_db(|| {
+            let store = ensure_store(&root).unwrap();
+            let prefix = format!("{}/", root.to_string_lossy().replace('\\', "/"));
+            let keys = store.list_prefix(&prefix).unwrap();
+            println!("IMPORTED keys={}", keys.len());
+            let marker = root.join(".redb-imported").to_string_lossy().replace('\\', "/");
+            assert!(store.meta(&marker).unwrap().is_some(), "marker missing");
+        });
+    }
+
     /// sqlite 后端（Turso/libSQL 同构 schema）的宿主读面：写 → 前缀读 →
     /// 元数据 → 整读 → 扫描。库键与宿主索引的路径键同形（`\` 归一成 `/`）。
     #[test]

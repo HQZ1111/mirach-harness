@@ -8636,20 +8636,22 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **尾部预览（peek_session_tail）也按存储模式分流**：库模式骨架倒序取尾段、
   逐行分页取回后复用原父链裁剪（`finish_peek_chain`）；原实现纯 `std::fs`，
   db 模式必然失败。非库内路径（jsonl 文件）仍走文件版。
-- **验证**：rpi-tools 190 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
+- **验证**：rpi-tools 191 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
   的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限/旧
   BLOB 转换/元数据回填）全过；harness `redb_fs_compat_tests` 3/3；
   rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 784 过 /
-  1 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
+  2 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
   双向后端补齐）；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`5c24efe`；本地全量 delta =
+- **引擎提交/补丁档**：`55941a1`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  11029 行，取代上一份 entry 前版本）。
+  11037 行，取代上一份 entry 前版本）。
 - **实机迁移证据**：
   `MIRACH_DEBUG_DB=G:/mirach-harness/.rpi/sessions/.store.redb` 跑探针 →
   `OPEN OK keys=82`、首行骨架 `("header", Some("empty"), None)`（id 已从 v1 payload
   迁出），真实库无写失败。
+- **真实 profile 根迁移**：`风格和/sessions` 经 `MIRACH_DEBUG_ROOT` 探针
+  `IMPORTED keys=9`，`.store.sqlite` 落到 1.7MB、WAL 文件消失（开库截断）。
 - **真实默认 hot 迁移**：`C:/Users/Administrator/.rpi/sessions/.store.sqlite`
   由 20MB 增到含 103 键（旧 sqlite 与 redb 并集），冷读探针
   `COLD OK keys=103`、键为真实会话；总根按缺省 hot 正常加载。
