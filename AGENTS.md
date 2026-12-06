@@ -8467,6 +8467,9 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 
 ### 2026-12-06（六十七）db 会话存储：sqlite（Turso 同构）后端 + 索引合流缓存
 
+> （六十八）已把 rusqlite 整个摘掉、sqlite 就是 libSQL 驱动；本节"rusqlite
+> 驱动"的记述按当时状态保留。
+
 （六十六）的 db 模式本轮补到可用；索引侧"插件轮询 × 全量重扫"的并发堆积
 是整应用 segfault 前的唯一相关异常，已用合流缓存 + 前缀读压掉。
 
@@ -8505,38 +8508,46 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **切回默认**：`.jsonl.imported` → `.jsonl` 改名（本轮已恢复 100 个文件，
   186 个 `.jsonl` 可用）；`.store.redb|.store.sqlite` 留着无碍。
 
-### 2026-12-06（六十八）默认切库（redb）+ turso 后端定案：libsql 与 rusqlite 不能同进程
+### 2026-12-06（六十八）唯一 SQL 方言 = libSQL：rusqlite 全数摘除（生产级，不兜底）
 
-用户："做啊，我要 Turso + redb"。本轮把库模式设为**默认**，并给出 Turso 后端
-的定案（结论（六十八·三）：**turso = rusqlite + Turso 同构 schema**，
-`libsql` crate 留在引擎 feature 里但应用不链接）。
+用户："你来决定，不要做简单版的，要生产级的，不要兜底策略"。定案并落地：**应用
+里只存在一个 SQLite 实现 = libSQL（Turso 自家引擎）**，`rusqlite` 与
+`libsqlite3-sys` 从引擎与宿主的依赖图里完全删除（lockfile 中 0 条）。
 
-- **默认 = 库**：`session_store_is_db()` 缺省 true（引擎 `rpi-cli::session`
-  与宿主 `session_db` 同一判据）；`MIRACH_SESSION_STORE=jsonl|file|off|0|false`
-  显式回退 JSONL。宿主与引擎**必须同时改**，否则一边库一边 JSONL。
-- **镜像默认关**：`MIRACH_SESSION_DB` 未设 = off（库本身就是权威存储，镜像
-  只重复写一份）；要镜像（导出/校验用）显式 `redb|sqlite`。
-- **libsql（Turso 自家驱动）实现完成但未接入应用**：
-  `crates/rpi-tools/src/libsql_fs.rs`（feature `libsql-fs`，libsql 0.10 本地
-  模式）：与 sql_fs 同一 schema/语句；并发实测踩过三件事并已修——① 两个
-  `Database` 同开一个文件 → SIGSEGV（改为进程内按路径共享一个
-  `Database`+一个连接）；② `Connection` 克隆共享底层且非线程安全 →
-  `tokio::sync::Mutex` 串行（async 面持锁、sync 面 `block_on`；**tokio Mutex
-  不可重入**，事务里再 alias 加锁会死锁，故有 `read_file_on` 这类持锁变体）；
-  ③ `sqlite3_config(SERIALIZED)` 必须抢在任何 sqlite 初始化之前（libsql 自己
-  断言），`ensure_initialized()` 在 `TursoFs::open` 与进程启动时兜底。
-  单测 + 跨线程压测 + JSONL-over-libsql conformance 全过。
-- **⚠️ 定案原因（重要）：同一个二进制里 libsql-ffi 与 libsqlite3-sys 都是
-  bundled sqlite，C 符号 `sqlite3_*` 同名冲突**。谁先初始化决定全部调用的
-  落点：libsql 先初始化后 rusqlite（宿主 groups/rooms 用）会 SIGSEGV；反过来
-  libsql 又断言炸。实测表现为"读会话读到一半 139"、位置漂移、无 panic 无
-  WER 事件。**宿主同时依赖 rusqlite 无法避免**，所以应用侧 `turso|libsql`
-  别名落到 rusqlite 驱动（schema 与 libSQL/Turso 同构，语句不变）——是
-  "Turso 同构"而不是"真连 Turso"。要走**远端** Turso 得另立一档：去掉宿主
-  的 rusqlite（groups/rooms/peer_runs 迁 libsql）或给一侧 C 符号加前缀。
-- **保留的兜底**：`main()` 的 `install_segv_probe()`（signal(SIGSEGV) +
-  `Backtrace::force_capture`，打印 `[segv]` 后 exit 139）——本轮定位就靠它和
-  `[probe]` 行；`[probe]` 行已随收尾删除，segv 钩子留下。
-- **本轮回归**：默认（redb）与 `MIRACH_SESSION_BACKEND=turso`（=sqlite 驱动）
-  实机各 2×60s（共 4 次，全部活到超时、0 索引错误）；`.store.turso`（libsql
-  实验产物）已删，后端统一用 `.store.sqlite`。
+- **为什么必须二选一**：libsql-ffi 与 libsqlite3-sys 都编译 bundled sqlite，
+  C 符号 `sqlite3_*` 同名。谁先初始化决定全部调用的落点：libsql 先、rusqlite
+  后用 → SIGSEGV（读到一半 139、位置漂移、无 panic）；rusqlite 先 → libsql 的
+  `sqlite3_config(SERIALIZED)` 断言 abort。两者并存必然踩。
+- **`rpi_tools::sql`（feature `libsql-fs`）= rusqlite 形状的同步外壳**：
+  `Connection`（`parking_lot::ReentrantMutex` 串行——可重入成立
+  `&transaction → &Connection`；其它线程在事务期间阻塞，等于 `&mut` 借用语义）、
+  `Transaction`（Drop 未提交 = 回滚）、`Statement`/`Rows`/`MappedRows`、
+  `params!`/`ToSql`/`FromSql`/`OptionalExtension`/`OpenFlags`/
+  `TransactionBehavior`/`Error::SqliteFailure(code)`（约束冲突按低位码识别）。
+  内部 `futures::executor::block_on`（本地驱动不依赖执行器）。**同步外壳不得在
+  `futures::executor::block_on` 内层再调用**（内层 LocalPool panic）。
+- **迁移面**：引擎 `host/**`（17 文件）、`rpi-durable` sqlite backend、宿主
+  `pi_groups / pi_peer_runs / hosted_rooms/**`；导入行 `rusqlite::*` →
+  `rpi_tools::sql::*`，`params![]`/裸 `[]` 参数改 `()`，`set_limit(LENGTH)`
+  删除（libsql crate 不暴露；`MAX_RECORD_BYTES` 的 Rust 侧检查仍在）。
+- **db 模式的会话面收口（本轮新发现的文件假设）**：`summarize_session_file`、
+  `session_metadata_at`、`list_entries_sync`、fork/import 的 staged 拷贝与
+  publish、TUI 的 import 源存在性、选择器 containment、锁检查全部按模式走
+  （库内前缀/尾窗读、fs 内重命名、lease 表判锁）。配套补齐 fs 语义：入参统一
+  `fs_key` 归一、`list_dir` 报 Directory、`create_dir(recursive)` 建祖先、
+  `read_bytes_prefix_sync`/`read_bytes_range_sync`/`is_dir_sync`/
+  `lease_held_sync`；写库的 mtime 改为**进程内单调递增**（毫秒同刻会导致排序
+  平局）；进程内按归一化根共享一个 `Database`。
+- **Windows 两处真修**（原本就红）：bucket 名编码先剥掉 `\\?\` 前缀并把
+  `? * " < > |` 映射为 `-`（文件模式建目录 os error 123）；profile 的 shell
+  支持非绝对路径（按 PATH 解析，Windows 试 `.exe`），解析不到才拒绝。
+- **默认与开关**：`session_store_is_db()` 缺省 true，`MIRACH_SESSION_STORE=jsonl`
+  显式回退；`MIRACH_SESSION_BACKEND=redb|sqlite`（turso|libsql 是 sqlite 的
+  别名，均走 libSQL）；镜像 `MIRACH_SESSION_DB` 缺省关。文件 `.store.sqlite`
+  （libSQL/SQLite 格式，旧 rusqlite 库可直接开）。
+- **验证**：引擎 lib 1424 过 / 3 ignored；`experimental_durable_cli` 9 过
+  （该组逐字节断言 JSONL 语义，固定用 `MIRACH_SESSION_STORE=jsonl`）；
+  `native_durable` 那组 integration 仍是**既有** fixture 构建失败
+  （plugin_stub.dll 未产出，与方言无关）；宿主 776 过；实机默认/turso 各 2×45s
+  全活、0 索引错误、无 segv。
+- **已知取舍**：libsql 本地驱动无 `set_limit`；`Rows` 立即物化（rusqlite 惰性）。

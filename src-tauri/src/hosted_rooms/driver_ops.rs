@@ -19,7 +19,7 @@
 //!    的任务（必须先对账），且该任务必须是队列里**下一个**（按事件序）。
 //!    这保证同一房间同一时刻只有一个在跑。
 
-use rusqlite::Connection;
+use rpi_tools::sql::Connection;
 use serde_json::{json, Value};
 
 use super::common;
@@ -191,7 +191,7 @@ pub fn start_task(
     cancel_generation(expected_cancel_generation)?;
     let now = timestamp(now)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     require_active_lease(&tx, lease, now)?;
 
     let row = load_task(&tx, identity)?;
@@ -251,7 +251,7 @@ pub fn start_task(
          SET status='running', execution_generation=?, run_gateway_id=?, run_process_generation=?,
              run_lease_generation=?, started_at=?, updated_at=?
          WHERE room_id=? AND task_id=? AND status='queued' AND cancel_generation=?",
-        rusqlite::params![
+        rpi_tools::sql::params![
             execution_generation,
             lease.gateway_id,
             lease.process_generation,
@@ -298,7 +298,7 @@ pub fn settle_task(
     let now = timestamp(now)?;
     let result_json = settlement_result(status, result)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
 
     // 租约 fence（含归属检查）
     let Some(current) = read_lease(&tx, &attempt.lease.room_id)? else {
@@ -322,7 +322,7 @@ pub fn settle_task(
              WHERE room_id=? AND task_id=? AND status='running'
                AND execution_generation=? AND cancel_generation=? AND {RUN_FENCE}"
         ),
-        rusqlite::params![
+        rpi_tools::sql::params![
             status,
             settlement_id,
             status,
@@ -366,7 +366,7 @@ pub fn cancel_task(
     cancel_generation(expected_cancel_generation)?;
     let now = timestamp(now)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     let row = load_task(&tx, identity)?;
 
     if TERMINAL_STATUSES.contains(&row.status.as_str()) {
@@ -392,7 +392,7 @@ pub fn cancel_task(
         "UPDATE hosted_room_driver_tasks
          SET status='cancelled', cancel_generation=?, cancel_id=?, terminal_at=?, updated_at=?
          WHERE room_id=? AND task_id=? AND status IN ('queued','deferred') AND cancel_generation=?",
-        rusqlite::params![
+        rpi_tools::sql::params![
             expected_cancel_generation + 1,
             cancel_id,
             now,
@@ -428,7 +428,7 @@ pub fn begin_task_cancel(
     cancel_generation(expected_cancel_generation)?;
     let now = timestamp(now)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     let row = load_task(&tx, identity)?;
 
     if TERMINAL_STATUSES.contains(&row.status.as_str()) || row.status == "queued" {
@@ -449,7 +449,7 @@ pub fn begin_task_cancel(
          SET status='stopping', cancel_generation=?, cancel_id=?, updated_at=?
          WHERE room_id=? AND task_id=? AND status IN ('running','stopping','indeterminate','deferred')
            AND cancel_generation=?",
-        rusqlite::params![
+        rpi_tools::sql::params![
             expected_cancel_generation + 1,
             cancel_id,
             now,
@@ -481,7 +481,7 @@ pub fn complete_task_cancel(
     let cancel_id = identifier(cancel_id, "cancel_id")?;
     let now = timestamp(now)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     let row = load_task(&tx, identity)?;
 
     // 上游：(status, cancel_id, cancel_generation) 必须精确等于 (stopping, cancel_id, expected)
@@ -499,7 +499,7 @@ pub fn complete_task_cancel(
         "UPDATE hosted_room_driver_tasks
          SET status='cancelled', terminal_at=?, updated_at=?
          WHERE room_id=? AND task_id=? AND status='stopping' AND cancel_id=? AND cancel_generation=?",
-        rusqlite::params![
+        rpi_tools::sql::params![
             now,
             now,
             identity.room_id,
@@ -531,7 +531,7 @@ fn generation_transition(
     expected_execution_generation: i64,
     expected_cancel_generation: i64,
     now: f64,
-    set_params: &[&dyn rusqlite::ToSql],
+    set_params: &[&dyn rpi_tools::sql::ToSql],
 ) -> DriverResult<DriverTask> {
     expected_generations(lease, identity, expected_execution_generation, expected_cancel_generation)?;
     let now = timestamp(now)?;
@@ -540,11 +540,11 @@ fn generation_transition(
         .ok_or_else(|| DriverStateError::new(ERR_VALIDATION, "unknown generation transition"))?;
     let sql = super::driver::generation_update_sql(transition);
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     require_active_lease(&tx, lease, now)?;
 
     // 拼参数：set_params + (room, task, execution_generation, cancel_generation)
-    let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+    let mut params: Vec<Box<dyn rpi_tools::sql::ToSql>> = Vec::new();
     for p in set_params {
         params.push(Box::new(ToSqlRef(p)));
     }
@@ -552,7 +552,7 @@ fn generation_transition(
     params.push(Box::new(identity.task_id.clone()));
     params.push(Box::new(expected_execution_generation));
     params.push(Box::new(expected_cancel_generation));
-    let refs: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+    let refs: Vec<&dyn rpi_tools::sql::ToSql> = params.iter().map(|p| p.as_ref()).collect();
 
     let affected = tx.execute(&sql, refs.as_slice())?;
     if affected != 1 {
@@ -565,10 +565,10 @@ fn generation_transition(
 }
 
 /// 把 `&dyn ToSql` 包成可装箱的 `ToSql`（借用转拥有）。
-struct ToSqlRef<'a>(&'a dyn rusqlite::ToSql);
+struct ToSqlRef<'a>(&'a dyn rpi_tools::sql::ToSql);
 
-impl rusqlite::ToSql for ToSqlRef<'_> {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
+impl rpi_tools::sql::ToSql for ToSqlRef<'_> {
+    fn to_sql(&self) -> rpi_tools::sql::Value {
         self.0.to_sql()
     }
 }
@@ -778,7 +778,7 @@ pub fn mark_attempt_indeterminate(
     check_same_room(lease, &attempt.identity)?;
     let now = timestamp(now)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     require_active_lease(&tx, lease, now)?;
 
     let row = load_task(&tx, &attempt.identity)?;
@@ -794,7 +794,7 @@ pub fn mark_attempt_indeterminate(
     tx.execute(
         "UPDATE hosted_room_driver_tasks SET status='indeterminate', indeterminate_at=?, updated_at=?
          WHERE room_id=? AND task_id=? AND status='running' AND execution_generation=? AND cancel_generation=?",
-        rusqlite::params![
+        rpi_tools::sql::params![
             now,
             now,
             attempt.identity.room_id,
@@ -825,7 +825,7 @@ pub fn recover_room(
 ) -> DriverResult<RecoveredRoom> {
     let now = timestamp(now)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     require_active_lease(&tx, lease, now)?;
 
     // 先把不属于我的 running 全标成 indeterminate
@@ -836,7 +836,7 @@ pub fn recover_room(
             "UPDATE hosted_room_driver_tasks SET status='indeterminate', indeterminate_at=?, updated_at=?
              WHERE {foreign}"
         ),
-        rusqlite::params![
+        rpi_tools::sql::params![
             now,
             now,
             lease.room_id,
@@ -853,7 +853,7 @@ pub fn recover_room(
              WHERE room_id=?1 AND status=?2 {TASK_ORDER}"
         );
         let mut stmt = tx.prepare(&sql)?;
-        let rows = stmt.query_map(rusqlite::params![lease.room_id, status], |row| {
+        let rows = stmt.query_map(rpi_tools::sql::params![lease.room_id, status], |row| {
             Ok(TaskIdentity {
                 room_id: row.get(0)?,
                 task_id: row.get(1)?,
@@ -861,7 +861,7 @@ pub fn recover_room(
                 turn_id: row.get(3)?,
             })
         })?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
     };
 
     let queued = read_ids("queued")?;
@@ -929,14 +929,14 @@ pub fn prune_published_terminal_tasks(
     let now = timestamp(now)?;
     let cutoff = now - retention_seconds;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
 
     // 1) 超过保留期的终态任务
     let mut removed = tx.execute(
         "DELETE FROM hosted_room_driver_tasks
          WHERE room_id=?1 AND status IN ('settled','failed','cancelled')
            AND terminal_at IS NOT NULL AND terminal_at < ?2",
-        rusqlite::params![room_id, cutoff],
+        rpi_tools::sql::params![room_id, cutoff],
     )?;
 
     // 2) 超出条数上限的最老终态任务
@@ -954,7 +954,7 @@ pub fn prune_published_terminal_tasks(
                 WHERE room_id=?1 AND status IN ('settled','failed','cancelled')
                 ORDER BY terminal_at ASC, task_id ASC LIMIT ?2
              )",
-            rusqlite::params![room_id, overflow],
+            rpi_tools::sql::params![room_id, overflow],
         )?;
     }
 
@@ -1453,9 +1453,7 @@ mod tests {
         conn.execute(
             "UPDATE hosted_room_driver_tasks SET status='running', execution_generation=1,
                 run_gateway_id='gw-other', run_process_generation='proc-old', run_lease_generation=9,
-                started_at=100.0, updated_at=100.0 WHERE task_id='t1'",
-            [],
-        )
+                started_at=100.0, updated_at=100.0 WHERE task_id='t1'", (), )
         .unwrap();
 
         let recovered = recover_room(&mut conn, &lease, 200.0).unwrap();

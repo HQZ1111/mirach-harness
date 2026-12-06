@@ -20,7 +20,7 @@
 //! ⏳ 未移植（依赖 `append_event` 的 payload-as-function 能力与附件/事件重写）：
 //! `set_room_context`、`post_scheduled_message`、`groups_state_result`。
 
-use rusqlite::Connection;
+use rpi_tools::sql::Connection;
 use serde_json::{json, Map, Value};
 
 use super::store::{HostedRoomError, RoomResult};
@@ -159,7 +159,7 @@ pub fn latest_context(
     room_id: &str,
     before_seq: Option<i64>,
 ) -> RoomResult<RoomContext> {
-    let (sql, params): (&str, Vec<Box<dyn rusqlite::ToSql>>) = match before_seq {
+    let (sql, params): (&str, Vec<Box<dyn rpi_tools::sql::ToSql>>) = match before_seq {
         Some(seq) => (
             "SELECT payload_json FROM hosted_room_events
              WHERE room_id=?1 AND kind=?2 AND seq<?3 ORDER BY seq DESC LIMIT 1",
@@ -180,7 +180,7 @@ pub fn latest_context(
     };
 
     let mut stmt = conn.prepare(sql)?;
-    let params_ref: Vec<&dyn rusqlite::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+    let params_ref: Vec<&dyn rpi_tools::sql::ToSql> = params.iter().map(|p| p.as_ref()).collect();
     let row: Option<String> = stmt
         .query_row(params_ref.as_slice(), |row| row.get(0))
         .ok();

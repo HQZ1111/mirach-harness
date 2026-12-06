@@ -15,7 +15,8 @@
 
 use std::path::PathBuf;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rpi_tools::sql::{Connection, OptionalExtension};
+use rpi_tools::sql_params as params;
 use serde_json::{json, Value};
 
 use crate::pi_paths;
@@ -237,7 +238,7 @@ fn prune(conn: &Connection, timestamp: f64) -> Result<(), String> {
             |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
         )
         .map_err(|e| e.to_string())?
-        .collect::<rusqlite::Result<Vec<_>>>()
+        .collect::<rpi_tools::sql::Result<Vec<_>>>()
         .map_err(|e| e.to_string())?;
     drop(stmt);
     for (scope, key) in stale {

@@ -25,7 +25,7 @@
 //! 存储连接（`open_sqlite` / `connect` / `transaction`）见 `store` 模块——上游
 //! 它们转调 `hermes_cli.sqlite_util`，宿主对偶是 `rusqlite`（版本与 rpi 同源）。
 
-use rusqlite::Connection;
+use rpi_tools::sql::Connection;
 use serde_json::Value;
 
 /// 上游 `IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")`。
@@ -317,7 +317,7 @@ pub fn clock(now: Option<f64>) -> f64 {
 /// 上游 `fenced_update()`：CAS UPDATE，**不是恰好一行 = fence 丢失**。
 ///
 /// 返回受影响的错误（调用方自己拼上游的固定文案，保持字节一致）。
-pub fn fenced_update(conn: &Connection, sql: &str, params: &[&dyn rusqlite::ToSql]) -> Result<()> {
+pub fn fenced_update(conn: &Connection, sql: &str, params: &[&dyn rpi_tools::sql::ToSql]) -> Result<()> {
     let affected = conn
         .execute(sql, params)
         .map_err(|e| FieldError(e.to_string()))?;
@@ -344,7 +344,7 @@ pub fn table_columns(conn: &Connection, table: &str) -> std::collections::BTreeS
     let Ok(mut stmt) = conn.prepare(&sql) else {
         return columns;
     };
-    let Ok(rows) = stmt.query_map([], |row| row.get::<_, String>(1)) else {
+    let Ok(rows) = stmt.query_map((), |row| row.get::<_, String>(1)) else {
         return columns;
     };
     for name in rows.flatten() {

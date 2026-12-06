@@ -44,7 +44,7 @@
 //! fenced 更新、创建/查询任务、租约 get/acquire/release。
 //! ⏳ 未移植：`settle` / `stop` / `cancel` / reconcile 的高层封装（P3 第二批）。
 
-use rusqlite::{Connection, OptionalExtension};
+use rpi_tools::sql::{Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::common;
@@ -163,8 +163,8 @@ impl From<HostedRoomError> for DriverStateError {
     }
 }
 
-impl From<rusqlite::Error> for DriverStateError {
-    fn from(value: rusqlite::Error) -> Self {
+impl From<rpi_tools::sql::Error> for DriverStateError {
+    fn from(value: rpi_tools::sql::Error) -> Self {
         Self::new("driver-state", value.to_string())
     }
 }
@@ -209,9 +209,9 @@ const TASKS_DDL: &str = "CREATE TABLE IF NOT EXISTS hosted_room_driver_tasks (
 
 /// 建 driver 两张表 + 索引（幂等）。上游 `_initialize_schema`。
 pub fn initialize_driver_schema(conn: &Connection) -> DriverResult<()> {
-    conn.execute(LEASES_DDL, [])?;
-    conn.execute(TASKS_DDL, [])?;
-    conn.execute(TASK_INDEX_SQL, [])?;
+    conn.execute(LEASES_DDL, ())?;
+    conn.execute(TASKS_DDL, ())?;
+    conn.execute(TASK_INDEX_SQL, ())?;
     Ok(())
 }
 
@@ -238,7 +238,7 @@ pub fn validate_driver_schema(conn: &Connection) -> DriverResult<()> {
     for table in ["hosted_room_driver_leases", "hosted_room_driver_tasks"] {
         let sql = format!("PRAGMA foreign_key_list({table})");
         let mut stmt = conn.prepare(&sql)?;
-        let mut rows = stmt.query([])?;
+        let mut rows = stmt.query(())?;
         let mut found = false;
         while let Some(row) = rows.next()? {
             // 上游检查 row[2]=="hosted_rooms" and row[3]=="room_id" and row[4]=="room_id"
@@ -316,7 +316,7 @@ impl DriverTask {
 
 const TASK_COLUMNS_SELECT: &str = "room_id, task_id, thread_id, turn_id, source_event_seq, payload_json, payload_digest, status, execution_generation, cancel_generation, run_gateway_id, run_process_generation, run_lease_generation, cancel_id, settlement_id, settlement_status, result_json, created_at, updated_at, started_at, terminal_at, indeterminate_at";
 
-fn read_task_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<DriverTask> {
+fn read_task_row(row: &rpi_tools::sql::Row<'_>) -> rpi_tools::sql::Result<DriverTask> {
     Ok(DriverTask {
         room_id: row.get(0)?,
         task_id: row.get(1)?,
@@ -343,7 +343,7 @@ fn read_task_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<DriverTask> {
     })
 }
 
-fn read_lease_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<DriverLease> {
+fn read_lease_row(row: &rpi_tools::sql::Row<'_>) -> rpi_tools::sql::Result<DriverLease> {
     Ok(DriverLease {
         room_id: row.get(0)?,
         gateway_id: row.get(1)?,
@@ -381,7 +381,7 @@ pub fn list_tasks(conn: &Connection, room_id: &str, limit: i64) -> DriverResult<
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([room_id, &limit.to_string()], read_task_row);
     let rows = rows?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
 }
 
 /// 按状态列任务（上游 room status 的「逐条展示」那批）。
@@ -393,7 +393,7 @@ pub fn list_shown_tasks(conn: &Connection, room_id: &str, limit: i64) -> DriverR
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([room_id, &limit.to_string()], read_task_row)?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
 }
 
 /// 房间是否可用于驱动（未解散）。
@@ -447,7 +447,7 @@ pub fn acquire_lease(conn: &mut Connection, req: &LeaseRequest<'_>) -> DriverRes
     common::identifier(req.process_generation, "process_generation", MAX_IDENTIFIER_CHARS, true, None)
         .map_err(|e| DriverStateError::new(ERR_VALIDATION, e.0))?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     ensure_room_available(&tx, req.room_id)?;
 
     let expires_at = req.now + req.ttl_seconds;
@@ -459,7 +459,7 @@ pub fn acquire_lease(conn: &mut Connection, req: &LeaseRequest<'_>) -> DriverRes
                 "INSERT INTO hosted_room_driver_leases (room_id, gateway_id, authority_epoch, process_generation,
                     lease_generation, expires_at, acquired_at, updated_at, released_at)
                  VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?6, NULL)",
-                rusqlite::params![
+                rpi_tools::sql::params![
                     req.room_id,
                     req.gateway_id,
                     req.authority_epoch,
@@ -501,7 +501,7 @@ pub fn acquire_lease(conn: &mut Connection, req: &LeaseRequest<'_>) -> DriverRes
                  SET gateway_id=?1, authority_epoch=?2, process_generation=?3, lease_generation=?4,
                      expires_at=?5, updated_at=?6, released_at=NULL
                  WHERE room_id=?7 AND lease_generation=?8",
-                rusqlite::params![
+                rpi_tools::sql::params![
                     req.gateway_id,
                     req.authority_epoch,
                     req.process_generation,
@@ -535,11 +535,11 @@ pub fn acquire_lease(conn: &mut Connection, req: &LeaseRequest<'_>) -> DriverRes
 
 /// 释放租约（fenced：代际不符 = StaleLeaseError）。
 pub fn release_lease(conn: &mut Connection, room_id: &str, process_generation: &str, lease_generation: i64, now: f64) -> DriverResult<()> {
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     let affected = tx.execute(
         "UPDATE hosted_room_driver_leases SET released_at=?1, updated_at=?1
          WHERE room_id=?2 AND process_generation=?3 AND lease_generation=?4",
-        rusqlite::params![now, room_id, process_generation, lease_generation],
+        rpi_tools::sql::params![now, room_id, process_generation, lease_generation],
     )?;
     if affected != 1 {
         return fail(ERR_STALE_LEASE, "lease generation can no longer mutate room state");
@@ -737,7 +737,7 @@ pub fn create_task(
     }
     let (payload_json, payload_digest) = validate_task_payload(payload)?;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     ensure_room_available(&tx, room_id)?;
 
     let inserted = tx.execute(
@@ -745,7 +745,7 @@ pub fn create_task(
             room_id, task_id, thread_id, turn_id, source_event_seq, payload_json, payload_digest, status,
             execution_generation, cancel_generation, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'queued', 0, 0, ?8, ?8)",
-        rusqlite::params![
+        rpi_tools::sql::params![
             room_id,
             task_id,
             thread_id,
@@ -759,8 +759,8 @@ pub fn create_task(
 
     match inserted {
         Ok(_) => {}
-        Err(rusqlite::Error::SqliteFailure(err, _))
-            if err.code == rusqlite::ErrorCode::ConstraintViolation =>
+        Err(rpi_tools::sql::Error::SqliteFailure(err, _))
+            if err.code == rpi_tools::sql::ErrorCode::ConstraintViolation =>
         {
             return fail(ERR_TASK_CONFLICT, "task idempotency key was reused for different task state");
         }
@@ -814,14 +814,10 @@ mod tests {
     fn rejects_incompatible_schema() {
         let conn = super::super::store::open_in_memory().unwrap();
         conn.execute(
-            "CREATE TABLE hosted_room_driver_leases (room_id TEXT PRIMARY KEY)",
-            [],
-        )
+            "CREATE TABLE hosted_room_driver_leases (room_id TEXT PRIMARY KEY)", (), )
         .unwrap();
         conn.execute(
-            "CREATE TABLE hosted_room_driver_tasks (room_id TEXT PRIMARY KEY)",
-            [],
-        )
+            "CREATE TABLE hosted_room_driver_tasks (room_id TEXT PRIMARY KEY)", (), )
         .unwrap();
         let err = validate_driver_schema(&conn).unwrap_err();
         assert!(err.message.contains("unsupported unpublished"));
@@ -1090,9 +1086,7 @@ mod tests {
         create_task(&mut conn, "room-1", "task-1", "thread-1", "turn-1", 1, &payload(), 10.0).unwrap();
         // 手工标成 settled，模拟终态
         conn.execute(
-            "UPDATE hosted_room_driver_tasks SET status='settled' WHERE task_id='task-1'",
-            [],
-        )
+            "UPDATE hosted_room_driver_tasks SET status='settled' WHERE task_id='task-1'", (), )
         .unwrap();
         assert!(list_shown_tasks(&conn, "room-1", 10).unwrap().is_empty());
     }

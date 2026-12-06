@@ -25,7 +25,7 @@
 //! `current` / `superseded_authority` / `historical` / `invalid`。
 //! 换权后旧的未 ack pending 变 `superseded_authority`，已 ack 的变 `historical`。
 
-use rusqlite::{Connection, OptionalExtension};
+use rpi_tools::sql::{Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 use super::common;
@@ -84,15 +84,15 @@ pub fn initialize_delivery(conn: &Connection) -> RoomResult<()> {
             "SELECT room_id, revision, digest, record_json FROM {PENDING_TABLE}"
         ))?;
         let legacy_rows: Vec<(String, i64, String, String)> = stmt
-            .query_map([], |row| {
+            .query_map((), |row| {
                 Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
             })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            .collect::<rpi_tools::sql::Result<Vec<_>>>()?;
         drop(stmt);
 
-        conn.execute(&format!("DROP TABLE {PENDING_TABLE}"), [])
+        conn.execute(&format!("DROP TABLE {PENDING_TABLE}"), ())
             .map_err(|e| HostedRoomError(e.to_string()))?;
-        conn.execute(PENDING_HARDENED_DDL, [])
+        conn.execute(PENDING_HARDENED_DDL, ())
             .map_err(|e| HostedRoomError(e.to_string()))?;
 
         // 能解析成合法 v1 记录的还原 producer；否则不造 producer（空串 + epoch 0 + invalid）
@@ -127,14 +127,14 @@ pub fn initialize_delivery(conn: &Connection) -> RoomResult<()> {
                          disposition, target_install_id, route_generation, status)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, '', '', 'pending')"
                 ),
-                rusqlite::params![room_id, revision, digest, record_json, producer, epoch, disposition],
+                rpi_tools::sql::params![room_id, revision, digest, record_json, producer, epoch, disposition],
             )
             .map_err(|e| HostedRoomError(e.to_string()))?;
         }
         return Ok(());
     }
 
-    conn.execute(PENDING_HARDENED_DDL, [])
+    conn.execute(PENDING_HARDENED_DDL, ())
         .map_err(|e| HostedRoomError(e.to_string()))?;
     Ok(())
 }
@@ -210,7 +210,7 @@ fn load_pending(
                  WHERE room_id=?1 AND target_install_id=?2 AND producer_gateway_id=?3 AND producer_epoch=?4
                    AND disposition='current'"
             ),
-            rusqlite::params![room_id, target_install_id, producer_gateway_id, producer_epoch],
+            rpi_tools::sql::params![room_id, target_install_id, producer_gateway_id, producer_epoch],
             |row| {
                 Ok(PendingRow {
                     revision: row.get(0)?,
@@ -323,7 +323,7 @@ pub fn prepare_delivery(
                  WHERE room_id=?2 AND producer_gateway_id=?3 AND producer_epoch=?4
                    AND target_install_id=?5 AND disposition='current'"
             ),
-            rusqlite::params![
+            rpi_tools::sql::params![
                 route_generation,
                 room_id,
                 authority_gateway_id,
@@ -344,7 +344,7 @@ pub fn prepare_delivery(
                      route_generation=excluded.route_generation, status=excluded.status,
                      disposition='current'"
             ),
-            rusqlite::params![
+            rpi_tools::sql::params![
                 room_id,
                 revision,
                 digest,
@@ -418,7 +418,7 @@ pub fn delivery_status(
                    AND revision=?5 AND digest=?6 AND producer_gateway_id=?7 AND producer_epoch=?8
                    AND disposition='current'"
             ),
-            rusqlite::params![
+            rpi_tools::sql::params![
                 status,
                 room_id,
                 target_install_id,
@@ -683,9 +683,7 @@ mod tests {
                 room_id TEXT NOT NULL, producer_gateway_id TEXT NOT NULL,
                 producer_epoch INTEGER NOT NULL, target_install_id TEXT NOT NULL,
                 revision INTEGER NOT NULL, digest TEXT NOT NULL, record_json TEXT NOT NULL,
-                PRIMARY KEY (room_id, producer_gateway_id, producer_epoch, target_install_id))",
-            [],
-        )
+                PRIMARY KEY (room_id, producer_gateway_id, producer_epoch, target_install_id))", (), )
         .unwrap();
         // 注意：这个是「旧形状」但恰好有 producer_gateway_id → 不算 legacy
         // 真正 legacy 是缺该列的，见下一个测试
@@ -712,14 +710,10 @@ mod tests {
                 room_id TEXT NOT NULL, revision INTEGER NOT NULL, digest TEXT NOT NULL,
                 record_json TEXT NOT NULL, target_install_id TEXT NOT NULL,
                 route_generation TEXT NOT NULL, status TEXT NOT NULL,
-                PRIMARY KEY (room_id, target_install_id))",
-            [],
-        )
+                PRIMARY KEY (room_id, target_install_id))", (), )
         .unwrap();
         conn.execute(
-            "INSERT INTO hosted_room_work_records_pending VALUES ('room-1', 1, 'abc', 'not-json', 't1', 'r1', 'pending')",
-            [],
-        )
+            "INSERT INTO hosted_room_work_records_pending VALUES ('room-1', 1, 'abc', 'not-json', 't1', 'r1', 'pending')", (), )
         .unwrap();
 
         initialize_delivery(&conn).unwrap();
@@ -733,9 +727,7 @@ mod tests {
             .query_row(
                 &format!(
                     "SELECT producer_gateway_id, producer_epoch, disposition FROM {PENDING_TABLE} LIMIT 1"
-                ),
-                [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                ), (), |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .unwrap();
         assert_eq!(producer, "");

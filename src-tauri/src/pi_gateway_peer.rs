@@ -9,7 +9,7 @@
 //! 全部逐行翻译 hermes 源码（`hosted_room_peer.py` 472 行 +
 //! `api_server_room_grants.py` 251 行），**不是自己重写**。
 
-use rusqlite::Connection;
+use rpi_tools::sql::Connection;
 use sha2::{Digest, Sha256};
 use serde_json::{json, Map, Value};
 

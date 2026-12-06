@@ -5,7 +5,7 @@
 //!   **mirror writer**（引擎本地补丁 `Session::set_mirror_writer`）把每一次
 //!   entry/record 提交**同时**写进这里，JSONL 继续写给引擎/pi CLI/TUI 用。
 //! - 后端 = 引擎 `rpi-durable` 的 journal 契约（`DurableBackend`）：纯 Rust 的
-//!   redb（默认）或 SQLite（复用宿主已有的 bundled rusqlite）。两者都是
+//!   redb（默认）或 libSQL（Turso 引擎，本地文件）。两者都是
 //!   append-only + CAS，序列由后端分配，和引擎自己的 durable 存储同一套形状。
 //! - 每个会话一个库文件：`<home>/db/sessions/<sessionId>.redb|sqlite`。会话删
 //!   除/归档由宿主决定，这里不自动清理。
@@ -304,46 +304,46 @@ pub fn session_root_of(session_path: &Path) -> PathBuf {
 #[derive(Clone)]
 enum StoreFs {
     Redb(Arc<rpi_tools::redb_fs::RedbFs>),
-    Sql(Arc<rpi_tools::sql_fs::SqlFs>),
+    Turso(Arc<rpi_tools::libsql_fs::TursoFs>),
 }
 
 impl StoreFs {
     fn as_fs(&self) -> Arc<dyn rpi_tools::FileSystem> {
         match self {
             StoreFs::Redb(fs) => Arc::clone(fs) as Arc<dyn rpi_tools::FileSystem>,
-            StoreFs::Sql(fs) => Arc::clone(fs) as Arc<dyn rpi_tools::FileSystem>,
+            StoreFs::Turso(fs) => Arc::clone(fs) as Arc<dyn rpi_tools::FileSystem>,
         }
     }
     fn list_keys(&self) -> Result<Vec<String>, String> {
         match self {
             StoreFs::Redb(fs) => fs.list_file_keys_sync().map_err(|e| e.to_string()),
-            StoreFs::Sql(fs) => fs.list_file_keys_sync().map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.list_file_keys_sync().map_err(|e| e.to_string()),
         }
     }
     fn read_text(&self, key: &str) -> Result<Option<Vec<u8>>, String> {
         match self {
             StoreFs::Redb(fs) => fs.read_bytes_sync(key).map_err(|e| e.to_string()),
-            StoreFs::Sql(fs) => fs.read_bytes_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.read_bytes_sync(key).map_err(|e| e.to_string()),
         }
     }
     /// 同步写（导入/探针；FileSystem 的异步写面走 `as_fs`）。
     fn write(&self, key: &str, bytes: &[u8]) -> Result<(), String> {
         match self {
             StoreFs::Redb(fs) => fs.write_bytes_sync(key, bytes).map_err(|e| e.to_string()),
-            StoreFs::Sql(fs) => fs.write_bytes_sync(key, bytes).map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.write_bytes_sync(key, bytes).map_err(|e| e.to_string()),
         }
     }
     /// 前缀读取（会话索引只取首行 header，不把整块 blob 搬进内存）。
     fn prefix(&self, key: &str, max: usize) -> Result<Option<Vec<u8>>, String> {
         match self {
             StoreFs::Redb(fs) => fs.read_bytes_prefix_sync(key, max).map_err(|e| e.to_string()),
-            StoreFs::Sql(fs) => fs.read_bytes_prefix_sync(key, max).map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.read_bytes_prefix_sync(key, max).map_err(|e| e.to_string()),
         }
     }
     fn meta(&self, key: &str) -> Result<Option<(u64, i64)>, String> {
         match self {
             StoreFs::Redb(fs) => fs.file_meta_sync(key).map_err(|e| e.to_string()),
-            StoreFs::Sql(fs) => fs.file_meta_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.file_meta_sync(key).map_err(|e| e.to_string()),
         }
     }
 }
@@ -367,8 +367,8 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
     }
     let fresh = !db.exists();
     let store = if crate::session_db::session_store_backend() == "sqlite" {
-        StoreFs::Sql(Arc::new(
-            rpi_tools::sql_fs::SqlFs::open(&db, root)
+        StoreFs::Turso(Arc::new(
+            rpi_tools::libsql_fs::TursoFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
         ))
     } else {
@@ -397,7 +397,7 @@ pub fn session_fs_for(root: &Path) -> Result<Arc<dyn rpi_tools::FileSystem>, Str
 /// 会话库文件（放在会话根里，随根走）。
 /// 库后端：MIRACH_SESSION_BACKEND = redb（缺省）| sqlite（Turso/libSQL 同构
 /// schema；turso|libsql 是它的别名——见 AGENTS（六十八）：libsql crate 与
-/// rusqlite 的 C 符号冲突，宿主同时链接两者不稳，故 turso 也走 rusqlite 驱动）。
+/// rusqlite 的 C 符号冲突，宿主已整体去 rusqlite——turso 就是 libsql 驱动）。
 pub fn session_store_backend() -> &'static str {
     match std::env::var("MIRACH_SESSION_BACKEND")
         .ok()
@@ -447,7 +447,7 @@ pub fn import_jsonl_root(root: &Path, store: &StoreFs) -> Result<(), String> {
                 let key = src.to_string_lossy().replace('\\', "/");
                 let written = match store {
                     StoreFs::Redb(fs) => fs.write_bytes_sync(&key, &bytes).map_err(|e| e.to_string()),
-                    StoreFs::Sql(fs) => fs.write_bytes_sync(&key, &bytes).map_err(|e| e.to_string()),
+                    StoreFs::Turso(fs) => fs.write_bytes_sync(&key, &bytes).map_err(|e| e.to_string()),
                 };
                 written.map_err(|e| format!("import {}: {e}", src.display()))?;
                 let _ = std::fs::rename(&src, format!("{}.imported", src.display()));

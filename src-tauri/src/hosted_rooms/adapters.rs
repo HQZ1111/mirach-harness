@@ -22,7 +22,7 @@
 //! 全部是 SQL 直译。上游用 `_transaction(db_path)` 开连接；这里签名收 `&mut Connection`
 //! （宿主侧连接由调用方持有，与 `store` 的其余 API 一致）。
 
-use rusqlite::{Connection, OptionalExtension};
+use rpi_tools::sql::{Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 use super::common;
@@ -115,13 +115,13 @@ pub fn claim_authority(
     let now = common::clock(now);
     let new_epoch = expected_epoch + 1;
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
 
     // CAS：只有当前 authority 与 epoch 都匹配才换
     let affected = tx.execute(
         "UPDATE hosted_rooms SET authority_gateway_id=?1, authority_epoch=?2, updated_at=?3
          WHERE room_id=?4 AND authority_gateway_id=?5 AND authority_epoch=?6 AND disbanded_at IS NULL",
-        rusqlite::params![
+        rpi_tools::sql::params![
             new_gateway_id,
             new_epoch,
             now,
@@ -147,7 +147,7 @@ pub fn claim_authority(
             payload_json, created_at)
          SELECT ?1, next_seq, ?2, 'authority.claimed', ?3, ?4, ?5, ?6
          FROM hosted_rooms WHERE room_id=?1",
-        rusqlite::params![
+        rpi_tools::sql::params![
             room_id_str,
             event_id.as_str().unwrap_or("authority-claim"),
             common::compact_json(&json!({"kind": "system", "id": "authority-control"}), true),
@@ -188,7 +188,7 @@ pub fn probe_peer_room_reservation(
         .query_row(
             "SELECT 1 FROM hosted_room_peer_reservations
              WHERE room_id=?1 AND target_profile=?2 AND expires_at>?3 AND revoked_at IS NULL LIMIT 1",
-            rusqlite::params![room_id_str, target_profile, now],
+            rpi_tools::sql::params![room_id_str, target_profile, now],
             |row| row.get(0),
         )
         .optional()?;
@@ -202,7 +202,7 @@ pub fn room_has_peer_obligations(conn: &Connection, room_id: &Value, now: f64) -
         .query_row(
             "SELECT 1 FROM hosted_room_peer_reservations
              WHERE room_id=?1 AND revoked_at IS NULL AND expires_at>?2 LIMIT 1",
-            rusqlite::params![room_id_str, now],
+            rpi_tools::sql::params![room_id_str, now],
             |row| row.get(0),
         )
         .optional()?;
@@ -240,7 +240,7 @@ pub fn reserve_peer_room(conn: &mut Connection, reservation: &PeerReservation<'_
              expires_at=excluded.expires_at,
              revoked_at=NULL,
              updated_at=excluded.updated_at",
-        rusqlite::params![
+        rpi_tools::sql::params![
             reservation.room_id,
             reservation.member_id,
             reservation.target_profile,
@@ -264,7 +264,7 @@ pub fn revoke_peer_reservation(
     let affected = conn.execute(
         "UPDATE hosted_room_peer_reservations SET revoked_at=?1, updated_at=?1
          WHERE room_id=?2 AND member_id=?3 AND target_profile=?4 AND revoked_at IS NULL",
-        rusqlite::params![now, room_id, member_id, target_profile],
+        rpi_tools::sql::params![now, room_id, member_id, target_profile],
     )?;
     Ok(affected > 0)
 }
@@ -285,7 +285,7 @@ pub fn room_grant_is_revoked(conn: &Connection, grant: &str, issued_at: f64, now
         .query_row(
             "SELECT revoked_before FROM hosted_room_revoked_grants
              WHERE scope_key=?1 AND expires_at>?2",
-            rusqlite::params![digest, now],
+            rpi_tools::sql::params![digest, now],
             |row| row.get(0),
         )
         .optional()?;
@@ -301,7 +301,7 @@ pub fn revoke_room_grant_scope(conn: &Connection, grant: &str, expires_at: f64, 
          ON CONFLICT(scope_key) DO UPDATE SET
              expires_at=MAX(hosted_room_revoked_grants.expires_at, excluded.expires_at),
              revoked_before=MAX(hosted_room_revoked_grants.revoked_before, excluded.revoked_before)",
-        rusqlite::params![digest, expires_at, now],
+        rpi_tools::sql::params![digest, expires_at, now],
     )?;
     Ok(())
 }
@@ -338,7 +338,7 @@ pub fn upsert_remote_run_receipt(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)
          ON CONFLICT DO UPDATE SET
              run_id=excluded.run_id, session_id=excluded.session_id, updated_at=excluded.updated_at",
-        rusqlite::params![
+        rpi_tools::sql::params![
             key.room_id,
             key.home_install_id,
             key.authority_gateway_id,
@@ -364,7 +364,7 @@ pub fn remote_run_receipt(conn: &Connection, key: &RemoteRunKey<'_>) -> RoomResu
            AND member_id=?5 AND task_id=?6 AND execution_generation=?7
            AND target_install_id=?8 AND target_profile=?9",
     )?;
-    let mut rows = stmt.query(rusqlite::params![
+    let mut rows = stmt.query(rpi_tools::sql::params![
         key.room_id,
         key.home_install_id,
         key.authority_gateway_id,
@@ -393,7 +393,7 @@ pub fn drop_remote_run_receipt(conn: &Connection, key: &RemoteRunKey<'_>, run_id
          WHERE room_id=?1 AND home_install_id=?2 AND authority_gateway_id=?3 AND authority_epoch=?4
            AND member_id=?5 AND task_id=?6 AND execution_generation=?7
            AND target_install_id=?8 AND target_profile=?9 AND run_id=?10",
-        rusqlite::params![
+        rpi_tools::sql::params![
             key.room_id,
             key.home_install_id,
             key.authority_gateway_id,
@@ -415,7 +415,7 @@ pub fn list_remote_run_receipts(conn: &Connection, room_id: &str, limit: i64) ->
         "SELECT task_id, member_id, target_profile, run_id, session_id, execution_generation
          FROM hosted_room_remote_runs WHERE room_id=?1 ORDER BY task_id, execution_generation LIMIT ?2",
     )?;
-    let rows = stmt.query_map(rusqlite::params![room_id, limit], |row| {
+    let rows = stmt.query_map(rpi_tools::sql::params![room_id, limit], |row| {
         Ok(json!({
             "task_id": row.get::<_, String>(0)?,
             "member_id": row.get::<_, String>(1)?,
@@ -425,7 +425,7 @@ pub fn list_remote_run_receipts(conn: &Connection, room_id: &str, limit: i64) ->
             "execution_generation": row.get::<_, i64>(5)?,
         }))
     })?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
 }
 
 #[cfg(test)]

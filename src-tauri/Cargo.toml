@@ -25,7 +25,6 @@ base64 = "0.22"
 # 宿主侧托管群聊（hosted_rooms）：事件日志 + 9 张表。版本与 rpi 同源
 # （pi-rust-main/Cargo.toml 的 workspace 依赖 0.31 + bundled），复用同一份
 # cargo 缓存与 SQLite 编译产物；不引入 sqlx（rpi 全仓零使用）。
-rusqlite = { version = "0.31", features = ["bundled"] }
 # 执行策略签名 / grant HMAC / 各类 digest
 sha2 = "0.10"
 
@@ -38,7 +37,7 @@ rpi-cli = { path = "../../pi-rust-main/crates/rpi-cli" }
 rpi-agent = { path = "../../pi-rust-main/crates/rpi-agent" }
 rpi-ai = { path = "../../pi-rust-main/crates/rpi-ai" }
 rpi-harness = { path = "../../pi-rust-main/crates/rpi-harness" }
-rpi-tools = { path = "../../pi-rust-main/crates/rpi-tools", features = ["redb-fs", "sql-fs"] }
+rpi-tools = { path = "../../pi-rust-main/crates/rpi-tools", features = ["redb-fs", "libsql-fs"] }
 # 扩展命令面（pi_run_command）：宿主直接调已注册的 slash command（/plan
 # start|exit 等），与 rpi-cli RPC 的 execute_command 同一套 handler 契约。
 rpi-extensions = { path = "../../pi-rust-main/crates/rpi-extensions" }

@@ -28,7 +28,7 @@
 //! 内容寻址：`blob_<sha256[..32]>`，写时先写临时文件再 rename（原子）。
 //! 大小与摘要不匹配一律拒。
 
-use rusqlite::{Connection, OptionalExtension};
+use rpi_tools::sql::{Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 use super::common;
@@ -81,7 +81,7 @@ const INVALID_DDL: &str = "CREATE TABLE IF NOT EXISTS hosted_room_work_records_i
 /// 建 4 张证据表（幂等）。
 pub fn initialize(conn: &Connection) -> RoomResult<()> {
     for ddl in [SOURCE_DDL, TARGET_DDL, INVALID_DDL] {
-        conn.execute(ddl, []).map_err(|e| HostedRoomError(e.to_string()))?;
+        conn.execute(ddl, ()).map_err(|e| HostedRoomError(e.to_string()))?;
     }
     // pending 表交给 delivery 模块建（加固版 schema，含 disposition/route_generation/status）
     super::delivery::initialize_delivery(conn)?;
@@ -135,7 +135,7 @@ pub fn history_anchor(conn: &Connection, room_id: &str, seq: i64) -> RoomResult<
         .query_row(
             "SELECT seq, event_id, kind, actor_json, authority_epoch, payload_json, created_at
              FROM hosted_room_events WHERE room_id=?1 AND seq=?2",
-            rusqlite::params![room_id, seq],
+            rpi_tools::sql::params![room_id, seq],
             |row| {
                 Ok((
                     row.get(0)?,
@@ -212,7 +212,7 @@ pub fn capture_tasks(conn: &Connection, room_id: &str) -> RoomResult<CapturedTas
     );
 
     let mut stmt = conn.prepare(&task_sql)?;
-    let rows = stmt.query_map(rusqlite::params![room_id, MAX_TASKS as i64 + 1], |row| {
+    let rows = stmt.query_map(rpi_tools::sql::params![room_id, MAX_TASKS as i64 + 1], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
@@ -314,7 +314,7 @@ pub fn capture_tasks(conn: &Connection, room_id: &str) -> RoomResult<CapturedTas
     );
     let mut stmt = conn.prepare(&receipt_sql)?;
     let receipts: Vec<Value> = stmt
-        .query_map(rusqlite::params![room_id, MAX_RECEIPTS as i64 + 1], |row| {
+        .query_map(rpi_tools::sql::params![room_id, MAX_RECEIPTS as i64 + 1], |row| {
             Ok(json!({
                 "room_id": row.get::<_, String>(0)?,
                 "home_install_id": row.get::<_, String>(1)?,
@@ -329,7 +329,7 @@ pub fn capture_tasks(conn: &Connection, room_id: &str) -> RoomResult<CapturedTas
                 "session_id": row.get::<_, String>(10)?,
             }))
         })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+        .collect::<rpi_tools::sql::Result<Vec<_>>>()?;
 
     if receipts.len() > MAX_RECEIPTS {
         return Ok(CapturedTasks {
@@ -446,7 +446,7 @@ pub fn build_capture(
                 "SELECT revision, digest FROM {SOURCE_TABLE}
                  WHERE room_id=?1 AND producer_gateway_id=?2 AND producer_epoch=?3"
             ),
-            rusqlite::params![room_id, local_gateway_id, authority_epoch],
+            rpi_tools::sql::params![room_id, local_gateway_id, authority_epoch],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
@@ -496,7 +496,7 @@ pub fn save_source(conn: &Connection, record: &Value) -> RoomResult<()> {
              ON CONFLICT(room_id, producer_gateway_id, producer_epoch) DO UPDATE SET
                  revision=excluded.revision, digest=excluded.digest, record_json=excluded.record_json"
         ),
-        rusqlite::params![room_id, producer, epoch, revision, digest, record_json],
+        rpi_tools::sql::params![room_id, producer, epoch, revision, digest, record_json],
     )?;
     Ok(())
 }

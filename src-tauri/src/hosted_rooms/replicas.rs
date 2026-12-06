@@ -30,7 +30,7 @@
 //! ⏳ 未移植：`ingest_page` / `promote_replica` / `demote_room` 的 SQL 写入
 //!   （依赖 store 的私有连接与 actor_json 序列化）。
 
-use rusqlite::Connection;
+use rpi_tools::sql::Connection;
 use serde_json::{json, Value};
 
 use super::common;
@@ -70,9 +70,9 @@ const REPLICA_EVENTS_DDL: &str = "CREATE TABLE IF NOT EXISTS hosted_room_replica
 /// 上游特意在事务内外各跑一次（`_replica_transaction` 注释：「that double init is the
 /// established statement order」）。这里同样保持幂等即可。
 pub fn initialize_replica_schema(conn: &Connection) -> RoomResult<()> {
-    conn.execute(REPLICAS_DDL, [])
+    conn.execute(REPLICAS_DDL, ())
         .map_err(|e| HostedRoomError(e.to_string()))?;
-    conn.execute(REPLICA_EVENTS_DDL, [])
+    conn.execute(REPLICA_EVENTS_DDL, ())
         .map_err(|e| HostedRoomError(e.to_string()))?;
     Ok(())
 }
@@ -417,7 +417,7 @@ fn read_replica_row(
     );
     match result {
         Ok(state) => Ok(Some(state)),
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(rpi_tools::sql::Error::QueryReturnedNoRows) => Ok(None),
         Err(e) => Err(ReplicaError::new(format!("replica row read: {e}"))),
     }
 }
@@ -430,7 +430,7 @@ fn replica_row_state(
     let existing = read_replica_row(conn, room_id)?;
     if existing.is_none() {
         let count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM hosted_room_replicas", [], |row| row.get(0))
+            .query_row("SELECT COUNT(*) FROM hosted_room_replicas", (), |row| row.get(0))
             .map_err(|e| ReplicaError::new(format!("replica count: {e}")))?;
         if count >= MAX_REPLICA_ROOMS {
             return fail("replica room capacity exhausted");
@@ -457,7 +457,7 @@ fn store_replica(
             "INSERT INTO hosted_room_replicas (room_id, name, members_json, \
              authority_gateway_id, authority_epoch, last_seq, latest_seq, event_bytes, \
              created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            rusqlite::params![
+            rpi_tools::sql::params![
                 room_id, room_name, members_json,
                 authority.gateway_id, authority.epoch, new_last,
                 latest_seq.max(new_last), added_bytes, now, now
@@ -469,7 +469,7 @@ fn store_replica(
             "UPDATE hosted_room_replicas SET name=?1, members_json=?2, authority_gateway_id=?3, \
              authority_epoch=?4, last_seq=?5, latest_seq=?6, event_bytes=event_bytes+?7, \
              updated_at=?8 WHERE room_id=?9",
-            rusqlite::params![
+            rpi_tools::sql::params![
                 room_name, members_json, authority.gateway_id, authority.epoch,
                 new_last, latest_seq.max(new_last), added_bytes, now, room_id
             ],
@@ -498,7 +498,7 @@ pub fn ingest_page(
 ) -> ReplicaResult<Value> {
     let _ = initialize_replica_schema(conn);
     let tx = conn
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)
         .map_err(|e| ReplicaError::new(format!("replica tx: {e}")))?;
     let _ = initialize_replica_schema(&tx);
 
@@ -545,7 +545,7 @@ pub fn ingest_page(
         tx.execute(
             "INSERT INTO hosted_room_replica_events (room_id, seq, event_id, kind, actor_json, authority_epoch, payload_json, created_at) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            rusqlite::params![
+            rpi_tools::sql::params![
                 room_id, event.seq, event.event_id, event.kind,
                 actor_json,
                 Option::<i64>::None,
@@ -599,7 +599,7 @@ pub fn replica_state_query(conn: &Connection, room_id: &str) -> ReplicaResult<Va
     );
     match row {
         Ok(value) => Ok(value),
-        Err(rusqlite::Error::QueryReturnedNoRows) => fail("replica not found"),
+        Err(rpi_tools::sql::Error::QueryReturnedNoRows) => fail("replica not found"),
         Err(e) => Err(ReplicaError::new(format!("replica read: {e}"))),
     }
 }
@@ -631,7 +631,7 @@ fn append_control_event(
     conn.execute(
         "INSERT INTO hosted_room_events (room_id, seq, event_id, kind, actor_json, authority_epoch, payload_json, created_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        rusqlite::params![room_id, seq, event_id, kind, actor_json, epoch, payload_json, now],
+        rpi_tools::sql::params![room_id, seq, event_id, kind, actor_json, epoch, payload_json, now],
     )
     .map_err(|e| ReplicaError::new(format!("control event append: {e}")))?;
     Ok(())
@@ -650,7 +650,7 @@ pub fn promote_replica(
     }
     let _ = initialize_replica_schema(conn);
     let tx = conn
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)
         .map_err(|e| ReplicaError::new(format!("promote tx: {e}")))?;
     let _ = initialize_replica_schema(&tx);
 
@@ -671,7 +671,7 @@ pub fn promote_replica(
             },
         )
         .map_err(|e| match e {
-            rusqlite::Error::QueryReturnedNoRows => ReplicaError::new("replica not found"),
+            rpi_tools::sql::Error::QueryReturnedNoRows => ReplicaError::new("replica not found"),
             other => ReplicaError::new(format!("replica read: {other}")),
         })?;
     let (ref name, ref members_json, ref prev_gateway, prev_epoch, last_seq, event_bytes) = replica;
@@ -715,7 +715,7 @@ pub fn promote_replica(
         "INSERT INTO hosted_rooms (room_id, name, members_json, authority_gateway_id, authority_epoch, \
          next_seq, event_bytes, revision, created_at, updated_at, disbanded_at) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9, NULL)",
-        rusqlite::params![room_id, name, members_json, local_gateway, target_epoch,
+        rpi_tools::sql::params![room_id, name, members_json, local_gateway, target_epoch,
                          claim_seq + 1, event_bytes + claim_bytes, now, now],
     )
     .map_err(|e| ReplicaError::new(format!("promote room insert: {e}")))?;
@@ -758,7 +758,7 @@ pub fn demote_room(
     now: f64,
 ) -> ReplicaResult<Value> {
     let tx = conn
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)
         .map_err(|e| ReplicaError::new(format!("demote tx: {e}")))?;
     let row = tx
         .query_row(
@@ -774,7 +774,7 @@ pub fn demote_room(
             },
         )
         .map_err(|e| match e {
-            rusqlite::Error::QueryReturnedNoRows => ReplicaError::new("room not found in the local authoritative store"),
+            rpi_tools::sql::Error::QueryReturnedNoRows => ReplicaError::new("room not found in the local authoritative store"),
             other => ReplicaError::new(format!("demote read: {other}")),
         })?;
     let (ref current_gateway, current_epoch, next_seq) = row;
@@ -802,7 +802,7 @@ pub fn demote_room(
     tx.execute(
         "UPDATE hosted_rooms SET authority_gateway_id=?1, authority_epoch=?2, next_seq=next_seq+1, \
          revision=revision+1, updated_at=?3 WHERE room_id=?4",
-        rusqlite::params![observed_gateway_id, observed_epoch, now, room_id],
+        rpi_tools::sql::params![observed_gateway_id, observed_epoch, now, room_id],
     )
     .map_err(|e| ReplicaError::new(format!("demote update: {e}")))?;
     tx.commit()

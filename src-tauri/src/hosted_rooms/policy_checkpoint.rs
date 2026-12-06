@@ -38,7 +38,7 @@
 //!   `HostedRoomPolicyCheckpoint::advance` 的增量归约主体、`_settled_source_users`、
 //!   transcript 重建。它们要靠 P2 的 discussion 事件类型接起来。
 
-use rusqlite::{Connection, OptionalExtension};
+use rpi_tools::sql::{Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::store::{HostedRoomError, RoomResult};
@@ -96,7 +96,7 @@ const SCHEMA_DDL: &[&str] = &[
 /// 建全部投影表（幂等）。
 pub fn initialize(conn: &Connection) -> RoomResult<()> {
     for ddl in SCHEMA_DDL {
-        conn.execute(ddl, []).map_err(|e| HostedRoomError(e.to_string()))?;
+        conn.execute(ddl, ()).map_err(|e| HostedRoomError(e.to_string()))?;
     }
     Ok(())
 }
@@ -175,7 +175,7 @@ pub fn write_cursor(
              through_seq=excluded.through_seq,
              stopped_through_seq=excluded.stopped_through_seq,
              updated_at=excluded.updated_at",
-        rusqlite::params![room_id, through_seq, stopped_through_seq, now],
+        rpi_tools::sql::params![room_id, through_seq, stopped_through_seq, now],
     )?;
     Ok(())
 }
@@ -199,9 +199,7 @@ pub fn ensure_capacity(conn: &Connection, max_active_events: i64) -> RoomResult<
 pub fn read_capacity(conn: &Connection) -> RoomResult<Option<i64>> {
     Ok(conn
         .query_row(
-            "SELECT max_active_events FROM hosted_room_policy_capacity WHERE singleton=1",
-            [],
-            |row| row.get(0),
+            "SELECT max_active_events FROM hosted_room_policy_capacity WHERE singleton=1", (), |row| row.get(0),
         )
         .optional()?)
 }
@@ -212,7 +210,7 @@ pub fn read_active_events(conn: &Connection, room_id: &str, discussion_event_id:
         "SELECT event_json FROM hosted_room_policy_events
          WHERE room_id=?1 AND discussion_event_id=?2 ORDER BY seq ASC LIMIT ?3",
     )?;
-    let rows = stmt.query_map(rusqlite::params![room_id, discussion_event_id, limit], |row| {
+    let rows = stmt.query_map(rpi_tools::sql::params![room_id, discussion_event_id, limit], |row| {
         row.get::<_, String>(0)
     })?;
     let mut events = Vec::new();
@@ -257,10 +255,10 @@ pub fn pending_threads(conn: &Connection, room_id: &str, limit: i64) -> RoomResu
          WHERE room_id=?1 AND completed=0
          ORDER BY latest_user_seq ASC, thread_id ASC LIMIT ?2",
     )?;
-    let rows = stmt.query_map(rusqlite::params![room_id, limit], |row| {
+    let rows = stmt.query_map(rpi_tools::sql::params![room_id, limit], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
     })?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
 }
 
 /// transcript 的 schema 版本（需要重建时返回 `None`）。
@@ -279,7 +277,7 @@ pub fn write_transcript_schema_version(conn: &Connection, room_id: &str, version
     conn.execute(
         "INSERT INTO hosted_room_policy_transcript_state (room_id, schema_version) VALUES (?1, ?2)
          ON CONFLICT(room_id) DO UPDATE SET schema_version=excluded.schema_version",
-        rusqlite::params![room_id, version],
+        rpi_tools::sql::params![room_id, version],
     )?;
     Ok(())
 }
@@ -292,8 +290,8 @@ pub fn transcript_seqs(conn: &Connection, room_id: &str, thread_id: &str, limit:
         "SELECT seq FROM hosted_room_policy_transcript
          WHERE room_id=?1 AND thread_id=?2 ORDER BY seq ASC LIMIT ?3",
     )?;
-    let rows = stmt.query_map(rusqlite::params![room_id, thread_id, limit], |row| row.get::<_, i64>(0))?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    let rows = stmt.query_map(rpi_tools::sql::params![room_id, thread_id, limit], |row| row.get::<_, i64>(0))?;
+    Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
 }
 
 #[cfg(test)]
@@ -396,7 +394,7 @@ mod tests {
             conn.execute(
                 "INSERT INTO hosted_room_policy_events (room_id, thread_id, discussion_event_id, seq, event_json)
                  VALUES ('room-1', 'th-1', 'd-1', ?1, ?2)",
-                rusqlite::params![seq, json!({"kind": kind}).to_string()],
+                rpi_tools::sql::params![seq, json!({"kind": kind}).to_string()],
             )
             .unwrap();
         }
@@ -426,9 +424,7 @@ mod tests {
         let conn = seeded();
         conn.execute(
             "INSERT INTO hosted_room_policy_watermarks (room_id, thread_id, member_id, seen_through_seq)
-             VALUES ('room-1', 'th-1', 'm-ada', 5), ('room-1', 'th-1', 'm-linus', 3)",
-            [],
-        )
+             VALUES ('room-1', 'th-1', 'm-ada', 5), ('room-1', 'th-1', 'm-linus', 3)", (), )
         .unwrap();
         let map = read_watermarks(&conn, "room-1").unwrap();
         assert_eq!(
@@ -446,9 +442,7 @@ mod tests {
         let conn = seeded();
         conn.execute(
             "INSERT INTO hosted_room_policy_threads (room_id, thread_id, discussion_event_id, latest_user_seq, completed)
-             VALUES ('room-1','th-a','d1',3,0), ('room-1','th-b','d2',1,1), ('room-1','th-c','d3',2,0)",
-            [],
-        )
+             VALUES ('room-1','th-a','d1',3,0), ('room-1','th-b','d2',1,1), ('room-1','th-c','d3',2,0)", (), )
         .unwrap();
         let pending = pending_threads(&conn, "room-1", 10).unwrap();
         // th-b 已完成被排除；按 latest_user_seq 升序

@@ -27,7 +27,7 @@
 //! - gateway actor 的 `id` 必须等于 `authority_gateway_id`
 //! - 所有 JSON 走 `compact_json`（键排序 + 无空格），与上游摘要字节一致
 
-use rusqlite::{Connection, OptionalExtension, Transaction};
+use rpi_tools::sql::{Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -122,8 +122,8 @@ impl From<super::work_records::WorkRecordError> for HostedRoomError {
     }
 }
 
-impl From<rusqlite::Error> for HostedRoomError {
-    fn from(value: rusqlite::Error) -> Self {
+impl From<rpi_tools::sql::Error> for HostedRoomError {
+    fn from(value: rpi_tools::sql::Error) -> Self {
         Self(value.to_string())
     }
 }
@@ -294,9 +294,9 @@ const KIND_INDEX: &str = "CREATE INDEX IF NOT EXISTS idx_hosted_room_events_kind
 /// 建表（幂等）。上游 `_initialize_schema`。
 pub fn initialize_schema(conn: &Connection) -> RoomResult<()> {
     for ddl in SCHEMA_DDL {
-        conn.execute(ddl, [])?;
+        conn.execute(ddl, ())?;
     }
-    conn.execute(KIND_INDEX, [])?;
+    conn.execute(KIND_INDEX, ())?;
     Ok(())
 }
 
@@ -473,7 +473,7 @@ fn validate_actor(value: &Value, event_kind: &str) -> RoomResult<(RoomActor, Str
 
 // ── 行读取 ──────────────────────────────────────────────────────────────────
 
-fn read_room_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Room> {
+fn read_room_row(row: &rpi_tools::sql::Row<'_>) -> rpi_tools::sql::Result<Room> {
     Ok(Room {
         room_id: row.get("room_id")?,
         name: row.get("name")?,
@@ -489,7 +489,7 @@ fn read_room_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Room> {
     })
 }
 
-fn read_event_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RoomEvent> {
+fn read_event_row(row: &rpi_tools::sql::Row<'_>) -> rpi_tools::sql::Result<RoomEvent> {
     Ok(RoomEvent {
         room_id: row.get("room_id")?,
         seq: row.get("seq")?,
@@ -550,7 +550,7 @@ pub fn create_room(
     let authority = validate_actor_id(authority_gateway_id, "authority_gateway_id")?;
     let now = common::clock(now);
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
 
     if is_retired(&tx, &room_id)? {
         return fail("room_id belongs to a disbanded room");
@@ -574,9 +574,7 @@ pub fn create_room(
     }
 
     let active: i64 = tx.query_row(
-        "SELECT COUNT(*) FROM hosted_rooms WHERE disbanded_at IS NULL",
-        [],
-        |row| row.get(0),
+        "SELECT COUNT(*) FROM hosted_rooms WHERE disbanded_at IS NULL", (), |row| row.get(0),
     )?;
     if active >= MAX_ACTIVE_ROOMS as i64 {
         return fail("This host has too many active Group Chats. Delete one and try again.");
@@ -586,7 +584,7 @@ pub fn create_room(
         "INSERT INTO hosted_rooms (room_id, name, members_json, authority_gateway_id, authority_epoch,
             next_seq, event_bytes, revision, created_at, updated_at, disbanded_at)
          VALUES (?1, ?2, ?3, ?4, 1, 1, 0, 1, ?5, ?5, NULL)",
-        rusqlite::params![room_id, name, members_json, authority, now],
+        rpi_tools::sql::params![room_id, name, members_json, authority, now],
     )?;
 
     let created = load_room(&tx, &room_id)?.ok_or_else(|| HostedRoomError("created room could not be reloaded".into()))?;
@@ -607,8 +605,8 @@ pub fn list_rooms(conn: &Connection, include_disbanded: bool, limit: i64, offset
          ORDER BY updated_at DESC, room_id ASC LIMIT ?2 OFFSET ?3"
     );
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(rusqlite::params![i64::from(include_disbanded), limit, offset], read_room_row)?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    let rows = stmt.query_map(rpi_tools::sql::params![i64::from(include_disbanded), limit, offset], read_room_row)?;
+    Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
 }
 
 /// 上游 `append_event`：原子追加一条不可变事件并分配 per-room seq。
@@ -649,7 +647,7 @@ pub fn append_event(
     let payload_json = common::canonical_json(payload, "payload", MAX_EVENT_JSON_BYTES, true)?;
     let now = common::clock(now);
 
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
 
     if let Some(existing) = load_event(&tx, &room_id, &event_id)? {
         let same = existing.kind == kind
@@ -705,14 +703,14 @@ pub fn append_event(
     tx.execute(
         "INSERT INTO hosted_room_events (room_id, seq, event_id, kind, actor_json, authority_epoch,
             payload_json, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        rusqlite::params![room_id, seq, event_id, kind, actor_json, epoch, payload_json, now],
+        rpi_tools::sql::params![room_id, seq, event_id, kind, actor_json, epoch, payload_json, now],
     )?;
 
     // fenced_update：seq 推进必须恰好一行，否则 fence 丢失（上游 RuntimeError）
     let affected = tx.execute(
         "UPDATE hosted_rooms SET next_seq=?1, event_bytes=event_bytes+?2, updated_at=?3
          WHERE room_id=?4 AND next_seq=?5",
-        rusqlite::params![seq + 1, row_bytes, now, room_id, seq],
+        rpi_tools::sql::params![seq + 1, row_bytes, now, room_id, seq],
     )?;
     if affected != 1 {
         return fail("hosted room sequence advance lost its write fence");
@@ -722,7 +720,7 @@ pub fn append_event(
     let appended = tx
         .query_row(
             &format!("SELECT {EVENT_COLUMNS} FROM hosted_room_events WHERE room_id=?1 AND seq=?2"),
-            rusqlite::params![room_id, seq],
+            rpi_tools::sql::params![room_id, seq],
             read_event_row,
         )
         .optional()?
@@ -784,8 +782,8 @@ fn read_events_capped(
         "SELECT {EVENT_COLUMNS} FROM hosted_room_events WHERE room_id=?1 AND seq>?2 ORDER BY seq ASC LIMIT ?3"
     );
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map(rusqlite::params![room_id, after_seq, limit], read_event_row)?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    let rows = stmt.query_map(rpi_tools::sql::params![room_id, after_seq, limit], read_event_row)?;
+    Ok(rows.collect::<rpi_tools::sql::Result<Vec<_>>>()?)
 }
 
 /// 全量事件（分页读取，块大小 = `MAX_LOG_LIMIT`）。
@@ -847,7 +845,7 @@ pub fn rename_room(
 
     conn.execute(
         "UPDATE hosted_rooms SET name=?1, revision=revision+1, updated_at=?2 WHERE room_id=?3",
-        rusqlite::params![name_s, now, room_id_s],
+        rpi_tools::sql::params![name_s, now, room_id_s],
     )?;
 
     room_state(conn, room_id, false)
@@ -860,14 +858,14 @@ pub fn disband_room(conn: &mut Connection, room_id: &Value, now: Option<f64>) ->
     let room = room_state(conn, room_id, false)?;
 
     // 上游先要求的 obligations 检查（peer/grant）在 P1 无消费方，跳过。
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     tx.execute(
         "UPDATE hosted_rooms SET disbanded_at=?1, revision=revision+1, updated_at=?1 WHERE room_id=?2",
-        rusqlite::params![now, room_id_s],
+        rpi_tools::sql::params![now, room_id_s],
     )?;
     tx.execute(
         "INSERT OR IGNORE INTO hosted_room_retired_ids (room_id, retired_at) VALUES (?1, ?2)",
-        rusqlite::params![room_id_s, now],
+        rpi_tools::sql::params![room_id_s, now],
     )?;
     let _ = room;
     tx.commit()?;
@@ -878,7 +876,7 @@ pub fn disband_room(conn: &mut Connection, room_id: &Value, now: Option<f64>) ->
 pub fn prune_disbanded_rooms(conn: &mut Connection, now: Option<f64>) -> RoomResult<usize> {
     let now = common::clock(now);
     let cutoff = now - DISBANDED_ROOM_RETENTION_SECONDS;
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = conn.transaction_with_behavior(rpi_tools::sql::TransactionBehavior::Immediate)?;
     let removed = tx.execute(
         "DELETE FROM hosted_rooms WHERE disbanded_at IS NOT NULL AND disbanded_at < ?1",
         [cutoff],
@@ -889,7 +887,7 @@ pub fn prune_disbanded_rooms(conn: &mut Connection, now: Option<f64>) -> RoomRes
     // 不用 SQL 里的 `LIMIT MAX(0, COUNT(*) - ?)`——SQLite 的 LIMIT 只接受
     // 整数表达式，但聚合子查询不能出现在 LIMIT 里（实测语法错误）。改成
     // 先算溢出条数，再按 retired_at 升序删。
-    let total: i64 = tx.query_row("SELECT COUNT(*) FROM hosted_room_retired_ids", [], |row| row.get(0))?;
+    let total: i64 = tx.query_row("SELECT COUNT(*) FROM hosted_room_retired_ids", (), |row| row.get(0))?;
     let overflow = (total - MAX_DISBANDED_ROOM_TOMBSTONES).max(0);
     if overflow > 0 {
         tx.execute(
@@ -1246,7 +1244,7 @@ mod tests {
         let mut conn = open_in_memory().unwrap();
         seed_room(&mut conn);
         // 直接推进 next_seq 而不写事件，制造不一致
-        conn.execute("UPDATE hosted_rooms SET next_seq=5 WHERE room_id='room-1'", []).unwrap();
+        conn.execute("UPDATE hosted_rooms SET next_seq=5 WHERE room_id='room-1'", ()).unwrap();
         // 正常 append 仍应工作（它读 next_seq=5 并写 seq=5）
         let appended = append_event(
             &mut conn, &json!("room-1"), &json!("evt-x"), &json!("message.user"),

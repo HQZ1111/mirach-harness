@@ -527,7 +527,7 @@ async fn peer_room_replicate(
                 .into_response()
         }
     };
-    let mut conn = match rusqlite::Connection::open(&db_path) {
+    let mut conn = match rpi_tools::sql::Connection::open(&db_path) {
         Ok(conn) => conn,
         Err(e) => {
             return (
@@ -903,7 +903,7 @@ fn hermes_grant_token(headers: &HeaderMap) -> String {
     }
 }
 
-fn hermes_rooms_store() -> Result<rusqlite::Connection, Response> {
+fn hermes_rooms_store() -> Result<rpi_tools::sql::Connection, Response> {
     crate::pi_groups::open_store().map_err(|_| {
         hermes_error(
             StatusCode::SERVICE_UNAVAILABLE,

@@ -2167,10 +2167,16 @@ fn main() {
         return;
     }
     install_crash_log();
+    // libSQL 是唯一 sqlite 驱动：任何 sqlite 使用前先把 C 库初始化成
+    // SERIALIZED（libsql 自带断言，晚于任何 sqlite 初始化会 abort）。
+    // 失败只记日志——redb 后端不依赖它，真用到时 TursoFs::open 会再报。
+    if let Err(e) = rpi_tools::libsql_fs::ensure_initialized() {
+        eprintln!("[turso] {e}");
+    }
     install_segv_probe();
-    // libsql（Turso 后端）必须在任何其它 SQLite 初始化之前把 C 库配置成
-    // SERIALIZED：晚一步 sqlite3_config 返回 MISUSE 并断言 abort（宿主同时
-    // 链接 rusqlite，实测）。失败只记日志——redb 后端不受影响。
+    // libsql 是宿主唯一的 SQL 驱动；它的连接初始化断言 SQLite 必须是
+    // SERIALIZED 模式，抢在任何 sqlite 使用之前配置（晚一步 sqlite3_config
+    // 返回 MISUSE 并 abort）。失败只记日志——redb 后端不受影响。
     // 数据目录覆盖必须在任何引擎/会话初始化之前生效（AgentHome::process 读
     // RPI_CODING_AGENT_DIR）。配置坏了 = 明确对话框 + 退出，不静默落回默认。
     if let Err(e) = data_dir::apply_early() {

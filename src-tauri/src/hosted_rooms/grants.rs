@@ -21,7 +21,7 @@
 //! 这些表在 `store::SCHEMA_DDL` 里早已建好（P1 时为第 4 层预留），本模块
 //! 只补读写与判定，不改 schema。
 
-use rusqlite::{Connection, OptionalExtension};
+use rpi_tools::sql::{Connection, OptionalExtension};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -108,14 +108,14 @@ pub fn revoke_room_grant_scope(
          ON CONFLICT(scope_key) DO UPDATE SET
              expires_at=MAX(hosted_room_revoked_grants.expires_at, excluded.expires_at),
              revoked_before=MAX(hosted_room_revoked_grants.revoked_before, excluded.revoked_before)",
-        rusqlite::params![scope_key, expires_at, now],
+        rpi_tools::sql::params![scope_key, expires_at, now],
     )
     .map_err(|e| HostedRoomError(e.to_string()))?;
     txn.execute(
         "UPDATE hosted_room_peer_reservations SET revoked_at=?, updated_at=?
           WHERE room_id=? AND member_id=? AND target_profile=?
             AND authority_gateway_id=? AND authority_epoch=?",
-        rusqlite::params![
+        rpi_tools::sql::params![
             now,
             now,
             claim_str(claims, "room_id")?,
@@ -169,11 +169,11 @@ pub fn reserve_peer_room(
             )
             .map_err(|e| HostedRoomError(e.to_string()))?;
         let rows = stmt
-            .query_map(rusqlite::params![room_id, target_profile, now], |row| {
+            .query_map(rpi_tools::sql::params![room_id, target_profile, now], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
             })
             .map_err(|e| HostedRoomError(e.to_string()))?
-            .collect::<rusqlite::Result<Vec<_>>>()
+            .collect::<rpi_tools::sql::Result<Vec<_>>>()
             .map_err(|e| HostedRoomError(e.to_string()))?;
         rows
     };
@@ -186,14 +186,14 @@ pub fn reserve_peer_room(
     txn.execute(
         "UPDATE hosted_room_peer_reservations SET revoked_at=?, updated_at=?
           WHERE room_id=? AND target_profile=? AND authority_epoch<? AND revoked_at IS NULL",
-        rusqlite::params![now, now, room_id, target_profile, epoch],
+        rpi_tools::sql::params![now, now, room_id, target_profile, epoch],
     )
     .map_err(|e| HostedRoomError(e.to_string()))?;
     let existing: Option<(String, i64)> = txn
         .query_row(
             "SELECT authority_gateway_id, authority_epoch FROM hosted_room_peer_reservations
               WHERE room_id=? AND member_id=? AND target_profile=?",
-            rusqlite::params![room_id, member_id, target_profile],
+            rpi_tools::sql::params![room_id, member_id, target_profile],
             |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
         )
         .optional()
@@ -214,7 +214,7 @@ pub fn reserve_peer_room(
              expires_at=MAX(hosted_room_peer_reservations.expires_at, excluded.expires_at),
              revoked_at=NULL,
              updated_at=excluded.updated_at",
-        rusqlite::params![
+        rpi_tools::sql::params![
             room_id,
             member_id,
             target_profile,
@@ -235,7 +235,7 @@ pub fn peer_room_is_reserved(conn: &Connection, room_id: &str, target_profile: &
     conn.query_row(
         "SELECT 1 FROM hosted_room_peer_reservations
           WHERE room_id=? AND target_profile=? AND expires_at>? AND revoked_at IS NULL LIMIT 1",
-        rusqlite::params![room_id, target_profile, now],
+        rpi_tools::sql::params![room_id, target_profile, now],
         |_| Ok(true),
     )
     .optional()
@@ -259,7 +259,7 @@ pub fn peer_room_grant_is_current(conn: &Connection, claims: &Value, now: f64) -
         "SELECT 1 FROM hosted_room_peer_reservations
           WHERE room_id=? AND member_id=? AND target_profile=? AND authority_gateway_id=?
             AND authority_epoch=? AND expires_at>? AND revoked_at IS NULL LIMIT 1",
-        rusqlite::params![room_id, member_id, target_profile, authority_gateway_id, epoch, now],
+        rpi_tools::sql::params![room_id, member_id, target_profile, authority_gateway_id, epoch, now],
         |_| Ok(true),
     )
     .optional()
@@ -281,7 +281,7 @@ pub fn room_grant_is_revoked(conn: &Connection, claims: &Value, now: f64) -> boo
         .query_row(
             "SELECT revoked_before FROM hosted_room_revoked_grants
               WHERE scope_key=? AND expires_at>?",
-            rusqlite::params![scope_key, now],
+            rpi_tools::sql::params![scope_key, now],
             |row| row.get::<_, f64>(0).map(Some),
         )
         .optional()

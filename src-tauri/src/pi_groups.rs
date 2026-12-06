@@ -35,7 +35,7 @@ fn state_db_path() -> Result<std::path::PathBuf, String> {
 
 /// 打开群聊库（建表幂等）。
 /// 打开群聊库（建表幂等）。peer lending 面与本模块共享同一个 state.db。
-pub(crate) fn open_store() -> Result<rusqlite::Connection, String> {
+pub(crate) fn open_store() -> Result<rpi_tools::sql::Connection, String> {
     let path = state_db_path()?;
     let path_str = path.to_string_lossy().to_string();
     let conn = store::open(&path_str).map_err(|e| e.to_string())?;
@@ -1053,7 +1053,7 @@ fn task_json(task: &crate::hosted_rooms::driver::DriverTask) -> Value {
 
 /// 取或建该房间的 driver 租约（retry/discard 需要活跃租约）。
 fn require_lease(
-    conn: &rusqlite::Connection,
+    conn: &rpi_tools::sql::Connection,
     room_id: &str,
 ) -> Result<crate::hosted_rooms::driver::DriverLease, String> {
     if let Some(lease) = crate::hosted_rooms::driver::read_lease(conn, room_id).map_err(|e| e.to_string())? {
