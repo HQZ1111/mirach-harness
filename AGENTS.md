@@ -8621,11 +8621,15 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `first_user_text_at_path` 用 `std::fs` 打开，db 模式根本没有文件（静默失败）。
   现在 db 模式按 ord 逐条取候选 payload，判据与 jsonl 分支相同（20k 条 / 4MiB
   上限）。这是分页读的首个真实 UI 消费方（`pi_session_first_user`）。
+- **尾部预览（peek_session_tail）也按存储模式分流**：库模式骨架倒序取尾段、
+  逐行分页取回后复用原父链裁剪（`finish_peek_chain`）；原实现纯 `std::fs`，
+  db 模式必然失败。非库内路径（jsonl 文件）仍走文件版。
 - **验证**：rpi-tools 189 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
   的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限/旧
   BLOB 转换/元数据回填）全过；harness `redb_fs_compat_tests` 3/3；
-  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 781 过 /
-  1 ignored（含分叉计数与引擎同值、首个 user 文本分页读）；npm test 1210 过；
+  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 782 过 /
+  1 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读）；
+  npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
 - **引擎提交/补丁档**：`4d7d3ce`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，

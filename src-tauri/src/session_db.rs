@@ -1030,4 +1030,59 @@ mod store_tests {
         }
         mode_override::restore(previous_mode);
     }
+
+    /// 尾部预览在库模式按骨架倒序 + 单行分页取回（不再是 std::fs）。
+    #[tokio::test(flavor = "current_thread")]
+    async fn peek_tail_reads_db_by_pages() {
+        use rpi_harness::session::jsonl::{JsonlSessionStorage, JsonlV4Header};
+        use rpi_harness::session::memory::{CounterIdGenerator, FakeClock};
+        use rpi_harness::session::types::{ProvisionedEntry, ProvisionedKind, SessionStorage};
+
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+        let previous_mode = mode_override::swap(true);
+        {
+            let root = std::env::temp_dir().join(format!("mirach-peek-db-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("--C--tmp--");
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("peek.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let fs = session_fs_for(&root).unwrap();
+            let clock = Arc::new(FakeClock::new());
+            let ids = Arc::new(CounterIdGenerator::new());
+            let header = JsonlV4Header::new("peek".into(), 1, "C:\\tmp".into(), None, None, None);
+            let storage =
+                JsonlSessionStorage::create(fs, &key, header, clock.clone(), ids.clone())
+                    .await
+                    .unwrap();
+            for text in ["one", "two", "three"] {
+                storage
+                    .append_entry(
+                        ProvisionedEntry {
+                            id: format!("e-{text}"),
+                            kind: ProvisionedKind::Message {
+                                message: rpi_ai::UserMessage::new(text, 1).into(),
+                                terminate: None,
+                            },
+                        },
+                        "main",
+                    )
+                    .await
+                    .unwrap();
+            }
+            drop(storage);
+
+            let peek = crate::pi_session::peek_session_tail(&key, 5).unwrap();
+            assert_eq!(peek["sessionId"].as_str(), Some("peek"));
+            assert_eq!(peek["messages"].as_array().unwrap().len(), 3);
+            assert_eq!(peek["entryIds"].as_array().unwrap().len(), 3);
+            assert_eq!(peek["leafId"].as_str(), Some("e-three"));
+            assert_eq!(peek["hasMore"].as_bool(), Some(false));
+
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        }
+        mode_override::restore(previous_mode);
+    }
 }

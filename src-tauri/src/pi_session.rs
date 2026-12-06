@@ -462,6 +462,11 @@ pub(crate) fn peek_session_tail(path: &str, limit: usize) -> Result<serde_json::
 
     const CHUNK_START: u64 = 256 * 1024;
     let limit = limit.max(1);
+    if crate::session_db::session_store_is_db()
+        && crate::session_db::file_meta_db(Path::new(path)).is_ok()
+    {
+        return peek_session_tail_db(path, limit);
+    }
     let p = Path::new(path);
     let len = std::fs::metadata(p)
         .map_err(|e| format!("会话文件状态读取失败 {path}: {e}"))?
@@ -533,6 +538,15 @@ pub(crate) fn peek_session_tail(path: &str, limit: usize) -> Result<serde_json::
         window = window.saturating_mul(8).max(window + CHUNK_START).min(len);
     };
 
+    finish_peek_chain(entries, session_id, reached_start, limit)
+}
+
+fn finish_peek_chain(
+    entries: Vec<serde_json::Value>,
+    session_id: Option<String>,
+    reached_start: bool,
+    limit: usize,
+) -> Result<serde_json::Value, String> {
     // 叶子 = 最后一条 message 条目（record 条目不带 message 链，见
     // pi_get_session_messages 注释）
     let leaf_id = entries
@@ -611,6 +625,51 @@ pub(crate) fn peek_session_tail(path: &str, limit: usize) -> Result<serde_json::
         "hasMore": has_more,
         "leafId": leaf_id,
     }))
+}
+
+/// 库模式的尾部预览：骨架倒序取最后 `limit+32` 条 message，逐行分页取回，
+/// 再走与文件版共用的父链裁剪（见 [`finish_peek_chain`]）。
+fn peek_session_tail_db(path: &str, limit: usize) -> Result<serde_json::Value, String> {
+    let p = Path::new(path);
+    let (len, _) = crate::session_db::file_meta_db(p)?;
+    let skeleton = crate::session_db::entry_skeleton_db(p)?;
+    let session_id = skeleton
+        .iter()
+        .find(|row| row.kind == "header")
+        .and_then(|row| row.id.clone());
+    if len == 0 {
+        return Ok(serde_json::json!({
+            "sessionId": session_id,
+            "messages": [],
+            "entryIds": [],
+            "hasMore": false,
+            "leafId": serde_json::Value::Null,
+        }));
+    }
+    let want = limit.saturating_add(32);
+    let mut ords: Vec<u64> = Vec::new();
+    let mut message_total = 0usize;
+    for row in skeleton.iter().rev() {
+        if row.kind != "entry" || row.entry_type.as_deref() != Some("message") {
+            continue;
+        }
+        message_total += 1;
+        if ords.len() < want {
+            ords.push(row.ord);
+        }
+    }
+    let reached_start = message_total <= want;
+    ords.reverse();
+    let mut entries = Vec::with_capacity(ords.len());
+    for ord in ords {
+        let (rows, _) = crate::session_db::entry_page_db(p, ord, 1)?;
+        if let Some(row) = rows.first() {
+            if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&row.bytes) {
+                entries.push(value);
+            }
+        }
+    }
+    finish_peek_chain(entries, session_id, reached_start, limit)
 }
 
 /// 退役会话的保留上限（最近 N 个）。切回这些会话仍免重建；更老的淘汰。
@@ -3078,7 +3137,9 @@ fn prompt_inner(
     /// （返回 None），不是文件损坏。
     pub fn first_user_text_at_path(path: &str) -> Result<Option<String>, String> {
         use std::io::BufRead;
-        if crate::session_db::session_store_is_db() {
+        if crate::session_db::session_store_is_db()
+            && crate::session_db::file_meta_db(std::path::Path::new(path)).is_ok()
+        {
             return crate::session_db::first_user_text_db(std::path::Path::new(path));
         }
         let file = std::fs::File::open(path)
