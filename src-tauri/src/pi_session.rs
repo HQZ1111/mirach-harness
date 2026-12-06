@@ -5996,6 +5996,7 @@ mod tests {
 
     #[test]
     fn preflight_accepts_a_header_and_rejects_corruption() {
+        crate::session_db::test_mode_jsonl(|| {
         use std::io::Write;
         let dir = std::env::temp_dir().join(format!("mirach-preflight-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -6024,6 +6025,7 @@ mod tests {
         assert!(err.contains("缺少 header"), "{err}");
 
         std::fs::remove_dir_all(&dir).ok();
+        });
     }
 }
 

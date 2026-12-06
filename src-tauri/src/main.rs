@@ -2116,6 +2116,24 @@ fn ensure_single_instance() -> bool {
 
 /// 发布版闪退的可诊断面：panic 写 `%LOCALAPPDATA%\com.mirach.harness\logs\crash.log`
 /// （GUI 子系统没有控制台，用户只能看到进程消失；下次闪退至少留一份调用栈）。
+/// 临时：SIGSEGV 时打印 Rust 栈（诊断完可留作兜底）。
+fn install_segv_probe() {
+    unsafe extern "system" {
+        fn signal(sig: i32, handler: usize) -> usize;
+    }
+    unsafe extern "system" fn handler(sig: i32) {
+        use std::io::Write;
+        let bt = std::backtrace::Backtrace::force_capture();
+        let _ = std::io::stderr().write_all(format!("[segv] sig={sig}
+{bt}
+").as_bytes());
+        std::process::exit(139);
+    }
+    unsafe {
+        signal(11, handler as usize);
+    }
+}
+
 fn install_crash_log() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -2149,6 +2167,10 @@ fn main() {
         return;
     }
     install_crash_log();
+    install_segv_probe();
+    // libsql（Turso 后端）必须在任何其它 SQLite 初始化之前把 C 库配置成
+    // SERIALIZED：晚一步 sqlite3_config 返回 MISUSE 并断言 abort（宿主同时
+    // 链接 rusqlite，实测）。失败只记日志——redb 后端不受影响。
     // 数据目录覆盖必须在任何引擎/会话初始化之前生效（AgentHome::process 读
     // RPI_CODING_AGENT_DIR）。配置坏了 = 明确对话框 + 退出，不静默落回默认。
     if let Err(e) = data_dir::apply_early() {

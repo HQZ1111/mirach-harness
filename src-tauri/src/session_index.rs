@@ -306,7 +306,9 @@ pub fn scan_root(root: &ScanRoot) -> RootScan {
     };
     // 库模式：会话文件在 `<root>/.store.redb`，目录里没有 .jsonl 可扫。
     if crate::session_db::session_store_is_db() {
-        out.report.exists = true;
+        // 库模式：会话在库里，但根目录本身仍可能不存在（新环境首次访问）——
+        // exists 反映目录事实，空库 = 0 条不是错误。
+        out.report.exists = root_path.is_dir();
         match crate::session_db::scan_session_paths(root_path) {
             Ok(paths) => out.files = paths,
             Err(e) => out.report.error = Some(e),
@@ -464,6 +466,7 @@ mod tests {
 
     #[test]
     fn cross_root_scan_collects_both_roots_and_reports_bad_files() {
+        crate::session_db::test_mode_jsonl(|| {
         let base = temp_dir("cross-root");
         let root_a = base.join("a").join(".rpi").join("sessions");
         let root_b = base.join("b").join(".rpi").join("sessions");
@@ -507,10 +510,12 @@ mod tests {
         assert!(reasons.iter().any(|r| r.contains("缺少 header")));
 
         std::fs::remove_dir_all(&base).ok();
+        });
     }
 
     #[test]
     fn scan_root_reports_missing_root_without_failing() {
+        crate::session_db::test_mode_jsonl(|| {
         let base = temp_dir("missing");
         let root = ScanRoot {
             path: base.join("nope").to_string_lossy().into_owned(),
@@ -522,6 +527,7 @@ mod tests {
         assert!(scan.report.error.is_none());
         assert!(scan.files.is_empty());
         std::fs::remove_dir_all(&base).ok();
+        });
     }
 
     #[test]

@@ -8504,3 +8504,39 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `-session-mirror.patch`（后者只是它的子集）。同步上游时整档重放。
 - **切回默认**：`.jsonl.imported` → `.jsonl` 改名（本轮已恢复 100 个文件，
   186 个 `.jsonl` 可用）；`.store.redb|.store.sqlite` 留着无碍。
+
+### 2026-12-06（六十八）默认切库（redb）+ turso 后端定案：libsql 与 rusqlite 不能同进程
+
+用户："做啊，我要 Turso + redb"。本轮把库模式设为**默认**，并给出 Turso 后端
+的定案（结论（六十八·三）：**turso = rusqlite + Turso 同构 schema**，
+`libsql` crate 留在引擎 feature 里但应用不链接）。
+
+- **默认 = 库**：`session_store_is_db()` 缺省 true（引擎 `rpi-cli::session`
+  与宿主 `session_db` 同一判据）；`MIRACH_SESSION_STORE=jsonl|file|off|0|false`
+  显式回退 JSONL。宿主与引擎**必须同时改**，否则一边库一边 JSONL。
+- **镜像默认关**：`MIRACH_SESSION_DB` 未设 = off（库本身就是权威存储，镜像
+  只重复写一份）；要镜像（导出/校验用）显式 `redb|sqlite`。
+- **libsql（Turso 自家驱动）实现完成但未接入应用**：
+  `crates/rpi-tools/src/libsql_fs.rs`（feature `libsql-fs`，libsql 0.10 本地
+  模式）：与 sql_fs 同一 schema/语句；并发实测踩过三件事并已修——① 两个
+  `Database` 同开一个文件 → SIGSEGV（改为进程内按路径共享一个
+  `Database`+一个连接）；② `Connection` 克隆共享底层且非线程安全 →
+  `tokio::sync::Mutex` 串行（async 面持锁、sync 面 `block_on`；**tokio Mutex
+  不可重入**，事务里再 alias 加锁会死锁，故有 `read_file_on` 这类持锁变体）；
+  ③ `sqlite3_config(SERIALIZED)` 必须抢在任何 sqlite 初始化之前（libsql 自己
+  断言），`ensure_initialized()` 在 `TursoFs::open` 与进程启动时兜底。
+  单测 + 跨线程压测 + JSONL-over-libsql conformance 全过。
+- **⚠️ 定案原因（重要）：同一个二进制里 libsql-ffi 与 libsqlite3-sys 都是
+  bundled sqlite，C 符号 `sqlite3_*` 同名冲突**。谁先初始化决定全部调用的
+  落点：libsql 先初始化后 rusqlite（宿主 groups/rooms 用）会 SIGSEGV；反过来
+  libsql 又断言炸。实测表现为"读会话读到一半 139"、位置漂移、无 panic 无
+  WER 事件。**宿主同时依赖 rusqlite 无法避免**，所以应用侧 `turso|libsql`
+  别名落到 rusqlite 驱动（schema 与 libSQL/Turso 同构，语句不变）——是
+  "Turso 同构"而不是"真连 Turso"。要走**远端** Turso 得另立一档：去掉宿主
+  的 rusqlite（groups/rooms/peer_runs 迁 libsql）或给一侧 C 符号加前缀。
+- **保留的兜底**：`main()` 的 `install_segv_probe()`（signal(SIGSEGV) +
+  `Backtrace::force_capture`，打印 `[segv]` 后 exit 139）——本轮定位就靠它和
+  `[probe]` 行；`[probe]` 行已随收尾删除，segv 钩子留下。
+- **本轮回归**：默认（redb）与 `MIRACH_SESSION_BACKEND=turso`（=sqlite 驱动）
+  实机各 2×60s（共 4 次，全部活到超时、0 索引错误）；`.store.turso`（libsql
+  实验产物）已删，后端统一用 `.store.sqlite`。

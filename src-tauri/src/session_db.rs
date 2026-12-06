@@ -9,7 +9,8 @@
 //!   append-only + CAS，序列由后端分配，和引擎自己的 durable 存储同一套形状。
 //! - 每个会话一个库文件：`<home>/db/sessions/<sessionId>.redb|sqlite`。会话删
 //!   除/归档由宿主决定，这里不自动清理。
-//! - 开关：环境变量 `MIRACH_SESSION_DB` = `redb`（缺省）| `sqlite` | `off`。
+//! - 开关：环境变量 `MIRACH_SESSION_DB` = `redb` | `sqlite` | `off`（缺省关：
+//!   库模式本身就是权威存储，镜像只重复写一份）。
 //!   打开失败是错误（不静默退回 JSONL-only）。
 //!
 //! 读取（DB 作权威）之前先走通镜像：`Session::load_durable_entries/records`
@@ -33,12 +34,13 @@ pub enum SessionDbBackend {
 }
 
 impl SessionDbBackend {
-    /// 环境开关：缺省 redb；`off`/`none` 关闭。
+    /// 环境开关：**缺省关**（库模式本身就是权威存储，镜像只会重复写一份）；
+    /// 显式 `redb` / `sqlite` 打开，`off`/`none` 关闭。
     pub fn from_env() -> Result<Option<Self>, String> {
         match std::env::var("MIRACH_SESSION_DB").ok().as_deref() {
-            None | Some("") | Some("redb") => Ok(Some(Self::Redb)),
+            None | Some("") | Some("off") | Some("none") => Ok(None),
+            Some("redb") => Ok(Some(Self::Redb)),
             Some("sqlite") => Ok(Some(Self::Sqlite)),
-            Some("off") | Some("none") => Ok(None),
             Some(other) => Err(format!(
                 "MIRACH_SESSION_DB 只能是 redb | sqlite | off，收到 {other:?}"
             )),
@@ -237,13 +239,56 @@ mod tests {
     }
 }
 
-// ── 会话存储模式（MIRACH_SESSION_STORE=db）──
-// 引擎的 session::build 已按同一开关把会话 IO 切到 redb；宿主这边的 repo /
-// 快照 / 扫描也必须用同一份库，否则两边看不到彼此。
+// ── 会话存储模式（缺省 = 库；MIRACH_SESSION_STORE=jsonl 回退）──
+// 引擎的 session::build 按同一开关把会话 IO 切到库；宿主这边的 repo /
+// 快照 / 扫描也必须用同一份库，否则两边看不到彼此。**判据必须与引擎
+// （rpi-cli::session::session_store_is_db）逐字一致。**
 
-/// 会话存储是否在「库模式」。
+#[cfg(test)]
+mod mode_override {
+    use std::cell::Cell;
+
+    thread_local! {
+        static DB: Cell<Option<bool>> = const { Cell::new(None) };
+    }
+
+    /// 测试内**线程局部**强制模式：cargo test 每个用例一个线程，避免全局 env
+    /// 在并行用例间互相踩（读写两侧都会读到覆盖值）。
+    pub fn with<R>(db: bool, body: impl FnOnce() -> R) -> R {
+        let previous = DB.with(|cell| cell.replace(Some(db)));
+        let out = body();
+        DB.with(|cell| cell.set(previous));
+        out
+    }
+
+    pub fn current() -> Option<bool> {
+        DB.with(Cell::get)
+    }
+}
+
+#[cfg(test)]
+pub fn test_mode_jsonl<R>(body: impl FnOnce() -> R) -> R {
+    mode_override::with(false, body)
+}
+
+#[cfg(test)]
+pub fn test_mode_db<R>(body: impl FnOnce() -> R) -> R {
+    mode_override::with(true, body)
+}
+
+/// 会话存储是否在「库模式」（缺省 = 是）。测试可线程局部覆盖。
 pub fn session_store_is_db() -> bool {
-    std::env::var("MIRACH_SESSION_STORE").ok().as_deref() == Some("db")
+    #[cfg(test)]
+    if let Some(db) = mode_override::current() {
+        return db;
+    }
+    match std::env::var("MIRACH_SESSION_STORE") {
+        Ok(value) => !matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "jsonl" | "file" | "off" | "0" | "false"
+        ),
+        Err(_) => true,
+    }
 }
 
 /// 会话文件路径 = `<root>/<bucket>/<id>.jsonl` → 反推会话根。
@@ -350,10 +395,16 @@ pub fn session_fs_for(root: &Path) -> Result<Arc<dyn rpi_tools::FileSystem>, Str
 }
 
 /// 会话库文件（放在会话根里，随根走）。
-/// 库后端：MIRACH_SESSION_BACKEND = redb（缺省）| sqlite（= libSQL/Turso 同构 schema）
+/// 库后端：MIRACH_SESSION_BACKEND = redb（缺省）| sqlite（Turso/libSQL 同构
+/// schema；turso|libsql 是它的别名——见 AGENTS（六十八）：libsql crate 与
+/// rusqlite 的 C 符号冲突，宿主同时链接两者不稳，故 turso 也走 rusqlite 驱动）。
 pub fn session_store_backend() -> &'static str {
-    match std::env::var("MIRACH_SESSION_BACKEND").ok().as_deref() {
-        Some("sqlite") | Some("turso") | Some("libsql") => "sqlite",
+    match std::env::var("MIRACH_SESSION_BACKEND")
+        .ok()
+        .map(|value| value.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("sqlite") | Some("sqlite3") | Some("turso") | Some("libsql") => "sqlite",
         _ => "redb",
     }
 }
@@ -463,8 +514,8 @@ mod store_tests {
     /// 元数据 → 整读 → 扫描。库键与宿主索引的路径键同形（`\` 归一成 `/`）。
     #[test]
     fn sqlite_store_roundtrips_prefix_and_meta() {
-        std::env::set_var("MIRACH_SESSION_STORE", "db");
         std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+        test_mode_db(|| {
         let root = std::env::temp_dir().join(format!("mirach-sql-store-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let dir = root.join("--C--tmp--");
@@ -485,7 +536,7 @@ mod store_tests {
         assert_eq!(scanned.len(), 1);
         assert_eq!(scanned[0].file_name().unwrap(), "s.jsonl");
         std::env::remove_var("MIRACH_SESSION_BACKEND");
-        std::env::remove_var("MIRACH_SESSION_STORE");
         let _ = std::fs::remove_dir_all(&root);
+        });
     }
 }
