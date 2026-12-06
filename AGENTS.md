@@ -8551,3 +8551,19 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   （plugin_stub.dll 未产出，与方言无关）；宿主 776 过；实机默认/turso 各 2×45s
   全活、0 索引错误、无 segv。
 - **已知取舍**：libsql 本地驱动无 `set_limit`；`Rows` 立即物化（rusqlite 惰性）。
+- **（补充）数据模型 / 索引 / 读写（2026-12-06 晚，问"都做完了吗"后的补齐）**：
+  当时**没做完**——数据模型仍是 `files(path→bytes,mtime)` 的"一会话一 BLOB"，
+  没有 entry 行级表；索引只有 path 主键，`file_meta` 要读整块、键列举全表扫；
+  append 是读整块再整行写回。已补三件不改契约的：
+  1. `files.size` 列（写入维护 + 旧库 `ALTER TABLE`/`UPDATE length(bytes)` 迁移），
+     `file_meta_sync`/`exists` 改读列，不再加载 blob；
+  2. `append_file` 改 SQL 侧 `CAST(bytes || CAST(?2 AS BLOB) AS BLOB)` +
+     `size = size + n`（不再把 blob 搬进 Rust 再搬回；`||` 的结果类型是 TEXT，
+     必须外层再 CAST 回 BLOB，否则 `FromValue<Vec<u8>>` 直接 unreachable panic）；
+  3. 键/目录前缀扫改**主键区间**（`path >= p AND path < p+1`、redb 用 range 提前
+     break），`list_file_keys_prefix_sync` 供索引使用；
+  4. 单文件字节上限守卫 `rpi_tools::check_size`（默认 64 MiB，
+     `MIRACH_FS_MAX_BYTES` 覆盖）：写/追加超限即 `Invalid`，不静默 OOM。
+  **仍未做（下一轮）**：entry 行级表（session_id/seq/type/parent_id/payload 分离，
+  替掉 JSONL 文本 blob）、按 seq 游标分页 + 骨架两阶段查询、"redb 热 + libSQL
+  冷"的分层读（现状是二选一后端，不是缓存层）、`SELECT` 只取所需列。
