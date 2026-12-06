@@ -8661,3 +8661,26 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `COLD OK keys=103`、键为真实会话；总根按缺省 hot 正常加载。
 - **仍欠**：BLOB→行表转换、首次回填与首次后端补齐都是一次性成本；会话正文
   的打开/回放仍是整篇（分页接口已就绪，引擎 replay 尚未按页懒加载）。
+
+## 2026-12-07（七十）切换会话不闪开场/不上下跳；发送失败必须可见（当前有效）
+
+用户："会话没搞好的时候，发送什么都提示也没回复？错误提示呢？" +
+"切换会话的时候内容打开会上下跳一下，还会出现开场标识的动画。"
+
+- **切换抖动根因**：`switchToThreadPath` 里 `setEngineAttaching(true)` 放在
+  `await peekTranscriptTail` 之后；点击到 peek 返回之间消息为空、又不在
+  loading → `isNewChatView` 成立：布局按空对话**居中收缩**、还在第一帧真实
+  挂载了一次开场 `ParticleText`（粒子动画），消息落地后再撑开。
+- **修法**：`const warm = ...` 之后**同步** `setEngineAttaching(!warm)`
+  （首帧前）；`Thread` 的 `isEmpty` 改由纯函数 `isEmptyLayout(newChat,
+  attaching, historyLoading)` 判定，装配/加载期都不算空布局。骨架分支互斥
+  （装配骨架优先，历史骨架只在非装配期），失败回滚只在仍是当前选中时执行
+  并撤装配标记。新增 `thread-empty-layout.test.ts` 守卫。
+- **发送静默根因**：`onNew` 抛 `MessageNotSentError`（endpoint 未就绪 / 建
+  会话失败 / 附件不完整）只让 assistant-ui 回填草稿，**不显示任何文字**；
+  `postRun` 在 endpoint 为空时直接 `return`。用户看到"点了什么也没发生"。
+- **修法**：`onNew` 全路径 catch → 先 `errorBridge.setError` 再重抛（草稿/
+  附件照旧回填，红条可见）；`postRun` 无 endpoint → 消息放回队列 + 可见错误，
+  端点恢复后由 2s 对账续发。POST 非 2xx / RUN_ERROR 的既有可见链路不变。
+- **验证**：`npx tsc --noEmit` 改动文件 0 新增错误；`npm test` 108 文件 /
+  1212 用例全过；实机切换观感由用户验收（本机无 CDP）。
