@@ -8567,3 +8567,51 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   **仍未做（下一轮）**：entry 行级表（session_id/seq/type/parent_id/payload 分离，
   替掉 JSONL 文本 blob）、按 seq 游标分页 + 骨架两阶段查询、"redb 热 + libSQL
   冷"的分层读（现状是二选一后端，不是缓存层）、`SELECT` 只取所需列。
+  **→ 已由（六十九）补齐。**
+
+### 2026-12-06（六十九）entry 行级表 + ord 分页 + redb 热层（当前有效）
+
+用户："没做完，最核心的一条还在"——按数据模型层补齐，不再动 `FileSystem`
+契约（replay/reducer/lease 零改动）。**段化是契约内语义，两个后端同一判据**
+（`rpi_tools::jsonl_segment`），不是 libSQL 独有旁路。
+
+- **表/键**：只有以 `.jsonl` 结尾的键走进 `entries(path, ord, seq, kind,
+  entry_type, parent_id, bytes)` 行表（`PRIMARY KEY(path, ord)`），`files.bytes`
+  留空、`size` 维护逻辑长度；`.jsonl.tmp`（原子发布暂存）、`.jsonl.imported`
+  （留档）与杂项仍是 BLOB。redb 侧是 `entries` 表 + `segmented`/`sizes` 标记表。
+- **不变量（按现有调用点逐条对齐）**：`append` 只插新行，撕裂尾行（无 `\n`）
+  先合并并在补齐后重解析；`truncate` 按字节裁到行、改写跨界行、删后续行
+  （含 `len=0`）；`rename` 按**目标后缀**段化/反段化（`.tmp→.jsonl` 发布、
+  `.jsonl→.imported` 留档都会正确物化）；`remove` 同时删行；`exists` / `meta` /
+  `file_info` / `list_dir` 走列/标记，不再加载 payload。
+- **读**：整读是行拼接；前缀/尾窗按行覆盖（尾窗从尾部反向取）；新增
+  `entry_skeleton_sync`（`ord/seq/kind/type/parent/长度`，无 payload）与
+  `entry_page_sync(after_ord, limit)`（含 payload + 下一页游标），BLOB 旧文件
+  在骨架/分页路径整块解析兜底（正确但慢）。宿主封装
+  `session_db::{entry_skeleton_db, entry_page_db}`（分页入口，UI 消费方待接）。
+- **单条上限**：`jsonl_segment::check_entry_size`（默认 16 MiB，
+  `MIRACH_ENTRY_MAX_BYTES` 覆盖）逐行校验；整文件 64 MiB 守卫保留。超限 =
+  `Invalid`，不静默截断。**旧 BLOB 会话首次 append 会一次性转行表**（此后不再
+  整块重写）；转换时超限同样报错。
+- **redb 热层**：`rpi_tools::hot_fs::HotCacheFs`（`MIRACH_SESSION_BACKEND=hot`
+  启用，冷库 = `.store.sqlite` 唯一真相，热缓存 = `.store.redb`）。只缓存
+  ≤`MIRACH_HOT_MAX_BYTES`（默认 2 MiB）的整段读，缓存体 = `[mtime LE][bytes]`
+  且命中要求与冷库当前 `(size, mtime)` 一致；写路径**冷写成功后**才失效热键，
+  不存在热层更新的窗口。超过 256 个热文件按 mtime 最旧淘汰。元数据/前缀/
+  区间/目录/租约恒走冷库。
+- **踩过的真坑**：redb 的 `range((path, 0)..)` 上界不封口，`next_back()` 会取到
+  排序更后的**别的文件**的行 → `last` 判空逻辑把 header 行覆盖（实机形状
+  "line 1 is not a header"）。所有 tuple range 必须
+  `(path, 0)..=(path, u64::MAX)`。另一个：`||` 拼接结果是 TEXT，必须
+  `CAST(... AS BLOB)`（（六十八）已记）。
+- **验证**：rpi-tools 183 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
+  的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限）8 条
+  全过；harness `redb_fs_compat_tests` 3/3；rpi-cli `session::` 94 过；
+  `experimental_durable_cli` 9 过；宿主 779 过 / 1 ignored；npm test 1210 过；
+  实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
+- **引擎提交/补丁档**：`0b6d410`；本地全量 delta =
+  `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
+  9541 行，取代上一份 entry 前版本）。
+- **仍欠**：宿主索引的 `messageCount` 仍走引擎 `read_snapshot` 全回放（骨架已
+  具备，按分支精确计数要读 `lane` leaf，下一轮）；BLOB→行表转换是一次性成本；
+  hot 后端默认仍关（`redb` 是缺省）。

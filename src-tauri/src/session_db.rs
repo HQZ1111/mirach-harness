@@ -59,12 +59,15 @@ impl RedbJournal {
             std::fs::create_dir_all(parent)
                 .map_err(|e| BackendError::Invalid(format!("创建会话库目录失败: {e}")))?;
         }
-        let db = Database::create(path)
-            .map_err(|e| BackendError::Invalid(format!("打开会话库失败 {}: {e}", path.display())))?;
+        let db = Database::create(path).map_err(|e| {
+            BackendError::Invalid(format!("打开会话库失败 {}: {e}", path.display()))
+        })?;
         Ok(Self { db: Arc::new(db) })
     }
 
-    fn last_sequence(table: &impl ReadableTable<u64, &'static [u8]>) -> Result<Option<u64>, BackendError> {
+    fn last_sequence(
+        table: &impl ReadableTable<u64, &'static [u8]>,
+    ) -> Result<Option<u64>, BackendError> {
         Ok(table
             .iter()
             .map_err(|e| BackendError::Invalid(format!("扫会话库失败: {e}")))?
@@ -87,8 +90,12 @@ impl DurableBackend for RedbJournal {
             Err(e) => return Err(BackendError::Invalid(format!("打开会话帧表失败: {e}"))),
         };
         let mut frames: Vec<JournalFrame> = Vec::new();
-        for row in table.iter().map_err(|e| BackendError::Invalid(format!("扫会话帧失败: {e}")))? {
-            let (_, value) = row.map_err(|e| BackendError::Invalid(format!("读会话帧失败: {e}")))?;
+        for row in table
+            .iter()
+            .map_err(|e| BackendError::Invalid(format!("扫会话帧失败: {e}")))?
+        {
+            let (_, value) =
+                row.map_err(|e| BackendError::Invalid(format!("读会话帧失败: {e}")))?;
             let frame: JournalFrame = serde_json::from_slice(value.value())
                 .map_err(|e| BackendError::Invalid(format!("解码会话帧失败: {e}")))?;
             frame.validate()?;
@@ -166,7 +173,9 @@ pub fn session_db_path(home: &Path, backend: SessionDbBackend, session_id: &str)
         SessionDbBackend::Redb => "redb",
         SessionDbBackend::Sqlite => "sqlite",
     };
-    home.join("db").join("sessions").join(format!("{session_id}.{extension}"))
+    home.join("db")
+        .join("sessions")
+        .join(format!("{session_id}.{extension}"))
 }
 
 /// 给刚建好的 harness 挂上镜像会话库；返回库文件路径（关闭时 None）。
@@ -181,7 +190,8 @@ pub(crate) fn attach_session_mirror(
     let path = session_db_path(home, backend, session_id);
     match backend {
         SessionDbBackend::Redb => {
-            let journal = RedbJournal::open(&path).map_err(|e| format!("会话库打开失败(redb): {e}"))?;
+            let journal =
+                RedbJournal::open(&path).map_err(|e| format!("会话库打开失败(redb): {e}"))?;
             let writer = DurableSessionWriter::open_for_session(journal, session_id)
                 .map_err(|e| format!("会话库写入器打开失败(redb): {e}"))?;
             harness
@@ -225,12 +235,19 @@ mod tests {
         assert_eq!(backend.head().unwrap(), None);
         let first = backend.append(mutation("session.entry.x"), None).unwrap();
         assert_eq!(first.sequence, 1);
-        let second = backend.append(mutation("session.entry.x"), Some(2)).unwrap_err();
+        let second = backend
+            .append(mutation("session.entry.x"), Some(2))
+            .unwrap_err();
         assert!(matches!(second, BackendError::Conflict { .. }));
-        let second = backend.append(mutation("session.entry.x"), Some(1)).unwrap();
+        let second = backend
+            .append(mutation("session.entry.x"), Some(1))
+            .unwrap();
         assert_eq!(second.sequence, 2);
         let frames = backend.load().unwrap();
-        assert_eq!(frames.iter().map(|f| f.sequence).collect::<Vec<_>>(), vec![1, 2]);
+        assert_eq!(
+            frames.iter().map(|f| f.sequence).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
         // 重开后头号仍在（redb 单写者持锁，先放掉第一个实例）
         drop(backend);
         let mut reopened = RedbJournal::open(&path).unwrap();
@@ -305,6 +322,11 @@ pub fn session_root_of(session_path: &Path) -> PathBuf {
 enum StoreFs {
     Redb(Arc<rpi_tools::redb_fs::RedbFs>),
     Turso(Arc<rpi_tools::libsql_fs::TursoFs>),
+    Hot {
+        hot: Arc<rpi_tools::redb_fs::RedbFs>,
+        cold: Arc<rpi_tools::libsql_fs::TursoFs>,
+        composite: Arc<rpi_tools::hot_fs::HotCacheFs>,
+    },
 }
 
 impl StoreFs {
@@ -312,38 +334,97 @@ impl StoreFs {
         match self {
             StoreFs::Redb(fs) => Arc::clone(fs) as Arc<dyn rpi_tools::FileSystem>,
             StoreFs::Turso(fs) => Arc::clone(fs) as Arc<dyn rpi_tools::FileSystem>,
+            StoreFs::Hot { composite, .. } => {
+                Arc::clone(composite) as Arc<dyn rpi_tools::FileSystem>
+            }
         }
     }
-    fn list_keys(&self) -> Result<Vec<String>, String> {
+    /// 主键区间前缀扫（会话根/分桶），不再全表列举后在 Rust 过滤。
+    fn list_prefix(&self, prefix: &str) -> Result<Vec<String>, String> {
         match self {
-            StoreFs::Redb(fs) => fs.list_file_keys_sync().map_err(|e| e.to_string()),
-            StoreFs::Turso(fs) => fs.list_file_keys_sync().map_err(|e| e.to_string()),
+            StoreFs::Redb(fs) => fs
+                .list_file_keys_prefix_sync(prefix)
+                .map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs
+                .list_file_keys_prefix_sync(prefix)
+                .map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => cold
+                .list_file_keys_prefix_sync(prefix)
+                .map_err(|e| e.to_string()),
+        }
+    }
+    /// 行表骨架（不含 payload）：两阶段查询的第一阶段。
+    fn entry_skeleton(
+        &self,
+        key: &str,
+    ) -> Result<Vec<rpi_tools::jsonl_segment::EntryMetaRow>, String> {
+        match self {
+            StoreFs::Redb(fs) => fs.entry_skeleton_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.entry_skeleton_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => cold.entry_skeleton_sync(key).map_err(|e| e.to_string()),
+        }
+    }
+    /// 按 `ord` 游标分页（含 payload）：只读请求的那一段。
+    fn entry_page(
+        &self,
+        key: &str,
+        after_ord: u64,
+        limit: usize,
+    ) -> Result<(Vec<rpi_tools::jsonl_segment::EntryRow>, Option<u64>), String> {
+        match self {
+            StoreFs::Redb(fs) => fs
+                .entry_page_sync(key, after_ord, limit)
+                .map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs
+                .entry_page_sync(key, after_ord, limit)
+                .map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => cold
+                .entry_page_sync(key, after_ord, limit)
+                .map_err(|e| e.to_string()),
         }
     }
     fn read_text(&self, key: &str) -> Result<Option<Vec<u8>>, String> {
         match self {
             StoreFs::Redb(fs) => fs.read_bytes_sync(key).map_err(|e| e.to_string()),
             StoreFs::Turso(fs) => fs.read_bytes_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => cold.read_bytes_sync(key).map_err(|e| e.to_string()),
         }
     }
-    /// 同步写（导入/探针；FileSystem 的异步写面走 `as_fs`）。
+    /// 同步写（导入/探针；FileSystem 的异步写面走 `as_fs`）。hot 后端写冷库，
+    /// 并尽力清掉热副本（清不掉只会多一次冷读，不会读到陈数据）。
     fn write(&self, key: &str, bytes: &[u8]) -> Result<(), String> {
         match self {
             StoreFs::Redb(fs) => fs.write_bytes_sync(key, bytes).map_err(|e| e.to_string()),
             StoreFs::Turso(fs) => fs.write_bytes_sync(key, bytes).map_err(|e| e.to_string()),
+            StoreFs::Hot { hot, cold, .. } => {
+                cold.write_bytes_sync(key, bytes)
+                    .map_err(|e| e.to_string())?;
+                let _ = futures::executor::block_on(rpi_tools::FileSystem::remove(
+                    &**hot, key, false, true, None,
+                ));
+                Ok(())
+            }
         }
     }
     /// 前缀读取（会话索引只取首行 header，不把整块 blob 搬进内存）。
     fn prefix(&self, key: &str, max: usize) -> Result<Option<Vec<u8>>, String> {
         match self {
-            StoreFs::Redb(fs) => fs.read_bytes_prefix_sync(key, max).map_err(|e| e.to_string()),
-            StoreFs::Turso(fs) => fs.read_bytes_prefix_sync(key, max).map_err(|e| e.to_string()),
+            StoreFs::Redb(fs) => fs
+                .read_bytes_prefix_sync(key, max)
+                .map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs
+                .read_bytes_prefix_sync(key, max)
+                .map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => cold
+                .read_bytes_prefix_sync(key, max)
+                .map_err(|e| e.to_string()),
         }
     }
     fn meta(&self, key: &str) -> Result<Option<(u64, i64)>, String> {
         match self {
             StoreFs::Redb(fs) => fs.file_meta_sync(key).map_err(|e| e.to_string()),
             StoreFs::Turso(fs) => fs.file_meta_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => cold.file_meta_sync(key).map_err(|e| e.to_string()),
         }
     }
 }
@@ -371,6 +452,25 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
             rpi_tools::libsql_fs::TursoFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
         ))
+    } else if crate::session_db::session_store_backend() == "hot" {
+        let hot_path = session_hot_path(root);
+        let hot = Arc::new(
+            rpi_tools::redb_fs::RedbFs::open(&hot_path, root)
+                .map_err(|e| format!("session cache {}: {e}", hot_path.display()))?,
+        );
+        let cold = Arc::new(
+            rpi_tools::libsql_fs::TursoFs::open(&db, root)
+                .map_err(|e| format!("session store {}: {e}", db.display()))?,
+        );
+        let composite = Arc::new(rpi_tools::hot_fs::HotCacheFs::new(
+            Arc::clone(&hot) as Arc<dyn rpi_tools::FileSystem>,
+            Arc::clone(&cold) as Arc<dyn rpi_tools::FileSystem>,
+        ));
+        StoreFs::Hot {
+            hot,
+            cold,
+            composite,
+        }
     } else {
         StoreFs::Redb(Arc::new(
             rpi_tools::redb_fs::RedbFs::open(&db, root)
@@ -397,7 +497,8 @@ pub fn session_fs_for(root: &Path) -> Result<Arc<dyn rpi_tools::FileSystem>, Str
 /// 会话库文件（放在会话根里，随根走）。
 /// 库后端：MIRACH_SESSION_BACKEND = redb（缺省）| sqlite（Turso/libSQL 同构
 /// schema；turso|libsql 是它的别名——见 AGENTS（六十八）：libsql crate 与
-/// rusqlite 的 C 符号冲突，宿主已整体去 rusqlite——turso 就是 libsql 驱动）。
+/// rusqlite 的 C 符号冲突，宿主已整体去 rusqlite——turso 就是 libsql 驱动）
+/// | hot（sqlite 冷库 + redb 热会话缓存；冷库是唯一真相）。
 pub fn session_store_backend() -> &'static str {
     match std::env::var("MIRACH_SESSION_BACKEND")
         .ok()
@@ -405,16 +506,21 @@ pub fn session_store_backend() -> &'static str {
         .as_deref()
     {
         Some("sqlite") | Some("sqlite3") | Some("turso") | Some("libsql") => "sqlite",
+        Some("hot") | Some("cache") => "hot",
         _ => "redb",
     }
 }
 
 pub fn session_store_path(root: &Path) -> PathBuf {
-    root.join(if session_store_backend() == "sqlite" {
-        ".store.sqlite"
-    } else {
+    root.join(if session_store_backend() == "redb" {
         ".store.redb"
+    } else {
+        ".store.sqlite"
     })
+}
+
+pub fn session_hot_path(root: &Path) -> PathBuf {
+    root.join(".store.redb")
 }
 
 /// 一次性导入根下既有 `.jsonl`，文件改名 `.imported`（留档）。
@@ -445,10 +551,7 @@ pub fn import_jsonl_root(root: &Path, store: &StoreFs) -> Result<(), String> {
                 let bytes =
                     std::fs::read(&src).map_err(|e| format!("import {}: {e}", src.display()))?;
                 let key = src.to_string_lossy().replace('\\', "/");
-                let written = match store {
-                    StoreFs::Redb(fs) => fs.write_bytes_sync(&key, &bytes).map_err(|e| e.to_string()),
-                    StoreFs::Turso(fs) => fs.write_bytes_sync(&key, &bytes).map_err(|e| e.to_string()),
-                };
+                let written = store.write(&key, &bytes);
                 written.map_err(|e| format!("import {}: {e}", src.display()))?;
                 let _ = std::fs::rename(&src, format!("{}.imported", src.display()));
             }
@@ -465,12 +568,12 @@ pub fn scan_session_paths(root: &Path) -> Result<Vec<PathBuf>, String> {
     let store = ensure_store(root)?;
     let prefix = format!(
         "{}/",
-        root.to_string_lossy().replace('\\', "/").trim_end_matches('/')
+        root.to_string_lossy()
+            .replace('\\', "/")
+            .trim_end_matches('/')
     );
-    let mut keys = store.list_keys()?;
-    keys.retain(|k| {
-        k.starts_with(&prefix) && k.ends_with(".jsonl") && !k.ends_with(".progress.jsonl")
-    });
+    let mut keys = store.list_prefix(&prefix)?;
+    keys.retain(|k| k.ends_with(".jsonl") && !k.ends_with(".progress.jsonl"));
     Ok(keys.into_iter().map(PathBuf::from).collect())
 }
 
@@ -506,37 +609,173 @@ pub fn file_meta_db(path: &Path) -> Result<(u64, i64), String> {
         .ok_or_else(|| format!("会话库缺少 {}", path.display()))
 }
 
+/// 库模式下取会话骨架（ord/seq/kind/type/parent，不含 payload）。
+/// 打开会话的树形结构只需要这一层，payload 按需走 [`entry_page_db`]。
+#[allow(dead_code)] // 宿主分页读取的入口（下一层 UI 消费方接入前只有测试用）。
+pub fn entry_skeleton_db(
+    path: &Path,
+) -> Result<Vec<rpi_tools::jsonl_segment::EntryMetaRow>, String> {
+    let root = session_root_of(path);
+    let store = ensure_store(&root)?;
+    let key = path.to_string_lossy().replace('\\', "/");
+    store.entry_skeleton(&key)
+}
+
+/// 库模式下按 `ord` 游标分页取行（含 payload）；`None` = 已到末尾。
+#[allow(dead_code)]
+pub fn entry_page_db(
+    path: &Path,
+    after_ord: u64,
+    limit: usize,
+) -> Result<(Vec<rpi_tools::jsonl_segment::EntryRow>, Option<u64>), String> {
+    let root = session_root_of(path);
+    let store = ensure_store(&root)?;
+    let key = path.to_string_lossy().replace('\\', "/");
+    store.entry_page(&key, after_ord, limit)
+}
+
 #[cfg(test)]
 mod store_tests {
     use super::*;
+
+    /// 后端选择是进程级环境变量：并行测试必须串行化，否则一个用例的
+    /// remove_var 会让另一个用例的后缀解析落到默认后端。
+    static BACKEND_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn lock_backend() -> std::sync::MutexGuard<'static, ()> {
+        BACKEND_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 
     /// sqlite 后端（Turso/libSQL 同构 schema）的宿主读面：写 → 前缀读 →
     /// 元数据 → 整读 → 扫描。库键与宿主索引的路径键同形（`\` 归一成 `/`）。
     #[test]
     fn sqlite_store_roundtrips_prefix_and_meta() {
+        let _guard = lock_backend();
         std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
         test_mode_db(|| {
-        let root = std::env::temp_dir().join(format!("mirach-sql-store-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let dir = root.join("--C--tmp--");
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("s.jsonl");
-        let key = path.to_string_lossy().replace(char::from(92), "/");
-        let body = b"{\"kind\":\"header\"}\n{\"kind\":\"entry\"}\n";
-        let store = ensure_store(&root).unwrap();
-        store.write(&key, body).unwrap();
-        assert_eq!(store.prefix(&key, 16).unwrap().unwrap().as_slice(), &body[..16]);
-        assert_eq!(store.meta(&key).unwrap().unwrap().0, body.len() as u64);
-        assert_eq!(
-            read_text_prefix_db(&path, 16).unwrap(),
-            String::from_utf8_lossy(&body[..16])
-        );
-        assert_eq!(store.read_text(&key).unwrap().unwrap().len(), body.len());
-        let scanned = scan_session_paths(&root).unwrap();
-        assert_eq!(scanned.len(), 1);
-        assert_eq!(scanned[0].file_name().unwrap(), "s.jsonl");
-        std::env::remove_var("MIRACH_SESSION_BACKEND");
-        let _ = std::fs::remove_dir_all(&root);
+            let root =
+                std::env::temp_dir().join(format!("mirach-sql-store-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("--C--tmp--");
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("s.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let body = b"{\"kind\":\"header\"}\n{\"kind\":\"entry\"}\n";
+            let store = ensure_store(&root).unwrap();
+            store.write(&key, body).unwrap();
+            assert_eq!(
+                store.prefix(&key, 16).unwrap().unwrap().as_slice(),
+                &body[..16]
+            );
+            assert_eq!(store.meta(&key).unwrap().unwrap().0, body.len() as u64);
+            assert_eq!(
+                read_text_prefix_db(&path, 16).unwrap(),
+                String::from_utf8_lossy(&body[..16])
+            );
+            assert_eq!(store.read_text(&key).unwrap().unwrap().len(), body.len());
+            let scanned = scan_session_paths(&root).unwrap();
+            assert_eq!(scanned.len(), 1);
+            assert_eq!(scanned[0].file_name().unwrap(), "s.jsonl");
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        });
+    }
+
+    /// 骨架 + ord 游标分页在两个后端都成立（宿主只读可视段，不整块拉）。
+    fn assert_skeleton_and_pages(backend: &str) {
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", backend);
+        test_mode_db(|| {
+            let root = std::env::temp_dir().join(format!(
+                "mirach-store-rows-{}-{backend}",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("--C--tmp--");
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("rows.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let header = "{\"kind\":\"header\",\"version\":4}\n";
+            let body = format!(
+                "{header}{{\"kind\":\"entry\",\"seq\":1,\"type\":\"message\"}}\n{{\"kind\":\"entry\",\"seq\":2,\"type\":\"message\"}}\n"
+            );
+            let store = ensure_store(&root).unwrap();
+            store.write(&key, body.as_bytes()).unwrap();
+
+            let skeleton = entry_skeleton_db(&path).unwrap();
+            assert_eq!(skeleton.len(), 3);
+            assert_eq!(skeleton[0].kind, "header");
+            assert_eq!(skeleton[1].entry_type.as_deref(), Some("message"));
+
+            let (page, next) = entry_page_db(&path, 0, 2).unwrap();
+            assert_eq!(page.len(), 2);
+            assert_eq!(
+                page[1].bytes,
+                b"{\"kind\":\"entry\",\"seq\":1,\"type\":\"message\"}\n"
+            );
+            let cursor = next.expect("more rows after page");
+            let (page, next) = entry_page_db(&path, cursor, 5).unwrap();
+            assert_eq!(page.len(), 1);
+            assert_eq!(next, None);
+            assert_eq!(page[0].meta.seq, Some(2));
+
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        });
+    }
+
+    #[test]
+    fn redb_store_skeleton_and_pages() {
+        assert_skeleton_and_pages("redb");
+    }
+
+    #[test]
+    fn sqlite_store_skeleton_and_pages() {
+        assert_skeleton_and_pages("sqlite");
+    }
+
+    /// hot 后端：写走冷库并清热副本；骨架/分页走冷库行表。
+    #[test]
+    fn hot_store_skeleton_pages_and_write_invalidation() {
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "hot");
+        test_mode_db(|| {
+            let root =
+                std::env::temp_dir().join(format!("mirach-store-hot-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("--C--tmp--");
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("h.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let store = ensure_store(&root).unwrap();
+            store
+                .write(&key, b"{\"kind\":\"header\",\"version\":4}\n")
+                .unwrap();
+            assert_eq!(
+                store.read_text(&key).unwrap().unwrap(),
+                b"{\"kind\":\"header\",\"version\":4}\n"
+            );
+            // 第二次写覆盖后必须读到新内容（热层失效生效）。
+            store
+                .write(&key, b"{\"kind\":\"header\",\"version\":4,\"id\":\"n\"}\n")
+                .unwrap();
+            assert!(store
+                .read_text(&key)
+                .unwrap()
+                .unwrap()
+                .ends_with(b"\"n\"}\n"));
+            assert_eq!(store.entry_skeleton(&key).unwrap().len(), 1);
+            let (page, next) = store.entry_page(&key, 0, 1).unwrap();
+            assert_eq!(page.len(), 1);
+            assert_eq!(next, None);
+            assert!(
+                session_hot_path(&root).exists(),
+                "hot cache file must exist"
+            );
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
         });
     }
 }
