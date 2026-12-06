@@ -8610,6 +8610,11 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `type=message`，语义与引擎 `branch_overview("main")` 同值（分叉用例断言
   两边相等）。无 main lane / 旧行缺 `id` / 悬空 / 环 → 退回 `read_snapshot`。
   名字取引擎 `summarize_session_file`（头+尾窗，不整读）。
+- **切 hot 不丢数据**：冷库缺失键从旧 redb/热缓存单向补齐
+  （`import_missing_from_hot`，不覆盖、剥戳记、成功才写 `.redb-imported`
+  标记）。戳记判据要求毫秒值 1e12..4e12 且载荷以 `{` 开头（裸 JSON 前 8
+  字节 ≈4e18，单看 `>1e12` 会误剥）。库后端无目录行，键枚举走新增的
+  `list_file_keys_recursive`。
 - **redb 行表换名 `entries_v2`**（实机坑）：redb 按值类型校验表，给
   `entries` 加列后旧六字段表 `open_table` 直接报类型不符，所有写入失败
   （测试形状 `Kind(NotFound)`）。当前表名 `entries_v2`，open 时把 v1 / 过渡
@@ -8624,16 +8629,16 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **尾部预览（peek_session_tail）也按存储模式分流**：库模式骨架倒序取尾段、
   逐行分页取回后复用原父链裁剪（`finish_peek_chain`）；原实现纯 `std::fs`，
   db 模式必然失败。非库内路径（jsonl 文件）仍走文件版。
-- **验证**：rpi-tools 189 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
+- **验证**：rpi-tools 190 过 / 1 既有 os_env 3s 超时（基线同样红）；两个后端
   的段化往返（写/追加/前缀/尾窗/撕裂行/截断/双向 rename/骨架/分页/超限/旧
   BLOB 转换/元数据回填）全过；harness `redb_fs_compat_tests` 3/3；
-  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 782 过 /
+  rpi-cli `session::` 94 过；`experimental_durable_cli` 9 过；宿主 783 过 /
   1 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读）；
   npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`4d7d3ce`；本地全量 delta =
+- **引擎提交/补丁档**：`0978f31`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  10798 行，取代上一份 entry 前版本）。
+  10969 行，取代上一份 entry 前版本）。
 - **实机迁移证据**：
   `MIRACH_DEBUG_DB=G:mirach-harness.rpisessions.store.redb` 跑探针 →
   `OPEN OK keys=82`、首行骨架 `("header", Some("empty"), None)`（id 已从 v1 payload
