@@ -6844,6 +6844,9 @@ status 条"是**错的**（把 `connectionBridge` 漏算了）。
   `crates/rpi-extensions/src/loader.rs`（上游改 + 我们补丁改）。补丁档 =
   `E:/Temp/rpi-local-patches-20261126.patch`（15 文件；另有未跟踪测试
   `approval_gate` per-session / `rpi_plan_mode` 副本 / bash+powershell 描述等）。
+- **2026-12-06 追加补丁档** `E:/Temp/rpi-local-patches-20261206-session-mirror.patch`
+  （1 文件 `crates/rpi-harness/src/session/session.rs`：可选镜像 journal 钩子，
+  见（六十五）；重放顺序在 20261126 补丁之后）。
 - **执行顺序（下一轮）**：① 拉 compare 第 2 页并合并列表 → ② 用 51a0211 的
   tree JSON 只下 `crates/**` + 顶层 Cargo.toml/lock（跳过 docs/CI/skills）→
   ③ 写进 G:\pi-rust-main（删 removed）→ ④ `git apply --3way` 补丁档并解 5 处
