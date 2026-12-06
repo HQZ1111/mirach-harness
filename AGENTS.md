@@ -8609,9 +8609,9 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   全过；harness `redb_fs_compat_tests` 3/3；rpi-cli `session::` 94 过；
   `experimental_durable_cli` 9 过；宿主 779 过 / 1 ignored；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`0b6d410`；本地全量 delta =
+- **引擎提交/补丁档**：`1b1f21e`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  9541 行，取代上一份 entry 前版本）。
+  9609 行，取代上一份 entry 前版本）。
 - **仍欠**：宿主索引的 `messageCount` 仍走引擎 `read_snapshot` 全回放（骨架已
   具备，按分支精确计数要读 `lane` leaf，下一轮）；BLOB→行表转换是一次性成本；
   hot 后端默认仍关（`redb` 是缺省）。
