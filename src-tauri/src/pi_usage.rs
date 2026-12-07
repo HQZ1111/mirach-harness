@@ -471,7 +471,7 @@ fn ingest_file(path: &Path, since_day: Option<i64>, agg: &mut Aggregate) -> Resu
     if crate::session_db::session_store_is_db()
         && crate::session_db::file_meta_db(path).is_ok()
     {
-        const PAGE: usize = 256;
+        const PAGE: usize = 1024;
         let mut ord = 0u64;
         let mut pending: Vec<u8> = Vec::new();
         loop {

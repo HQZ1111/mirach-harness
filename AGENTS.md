@@ -8976,9 +8976,12 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   **#551**。本地引擎树仍 detach 在 `60c6371`（含宿主补丁层：approval
   session_mode 等，latest main 没有），宿主编译用这棵树；**同步到 PR 分支
   时必须重放补丁层**。
-- **`pi_usage::ingest_file` 库模式改分页**（`entry_page_db` 256 行/页，
+- **`pi_usage::ingest_file` 库模式改分页**（`entry_page_db` **1024 行/页**，
   行缓冲跨页拼接，尾部残行照旧解析）——不再整篇 `read_text`；文件模式不变。
-  测试：pi_usage 9 过 / 1 ignored；宿主全量 789 过 / 5 ignored；tsc 0。
+  256 行/页实测比整读慢 3 倍（1.8s vs 0.65s，页查询开销），1024 行/页回到
+  0.70s 且内存有界。实机探针 `MIRACH_DEBUG_USAGE`：47 会话 / 444.8M tok /
+  1374 轮，0.70s，数与前次一致；测试 pi_usage 9 过 / 1 ignored；宿主全量
+  790 过 / 5 ignored；tsc 0。
 - **幽灵键自动修复**：`ensure_store(hot)` 的后台任务在冷库 `files` 行存在但
   `entries` 为空时，若热层还有带戳记副本则剥戳记回灌冷库（`repair_dangling_entries`）；
   测试 `hot_repair_restores_missing_cold_entries`。当前实测 dangling 0 条。
