@@ -8864,3 +8864,18 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `MIRACH_DEBUG_REPLAY=<path>` + `--ignored`）：11.7MB / 2042 消息debug
   构建整段 replay **1035ms**，2.27MB 也同量级——比 2026-11 记录的 4.9s 低，
   引擎 lazy replay 的收益优先级下调（打开已有 peek 秒开兜底）。
+
+## 2026-12-07（七十七）`fs_list` 库模式映射存储键（当前有效）
+
+`workspace-session-registry::resolveSessionPath` 用 `fsList(会话目录)` 按
+`_<id>.jsonl` 后缀定位会话文件；库模式目录里没有 `.jsonl`，旧实现恒失败
+（只在 `pi_list_sessions` 恰好命中前的回退里可见）。
+
+- `fs.rs` 新增 `session_store_root_for`（从目录向上找含 `.store.*` 的根）与
+  `list_session_store_dir`：命中会话根时，`fs_list` 按存储键合成直接子项
+  （子目录 + `.jsonl` 文件），**并 union 磁盘上未迁移的 jsonl**（伴生
+  `.lock/.progress.jsonl` 不列）；其余目录仍走原 `read_dir`。
+- 测试锁上移到 `session_db::test_env_lock()`，`fs` 与 `session_db` 的库模式
+  测试共用（后端 env 是进程级的）。
+- **验证**：cargo test 789 过 / 5 ignored（新增 store 键 + 磁盘并集用例）；
+  实机启动正常。

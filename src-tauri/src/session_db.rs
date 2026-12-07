@@ -302,6 +302,13 @@ pub fn test_mode_db<R>(body: impl FnOnce() -> R) -> R {
     mode_override::with(true, body)
 }
 
+/// 跨模块测试共用的后端环境变量锁（`MIRACH_SESSION_BACKEND` 是进程级的）。
+#[cfg(test)]
+pub(crate) fn test_env_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// 会话存储是否在「库模式」（缺省 = 是）。测试可线程局部覆盖。
 pub fn session_store_is_db() -> bool {
     #[cfg(test)]
@@ -881,12 +888,9 @@ mod store_tests {
 
     /// 后端选择是进程级环境变量：并行测试必须串行化，否则一个用例的
     /// remove_var 会让另一个用例的后缀解析落到默认后端。
-    static BACKEND_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
+    /// 锁本体在顶层，`fs.rs` 的库模式测试共用同一把。
     fn lock_backend() -> std::sync::MutexGuard<'static, ()> {
-        BACKEND_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        crate::session_db::test_env_lock()
     }
 
     /// 引擎整段回放耗时探针：`MIRACH_DEBUG_REPLAY=<session path>` + `--ignored`。

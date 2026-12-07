@@ -89,6 +89,105 @@ fn error_code(error: &std::io::Error) -> &'static str {
     }
 }
 
+/// 库模式目录映射：`dir` 或祖先里有会话存储文件时返回该存储根。
+///
+/// 库模式会话目录里没有 `.jsonl`（文件在 `.store.*`），`read_dir` 只能看到
+/// 空 bucket 和伴生锁——`fs_list` 必须按存储键合成目录/文件项，否则
+/// `sessionDirectoryName` 的定位（workspace-session-registry
+/// 的 `resolveSessionPath`）在库模式恒失败。
+fn session_store_root_for(dir: &Path) -> Option<PathBuf> {
+    if !crate::session_db::session_store_is_db() {
+        return None;
+    }
+    let mut cur = Some(dir);
+    while let Some(path) = cur {
+        if crate::session_db::session_store_path(path).exists() {
+            return Some(path.to_path_buf());
+        }
+        cur = path.parent();
+    }
+    None
+}
+
+/// 按存储键列出 `dir` 的直接子项（目录排前、名称字典序，噪声集过滤）。
+fn list_session_store_dir(root: &Path, dir: &Path) -> FsListResult {
+    let prefix = format!(
+        "{}/",
+        dir.to_string_lossy().replace('\\', "/").trim_end_matches('/')
+    );
+    let paths = match crate::session_db::scan_session_paths(root) {
+        Ok(paths) => paths,
+        Err(e) => return failed(&e),
+    };
+    let mut dirs: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut files: Vec<(String, PathBuf)> = Vec::new();
+    for path in paths {
+        let key = path.to_string_lossy().replace('\\', "/");
+        let Some(rest) = key.strip_prefix(&prefix) else {
+            continue;
+        };
+        if rest.is_empty() || rest.contains('/') {
+            if let Some(name) = rest.split('/').next() {
+                if !name.is_empty() {
+                    dirs.insert(name.to_string());
+                }
+            }
+            continue;
+        }
+        if READDIR_HIDDEN.contains(&rest) {
+            continue;
+        }
+        files.push((rest.to_string(), path));
+    }
+    let mut entries: Vec<FsEntry> = dirs
+        .into_iter()
+        .map(|name| FsEntry {
+            path: dir.join(&name).to_string_lossy().into_owned(),
+            name,
+            is_directory: true,
+            is_symlink: false,
+        })
+        .collect();
+    entries.extend(files.into_iter().map(|(name, path)| FsEntry {
+        name,
+        path: path.to_string_lossy().into_owned(),
+        is_directory: false,
+        is_symlink: false,
+    }));
+    // 兼容未迁移的磁盘 jsonl（store 里没有的也列出来，不让旧文件从树里消失）。
+    // 伴生文件（.lock/.progress.jsonl）不是用户文件，跳过。
+    let known: std::collections::HashSet<String> =
+        entries.iter().map(|e| e.name.clone()).collect();
+    if let Ok(read) = fs::read_dir(dir) {
+        for item in read.flatten() {
+            let name = item.file_name().to_string_lossy().into_owned();
+            if known.contains(&name) || READDIR_HIDDEN.contains(&name.as_str()) {
+                continue;
+            }
+            let path = item.path();
+            let is_directory = fs::metadata(&path).map(|m| m.is_dir()).unwrap_or(false);
+            if !is_directory && (!name.ends_with(".jsonl") || name.ends_with(".progress.jsonl")) {
+                continue;
+            }
+            entries.push(FsEntry {
+                name,
+                path: path.to_string_lossy().into_owned(),
+                is_directory,
+                is_symlink: false,
+            });
+        }
+    }
+    entries.sort_by(|a, b| {
+        b.is_directory
+            .cmp(&a.is_directory)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    FsListResult {
+        entries,
+        error: None,
+    }
+}
+
 /// `hermes:fs:readDir` — `readDirForIpc(dirPath)`.
 #[tauri::command]
 pub fn fs_list(path: String) -> FsListResult {
@@ -99,6 +198,9 @@ pub fn fs_list(path: String) -> FsListResult {
     }
 
     let dir = PathBuf::from(trimmed);
+    if let Some(root) = session_store_root_for(&dir) {
+        return list_session_store_dir(&root, &dir);
+    }
     let read = match fs::read_dir(&dir) {
         Ok(read) => read,
         Err(error) => return failed(error_code(&error)),
@@ -1309,5 +1411,57 @@ mod paths_exist_tests {
             "   ".to_string(),
         ]);
         assert_eq!(flags, vec![true, false, false]);
+    }
+}
+
+#[cfg(test)]
+mod store_listing_tests {
+    use super::fs_list;
+    use rpi_tools::{FileContent, FileSystem};
+
+    /// 库模式：`.jsonl` 不在磁盘上，fs_list 必须按存储键合成目录/文件项
+    /// （`resolveSessionPath` 的定位面）。
+    #[test]
+    fn fs_list_maps_store_keys_in_db_mode() {
+        let _guard = crate::session_db::test_env_lock();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+        crate::session_db::test_mode_db(|| {
+            let root = std::env::temp_dir().join(format!("mirach-fs-list-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).unwrap();
+            let root_key = root.to_string_lossy().replace(char::from(92), "/");
+            let fs = crate::session_db::session_fs_for(&root).unwrap();
+            let key = format!("{root_key}/--C--tmp--/s1.jsonl");
+            futures::executor::block_on(fs.write_file(
+                &key,
+                FileContent::Text("{\"kind\":\"header\"}\n".into()),
+                None,
+            ))
+            .unwrap();
+
+            // 根：bucket 作为目录项出现。
+            let at_root = fs_list(root_key.clone());
+            assert!(at_root.error.is_none());
+            assert!(at_root
+                .entries
+                .iter()
+                .any(|e| e.name == "--C--tmp--" && e.is_directory));
+
+            // bucket：会话作为文件项出现，路径仍是键形。
+            let bucket = format!("{root_key}/--C--tmp--");
+            let listing = fs_list(bucket);
+            assert!(listing.error.is_none());
+            let hit = listing.entries.iter().find(|e| e.name == "s1.jsonl").unwrap();
+            assert!(!hit.is_directory);
+            assert_eq!(hit.path, key);
+            // 未迁移的磁盘 jsonl 也要在树里（store 键与磁盘并集）。
+            std::fs::create_dir_all(root.join("--C--tmp--")).unwrap();
+            std::fs::write(root.join("--C--tmp--").join("legacy.jsonl"), "{}\n").unwrap();
+            let listing = fs_list(format!("{root_key}/--C--tmp--"));
+            assert!(listing.entries.iter().any(|e| e.name == "legacy.jsonl"));
+
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        });
     }
 }
