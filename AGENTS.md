@@ -8593,8 +8593,8 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `MIRACH_ENTRY_MAX_BYTES` 覆盖）逐行校验；整文件 64 MiB 守卫保留。超限 =
   `Invalid`，不静默截断。**旧 BLOB 会话首次 append 会一次性转行表**（此后不再
   整块重写）；转换时超限同样报错。
-- **redb 热层（缺省后端）**：`rpi_tools::hot_fs::HotCacheFs`（缺省即 hot；
-  `MIRACH_SESSION_BACKEND=redb` 显式退回纯 redb）。冷库 = `.store.sqlite`
+- **redb 热层**：`rpi_tools::hot_fs::HotCacheFs`（`MIRACH_SESSION_BACKEND=hot`
+  启用；**缺省 = redb**，见（七十一）的启动互锁）。冷库 = `.store.sqlite`
   唯一真相，热缓存 = `.store.redb`。只缓存
   ≤`MIRACH_HOT_MAX_BYTES`（默认 2 MiB）的整段读，缓存体 = `[mtime LE][bytes]`
   且命中要求与冷库当前 `(size, mtime)` 一致；写路径**冷写成功后**才失效热键，
@@ -8647,9 +8647,9 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   3 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
   双向后端补齐）；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`55941a1`；本地全量 delta =
+- **引擎提交/补丁档**：`aaddf3f`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  11037 行，取代上一份 entry 前版本）。
+  11599 行，取代上一份 entry 前版本）。
 - **实机迁移证据**：
   `MIRACH_DEBUG_DB=G:/mirach-harness/.rpi/sessions/.store.redb` 跑探针 →
   `OPEN OK keys=82`、首行骨架 `("header", Some("empty"), None)`（id 已从 v1 payload
@@ -8684,3 +8684,30 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   端点恢复后由 2s 对账续发。POST 非 2xx / RUN_ERROR 的既有可见链路不变。
 - **验证**：`npx tsc --noEmit` 改动文件 0 新增错误；`npm test` 108 文件 /
   1212 用例全过；实机切换观感由用户验收（本机无 CDP）。
+
+## 2026-12-07（七十一）默认后端回退 redb；libSQL 同步面互锁（当前有效）
+
+用户："软件进不去主页了" + "引擎加载失败"（启动页 45 秒超时，侧栏恒空）。
+
+- **现象**：默认 hot 后，主界面其实已渲染，但启动页看门狗 45s 报
+  "启动超时：45 秒内未连上引擎事件流"；settings 侧栏"暂无会话"；进程
+  35 线程 Wait / 1 Running；插桩显示连接锁 `conn got` 与 `conn drop`
+  计数失衡（一条 `file_meta` 拿到锁后查询/恢复不返回）。
+- **根因**：libSQL 同步面 = `futures::executor::block_on` 包
+  `tokio::sync::Mutex`；启动索引/列表并发峰值下丢唤醒（换
+  `futures::lock::Mutex` 后大幅缓解但仍偶发）；`TursoFs::open` 里的
+  `PRAGMA wal_checkpoint(TRUNCATE)` 会按住唯一连接；每个会话
+  skeleton+summarize（meta/prefix/range）多轮进出放大窗口。
+- **处置**：**默认后端回退 redb**（`MIRACH_SESSION_BACKEND=hot` 仍可显式
+  启用，但启动/列表未经真实大库验证，不作为默认）；连接锁换
+  `futures::lock::Mutex`；open 不再做 TRUNCATE checkpoint（交给
+  wal_autocheckpoint）；新增 `session_facts_async/sync`（名称+主分支
+  消息数一次查询）供宿主索引/列表使用；旧 BLOB 一次性转行表
+  （`segments_migrated`）保留；删除全部临时诊断打印，命令失败改为
+  stderr 可见（`[pi] list_sessions ERR` / `sessions_index ERR`）。
+- **验证**：宿主 785 过 / 3 ignored；rpi-cli `session::` 94 过 / 2
+  ignored；rpi-tools 193 过 / 1 既有 os_env 超时。实机（redb 默认）：
+  启动页正常退场、侧栏 54 行、无"暂无会话"、无 panic。
+- **仍欠**：hot 模式的启动索引互锁未彻底解决（需把宿主同步面整体改成
+  async 或给 libSQL 单连接做专用 worker）；bootstrap 里 hot 的
+  `/stream/all` 未复测。
