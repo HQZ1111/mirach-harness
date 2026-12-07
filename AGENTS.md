@@ -8993,3 +8993,25 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   →BLOB 的降级脚本，尚未写）。
 - **仍欠（已知、非阻塞）**：宿主引擎树仍 detach `60c6371`，与 PR 分支有 API
   漂移（approval session_mode 等补丁层），合并后需重放补丁层再同步。
+
+## 2026-12-07（八十六）切换会话跳闪根因：assistant-ui 自带 threadSwitch 到底 + 内存收敛（当前有效）
+
+用户："切换会话，会话从上面跳下来，有跳闪。切换会话不是极度流畅。"
+
+- **根因（trace 实测）**：assistant-ui `ThreadViewport` 的
+  `scrollToBottomOnThreadSwitch` / `scrollToBottomOnInitialize` **默认 true**，
+  切换或首条消息出现时它自己 `scrollTo(bottom)`，既不读持久化位置又比宿主恢复
+  早一帧。trace：att=1 时 top 从 0 被抬到 426（h 长高），att 落下后再被我们
+  校正——两段位移。
+- **修法**：Viewport 显式 `scrollToBottomOnThreadSwitch={false}` /
+  `scrollToBottomOnInitialize={false}`（滚动归 thread-scroll 恢复独占）；
+  恢复循环**内容一出现就滚**（骨架空高时仍等），并把 `messageCount` 入
+  layout effect 依赖——消息提交的同一 commit 在绘制前按新高度滚，不等下一帧。
+- **trace 验证**（`top/h/c/att` 逐帧）：热切换 回复1 top 恒 14303
+  （h−client 底部）；112 条会话 top 恒 8793；不再出现 0→底部。调试 overlay
+  验完已撤（恢复流程本身保留）。
+- **内存**：actor 注册表原来 12 个各背整段投影（1469/2042 条会话各一份）。
+  现在切换离开时对消息 >160 的旧 actor `TRIM_HISTORY keep=120`（历史未丢，
+  hasMore/往返页仍在），ACTOR_CAP 12→8。实测 dev renderer 空闲基线仍约
+  450MB（V8+dev bundle/sourcemap 为主，非历史增长）；宿主进程空闲 ~93MB。
+  **生产包才有可比性**，dev 数字不作回归基线。

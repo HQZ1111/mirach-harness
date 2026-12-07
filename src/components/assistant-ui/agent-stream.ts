@@ -32,7 +32,7 @@ import { turnMachine, type TurnContext } from './turn-actor'
  * 永不驱逐）+ "only the viewed session may stage into the shared view" 的
  * 宿主对偶。
  */
-const ACTOR_CAP = 12
+const ACTOR_CAP = 8
 
 const freshTurnContext = (): TurnContext => ({
   messages: [],

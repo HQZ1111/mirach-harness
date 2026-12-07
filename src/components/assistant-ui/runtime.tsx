@@ -2737,6 +2737,16 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       sessionCatalog.getState().setActive(id)
       setCurrentThreadId(id)
       mainViewStore.getState().showChat()
+      // 离开的会话投影只留最近一页：12 个 actor 各自可能背 2000+ 条消息，
+      // 全量留着是 WebView 内存的主项。被裁掉的历史不丢——切回时尾部仍在、
+      // hasMore 不变，滚到顶能补页。
+      if (prevThreadId && prevThreadId !== id) {
+        const prevActor = actorRegistry.get(sessionThreadKey(prevThreadId))
+        const kept = prevActor?.getSnapshot().context.messages.length ?? 0
+        if (prevActor && kept > 160) {
+          prevActor.send({ type: 'TRIM_HISTORY', keep: 120 })
+        }
+      }
       // 恢复请求在**切换同一拍**发出（thread.aui 用 layout effect 在绘制前
       // 应用）。此前 warm 在 open 之后、cold 在 peek 与 hydrate 后各发一次：
       // 每次都重新校正，内容高度变化时就是用户看到的"上下跳一下"。

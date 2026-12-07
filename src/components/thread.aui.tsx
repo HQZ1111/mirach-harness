@@ -1308,6 +1308,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   /** 引擎装配/水合在途（多会话并存的切换窗口；见下方开场闸门）。 */
   const engineAttaching = useEngineAttaching();
   const messagesEmpty = useAuiState((s) => s.thread.messages.length === 0);
+  const messageCount = useAuiState((s) => s.thread.messages.length);
 
   // ── 滚动位置按会话持久化（hermes thread-scroll 对标，runtime 代理建店）──
   // 恢复：runtime 在水合/切会话成功后投递 restoreRequest（seq 版一次性），
@@ -1392,9 +1393,10 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
         raf = requestAnimationFrame(step);
         return;
       }
-      // 装配期（骨架，或 open/hydrate 在途）不应用滚动：骨架高度不是最终
-      // 内容高度，先滚一次再被水合校正 = 上下跳。等 attaching 落下再执行。
-      if (attachingRef.current) {
+      // 装配期没有可滚的内容（骨架高度=视口高）：等内容出现。内容一旦
+      // 出现就**立刻按目标滚**（不再等 attaching 落下）——否则内容先画在
+      // 顶部、装配结束再跳底部，就是用户看到的"从上面跳下来"。
+      if (attachingRef.current && elNow.scrollHeight <= elNow.clientHeight + 1) {
         lastHeight = -1;
         stableFrames = 0;
         if (performance.now() > deadline) {
@@ -1439,7 +1441,9 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
         el.removeEventListener("touchstart", cancel);
       }
     };
-  }, [restoreRequest]);
+    // 消息条数入依赖：内容提交的那次 commit 先跑本 layout effect（绘制前
+    // 按新高度重算/滚动），等下一帧再滚就已经画在别处了。
+  }, [restoreRequest, messageCount]);
   const scrollTimerRef = useRef<number | undefined>(undefined);
   useEffect(
     () => () => {
@@ -1503,7 +1507,15 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
         }}
       >
         <ConnectionBanner />
-        <ThreadPrimitive.Viewport asChild turnAnchor="top">
+        <ThreadPrimitive.Viewport
+          asChild
+          turnAnchor="top"
+          // 会话切换/首次消息的"自动到底"交给宿主恢复（thread-scroll）。
+          // 默认 true 会在水合/切换后自行 scrollTo(底部)：既不看持久化位
+          // 置，又比恢复早一帧，用户看到内容从上面跳下来。
+          scrollToBottomOnThreadSwitch={false}
+          scrollToBottomOnInitialize={false}
+        >
           <div
             ref={viewportRef}
             onScroll={onViewportScroll}
