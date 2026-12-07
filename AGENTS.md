@@ -8743,3 +8743,34 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **验证**：全量 `npx tsc --noEmit` **0 错误**；`npm test` 108 文件 /
   1212 用例全过；实机（hot 默认，Vite HMR）在 3 个会话间往复切换，内容
   定位在各自持久化位置、无开场粒子、无中途第二次定位。
+
+## 2026-12-07（七十三）侧栏列表的"第二真相"闸门：登记表只补存储确认存在的行（当前有效）
+
+用户："会话不是只有一个真相源吗，会话没有了，列表从哪映射的？"（实机：
+侧栏有一行点开报 `无法打开会话：会话库缺少 …\.jsonl`，而该文件/键在磁盘与
+四个冷库里都不存在）。
+
+- **现状（不是单源）**：内容真相 = 冷库 `files`/`entries`（hot redb 只是
+  读缓存，写入永远落冷库，命中校验 `(size,mtime)`）；但侧栏行 = 三输入合并
+  （`runtime.tsx` 的 `refreshThreads`）：
+  1. `pi_list_sessions`（活动根冷库键）；
+  2. `pi_sessions_index`（跨项目根/profile 冷库键）；
+  3. `workspaceSessionIndex`（localStorage
+     `mirach.harness.workspace-sessions.v1`）——`mergeWorkspaceSessionRows`
+     把列表/索引都没有的 id 作为补行。
+- **幽灵行根因**：登记表是第二份持久化行来源，只有删除成功路径才
+  `remove(id)`（`runtime.tsx` onDelete）；文件/存储键因迁移、重建、外部
+  删除或写入失败消失时，登记行永久保留，列表照画、点开才报错。
+- **修法**：新增纯函数
+  `filterConfirmedRegistryRecords(records, confirmedIds)`（
+  `workspace-session-registry.ts`）：索引成功时只保留 `pi_list_sessions`
+  基线 ∪ `pi_sessions_index` 里真实存在的 id；`confirmedIds === null`
+  （索引拉取失败）保留全部——失败面已可见，不把失败伪装成空列表。
+  `runtime.tsx` 在 `mergeWorkspaceSessionRows` 前接这道闸门。删除路径
+  不变（仍 `remove(id)`）。
+- **不要**把闸门做成"删 localStorage 记录"：会话可能因索引部分失败暂时
+  不可见，渲染过滤可逆，删存档不可逆。
+- **验证**：`npx tsc --noEmit` 0 错误；`npm test` 108 文件 / **1215 用例**
+  全过（新增 3 条闸门用例）；实机切回本体触发 refreshThreads：幽灵行
+  「只回答：1+1 等于几？」消失，真实行（54 个行按钮 / 27 会话，含
+  「回复1」「只回答：2+2」）仍在。

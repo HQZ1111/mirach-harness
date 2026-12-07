@@ -143,8 +143,28 @@ export interface WorkspaceSessionRow {
 }
 
 /**
+ * 登记表行的**存在性闸门**（2026-12-07）：登记表是 localStorage 里的
+ * 第二份持久化行来源，会话文件/存储键没了不会自动消失（删除路径才
+ * `remove(id)`）。索引成功时必须拿**存储里真实存在的 id 集**过滤——
+ * 否则"会话没了、登记行还在"会在侧栏留下点开报"会话库缺少"的幽灵行。
+ *
+ * 索引不可用（`confirmedIds === null`）时保留全部：失败面已经可见
+ * （indexError / console），不把"拉不到索引"伪装成"没有会话"。
+ */
+export function filterConfirmedRegistryRecords(
+  records: readonly WorkspaceSessionRecord[],
+  confirmedIds: ReadonlySet<string> | null,
+): WorkspaceSessionRecord[] {
+  if (confirmedIds === null) return records.slice()
+  return records.filter((record) => confirmedIds.has(record.id))
+}
+
+/**
  * 把登记表并入 pi_list_sessions 的投影：pi 列表已有的 id 以 pi 为准
  * （文件统计/名称是真相），只补 pi 列表缺的行；顺序按登记表插入序。
+ *
+ * 调用方先过 [`filterConfirmedRegistryRecords`]（索引可用时只保留确认存在
+ * 的 id），这里只负责形状合并。
  */
 export function mergeWorkspaceSessionRows<T extends { id: string }>(
   rows: readonly T[],

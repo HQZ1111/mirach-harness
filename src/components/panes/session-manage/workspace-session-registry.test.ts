@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   WORKSPACE_SESSIONS_KEY,
+  filterConfirmedRegistryRecords,
   joinSessionPath,
   mergeWorkspaceSessionRows,
   resolveSessionRoot,
@@ -109,6 +110,32 @@ describe('mergeWorkspaceSessionRows', () => {
     const merged = mergeWorkspaceSessionRows([], [record('c')])
     const added = merged[0] as { custom: Record<string, unknown> }
     expect(added.custom.path).toBeUndefined()
+  })
+})
+
+describe('filterConfirmedRegistryRecords（存储存在性闸门）', () => {
+  it('索引可用：只留下存储里确认存在的 id', () => {
+    const kept = filterConfirmedRegistryRecords(
+      [record('alive'), record('ghost')],
+      new Set(['alive', 'other']),
+    )
+    expect(kept.map((r) => r.id)).toEqual(['alive'])
+  })
+
+  it('索引不可用（null）：全部保留（失败不伪装成空列表）', () => {
+    const kept = filterConfirmedRegistryRecords(
+      [record('a'), record('b')],
+      null,
+    )
+    expect(kept.map((r) => r.id)).toEqual(['a', 'b'])
+  })
+
+  it('保留登记表原顺序', () => {
+    const kept = filterConfirmedRegistryRecords(
+      [record('b'), record('a'), record('c')],
+      new Set(['c', 'b']),
+    )
+    expect(kept.map((r) => r.id)).toEqual(['b', 'c'])
   })
 })
 

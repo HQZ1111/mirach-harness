@@ -92,6 +92,7 @@ import {
 import { cachedAppPrefs, loadAppPrefs, setRunActive, updateAppPrefs } from '@/lib/app-prefs'
 import { dispatchNativeNotification, markNativeNotifyBaseline } from '@/lib/native-notify'
 import {
+  filterConfirmedRegistryRecords,
   mergeWorkspaceSessionRows,
   resolveSessionPath,
   workspaceSessionIndex,
@@ -665,12 +666,28 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         console.error('[pi] 工作区会话状态读取失败（行统计保持登记值）', e)
       }
     }
+    // 登记表行的存在性闸门（2026-12-07 用户："会话不是只有一个真相源吗，
+    // 会话没有了，列表从哪映射的？"）：登记表是 localStorage 的第二份
+    // 持久化，删除失败/存储键消失时不会自行退场。索引成功时只并入
+    // **存储里真实存在** 的 id（base + index），否则"会话没了、行还在"
+    // 会留下点开就报"会话库缺少"的幽灵行；索引拉不到时保留全部
+    // （失败面已可见，不把失败伪装成空列表）。
+    const confirmedRegistryIds =
+      index === null
+        ? null
+        : new Set<string>([
+            ...baseRows.map((row) => row.id),
+            ...index.sessions.map((row) => row.id),
+          ])
     const withWorkspace = mergeWorkspaceSessionRows(
       baseRows,
       // 环境隔离：登记表按创建时的活动 profile 归属——具名环境只并入
       // 自己名下的跨工作区会话，本体环境只并入 profile 为空的旧记录。
-      Object.values(workspaceSessionIndex.getState().entries).filter(
-        (record) => (record.profile ?? null) === profileStore.getState().profile,
+      filterConfirmedRegistryRecords(
+        Object.values(workspaceSessionIndex.getState().entries).filter(
+          (record) => (record.profile ?? null) === profileStore.getState().profile,
+        ),
+        confirmedRegistryIds,
       ),
     )
     // 跨根合并：同 id 由索引覆盖（含 projectId/谱系），索引独有行追加。
