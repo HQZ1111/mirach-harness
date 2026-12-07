@@ -8982,5 +8982,9 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
 - **幽灵键自动修复**：`ensure_store(hot)` 的后台任务在冷库 `files` 行存在但
   `entries` 为空时，若热层还有带戳记副本则剥戳记回灌冷库（`repair_dangling_entries`）；
   测试 `hot_repair_restores_missing_cold_entries`。当前实测 dangling 0 条。
-- **仍欠（已知、非阻塞）**：旧 `.store.redb` 无 compact（`Arc<Database>` 下需要
-  独占才能 compact，未接）；schema 无 downgrade（条目行表只向上）。
+- **超大热库一次性 compaction（PR 追加提交 b6b3b91）**：>64 MiB 的旧全量
+  redb 在首次 open 时 compact 一次并在 META 标记，正常启动零成本；测试造
+  空闲页断言文件缩小。宿主要等 PR 合并 + 重放补丁层后才会用上。
+- **仍欠（已知、非阻塞）**：schema 无 downgrade（条目行表只向上）；宿主
+  引擎树仍 detach `60c6371`，与 PR 分支有 API 漂移（approval session_mode
+  等补丁层），合并后需重放补丁层再同步。
