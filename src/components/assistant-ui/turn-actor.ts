@@ -376,6 +376,9 @@ export interface TurnContext {
   runEntryIds: string[]
   currentRunId: string | null
   lastEventId: number
+  /** 断档重水合的水位裁剪范围：seq ≤ until 且 messageId ∈ ids 的事件已在
+   *  水合快照里，mux 用 SEEK_SKIP 丢弃（只推进游标）。普通 SEEK 置 null。 */
+  seekDedupe?: { until: number; ids: Set<string> } | null
   error: string | null
   /** 最新 run 结束时的用量（= 当前上下文规模近似，替换不累计） */
   usage: TurnUsage | null
@@ -410,8 +413,12 @@ export type TurnEvent =
   | { type: 'INTERRUPT_CLEAR' }
   /** 多会话并存（2026-11-28）：把游标拨到事件缓冲的指定 seq——新 actor
    *  从文件水合后跳过缓冲里已落盘的历史（文件 ≥ 缓冲），只收之后的
-   *  增量。不改投影，只动 lastEventId。 */
-  | { type: 'SEEK'; id: number }
+   *  增量。不改投影，只动 lastEventId。
+   *  断档重水合带 `dedupeUntil/skipIds`：重放区间里已在水合快照的消息
+   *  由 mux 发 SEEK_SKIP（见 seekDedupe）。 */
+  | { type: 'SEEK'; id: number; dedupeUntil?: number; skipIds?: string[] }
+  /** 水合已覆盖、无需再 reduce 的缓冲事件：只把游标推进到 id。 */
+  | { type: 'SEEK_SKIP'; id: number }
   /** **在途快照修复**（2026-11-30）：断档重水合后，引擎侧最新 partial
    *  （某条在途 assistant 消息的当前完整内容）按 entryId 重建 run 段该
    *  条消息的行——断档期间丢掉的增量立即补齐，不必等 RUN_CONTENT。
@@ -1156,6 +1163,25 @@ export const turnMachine = setup({
       const id = Math.max(0, Math.trunc(event.id))
       // 只前移不后退：游标是"本会话已消费到的缓冲位置"，倒退会造成重放
       // （dedupe 门会挡掉，但游标语义就该单调）。
+      const next = id > context.lastEventId ? { lastEventId: id } : {}
+      // 断档重水合的水位裁剪：`dedupeUntil` 内、`skipIds` 命中的事件已在水合
+      // 快照里，mux 侧用 SEEK_SKIP 丢弃；普通 SEEK 不带这两项（清掉旧范围）。
+      return {
+        ...next,
+        seekDedupe:
+          event.dedupeUntil === undefined
+            ? null
+            : {
+                until: Math.max(0, Math.trunc(event.dedupeUntil)),
+                ids: new Set(event.skipIds ?? []),
+              },
+      }
+    }),
+    /** mux 判定"已在水合快照里"的缓冲事件：只推进游标，不动投影。
+     *  不推进会让下一帧 seq 跳号 → 反复重水合。 */
+    seekSkip: assign(({ context, event }) => {
+      if (event.type !== 'SEEK_SKIP') return {}
+      const id = Math.max(0, Math.trunc(event.id))
       return id > context.lastEventId ? { lastEventId: id } : {}
     }),
     applyPartial: assign(({ context, event }) => {
@@ -1190,6 +1216,7 @@ export const turnMachine = setup({
         CANCEL_MARK: { actions: 'markCancelled' },
         INTERRUPT_CLEAR: { actions: 'clearInterrupt' },
         SEEK: { actions: 'seek' },
+        SEEK_SKIP: { actions: 'seekSkip' },
         RUN_PARTIAL: { actions: 'applyPartial' },
         AGUI_EVENT: [
           { guard: 'isRunStart', target: 'streaming', actions: 'reduce' },
@@ -1207,6 +1234,7 @@ export const turnMachine = setup({
         CANCEL_MARK: { actions: 'markCancelled' },
         INTERRUPT_CLEAR: { actions: 'clearInterrupt' },
         SEEK: { actions: 'seek' },
+        SEEK_SKIP: { actions: 'seekSkip' },
         RUN_PARTIAL: { actions: 'applyPartial' },
         AGUI_EVENT: [
           // streaming 中另一 runId 的 RUN_STARTED：协议违例（§0.3-1——

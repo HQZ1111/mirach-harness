@@ -1082,3 +1082,37 @@ describe('RUN_PARTIAL 在途快照修复（2026-11-30）', () => {
     expect(after).toBe(before)
   })
 })
+
+describe('SEEK 水位裁剪（断档重水合）', () => {
+  const make = () => {
+    const actor = createActor(turnMachine, { input: ctx() })
+    actor.start()
+    return actor
+  }
+
+  it('SEEK 记录 dedupe 范围与 skipIds，投影不动', () => {
+    const actor = make()
+    actor.send({ type: 'SEEK', id: 3, dedupeUntil: 9, skipIds: ['m1', 'm2'] })
+    const c = actor.getSnapshot().context
+    expect(c.lastEventId).toBe(3)
+    expect(c.seekDedupe?.until).toBe(9)
+    expect([...(c.seekDedupe?.ids ?? [])]).toEqual(['m1', 'm2'])
+    expect(c.messages).toEqual([])
+  })
+
+  it('SEEK_SKIP 只推进游标（单调、不重复 reduce）', () => {
+    const actor = make()
+    actor.send({ type: 'SEEK', id: 1 })
+    actor.send({ type: 'SEEK_SKIP', id: 2 })
+    actor.send({ type: 'SEEK_SKIP', id: 2 })
+    expect(actor.getSnapshot().context.lastEventId).toBe(2)
+    expect(actor.getSnapshot().context.messages).toEqual([])
+  })
+
+  it('普通 SEEK（无 dedupeUntil）清掉旧范围', () => {
+    const actor = make()
+    actor.send({ type: 'SEEK', id: 1, dedupeUntil: 5, skipIds: ['x'] })
+    actor.send({ type: 'SEEK', id: 2 })
+    expect(actor.getSnapshot().context.seekDedupe).toBeNull()
+  })
+})

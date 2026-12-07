@@ -191,6 +191,22 @@ function armAcceptedInputGrace(key: string): void {
 const resyncingKeys = new Set<string>()
 
 /**
+ * 该帧是否已被水合快照覆盖（断档重水合后的水位裁剪判定）。
+ *
+ * 只有「seq ≤ dedupeUntil 且 messageId 已在快照投影里」才丢——范围外的
+ * 未来事件、无 messageId 的生命周期/工具帧都必须照常 reduce。
+ */
+export function shouldSkipReplayFrame(
+  dedupe: { until: number; ids: Set<string> } | null | undefined,
+  seq: number,
+  messageId: string | undefined,
+): boolean {
+  return Boolean(
+    dedupe && seq > 0 && seq <= dedupe.until && messageId && dedupe.ids.has(messageId),
+  )
+}
+
+/**
  * 断档 → 重水合（ZCode `conversationProjectionStore` 规则 2："断档不猜、
  * 不缓存补偿；携水位重订阅，由服务端裁决"）。宿主没有服务端 projection，
  * 对偶 = 用引擎 live transcript 再做一次 snapshot（`pi_get_messages_page`），
@@ -209,7 +225,27 @@ async function resyncThread(key: string): Promise<void> {
     const cursor = await invoke<number>('pi_stream_cursor', { thread: key })
     const ok = await hydrateTranscriptTail(actor, sessionId)
     if (ok) {
-      actor.send({ type: 'SEEK', id: cursor })
+      // **水位裁剪**（2026-12-07）：水合耗时期间到达的缓冲帧（cursor 之后、
+      // 快照读取之后）一部分也已经落在快照里；全量 reduce 会让气泡重复。
+      // 取水合完成时的水位作 `dedupeUntil`，快照里已有的 messageId 由 mux
+      // 用 SEEK_SKIP 只推游标；范围之外的事件照常 reduce。
+      let cursorAfter = cursor
+      try {
+        cursorAfter = await invoke<number>('pi_stream_cursor', { thread: key })
+      } catch (e) {
+        console.error('[mux] 水合后水位获取失败（按水合前水位重放）', e)
+      }
+      const skipIds = actor.getSnapshot().context.messages.map((m) => m.id)
+      actor.send({
+        type: 'SEEK',
+        id: Math.max(cursor, cursorAfter),
+        // SEEK 只前移；重放范围从水合前水位起由 mux 缺口检查放行。
+        // dedupeUntil 用后水位（≥ 前水位），范围内命中 skipIds 的丢弃。
+        dedupeUntil: Math.max(cursor, cursorAfter),
+        skipIds,
+      })
+      // SEEK 的 id 若被前移游标，重放只剩 after 之后的帧——before..after 之间
+      // 的已落盘帧由 dedupe 覆盖；投影本身已由 HYDRATE 替换。
       // **在途快照修复**（2026-11-30）：文件水合只有已落盘消息，断档期间
       // 流式中的那条 assistant 消息不在文件里——引擎侧 `pi_stream_partial`
       // 给出它的当前完整内容（MessageUpdate.partial），按 entryId 重建
@@ -229,7 +265,7 @@ async function resyncThread(key: string): Promise<void> {
       } catch (e) {
         console.error('[mux] 在途快照获取失败（本次断档等 RUN_CONTENT 校准）', e)
       }
-      console.warn(`[mux] 断档重水合完成 thread=${key} cursor=${cursor}`)
+      console.warn(`[mux] 断档重水合完成 thread=${key} cursor=${cursorAfter}`)
     }
   } catch (e) {
     console.error('[mux] 断档重水合失败', e)

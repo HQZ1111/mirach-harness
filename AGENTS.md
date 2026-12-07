@@ -8917,3 +8917,23 @@ busy 投影」的后半）。
   解码 value 才能看到）。
 - **验证**：tsc 0；npm test 110 文件 / 1224 过（新增 3 条修剪判据）；实机
   重启 marker `pruned:0`（当前登记表已无失效行）。
+
+## 2026-12-07（八十）断档重水合的水位裁剪：快照已覆盖的帧只推游标（当前有效）
+
+`resyncThread` 旧流程「先取水位 → 水合 → SEEK(旧水位) → RUN_PARTIAL」有个
+窗口：水合 await 期间 mux 仍在投递缓冲帧，这些帧先 reduce 再被 HYDRATE 整段
+替换，随后重放又可能把已落盘内容再 reduce 一遍（气泡重复/顺序错）。
+
+- **actor**：`TurnContext.seekDedupe?: {until, ids:Set<messageId>}`；
+  `SEEK` 可带 `dedupeUntil/skipIds`（普通 SEEK 置 null）；
+  新增 `SEEK_SKIP`（只把 lastEventId 单调推进到 id，不 reduce——不推进会让
+  下一帧跳号 → 反复重水合）。
+- **mux 投递**：帧到达先过 `shouldSkipReplayFrame(dedupe, seq, messageId)`
+  （seq ≤ until 且 messageId 已在快照 → 丢；无 messageId 的 run/tool 帧
+  照常 reduce，因为 HYDRATE 清了 runRows，需要它们重建在途段）。
+- **resync**：水合成功后再取一次水位作 `dedupeUntil`，`skipIds` = 水合后
+  投影里的 message id 集；SEEK 直接拨到后水位（之前已投递的帧为此前窗口
+  覆盖）。后水位获取失败退回前水位（旧行为，可能重复）。
+- **验证**：tsc 0；npm test 110 文件 / 1229 过（新增 turn-actor 3 条 SEEK
+  语义 + shouldSkipReplayFrame 2 条）；实机启动正常。真实断档（流中拔连接）
+  的观感验收留待真模型批。

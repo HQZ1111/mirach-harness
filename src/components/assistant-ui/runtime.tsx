@@ -152,6 +152,7 @@ import {
   hydratedKeys,
   muxState,
   resyncThread,
+  shouldSkipReplayFrame,
 } from './agent-stream'
 
 /**
@@ -1118,6 +1119,17 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         const actor = actorRegistry.get(key)
         if (!actor) return
         const seq = Number(envelope.seq ?? 0)
+        const ctx = actor.getSnapshot().context
+        // 断档重水合的水位裁剪：重放区间（≤ dedupeUntil）里、水合快照已有
+        // 的 messageId 事件只推游标不再 reduce（否则气泡重复）。快照之后的
+        // 事件 seq > until 照常走下面的缺口检查。
+        const dedupe = ctx?.seekDedupe
+        const messageId =
+          typeof parsed.messageId === 'string' ? parsed.messageId : undefined
+        if (shouldSkipReplayFrame(dedupe, seq, messageId)) {
+          actor.send({ type: 'SEEK_SKIP', id: seq })
+          return
+        }
         const cursor = actor.getSnapshot().context.lastEventId
         if (seq > 0 && cursor > 0 && seq > cursor + 1) {
           console.warn(`[mux] 断档 thread=${key} got=${seq} have=${cursor} —— 丢弃该帧并重水合`)
