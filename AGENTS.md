@@ -8901,3 +8901,19 @@ busy 投影」的后半）。
 - **验证**：cargo test 789 过 / 5 ignored；tsc 0；npm test 110 文件 / 1221 过
   （新增 pendingForSession 3 条）；实机启动正常。跨句柄审批的实机触发需
   真审批 gate + 后台 run，留待真模型验收批。
+
+## 2026-12-07（七十九）失效登记行修剪（七十三的收尾，当前有效）
+
+（七十三）让失效登记行不再显示，但记录一直留在 localStorage。本批在启动
+清扫里加修剪：索引**成功扫描过**（root.exists 且 error=null）的根里、索引
+已不存在的 id → `workspaceSessionIndex.remove(id)`；no-path 记录与未扫描根
+（盘断开/新环境）保留（"没扫到"≠"没有"）。
+
+- 纯函数 `unconfirmedRegistryIds(records, indexedIds, scannedPrefixes)`
+  （路径 `/`+小写归一），runtime 只负责 remove；bot 双锚指向未索引 id 也
+  一并清空（悬空身份，下次点击重铸）。
+- 诊断键 `mirach:last-empty-sweep` 加 `pruned` 计数；**注意该键存于
+  localStorage 的 UTF-16 值**（读 leveldb 时按 latin1 找 ASCII key、UTF-16
+  解码 value 才能看到）。
+- **验证**：tsc 0；npm test 110 文件 / 1224 过（新增 3 条修剪判据）；实机
+  重启 marker `pruned:0`（当前登记表已无失效行）。

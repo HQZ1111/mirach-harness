@@ -95,6 +95,7 @@ import {
   filterConfirmedRegistryRecords,
   mergeWorkspaceSessionRows,
   resolveSessionPath,
+  unconfirmedRegistryIds,
   workspaceSessionIndex,
   type SessionPathResolution,
 } from '@/components/panes/session-manage/workspace-session-registry'
@@ -731,6 +732,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
     try {
       const index = await invoke<{
         sessions?: { id: string; messageCount?: number; name?: string; path: string }[]
+        roots?: { path: string; exists: boolean; error: string | null }[]
       }>('pi_sessions_index')
       const active = currentThreadIdRef.current
       let liveId: string | null = null
@@ -761,19 +763,6 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       }
       const lastPath = cachedAppPrefs()?.lastSessionPath
       const victims = emptySessionVictims(index.sessions ?? [], protectedIds)
-      try {
-        localStorage.setItem(
-          'mirach:last-empty-sweep',
-          JSON.stringify({
-            at: Date.now(),
-            index: index.sessions?.length ?? 0,
-            protected: [...protectedIds],
-            victims: victims.map((v) => v.id),
-          }),
-        )
-      } catch {
-        // 诊断键，写不进不影响清扫
-      }
       for (const victim of victims) {
         try {
           await invoke('pi_delete_session', { path: victim.path })
@@ -798,6 +787,46 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       }
       if (victims.length > 0) {
         console.info(`[pi] 已清理 ${victims.length} 条 0 消息会话（不落盘规则）`)
+      }
+      // 失效登记行修剪：登记表是 localStorage 的第二份持久化，索引已成功
+      // 列出该根（exists 且无 error）却仍不存在的 id = 真没了。只修 path
+      // 落在成功扫描根里的记录（未扫描根的记录保留，别把"没扫到"当"没有"）。
+      const indexedIds = new Set((index.sessions ?? []).map((s) => s.id));
+      const scannedRoots = (index.roots ?? [])
+        .filter((root) => root.exists && !root.error)
+        .map((root) => root.path);
+      const staleIds = unconfirmedRegistryIds(
+        Object.values(workspaceSessionIndex.getState().entries),
+        indexedIds,
+        scannedRoots,
+      );
+      for (const id of staleIds) workspaceSessionIndex.getState().remove(id);
+      const pruned = staleIds.length;
+      // bot 双锚指向已不存在的会话 = 悬空，清掉（下次点击重新铸造）。
+      for (const bot of botsStore.getState().bots) {
+        if (bot.chatSessionId && !indexedIds.has(bot.chatSessionId)) {
+          botsStore.getState().patchMeta(bot.name, {
+            chatSessionId: null,
+            chatSessionPath: null,
+          });
+        }
+      }
+      if (pruned > 0) {
+        console.info(`[pi] 已修剪 ${pruned} 条失效登记行`)
+      }
+      try {
+        localStorage.setItem(
+          'mirach:last-empty-sweep',
+          JSON.stringify({
+            at: Date.now(),
+            index: index.sessions?.length ?? 0,
+            protected: [...protectedIds],
+            victims: victims.map((v) => v.id),
+            pruned,
+          }),
+        )
+      } catch {
+        // 诊断键，写不进不影响清扫
       }
     } catch (e) {
       console.error('[pi] 0 消息会话清扫失败', e)

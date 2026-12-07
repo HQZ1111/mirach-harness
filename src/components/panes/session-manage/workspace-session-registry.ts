@@ -160,6 +160,29 @@ export function filterConfirmedRegistryRecords(
 }
 
 /**
+ * 可修剪的失效登记 id（2026-12-07）：索引里已不存在、且 path 落在**成功
+ * 扫描过**的根里的记录。没有 path 的记录与未扫描根（exists=false 或
+ * error）里的记录保留——"没扫到"不等于"没有"。调用方负责真正 remove。
+ *
+ * 比较用 `/` + 小写归一（Windows 路径）。
+ */
+export function unconfirmedRegistryIds(
+  records: readonly WorkspaceSessionRecord[],
+  indexedIds: ReadonlySet<string>,
+  scannedPrefixes: readonly string[],
+): string[] {
+  const norm = (path: string) => path.replace(/\\/g, '/').toLowerCase()
+  const prefixes = scannedPrefixes.map((prefix) => `${norm(prefix)}/`)
+  const out: string[] = []
+  for (const record of records) {
+    if (indexedIds.has(record.id) || !record.path) continue
+    const key = norm(record.path)
+    if (prefixes.some((prefix) => key.startsWith(prefix))) out.push(record.id)
+  }
+  return out
+}
+
+/**
  * 把登记表并入 pi_list_sessions 的投影：pi 列表已有的 id 以 pi 为准
  * （文件统计/名称是真相），只补 pi 列表缺的行；顺序按登记表插入序。
  *

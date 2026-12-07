@@ -9,6 +9,7 @@ import {
   mergeWorkspaceSessionRows,
   resolveSessionRoot,
   sessionDirectoryName,
+  unconfirmedRegistryIds,
   workspaceSessionIndex,
   type WorkspaceSessionRecord,
 } from './workspace-session-registry'
@@ -136,6 +137,41 @@ describe('filterConfirmedRegistryRecords（存储存在性闸门）', () => {
       new Set(['c', 'b']),
     )
     expect(kept.map((r) => r.id)).toEqual(['b', 'c'])
+  })
+})
+
+describe('unconfirmedRegistryIds（失效登记修剪）', () => {
+  const scanned = 'C:\\work\\proj'
+
+  it('成功扫描根里不存在 = 可修剪', () => {
+    const ids = unconfirmedRegistryIds(
+      [record('ghost', { path: 'C:\\work\\proj\\.rpi\\sessions\\d\\g.jsonl' })],
+      new Set(),
+      [scanned],
+    )
+    expect(ids).toEqual(['ghost'])
+  })
+
+  it('索引里存在 / 未扫描根 / 无 path 都保留', () => {
+    const ids = unconfirmedRegistryIds(
+      [
+        record('alive', { path: 'C:\\work\\proj\\a.jsonl' }),
+        record('other-root', { path: 'D:\\elsewhere\\o.jsonl' }),
+        record('no-path'),
+      ],
+      new Set(['alive']),
+      [scanned],
+    )
+    expect(ids).toEqual([])
+  })
+
+  it('大小写/分隔符归一下仍能判定', () => {
+    const ids = unconfirmedRegistryIds(
+      [record('ghost', { path: 'c:/WORK/proj/x.jsonl' })],
+      new Set(),
+      ['C:\\work\\proj'],
+    )
+    expect(ids).toEqual(['ghost'])
   })
 })
 
