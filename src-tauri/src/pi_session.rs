@@ -372,8 +372,13 @@ struct SessionFactsCache {
     row: serde_json::Value,
 }
 
-/// 文件 stat 指纹（len + mtime 毫秒）。读元数据失败传播（规矩 12）。
+/// 文件 stat 指纹（len + mtime 毫秒）。按存储模式取（库模式读存储 meta）；
+/// 读元数据失败传播（规矩 12）。
 fn file_stamp(path: &Path) -> Result<(u64, u64), String> {
+    if crate::session_db::session_store_is_db() {
+        let (len, mtime_ms) = crate::session_db::file_meta_db(path)?;
+        return Ok((len, mtime_ms.max(0) as u64));
+    }
     let meta = std::fs::metadata(path)
         .map_err(|e| format!("会话文件状态读取失败 {}: {e}", path.display()))?;
     let mtime_ms = meta
@@ -383,6 +388,23 @@ fn file_stamp(path: &Path) -> Result<(u64, u64), String> {
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
     Ok((meta.len(), mtime_ms))
+}
+
+/// 按存储模式整段读取会话文本（统计折叠 / 静态面板用；库模式走存储键）。
+pub(crate) fn read_session_text(path: &str) -> Result<String, String> {
+    if crate::session_db::session_store_is_db() {
+        return crate::session_db::read_text_db(Path::new(path));
+    }
+    std::fs::read_to_string(path).map_err(|e| format!("会话文件读取失败 {path}: {e}"))
+}
+
+/// 会话是否存在（库模式看存储键，jsonl 模式看文件）。
+fn session_exists(path: &str) -> bool {
+    if crate::session_db::session_store_is_db() {
+        crate::session_db::file_meta_db(Path::new(path)).is_ok()
+    } else {
+        Path::new(path).exists()
+    }
 }
 
 /// 只读首行（header），不整文件 read_to_string——巨文件上一条 header 读取
@@ -2659,20 +2681,11 @@ fn prompt_inner(
     ///   不在 header 里，重启后自定义名/消息数全丢。
     pub fn list_sessions(&self) -> Result<serde_json::Value, String> {
         let base = self.session_root(&self.shared.cwd);
-        // 会话目录还不存在 = 从没跑过会话（正常态：空列表，不是错误——
-        // 与 cron jobs "文件不存在 = 空表" 同语义）。其它 IO 错误传播。
-        let dirs = match std::fs::read_dir(&base) {
-            Ok(d) => d,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(serde_json::Value::Array(Vec::new()));
-            }
-            Err(e) => {
-                return Err(format!("会话目录读取失败 {}: {e}", base.display()))
-            }
-        };
         let mut files_to_scan: Vec<(PathBuf, u64, u64)> = Vec::new();
         // 库模式（MIRACH_SESSION_STORE=db）：会话在 <root>/.store.redb，目录里没有 .jsonl
         if crate::session_db::session_store_is_db() {
+            // 不先 read_dir：库模式目录可以不存在（ensure_store 会建），
+            // 先读目录会把它误判成"从没跑过会话"直接返回空表。
             for path in crate::session_db::scan_session_paths(&base)? {
                 // 逐键取元数据：键列举与 meta 读取之间可能有并发删除
                 // （另一个窗口删会话）。旧实现一个键失败 `?` 掉整个列表，
@@ -2684,6 +2697,8 @@ fn prompt_inner(
                 }
             }
         } else {
+        // 会话目录还不存在 = 从没跑过会话（正常态：空列表，不是错误——
+        // 与 cron jobs "文件不存在 = 空表" 同语义）。其它 IO 错误传播。
         let dirs = match std::fs::read_dir(&base) {
             Ok(d) => d,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -3161,10 +3176,14 @@ fn prompt_inner(
     /// （返回 None），不是文件损坏。
     pub fn first_user_text_at_path(path: &str) -> Result<Option<String>, String> {
         use std::io::BufRead;
-        if crate::session_db::session_store_is_db()
-            && crate::session_db::file_meta_db(std::path::Path::new(path)).is_ok()
-        {
-            return crate::session_db::first_user_text_db(std::path::Path::new(path));
+        if crate::session_db::session_store_is_db() {
+            if crate::session_db::file_meta_db(std::path::Path::new(path)).is_ok() {
+                return crate::session_db::first_user_text_db(std::path::Path::new(path));
+            }
+            // 库内无该键：未迁移的磁盘文件仍走文件版；两边都没有 = 库缺少。
+            if !std::path::Path::new(path).is_file() {
+                return Err(format!("会话库缺少 {path}"));
+            }
         }
         let file = std::fs::File::open(path)
             .map_err(|e| format!("会话文件无法打开（{path}）：{e}"))?;
@@ -4432,9 +4451,8 @@ fn prompt_inner(
     pub fn sessions_usage(&self, paths: &[String]) -> Result<serde_json::Value, String> {
         let mut out = serde_json::Map::new();
         for path in paths {
-            let p = PathBuf::from(path);
-            if !p.exists() {
-                // 文件不存在 = 死会话（跨根索引残留）——跳过，不报错不污染
+            if !session_exists(path) {
+                // 不存在 = 死会话（跨根索引残留）——跳过，不报错不污染
                 continue;
             }
             let stats = self.snapshot_stats(path)?;
@@ -4485,8 +4503,7 @@ fn prompt_inner(
     /// 冷重放不重建它。这里按行扫描 assistant `usage`（规则与 pi_usage.rs
     /// 的会话聚合同源：totalTokens / cacheRead / input / cost.total）。
     fn snapshot_stats(&self, path: &str) -> Result<SessionStats, String> {
-        let raw = std::fs::read_to_string(path)
-            .map_err(|e| format!("会话文件读取失败 {path}: {e}"))?;
+        let raw = read_session_text(path)?;
         let mut stats = SessionStats::default();
         // 半行/撕裂缝容错：只跳过无法解析的行（append-only 日志的合法尾部），
         // 文件级 IO 失败上面已传播。
@@ -4567,7 +4584,7 @@ fn prompt_inner(
     /// `session_stats_projection` 的注释里）。
     fn fold_stats_projection(&self, path: &Path) -> Result<serde_json::Value, String> {
         let display = path.display();
-        let raw = std::fs::read_to_string(path)
+        let raw = read_session_text(&path.to_string_lossy())
             .map_err(|e| format!("会话文件读取失败（{display}）：{e}"))?;
         let mut turns = 0u64;
         let mut steps = 0u64;

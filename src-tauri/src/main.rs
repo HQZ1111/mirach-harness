@@ -1030,7 +1030,7 @@ fn pi_get_timeline_markers(
 /// 不触锁。
 #[tauri::command(rename_all = "camelCase", async)]
 fn pi_get_session_messages(path: String) -> Result<serde_json::Value, String> {
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("会话文件读取失败 {path}: {e}"))?;
+    let text = crate::pi_session::read_session_text(&path)?;
     let mut entries: Vec<serde_json::Value> = Vec::new();
     for line in text.lines() {
         let l = line.trim();

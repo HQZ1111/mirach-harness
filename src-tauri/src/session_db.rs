@@ -889,6 +889,32 @@ mod store_tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// 引擎整段回放耗时探针：`MIRACH_DEBUG_REPLAY=<session path>` + `--ignored`。
+    #[test]
+    #[ignore]
+    fn debug_replay_real_file() {
+        let _guard = lock_backend();
+        let Ok(path) = std::env::var("MIRACH_DEBUG_REPLAY") else {
+            return;
+        };
+        std::env::remove_var("MIRACH_SESSION_BACKEND");
+        test_mode_db(|| {
+            let path = std::path::PathBuf::from(path);
+            let root = session_root_of(&path);
+            let fs = session_fs_for(&root).unwrap();
+            let start = std::time::Instant::now();
+            let storage = futures::executor::block_on(
+                rpi_harness::session::jsonl::JsonlSessionStorage::read_snapshot(
+                    fs,
+                    &path.to_string_lossy(),
+                    std::sync::Arc::new(rpi_harness::session::SystemClock),
+                    std::sync::Arc::new(rpi_harness::session::DefaultIdGenerator::new()),
+                ),
+            );
+            println!("REPLAY ms={} ok={}", start.elapsed().as_millis(), storage.is_ok());
+        });
+    }
+
     /// 单文件事实探针：`MIRACH_DEBUG_FACTS=<session path>` + `--ignored`。
     #[test]
     #[ignore]
@@ -925,6 +951,40 @@ mod store_tests {
             println!("IMPORTED keys={}", keys.len());
             let marker = root.join(".redb-imported-cold").to_string_lossy().replace('\\', "/");
             assert!(store.meta(&marker).unwrap().is_some(), "marker missing");
+        });
+    }
+
+    /// 统计面在库模式走存储（file_stamp/整读都曾无条件 std::fs）。
+    #[test]
+    fn usage_stats_read_from_db_in_store_mode() {
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+        test_mode_db(|| {
+            let root =
+                std::env::temp_dir().join(format!("mirach-usage-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(root.join("--C--tmp--")).unwrap();
+            store_cache().lock().unwrap().clear();
+            let key = root
+                .join("--C--tmp--")
+                .join("u.jsonl")
+                .to_string_lossy()
+                .replace(char::from(92), "/");
+            let body = concat!(
+                "{\"kind\":\"header\",\"version\":4,\"id\":\"u\"}\n",
+                "{\"kind\":\"entry\",\"type\":\"message\",\"message\":{\"role\":\"assistant\",\"usage\":{\"totalTokens\":7,\"input\":3,\"cost\":{\"total\":0.5}}}}\n"
+            );
+            let store = ensure_store(&root).unwrap();
+            store.write(&key, body.as_bytes()).unwrap();
+            let engine = crate::pi_session::PiEngine::new();
+            let usage = engine.sessions_usage(&[key.clone()]).unwrap();
+            assert_eq!(usage[&key]["totalTokens"], 7);
+            let projection = engine.session_stats_projection(Some(&key)).unwrap().unwrap();
+            // 投影的 totalTokens = input + cached + cache_write + output（3）。
+            assert_eq!(projection["totalTokens"], 3);
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            store_cache().lock().unwrap().clear();
+            let _ = std::fs::remove_dir_all(&root);
         });
     }
 

@@ -8837,3 +8837,30 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   npm test 1218 过（新增清扫判据 3 用例）。实机：手工向库塞一条 0 消息
   会话 → 启动后 `files/entries` 归零、首屏列表 0 条空行；上一轮 12 条
   空壳文件（6 会话）也已被历史清扫删掉。
+
+## 2026-12-07（七十六）库模式 `std::fs` 假设的全面审计；回放耗时实测（当前有效）
+
+（七十五）修掉 `delete_session` 后，按同一根因（库模式磁盘上没有 `.jsonl`）
+审计了其余按路径操作的宿主面：
+
+- **修掉**：
+  - `file_stamp`：无条件 `std::fs::metadata` → 库模式改走
+    `session_db::file_meta_db`。它供 `messages()`（derived_cache_key）、
+    `session_stats_projection`、`snapshot_stats_cached` 三处使用——旧实现
+    在库模式一律 Err，消息派生/统计条会直接失败。
+  - `snapshot_stats` / `fold_stats_projection`：`std::fs::read_to_string` →
+    新 `read_session_text`（库模式 `read_text_db`，文件模式原样）。
+  - `sessions_usage` 的存在性判断：`Path::exists()` → `session_exists`
+    （库模式看键）。旧实现库模式恒跳过，用量面恒空。
+  - `pi_get_session_messages`（静态面板/侧窗/插件按路径读历史）：改走
+    `pi_session::read_session_text`。
+  - `first_user_text_at_path`：库内无键且盘上也无文件 → 明说
+    `会话库缺少 <path>`，不落 `os error 2`。
+  - `list_sessions`：库模式不再先 `read_dir(base)`（目录可不存在，
+    `ensure_store` 会建；先读会把库内有会话误判成空表）。
+- **验证**：cargo test 788 过 / 5 ignored（新增库模式 usage 统计读用例）；
+  cargo check 0 错误；实机启动正常。
+- **回放耗时实测**（`session_db::debug_replay_real_file`，
+  `MIRACH_DEBUG_REPLAY=<path>` + `--ignored`）：11.7MB / 2042 消息debug
+  构建整段 replay **1035ms**，2.27MB 也同量级——比 2026-11 记录的 4.9s 低，
+  引擎 lazy replay 的收益优先级下调（打开已有 peek 秒开兜底）。
