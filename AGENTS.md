@@ -8937,3 +8937,19 @@ busy 投影」的后半）。
 - **验证**：tsc 0；npm test 110 文件 / 1229 过（新增 turn-actor 3 条 SEEK
   语义 + shouldSkipReplayFrame 2 条）；实机启动正常。真实断档（流中拔连接）
   的观感验收留待真模型批。
+
+## 2026-12-07（八十一）assistant-ui 0.15.22 → 0.15.38 升级（当前有效）
+
+stash `wip-after-0105` 里的依赖升级部分先单独落地（WIP 的 composer 改造/
+emojibase 资产**未**一起进，stash 保留）。升级面（package.json）：
+`@assistant-ui/react` 0.15.38、`react-generative-ui` 0.1.12、
+`react-markdown` 0.14.26、`react-mcp` 0.1.29、`react-syntax-highlighter`
+0.14.7、`react-ui` 0.2.1（新）、`store` 0.3.25；`overrides` 钉
+`@assistant-ui/tap` **0.9.27**（0.9.18 的 getSnapshot 死循环教训见工具链表）。
+
+- 代码零改动即通过：`npx tsc --noEmit` 0 错误、`npm test` 111 文件 /
+  1229 过、`npx vite build` 成功。实机 dev：首屏曾空白——原因是 vite 重启后
+  首次 **依赖预优化**（cold optimize）尚未完成，页面 reload 一次后完整渲染；
+  之后重启应用直接正常（Admin/会话树/输入卡/统计条都在）。
+- **dev 排障提示**：升级依赖后先 `npm run dev` 等它把 optimize 跑完再开
+  WebView；`vite build` 不能证明运行时 dep 正常（它是构建期 bundle）。
