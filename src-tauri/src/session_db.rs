@@ -578,7 +578,66 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
             }
         }
     }
+    // 热层坏了冷库行表（条目缺失）时尽力回灌：hot 副本带 8 字节戳记，
+    // 冷库只有 files 行没有 entries 的键 = Index/打开都会失败（幽灵键）。
+    if matches!(store, StoreFs::Hot { .. }) {
+        let job_store = store.clone();
+        let job_root = root.to_path_buf();
+        let job = move || match repair_dangling_entries(&job_store, &job_root) {
+            Ok(0) => {}
+            Ok(repaired) => eprintln!("[session] 修复 {repaired} 个条目缺失的会话键"),
+            Err(e) => eprintln!("[session] 条目缺失修复失败：{e}"),
+        };
+        if populated && !cfg!(test) {
+            std::thread::spawn(job);
+        } else {
+            job();
+        }
+    }
     Ok(store)
+}
+
+/// 冷库里有 `files` 行但 `entries` 为空的键（幽灵键）：若热层还有带戳记的
+/// 副本，剥掉戳记写回冷库。返回修复条数。只处理可解析的戳记副本。
+fn repair_dangling_entries(store: &StoreFs, root: &Path) -> Result<usize, String> {
+    let StoreFs::Hot { hot, cold, .. } = store else {
+        return Ok(0);
+    };
+    let prefix = format!(
+        "{}/",
+        root.to_string_lossy().replace('\\', "/").trim_end_matches('/')
+    );
+    let keys = cold
+        .list_file_keys_prefix_sync(&prefix)
+        .map_err(|e| e.to_string())?;
+    let mut repaired = 0usize;
+    for key in keys {
+        if key.ends_with(".progress.jsonl") || key.ends_with(".lock") {
+            continue;
+        }
+        match cold.entry_skeleton_sync(&key) {
+            Ok(rows) if rows.is_empty() => {}
+            // 读失败也试一次修复（骨架坏了和缺失同一后果）
+            Ok(_) => continue,
+            Err(_) => {}
+        }
+        let Ok(Some(raw)) = hot.read_bytes_sync(&key) else {
+            continue;
+        };
+        let bytes: &[u8] = if raw.len() > 9
+            && raw[8] == b'{'
+            && i64::from_le_bytes(raw[..8].try_into().unwrap_or_default())
+                .clamp(1_000_000_000_000, 4_000_000_000_000)
+                == i64::from_le_bytes(raw[..8].try_into().unwrap_or_default())
+        {
+            &raw[8..]
+        } else {
+            &raw
+        };
+        cold.write_bytes_sync(&key, bytes).map_err(|e| e.to_string())?;
+        repaired += 1;
+    }
+    Ok(repaired)
 }
 
 /// 会话根的 FileSystem（db 模式 = redb 库；否则 = OS 环境）。
@@ -1350,6 +1409,68 @@ mod store_tests {
             let _ = std::fs::remove_dir_all(&root);
         }
         mode_override::restore(previous_mode);
+    }
+
+    /// 幽灵键修复：冷库 files 行在、entries 被清空，热层有副本 → 回灌。
+    #[test]
+    fn hot_repair_restores_missing_cold_entries() {
+        let _guard = lock_backend();
+        let root = std::env::temp_dir().join(format!("mirach-hot-repair-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("--C--tmp--")).unwrap();
+        let key = root
+            .join("--C--tmp--")
+            .join("ghost.jsonl")
+            .to_string_lossy()
+            .replace(char::from(92), "/");
+        let body = b"{\"kind\":\"header\",\"id\":\"ghost\"}\n";
+        test_mode_db(|| {
+            std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+            store_cache().lock().unwrap().clear();
+            let cold = ensure_store(&root).unwrap();
+            cold.write(&key, body).unwrap();
+            // 手工制造幽灵：只删行表，留 files 行。
+            let StoreFs::Turso(fs) = &cold else {
+                panic!("sqlite store expected")
+            };
+            fs.debug_exec(&format!(
+                "DELETE FROM entries WHERE path = '{}'",
+                key.replace('\'', "''")
+            ))
+            .unwrap();
+            assert!(cold.entry_skeleton(&key).unwrap().is_empty());
+            // 先写导入 marker：隔离对端补齐，只让修复任务起作用。
+            cold.write(
+                &root
+                    .join(".redb-imported-cold")
+                    .to_string_lossy()
+                    .replace('\\', "/"),
+                b"1",
+            )
+            .unwrap();
+            drop(cold);
+
+            // 热层副本（raw redb 不带戳记）。
+            std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+            store_cache().lock().unwrap().clear();
+            let hot = ensure_store(&root).unwrap();
+            hot.write(&key, body).unwrap();
+            drop(hot);
+
+            // 开 hot：ensure_store 的修复任务把热副本写回冷库。
+            std::env::set_var("MIRACH_SESSION_BACKEND", "hot");
+            store_cache().lock().unwrap().clear();
+            let _ = ensure_store(&root).unwrap();
+
+            std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+            store_cache().lock().unwrap().clear();
+            let cold = ensure_store(&root).unwrap();
+            assert_eq!(cold.read_text(&key).unwrap().unwrap(), body);
+
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            store_cache().lock().unwrap().clear();
+            let _ = std::fs::remove_dir_all(&root);
+        });
     }
 
     /// 切到 hot 时把旧 redb 的会话补进冷库；冷库已有的键不被旧副本覆盖。

@@ -8979,6 +8979,8 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
 - **`pi_usage::ingest_file` 库模式改分页**（`entry_page_db` 256 行/页，
   行缓冲跨页拼接，尾部残行照旧解析）——不再整篇 `read_text`；文件模式不变。
   测试：pi_usage 9 过 / 1 ignored；宿主全量 789 过 / 5 ignored；tsc 0。
-- **仍欠（已知、非阻塞）**：旧 `.store.redb` 无 compact（`Arc<Database>`
-  下需要独占才能 compact，未接）；schema 无 downgrade（条目行表只向上）；
-  dangling 键无自动修复命令（当前实测 0 条；显示层过滤 + 清扫在先）。
+- **幽灵键自动修复**：`ensure_store(hot)` 的后台任务在冷库 `files` 行存在但
+  `entries` 为空时，若热层还有带戳记副本则剥戳记回灌冷库（`repair_dangling_entries`）；
+  测试 `hot_repair_restores_missing_cold_entries`。当前实测 dangling 0 条。
+- **仍欠（已知、非阻塞）**：旧 `.store.redb` 无 compact（`Arc<Database>` 下需要
+  独占才能 compact，未接）；schema 无 downgrade（条目行表只向上）。
