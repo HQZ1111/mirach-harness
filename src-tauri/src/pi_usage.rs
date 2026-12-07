@@ -355,58 +355,44 @@ struct CostProbe {
 
 /// 聚合一个会话文件。IO 失败传播；单行不可解析（含撕裂的 UTF-8 尾行）= 跳过
 /// ——append-only 日志的合法残尾，不是兜底。
+/// 聚合一个会话文件。IO 失败传播；单行不可解析（含撕裂的 UTF-8 尾行）= 跳过
+/// ——append-only 日志的合法残尾，不是兜底。
+///
+/// 库模式按 `entry_page_db` 分页喂行（2026-12-07）：usage 需要每条 payload，
+/// 但不必把整篇会话搬进内存；文件模式仍顺序读。
 fn ingest_file(path: &Path, since_day: Option<i64>, agg: &mut Aggregate) -> Result<(), String> {
-    // 库内会话整段取回后走同一逐行解析器（usage 需要每条 record payload）。
-    let mut reader: Box<dyn BufRead> =
-        if crate::session_db::session_store_is_db()
-            && crate::session_db::file_meta_db(path).is_ok()
-        {
-            let bytes = crate::session_db::read_text_db(path)?;
-            Box::new(std::io::Cursor::new(bytes))
-        } else {
-            let file = std::fs::File::open(path)
-                .map_err(|e| format!("会话文件打开失败 {}: {e}", path.display()))?;
-            Box::new(BufReader::new(file))
-        };
     let mut seen_entry_ids: HashSet<String> = HashSet::new();
     let mut counted_session = false;
     let mut session_first_ts: Option<i64> = None;
     let mut session_last_ts: Option<i64> = None;
-    let mut buf: Vec<u8> = Vec::new();
-    loop {
-        buf.clear();
-        let read = reader
-            .read_until(b'\n', &mut buf)
-            .map_err(|e| format!("会话文件读取失败 {}: {e}", path.display()))?;
-        if read == 0 {
-            break;
-        }
+
+    let mut handle_line = |buf: &[u8]| {
         // 撕裂尾行可能是非法 UTF-8（多字节字符被截断）——按不可解析跳过；
-        // 真实 IO 错误已在上面传播，不在此吞掉。
-        let Ok(line) = std::str::from_utf8(&buf) else {
-            continue;
+        // 真实 IO 错误已由调用方传播，不在此吞掉。
+        let Ok(line) = std::str::from_utf8(buf) else {
+            return;
         };
         let trimmed = line.trim();
         if trimmed.is_empty() {
-            continue;
+            return;
         }
         let Ok(probe) = serde_json::from_str::<EntryProbe>(trimmed) else {
-            continue; // 半行尾 / 非 entry 行
+            return; // 半行尾 / 非 entry 行
         };
         // rpi v4：kind="entry" + type="message"（比较 record/header 行）
         if probe.kind.as_deref() != Some("entry") || probe.kind_type.as_deref() != Some("message")
         {
-            continue;
+            return;
         }
         let Some(message) = probe.message.as_ref() else {
-            continue;
+            return;
         };
         let Some(ts_millis) = probe.timestamp.or(message.timestamp) else {
-            continue; // 无时间戳无法归日（rpi 类型要求必填）
+            return; // 无时间戳无法归日（rpi 类型要求必填）
         };
         let day_index = day_index_from_millis(ts_millis);
         if since_day.is_some_and(|since| day_index < since) {
-            continue;
+            return;
         }
         let date_key = day_index_to_date_key(day_index);
         session_first_ts = Some(session_first_ts.map_or(ts_millis, |v| v.min(ts_millis)));
@@ -415,7 +401,7 @@ fn ingest_file(path: &Path, since_day: Option<i64>, agg: &mut Aggregate) -> Resu
         // 单文件内同 id 只计一次（重放/重写残影；entry id 全局唯一）
         if let Some(id) = probe.id.as_deref() {
             if !seen_entry_ids.insert(id.to_string()) {
-                continue;
+                return;
             }
         }
 
@@ -480,7 +466,48 @@ fn ingest_file(path: &Path, since_day: Option<i64>, agg: &mut Aggregate) -> Resu
             }
             _ => {}
         }
+    };
+
+    if crate::session_db::session_store_is_db()
+        && crate::session_db::file_meta_db(path).is_ok()
+    {
+        const PAGE: usize = 256;
+        let mut ord = 0u64;
+        let mut pending: Vec<u8> = Vec::new();
+        loop {
+            let (rows, next) = crate::session_db::entry_page_db(path, ord, PAGE)?;
+            for row in rows {
+                pending.extend_from_slice(&row.bytes);
+                while let Some(pos) = pending.iter().position(|byte| *byte == b'\n') {
+                    let line: Vec<u8> = pending.drain(..=pos).collect();
+                    handle_line(&line);
+                }
+            }
+            match next {
+                Some(cursor) => ord = cursor,
+                None => break,
+            }
+        }
+        if !pending.is_empty() {
+            handle_line(&pending);
+        }
+    } else {
+        let file = std::fs::File::open(path)
+            .map_err(|e| format!("会话文件打开失败 {}: {e}", path.display()))?;
+        let mut reader = BufReader::new(file);
+        let mut buf: Vec<u8> = Vec::new();
+        loop {
+            buf.clear();
+            let read = reader
+                .read_until(b'\n', &mut buf)
+                .map_err(|e| format!("会话文件读取失败 {}: {e}", path.display()))?;
+            if read == 0 {
+                break;
+            }
+            handle_line(&buf);
+        }
     }
+
     if let (Some(first), Some(last)) = (session_first_ts, session_last_ts) {
         if last >= first {
             agg.longest_session_ms = agg

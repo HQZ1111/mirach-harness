@@ -8966,3 +8966,19 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   不感知也不回应，与已有 👍/👎 feedback 语义重叠；等引擎有反应面再考虑。
 - 验证：tsc 0、npm test 111 文件 / 1229 过（回退后仍全绿——revert 自带用例
   一并移除）。
+
+## 2026-12-07（八十五）数据库收尾：上游 PR + usage 分页读（当前有效）
+
+- **上游化已启动**：引擎存储批已在新分支 `feat/session-entry-rows`（base
+  `main@f7e6452`，47 文件 9397 行）以单提交重建，`cargo check -p rpi-cli
+  --all-targets` 过、rpi-cli session 93/2 ignored、rpi-tools 168（1 条既有
+  os_env 3s 超时）。已推送 fork `HQZ1111/pi-rust`，issue **#550**、PR
+  **#551**。本地引擎树仍 detach 在 `60c6371`（含宿主补丁层：approval
+  session_mode 等，latest main 没有），宿主编译用这棵树；**同步到 PR 分支
+  时必须重放补丁层**。
+- **`pi_usage::ingest_file` 库模式改分页**（`entry_page_db` 256 行/页，
+  行缓冲跨页拼接，尾部残行照旧解析）——不再整篇 `read_text`；文件模式不变。
+  测试：pi_usage 9 过 / 1 ignored；宿主全量 789 过 / 5 ignored；tsc 0。
+- **仍欠（已知、非阻塞）**：旧 `.store.redb` 无 compact（`Arc<Database>`
+  下需要独占才能 compact，未接）；schema 无 downgrade（条目行表只向上）；
+  dangling 键无自动修复命令（当前实测 0 条；显示层过滤 + 清扫在先）。
