@@ -1359,7 +1359,11 @@ fn pi_decide_plan(
 fn pi_list_sessions(
     state: tauri::State<std::sync::Arc<agui::AguiState>>,
 ) -> Result<serde_json::Value, String> {
-    state.engine.list_sessions()
+    let r = state.engine.list_sessions();
+    if let Err(e) = &r {
+        eprintln!("[pi] list_sessions ERR: {e}");
+    }
+    r
 }
 
 /// 当前活动环境（profile）名；None = 本体。
@@ -1487,6 +1491,7 @@ fn pi_sessions_index(
     archived: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     use std::collections::HashSet;
+    let r: Result<serde_json::Value, String> = (|| {
     let meta = session_meta::read_for(&app, &meta_state)?;
     let projects = meta.projects();
     if let Some(id) = project_id.as_deref() {
@@ -1594,6 +1599,11 @@ fn pi_sessions_index(
         roots,
     })
     .map_err(|e| format!("会话索引序列化失败: {e}"))
+    })();
+    if let Err(e) = &r {
+        eprintln!("[pi] sessions_index ERR: {e}");
+    }
+    r
 }
 
 /// New Chat 语义：flush 旧会话落盘 + 清空 handle；下一次 POST 按需建新会话
@@ -1738,7 +1748,7 @@ fn pi_delete_session(
     // `session.reclaimed` 生产者：删除 = 该运行时会话确实不存在了。插件
     // （hermes-bots plugin.tsx）据此刷新打开的 bot canonical chat。先按
     // path 在索引里定位 stored id（发的必须是插件认识的 id，不猜）。
-    let stored_id = state.engine.list_sessions().ok().and_then(|value| {
+    let stored_id = state.engine.list_sessions() /* probe */.ok().and_then(|value| {
         value.as_array().and_then(|rows| {
             rows.iter()
                 .find(|row| row.get("path").and_then(|p| p.as_str()) == Some(path.as_str()))

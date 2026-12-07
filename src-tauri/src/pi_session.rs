@@ -2750,10 +2750,13 @@ fn prompt_inner(
             let fs = crate::session_db::session_fs_for(&base)?;
             let facts = self.shared.rt.block_on(async {
                 let mut out = Vec::with_capacity(pending.len());
-                for (path, len, mtime_ms) in &pending {
-                    // 快路径：骨架分支计数 + 摘要名字；不具备再回放。
-                    if let Ok(count) = crate::session_db::fast_message_count_db(path) {
-                        let name = Some(rpi_cli::session::summarize_session_file(path).name);
+                for (path, len, mtime_ms) in pending.iter() {
+                    // 快路径用 **async** 事实读取（内部 await 单次连接锁，
+                    // 不能在这里套 futures::block_on：嵌套执行器会偶发互锁，
+                    // 启动列表曾卡死在 3KB 会话上）。
+                    if let Ok((name, count)) =
+                        crate::session_db::fast_session_facts_db_async(path).await
+                    {
                         let stats = Some(rpi_harness::session::types::SessionStats {
                             message_count: count,
                             ..Default::default()
@@ -3007,18 +3010,28 @@ fn prompt_inner(
             }
         }
         if !misses.is_empty() {
+            // 同 list_sessions：fast_message_count_db 是 futures block_on，
+            // 必须在运行时的 block_on 之外先跑完（嵌套会偶发互锁）。
+            let mut fast_results: Vec<Option<Result<(Option<String>, u64), String>>> =
+                Vec::with_capacity(misses.len());
+            for index in &misses {
+                let candidate = &candidates[*index];
+                fast_results.push(
+                    crate::session_db::fast_session_facts_db(&candidate.path)
+                        .ok()
+                        .map(|(name, message_count)| {
+                            Ok((name.flatten(), message_count))
+                        }),
+                );
+            }
             let fetched = self.shared.rt.block_on(async {
                 let mut out = Vec::with_capacity(misses.len());
-                for index in misses {
-                    let candidate = &candidates[index];
-                    // 快路径：骨架分支计数（不整篇回放）；任何不具备就退回
-                    // read_snapshot（旧行无 id / 无 main lane / 悬空等）。
-                    let result = match crate::session_db::fast_message_count_db(&candidate.path) {
-                        Ok(message_count) => Ok((
-                            rpi_cli::session::summarize_session_file(&candidate.path).name,
-                            message_count,
-                        )),
-                        Err(_) => {
+                for (slot, index) in misses.iter().enumerate() {
+                    let candidate = &candidates[*index];
+                    // 快路径命中直接取；否则回放（旧行无 id / 无 main lane 等）。
+                    let result = match fast_results[slot].clone() {
+                        Some(result) => result,
+                        None => {
                             let Some(fs) = fs_by_root.get(&candidate.source_root).cloned() else {
                                 continue;
                             };
@@ -3046,7 +3059,7 @@ fn prompt_inner(
                             }
                         }
                     };
-                    out.push((index, result));
+                    out.push((*index, result));
                 }
                 out
             });

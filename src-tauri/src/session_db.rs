@@ -327,6 +327,9 @@ pub fn session_root_of(session_path: &Path) -> PathBuf {
 }
 
 /// 打开的存储实例（同步索引访问要具体类型；FileSystem 用 as_fs）。
+/// libSQL 单连接 + 并发 block_on 会互拖：计数/事实读取进程内串行。
+static COUNT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[derive(Clone)]
 enum StoreFs {
     Redb(Arc<rpi_tools::redb_fs::RedbFs>),
@@ -436,6 +439,29 @@ impl StoreFs {
             StoreFs::Hot { cold, .. } => cold.file_meta_sync(key).map_err(|e| e.to_string()),
         }
     }
+    fn fast_facts(
+        &self,
+        key: &str,
+    ) -> Result<(Option<Option<String>>, u64), String> {
+        match self {
+            StoreFs::Redb(fs) => fs.session_facts_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.session_facts_sync(key).map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => cold.session_facts_sync(key).map_err(|e| e.to_string()),
+        }
+    }
+    /// async 面（必须在运行时里 await，内部不再套 futures block_on）。
+    async fn fast_facts_async(
+        &self,
+        key: &str,
+    ) -> Result<(Option<Option<String>>, u64), String> {
+        match self {
+            StoreFs::Redb(fs) => fs.session_facts_async(key).await.map_err(|e| e.to_string()),
+            StoreFs::Turso(fs) => fs.session_facts_async(key).await.map_err(|e| e.to_string()),
+            StoreFs::Hot { cold, .. } => {
+                cold.session_facts_async(key).await.map_err(|e| e.to_string())
+            }
+        }
+    }
 }
 
 type StoreCache = std::sync::Mutex<std::collections::HashMap<PathBuf, StoreFs>>;
@@ -456,29 +482,13 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
         return Ok(store.clone());
     }
     let fresh = !db.exists();
-    let store = if crate::session_db::session_store_backend() == "sqlite" {
-        let target = StoreFs::Turso(Arc::new(
+    let backend = crate::session_db::session_store_backend();
+    let store = if backend == "sqlite" {
+        StoreFs::Turso(Arc::new(
             rpi_tools::libsql_fs::TursoFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
-        ));
-        // 从 hot 的 redb 补缺失（切回 sqlite 不丢 hot 期会话）。
-        let sibling = session_hot_path(root);
-        if sibling.exists() {
-            if let Ok(source) = rpi_tools::redb_fs::RedbFs::open(&sibling, root) {
-                let marker = root.join(".redb-imported").to_string_lossy().replace('\\', "/");
-                if let Err(e) = futures::executor::block_on(
-                    rpi_tools::hot_fs::import_missing_from_hot(
-                        &source,
-                        target.as_fs().as_ref(),
-                        &marker,
-                    ),
-                ) {
-                    eprintln!("[session] redb → sqlite 补齐失败：{e}");
-                }
-            }
-        }
-        target
-    } else if crate::session_db::session_store_backend() == "hot" {
+        ))
+    } else if backend == "hot" {
         let hot_path = session_hot_path(root);
         let hot = Arc::new(
             rpi_tools::redb_fs::RedbFs::open(&hot_path, root)
@@ -488,15 +498,6 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
             rpi_tools::libsql_fs::TursoFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
         );
-        // 旧 redb 库 / 既有热缓存 → 冷库缺失键单向补齐（marker 幂等）。
-        let marker = root.join(".redb-imported").to_string_lossy().replace('\\', "/");
-        if let Err(e) = futures::executor::block_on(rpi_tools::hot_fs::import_missing_from_hot(
-            hot.as_ref(),
-            cold.as_ref(),
-            &marker,
-        )) {
-            eprintln!("[session] hot 冷库补齐失败：{e}");
-        }
         let composite = Arc::new(rpi_tools::hot_fs::HotCacheFs::new(
             Arc::clone(&hot) as Arc<dyn rpi_tools::FileSystem>,
             Arc::clone(&cold) as Arc<dyn rpi_tools::FileSystem>,
@@ -507,32 +508,64 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
             composite,
         }
     } else {
-        let target = StoreFs::Redb(Arc::new(
+        StoreFs::Redb(Arc::new(
             rpi_tools::redb_fs::RedbFs::open(&db, root)
                 .map_err(|e| format!("session store {}: {e}", db.display()))?,
-        ));
-        // 切回 redb：把 hot 期落在 sqlite 的会话补过来（只补缺失）。
-        let sibling = root.join(".store.sqlite");
-        if sibling.exists() {
-            if let Ok(source) = rpi_tools::libsql_fs::TursoFs::open(&sibling, root) {
-                let marker = root.join(".sqlite-imported").to_string_lossy().replace('\\', "/");
-                if let Err(e) = futures::executor::block_on(
-                    rpi_tools::hot_fs::import_missing_from_hot(
-                        &source,
-                        target.as_fs().as_ref(),
-                        &marker,
-                    ),
-                ) {
-                    eprintln!("[session] sqlite → redb 补齐失败：{e}");
-                }
-            }
-        }
-        target
+        ))
     };
     if fresh {
         import_jsonl_root(root, &store)?;
     }
+    // 目标库已有内容时，对端库补齐放后台：一个 40MB 根的内联迁移会把
+    // 45s 启动看门狗耗死，其它 root 的 ensure_store 也全被缓存锁串行卡住。
+    // 测试里仍同步（断言紧跟 ensure_store）。标记幂等，后台只补缺失键。
+    let prefix = format!(
+        "{}/",
+        root.to_string_lossy().replace('\\', "/").trim_end_matches('/')
+    );
+    let populated = !store.list_prefix(&prefix).unwrap_or_default().is_empty();
     guard.insert(db, store.clone());
+    drop(guard);
+
+    let (marker_name, source_path, source_is_redb) = match backend {
+        "redb" => (".sqlite-imported", root.join(".store.sqlite"), false),
+        _ => (".redb-imported", session_hot_path(root), true),
+    };
+    if source_path.exists() {
+        let marker = root.join(marker_name).to_string_lossy().replace('\\', "/");
+        if store.meta(&marker).ok().flatten().is_none() {
+            let job_store = store.clone();
+            let job_root = root.to_path_buf();
+            let job = move || {
+                let opened = if source_is_redb {
+                    rpi_tools::redb_fs::RedbFs::open(&source_path, &job_root)
+                        .map(|fs| Arc::new(fs) as Arc<dyn rpi_tools::FileSystem>)
+                } else {
+                    rpi_tools::libsql_fs::TursoFs::open(&source_path, &job_root)
+                        .map(|fs| Arc::new(fs) as Arc<dyn rpi_tools::FileSystem>)
+                };
+                let Ok(source) = opened else {
+                    eprintln!("[session] 对端库打开失败 {}", source_path.display());
+                    return;
+                };
+                let target = job_store.as_fs();
+                if let Err(e) = futures::executor::block_on(
+                    rpi_tools::hot_fs::import_missing_from_hot(
+                        source.as_ref(),
+                        target.as_ref(),
+                        &marker,
+                    ),
+                ) {
+                    eprintln!("[session] 对端库补齐失败：{e}");
+                }
+            };
+            if populated && !cfg!(test) {
+                std::thread::spawn(job);
+            } else {
+                job();
+            }
+        }
+    }
     Ok(store)
 }
 
@@ -559,9 +592,8 @@ pub fn session_store_backend() -> &'static str {
     {
         Some("sqlite") | Some("sqlite3") | Some("turso") | Some("libsql") => "sqlite",
         Some("hot") | Some("cache") => "hot",
-        Some("redb") => "redb",
-        // 缺省 = hot（冷库 sqlite 是唯一真相，redb 只做热缓存）。
-        _ => "hot",
+        // 缺省 = redb（libSQL 冷读在启动列表上实测会卡住，hot 先保持 opt-in）。
+        _ => "redb",
     }
 }
 
@@ -671,8 +703,9 @@ pub fn entry_skeleton_db(
 ) -> Result<Vec<rpi_tools::jsonl_segment::EntryMetaRow>, String> {
     let root = session_root_of(path);
     let store = ensure_store(&root)?;
-    let key = path.to_string_lossy().replace('\\', "/");
-    store.entry_skeleton(&key)
+    let key = path.to_string_lossy().replace(char::from(92), "/");
+    let out = store.entry_skeleton(&key);
+    out
 }
 
 /// 库模式下按 `ord` 游标分页取行（含 payload）；`None` = 已到末尾。
@@ -688,6 +721,35 @@ pub fn entry_page_db(
     store.entry_page(&key, after_ord, limit)
 }
 
+/// 一次读取取（名称, 主分支 message 数）——索引/列表的单一入口。
+/// 名称与计数同源同锁，不再分别调 skeleton + summarize（四次进出连接）。
+/// async 版（调用方已在引擎运行时里时用；内部 `await`，不嵌套执行器）。
+pub async fn fast_session_facts_db_async(
+    path: &Path,
+) -> Result<(Option<Option<String>>, u64), String> {
+    if !session_store_is_db() {
+        return Err("jsonl mode".into());
+    }
+    let root = session_root_of(path);
+    // 调用方应已 `session_fs_for(根)` 预热过缓存；这里命中即返回。
+    let store = ensure_store(&root)?;
+    let key = path.to_string_lossy().replace('\\', "/");
+    store.fast_facts_async(&key).await
+}
+
+pub fn fast_session_facts_db(
+    path: &Path,
+) -> Result<(Option<Option<String>>, u64), String> {
+    let _count_guard = COUNT_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    if !session_store_is_db() {
+        return Err("jsonl mode".into());
+    }
+    let root = session_root_of(path);
+    let store = ensure_store(&root)?;
+    let key = path.to_string_lossy().replace('\\', "/");
+    store.fast_facts(&key)
+}
+
 /// 库模式下按**骨架**算主分支 `messageCount`，不整篇回放。
 ///
 /// 语义与引擎 `branch_overview("main")` 一致：取最新 `lane=main` 行的
@@ -695,6 +757,9 @@ pub fn entry_page_db(
 /// 任一处不具备（旧行无 `id`、无 main lane、悬空/环、解析异常）就返回 Err，
 /// 调用方退回 `read_snapshot` 全回放（正确性优先）。
 pub fn fast_message_count_db(path: &Path) -> Result<u64, String> {
+    // libSQL 单连接 + 多次并发 block_on 实测会互相拖住；计数本来就要逐个
+    // 跑，进程内串行化最稳（缓存命中后基本不再进来）。
+    let _count_guard = COUNT_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     if !session_store_is_db() {
         return Err("jsonl mode".into());
     }
