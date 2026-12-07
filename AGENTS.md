@@ -8774,3 +8774,29 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   全过（新增 3 条闸门用例）；实机切回本体触发 refreshThreads：幽灵行
   「只回答：1+1 等于几？」消失，真实行（54 个行按钮 / 27 会话，含
   「回复1」「只回答：2+2」）仍在。
+
+## 2026-12-07（七十四）old 存储补齐的真相源方向 + 列表/恢复的坏键处理（当前有效）
+
+（七十三）之后继续清存储线的边角，实机顺手复现了启动恢复报 `os error 2`。
+
+- **对端补齐写错了目标（真 bug）**：`ensure_store` 的 hot 分支把
+  `import_missing_from_hot(redb → composite)` 的 target 传成了 **composite**；
+  `composite.exists` 命中热层 → 热层独有的键永远不会补进冷库（冷库是唯一
+  真相，热层只是缓存）。修法：target 明确取**冷库**（`StoreFs::Hot` 的
+  `cold`），redb/sqlite 分支仍写自身库。marker 改名
+  `.redb-imported` → **`.redb-imported-cold`**（旧 marker 是错方向那一轮
+  写的，必须让它重跑一次）。测试加断言：补齐后**直接开 sqlite 冷库**读
+  到该键（此前只经 hot.read_text 断言，热层命中会冒充成功）。实机：启动
+  后冷库 107 → 109 键，补回两条只在 redb 里的会话。
+- **`pi_list_sessions` 不再一坏键全灭**：库模式逐键 `file_meta_db`，失败
+  只跳过该键并 `eprintln`（键列举与 meta 之间有并发删除窗口）。旧实现
+  `?` 掉整个列表，侧栏会整片回退旧快照。
+- **peek 缺键语义**：库模式下键不在库、磁盘也没有 → 明确报
+  `会话库缺少 <path>`；磁盘还有文件（未迁移/测试夹具）仍走文件版，不把
+  两种缺失混成 `os error 2`。
+- **删除当前会话清 `lastSessionPath`**：旧实现只清滚动/队列/草稿，启动
+  恢复记录仍指向已删路径，下次启动必报一次"恢复上次会话失败"（启动
+  catch 里本来就有 os error 2 清理，但删除时清掉更直接）。
+- **验证**：cargo test **786 过** / 3 ignored；`npx tsc --noEmit` 0 错误；
+  `npm test` 1215 全过；实机新二进制启动无恢复错误、侧栏 54 行、幽灵行
+  仍被（七十三）闸门挡住。

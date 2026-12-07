@@ -413,7 +413,7 @@ fn read_first_line_store(path: &Path) -> Option<String> {
     }
 }
 
-/// 会话文件的 (size, mtimeMs)，按存储模式取（库模式读 redb 元数据）。
+/// 会话文件的 (size, mtimeMs)，按存储模式取（库模式读冷库 / meta 表）。
 fn session_file_meta(path: &Path) -> Result<(u64, u64), String> {
     if crate::session_db::session_store_is_db() {
         let (size, mtime_ms) = crate::session_db::file_meta_db(path)?;
@@ -462,10 +462,15 @@ pub(crate) fn peek_session_tail(path: &str, limit: usize) -> Result<serde_json::
 
     const CHUNK_START: u64 = 256 * 1024;
     let limit = limit.max(1);
-    if crate::session_db::session_store_is_db()
-        && crate::session_db::file_meta_db(Path::new(path)).is_ok()
-    {
-        return peek_session_tail_db(path, limit);
+    if crate::session_db::session_store_is_db() {
+        if crate::session_db::file_meta_db(Path::new(path)).is_ok() {
+            return peek_session_tail_db(path, limit);
+        }
+        // 库内没有该键：暂存/未迁移的磁盘文件仍走文件版；两边都没有时给
+        // "会话库缺少"，不要退到 std::fs 报误导性的 `os error 2`。
+        if !Path::new(path).is_file() {
+            return Err(format!("会话库缺少 {path}"));
+        }
     }
     let p = Path::new(path);
     let len = std::fs::metadata(p)
@@ -2669,8 +2674,14 @@ fn prompt_inner(
         // 库模式（MIRACH_SESSION_STORE=db）：会话在 <root>/.store.redb，目录里没有 .jsonl
         if crate::session_db::session_store_is_db() {
             for path in crate::session_db::scan_session_paths(&base)? {
-                let (len, mtime_ms) = crate::session_db::file_meta_db(&path)?;
-                files_to_scan.push((path, len, mtime_ms.max(0) as u64));
+                // 逐键取元数据：键列举与 meta 读取之间可能有并发删除
+                // （另一个窗口删会话）。旧实现一个键失败 `?` 掉整个列表，
+                // 侧栏会整片回退成旧快照；现在跳过坏键并留下日志，
+                // 其余行照常返回。
+                match crate::session_db::file_meta_db(&path) {
+                    Ok((len, mtime_ms)) => files_to_scan.push((path, len, mtime_ms.max(0) as u64)),
+                    Err(e) => eprintln!("[pi] list_sessions 跳过不可读键 {}: {e}", path.display()),
+                }
             }
         } else {
         let dirs = match std::fs::read_dir(&base) {

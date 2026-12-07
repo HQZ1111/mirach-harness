@@ -3036,6 +3036,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         await invoke('pi_delete_session', { path })
         // 删除成功：登记表同步移除，否则 refreshThreads 会把这行补回来。
         workspaceSessionIndex.getState().remove(id)
+        // 删的正是"启动时恢复上次会话"的记录：不清掉的话下次启动会对着
+        // 已删会话报一次"恢复上次会话失败"（实机 2026-12-07）。
+        if (sameStoredSessionPath(cachedAppPrefs()?.lastSessionPath, path)) {
+          void updateAppPrefs({ lastSessionPath: null }).catch((e) =>
+            console.error('[app-prefs] 清除已删会话的上次会话记录失败', e),
+          )
+        }
         // 该会话的队列/草稿/发件箱一并清掉（用户删除 = 意图明确，不是切换）。
         sessionQueue.getState().clearSession(sessionThreadKey(id))
         sendOutbox.getState().clearSession(sessionThreadKey(id))

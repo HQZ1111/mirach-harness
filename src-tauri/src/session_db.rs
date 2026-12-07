@@ -529,12 +529,18 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
 
     let (marker_name, source_path, source_is_redb) = match backend {
         "redb" => (".sqlite-imported", root.join(".store.sqlite"), false),
-        _ => (".redb-imported", session_hot_path(root), true),
+        // hot 的对端是 redb，但补齐的**目标必须是冷库本身**：composite 的
+        // exists 会命中热层，热层已有的键就不会落冷库（2026-12-07 修：
+        // 旧实现把 target 写成 composite，热层独有的键永远补不进真相源）。
+        _ => (".redb-imported-cold", session_hot_path(root), true),
+    };
+    let target_fs: Arc<dyn rpi_tools::FileSystem> = match &store {
+        StoreFs::Hot { cold, .. } => Arc::clone(cold) as Arc<dyn rpi_tools::FileSystem>,
+        other => other.as_fs(),
     };
     if source_path.exists() {
         let marker = root.join(marker_name).to_string_lossy().replace('\\', "/");
         if store.meta(&marker).ok().flatten().is_none() {
-            let job_store = store.clone();
             let job_root = root.to_path_buf();
             let job = move || {
                 let opened = if source_is_redb {
@@ -548,11 +554,10 @@ fn ensure_store(root: &Path) -> Result<StoreFs, String> {
                     eprintln!("[session] 对端库打开失败 {}", source_path.display());
                     return;
                 };
-                let target = job_store.as_fs();
                 if let Err(e) = futures::executor::block_on(
                     rpi_tools::hot_fs::import_missing_from_hot(
                         source.as_ref(),
-                        target.as_ref(),
+                        target_fs.as_ref(),
                         &marker,
                     ),
                 ) {
@@ -900,8 +905,28 @@ mod store_tests {
             let prefix = format!("{}/", root.to_string_lossy().replace('\\', "/"));
             let keys = store.list_prefix(&prefix).unwrap();
             println!("IMPORTED keys={}", keys.len());
-            let marker = root.join(".redb-imported").to_string_lossy().replace('\\', "/");
+            let marker = root.join(".redb-imported-cold").to_string_lossy().replace('\\', "/");
             assert!(store.meta(&marker).unwrap().is_some(), "marker missing");
+        });
+    }
+
+    /// 库模式下键不存在：必须报"会话库缺少"，不能退回磁盘报 `os error 2`。
+    #[test]
+    fn peek_missing_db_key_reports_store_missing() {
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+        test_mode_db(|| {
+            let root =
+                std::env::temp_dir().join(format!("mirach-peek-miss-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(root.join("--C--tmp--")).unwrap();
+            store_cache().lock().unwrap().clear();
+            let path = root.join("--C--tmp--").join("gone.jsonl");
+            let err = crate::pi_session::peek_session_tail(&path.to_string_lossy(), 8).unwrap_err();
+            assert!(err.contains("会话库缺少"), "unexpected error: {err}");
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            store_cache().lock().unwrap().clear();
+            let _ = std::fs::remove_dir_all(&root);
         });
     }
 
@@ -1252,7 +1277,17 @@ mod store_tests {
                 hot.read_text(&key_b).unwrap().unwrap(),
                 b"{\"kind\":\"header\",\"id\":\"b\"}\n"
             );
-            assert!(hot.meta(&root.join(".redb-imported").to_string_lossy().replace(char::from(92), "/")).unwrap().is_some());
+            assert!(hot.meta(&root.join(".redb-imported-cold").to_string_lossy().replace(char::from(92), "/")).unwrap().is_some());
+            // 补齐必须落**冷库真相源**（不能只靠热层命中冒充成功）。
+            drop(hot);
+            std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+            store_cache().lock().unwrap().clear();
+            let cold = ensure_store(&root).unwrap();
+            assert_eq!(
+                cold.read_text(&key_b).unwrap().unwrap(),
+                b"{\"kind\":\"header\",\"id\":\"b\"}\n"
+            );
+            drop(cold);
             std::env::remove_var("MIRACH_SESSION_BACKEND");
             let _ = std::fs::remove_dir_all(&root);
         });
