@@ -8593,8 +8593,8 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   `MIRACH_ENTRY_MAX_BYTES` 覆盖）逐行校验；整文件 64 MiB 守卫保留。超限 =
   `Invalid`，不静默截断。**旧 BLOB 会话首次 append 会一次性转行表**（此后不再
   整块重写）；转换时超限同样报错。
-- **redb 热层**：`rpi_tools::hot_fs::HotCacheFs`（`MIRACH_SESSION_BACKEND=hot`
-  启用；**缺省 = redb**，见（七十一）的启动互锁）。冷库 = `.store.sqlite`
+- **redb 热层（缺省后端）**：`rpi_tools::hot_fs::HotCacheFs`（缺省即
+  hot；`MIRACH_SESSION_BACKEND=redb` 显式退回纯 redb）。冷库 = `.store.sqlite`
   唯一真相，热缓存 = `.store.redb`。只缓存
   ≤`MIRACH_HOT_MAX_BYTES`（默认 2 MiB）的整段读，缓存体 = `[mtime LE][bytes]`
   且命中要求与冷库当前 `(size, mtime)` 一致；写路径**冷写成功后**才失效热键，
@@ -8647,9 +8647,9 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   3 ignored（含分叉计数与引擎同值、首个 user 文本与尾部预览的分页读、
   双向后端补齐）；npm test 1210 过；
   实机 `hot` 后端 + 独立数据目录启动 60s 存活、AGUI 监听、无 panic。
-- **引擎提交/补丁档**：`aaddf3f`；本地全量 delta =
+- **引擎提交/补丁档**：`60c6371`；本地全量 delta =
   `E:/Temp/rpi-local-patches-20261206-entry-rows.patch`（相对上游 `3fca028`，
-  11599 行，取代上一份 entry 前版本）。
+  11624 行，取代上一份 entry 前版本）。
 - **实机迁移证据**：
   `MIRACH_DEBUG_DB=G:/mirach-harness/.rpi/sessions/.store.redb` 跑探针 →
   `OPEN OK keys=82`、首行骨架 `("header", Some("empty"), None)`（id 已从 v1 payload
@@ -8685,29 +8685,39 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **验证**：`npx tsc --noEmit` 改动文件 0 新增错误；`npm test` 108 文件 /
   1212 用例全过；实机切换观感由用户验收（本机无 CDP）。
 
-## 2026-12-07（七十一）默认后端回退 redb；libSQL 同步面互锁（当前有效）
+## 2026-12-07（七十一）libSQL 启动死锁根治：递归 CTE 是元凶（当前有效）
 
-用户："软件进不去主页了" + "引擎加载失败"（启动页 45 秒超时，侧栏恒空）。
+用户："软件进不去主页了" + "引擎加载失败"（启动页 45 秒超时，侧栏恒空），
+随后要求"根治，不要简单版，要生产级"。
 
-- **现象**：默认 hot 后，主界面其实已渲染，但启动页看门狗 45s 报
-  "启动超时：45 秒内未连上引擎事件流"；settings 侧栏"暂无会话"；进程
-  35 线程 Wait / 1 Running；插桩显示连接锁 `conn got` 与 `conn drop`
-  计数失衡（一条 `file_meta` 拿到锁后查询/恢复不返回）。
-- **根因**：libSQL 同步面 = `futures::executor::block_on` 包
-  `tokio::sync::Mutex`；启动索引/列表并发峰值下丢唤醒（换
-  `futures::lock::Mutex` 后大幅缓解但仍偶发）；`TursoFs::open` 里的
-  `PRAGMA wal_checkpoint(TRUNCATE)` 会按住唯一连接；每个会话
-  skeleton+summarize（meta/prefix/range）多轮进出放大窗口。
-- **处置**：**默认后端回退 redb**（`MIRACH_SESSION_BACKEND=hot` 仍可显式
-  启用，但启动/列表未经真实大库验证，不作为默认）；连接锁换
-  `futures::lock::Mutex`；open 不再做 TRUNCATE checkpoint（交给
-  wal_autocheckpoint）；新增 `session_facts_async/sync`（名称+主分支
-  消息数一次查询）供宿主索引/列表使用；旧 BLOB 一次性转行表
-  （`segments_migrated`）保留；删除全部临时诊断打印，命令失败改为
-  stderr 可见（`[pi] list_sessions ERR` / `sessions_index ERR`）。
-- **验证**：宿主 785 过 / 3 ignored；rpi-cli `session::` 94 过 / 2
-  ignored；rpi-tools 193 过 / 1 既有 os_env 超时。实机（redb 默认）：
-  启动页正常退场、侧栏 54 行、无"暂无会话"、无 panic。
-- **仍欠**：hot 模式的启动索引互锁未彻底解决（需把宿主同步面整体改成
-  async 或给 libSQL 单连接做专用 worker）；bootstrap 里 hot 的
-  `/stream/all` 未复测。
+- **现象**：默认 hot 后主界面已渲染，但启动页看门狗 45s 报"启动超时：45 秒内
+  未连上引擎事件流"；侧栏"暂无会话"；进程 35 线程 Wait / 1 Running；
+  插桩显示连接锁 `conn got` / `conn drop` 计数失衡（一次查询拿到锁后
+  `Rows::next()` 永不返回）。
+- **隔离方法**：把真实库复制到临时目录，跑 8 线程 × 200 次的压测
+  （`debug_stress_facts`，`MIRACH_DEBUG_COLD` + `--ignored`）：
+  - `file_meta_sync`：0 死锁；`entry_skeleton_sync`：0 死锁；
+  - `session_facts_sync` 的**递归 CTE**：8 线程**首轮全部挂死**。
+- **根因**：libSQL 0.10 本地驱动对**递归 CTE + 并发结果流**会死锁
+  （`query()` 返回后 `Rows::next()` 等不到唤醒）。这不是锁的问题——
+  连接锁换 `futures::lock::Mutex`、去掉 open 里的 TRUNCATE checkpoint 都只是
+  降低触发频率，没有根治。
+- **根治**：`session_facts_async` 完全去掉递归 CTE——
+  1. 计数在**骨架元数据**（`entry_skeleton_async`，只读 `SELECT ord,id,parent_id,...`）
+     上做 Rust 回溯，与 redb 版同一算法；
+  2. 名称取最近 16 条 fact 的**非递归**查询，倒序命中第一条 name fact；
+  3. 同步面只保留 `block_on` 包装；宿主 list 用 async await，index 用 sync
+     在运行时外执行。
+  压测 `session_facts` 8×200：**全过，1.37s，0 死锁**。
+- **其它保留项**：`futures::lock::Mutex`（执行器无关，仍比 tokio Mutex +
+  block_on 稳）；open 不做 TRUNCATE checkpoint（交给 wal_autocheckpoint）；
+  旧 BLOB 一次性转行表 `segments_migrated`；`pi_list_sessions` /
+  `pi_sessions_index` 失败打印真实错误；临时诊断打印已全部删除。
+- **默认**：hot 恢复缺省（sqlite 冷库 + redb 热缓存）；redb 可显式指定。
+- **验证**：宿主 785 过 / 3 ignored；rpi-cli `session::` 94 过 / 2 ignored；
+  rpi-tools 193 过 / 1 既有 os_env 超时。实机（hot 默认）：启动页正常退场、
+  侧栏 54 行、无"暂无会话"、无 panic。
+- **纪律**：libSQL 本地驱动**禁用递归 CTE**（后续任何复合查询要么拆成
+  非递归 SELECT + Rust 计算，要么先压测再上）。压测入口保留：
+  `MIRACH_DEBUG_COLD=<db> cargo test --lib --features libsql-fs -- debug_stress_facts -- --ignored --nocapture`
+  （注意 `cargo test` 偶发不执行 ignored，可直接运行测试二进制）。
