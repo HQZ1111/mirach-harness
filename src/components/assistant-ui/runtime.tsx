@@ -98,6 +98,7 @@ import {
   workspaceSessionIndex,
   type SessionPathResolution,
 } from '@/components/panes/session-manage/workspace-session-registry'
+import { emptySessionVictims } from '@/components/panes/session-manage/empty-chat-sweep'
 import {
   ensureProjectForWorkspace,
   ensureWorkspaceProjects,
@@ -718,10 +719,11 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   }, [])
 
   /**
-   * 启动清扫：0 消息的 `Bot Chat` 管道会话（历史铸造/点击 bot 但从未发言）
-   * 不留在磁盘上（2026-11-26 用户："没有消息的会话不要落盘啊"）。只清
-   * **0 消息 + 名字恰为 Bot Chat** 的行；有内容/正在看的/其它名字一律不动。
-   * 进程内只跑一次（跨重启执行）。
+   * 启动清扫：0 消息空壳不留在磁盘上（2026-11-26 用户："没有消息的会话
+   * 不要落盘啊"）。判据见 `emptySessionVictims`：0 消息 + 受保护 id 之外
+   * （活动 / live / 发件箱 / 队列里还压着消息）。**不再按名字过滤**——
+   * 2026-11-25 起新建会话无标题，旧判据只认 "Bot Chat" 漏掉全部未命名
+   * 空壳；锚被清掉后也无从认。进程内只跑一次（跨重启执行）。
    */
   const sweepEmptyBotChats = useCallback(async (): Promise<void> => {
     if (emptyBotChatSwept) return
@@ -741,13 +743,37 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         // 这里）。cleanup 仍继续：失败只影响"哪个不能删"的保护强度。
         console.error('[pi] Bot Chat 清理：活动会话查询失败（保护集可能不全）', e)
       }
-      const victims = (index.sessions ?? []).filter(
-        (s) =>
-          (s.messageCount ?? 0) === 0 &&
-          (s.name ?? '') === 'Bot Chat' &&
-          s.id !== active &&
-          s.id !== liveId,
+      const protectedIds = new Set<string>(
+        [active, liveId].filter((id): id is string => typeof id === 'string'),
       )
+      // 发件箱 / 会话队列里还有**未退场条目**的 id：会话虽 0 条消息，但删了
+      // 会丢待发词。两者键都是 `main:<id>`；空数组不算（outbox 的 retire
+      // 会留下空桶，按 key 存在保护会把所有发过言的会话都算进去）。
+      for (const [key, entries] of Object.entries(sendOutbox.getState().bySession)) {
+        if (entries.length > 0 && key.startsWith('main:')) {
+          protectedIds.add(key.slice('main:'.length))
+        }
+      }
+      for (const [key, entries] of Object.entries(sessionQueue.getState().bySession)) {
+        if (entries.length > 0 && key.startsWith('main:')) {
+          protectedIds.add(key.slice('main:'.length))
+        }
+      }
+      const lastPath = cachedAppPrefs()?.lastSessionPath
+      const victims = emptySessionVictims(index.sessions ?? [], protectedIds)
+      try {
+        localStorage.setItem(
+          'mirach:last-empty-sweep',
+          JSON.stringify({
+            at: Date.now(),
+            index: index.sessions?.length ?? 0,
+            protected: [...protectedIds],
+            victims: victims.map((v) => v.id),
+          }),
+        )
+      } catch {
+        // 诊断键，写不进不影响清扫
+      }
       for (const victim of victims) {
         try {
           await invoke('pi_delete_session', { path: victim.path })
@@ -759,15 +785,22 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
               })
             }
           }
+          // 恢复目标本身是空壳：删掉后同步清记录，否则下一次启动恢复报
+          // "文件不存在"（本函数在恢复之前跑）。
+          if (sameStoredSessionPath(lastPath, victim.path)) {
+            void updateAppPrefs({ lastSessionPath: null }).catch((e) =>
+              console.error('[app-prefs] 清除空会话的上次会话记录失败', e),
+            )
+          }
         } catch (e) {
-          console.error(`[pi] 清理 0 消息 Bot Chat 失败（${victim.path}）`, e)
+          console.error(`[pi] 清理 0 消息会话失败（${victim.path}）`, e)
         }
       }
       if (victims.length > 0) {
-        console.info(`[pi] 已清理 ${victims.length} 条 0 消息 Bot Chat（不落盘规则）`)
+        console.info(`[pi] 已清理 ${victims.length} 条 0 消息会话（不落盘规则）`)
       }
     } catch (e) {
-      console.error('[pi] 0 消息 Bot Chat 清扫失败', e)
+      console.error('[pi] 0 消息会话清扫失败', e)
     }
   }, [])
 
@@ -835,7 +868,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         if (cancelled) return
         await refreshThreads()
         if (cancelled) return
-        void sweepEmptyBotChats()
+        // 先 await：清扫里的删除命令跑完再走恢复/刷新，否则启动那一轮的
+        // refreshThreads 会先把将被删的空行灌进列表（实机 2026-12-07：
+        // 行在清扫后要等下一次刷新才消失）。
+        await sweepEmptyBotChats()
         // 启动恢复到的会话 id（标题回填的排除项；try 外还要用，故放这里）
         let restoredSessionId: string | null = null
         try {

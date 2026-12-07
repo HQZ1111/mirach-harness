@@ -889,6 +889,24 @@ mod store_tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// 单文件事实探针：`MIRACH_DEBUG_FACTS=<session path>` + `--ignored`。
+    #[test]
+    #[ignore]
+    fn debug_facts_one_real_file() {
+        let _guard = lock_backend();
+        let Ok(path) = std::env::var("MIRACH_DEBUG_FACTS") else {
+            return;
+        };
+        std::env::remove_var("MIRACH_SESSION_BACKEND");
+        test_mode_db(|| {
+            let path = std::path::PathBuf::from(path);
+            match fast_session_facts_db(&path) {
+                Ok((name, count)) => println!("FACTS ok name={name:?} count={count}"),
+                Err(e) => println!("FACTS err {e}"),
+            }
+        });
+    }
+
     /// 真实根的手工探针：`MIRACH_DEBUG_ROOT=<sessions root>` + `--ignored`。
     /// 以默认 hot 打开该根并打印补齐后的键数（供实机验证用）。
     #[test]
@@ -907,6 +925,34 @@ mod store_tests {
             println!("IMPORTED keys={}", keys.len());
             let marker = root.join(".redb-imported-cold").to_string_lossy().replace('\\', "/");
             assert!(store.meta(&marker).unwrap().is_some(), "marker missing");
+        });
+    }
+
+    /// 库模式删除必须删存储键（磁盘无 .jsonl，旧实现必报 NotFound）。
+    #[test]
+    fn delete_session_removes_db_key() {
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "sqlite");
+        test_mode_db(|| {
+            let root =
+                std::env::temp_dir().join(format!("mirach-delete-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(root.join("--C--tmp--")).unwrap();
+            store_cache().lock().unwrap().clear();
+            let key = root
+                .join("--C--tmp--")
+                .join("gone.jsonl")
+                .to_string_lossy()
+                .replace(char::from(92), "/");
+            let store = ensure_store(&root).unwrap();
+            store.write(&key, b"{\"kind\":\"header\"}\n").unwrap();
+            assert!(store.read_text(&key).unwrap().is_some());
+            let engine = crate::pi_session::PiEngine::new();
+            engine.delete_session(&key).unwrap();
+            assert!(store.read_text(&key).unwrap().is_none());
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            store_cache().lock().unwrap().clear();
+            let _ = std::fs::remove_dir_all(&root);
         });
     }
 

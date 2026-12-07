@@ -8800,3 +8800,40 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
 - **验证**：cargo test **786 过** / 3 ignored；`npx tsc --noEmit` 0 错误；
   `npm test` 1215 全过；实机新二进制启动无恢复错误、侧栏 54 行、幽灵行
   仍被（七十三）闸门挡住。
+
+## 2026-12-07（七十五）空会话落盘：create 即写 header + 删除在库模式已坏 + 清扫判据过期（当前有效）
+
+用户："空会话为什么会落盘？看看逻辑"（侧栏出现 0 消息 New Chat 行）。
+
+- **落盘来源（代码事实）**：会话在引擎 `session::build` 时立刻写 header +
+  rpi_goal 扩展写 `goal-state` custom 条目，所以文件在**没有任何 message**
+  时就已经存在（`messageCount` 仍为 0）。触发路径：`pi_create_bot_session`
+  /`pi_ensure_main_session`（`ensureDraftSession` 在 POST **之前**执行）、
+  bot canonical chat 的立即铸造。插件 draft（`host.newChat` +
+  `workspaceOwnerKey`）确实不建会话，但非 draft 路径/首次发送仍会建。
+- **为什么以前没收干净（三条）**：
+  1. 唯一清理时机是“离开当前会话”的 `pruneEmptyCurrentSession`；**直接关
+     进程**不经过它。
+  2. 启动清扫只认 `name === 'Bot Chat'`——2026-11-25 起 `session.create`
+     无标题（空名/New Chat），未命名空壳和锚被清的 canonical chat 全部漏掉。
+  3. **`pi_delete_session` 在库模式从未成功**：无条件
+     `std::fs::remove_file(path)`，而库模式磁盘上没有 `.jsonl`，恒
+     `NotFound`。侧栏删除空会话、启动清扫都静默失败（只剩 console）。
+- **修法**：
+  - `delete_session` 库模式走 `session_root_of(path)` →
+    `session_fs_for(root)` → `FileSystem::remove` 删**存储键** + 伴生键；
+    jsonl 模式保持删文件。
+  - 新增纯函数 `emptySessionVictims`（`empty-chat-sweep.ts`）：清扫判据
+    收敛为**确认 0 消息（`messageCount` 必须是 number，null/缺失不删）+
+    不在保护集**，不再按名字。保护集 = 活动/live + 发件箱/队列里仍有条目
+    的 id（outbox 的 retire 会留空桶，必须看数组长度）；启动恢复目标不
+    保护，删掉后清 `lastSessionPath`。
+  - 启动链 `await sweepEmptyBotChats()`（原本 `void`）：先删完再走恢复与
+    刷新，否则启动那轮 refreshThreads 会先把将删的行灌进列表（实机复现：
+    清扫成功但行要等下一次刷新才消失）。
+  - 诊断键 `mirach:last-empty-sweep` 记录 index 行数/保护集/victim ids；
+    `session_db::debug_facts_one_real_file`（`MIRACH_DEBUG_FACTS`）保留。
+- **验证**：cargo test 787 过 / 4 ignored（新增库模式删除用例）；tsc 0；
+  npm test 1218 过（新增清扫判据 3 用例）。实机：手工向库塞一条 0 消息
+  会话 → 启动后 `files/entries` 归零、首屏列表 0 条空行；上一轮 12 条
+  空壳文件（6 会话）也已被历史清扫删掉。

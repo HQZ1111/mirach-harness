@@ -3374,6 +3374,30 @@ fn prompt_inner(
                 }
             }
         }
+        // 真删：库模式删**存储键**（磁盘上没有 .jsonl；旧实现无条件
+        // std::fs::remove_file，库模式下 100% 报 NotFound——空会话清扫、
+        // 侧栏删除都会静默失败，2026-12-07 实锤）。jsonl 模式仍删磁盘文件。
+        if crate::session_db::session_store_is_db() {
+            let root = crate::session_db::session_root_of(Path::new(path));
+            let fs = crate::session_db::session_fs_for(&root)?;
+            self.shared.rt.block_on(async {
+                fs.remove(path, false, true, None)
+                    .await
+                    .map_err(|e| format!("删除失败: {e}"))?;
+                // 伴生键（.lock / .progress.jsonl）不存在是正常态；清理失败
+                // 只记 stderr——主键已删，不把整体结果谎报成失败。
+                for suffix in [".lock", ".progress.jsonl"] {
+                    let companion = format!("{path}{suffix}");
+                    if let Err(e) = fs.remove(&companion, false, true, None).await {
+                        eprintln!(
+                            "会话主键已删除，但伴生键清理失败（{companion}）：{e}"
+                        );
+                    }
+                }
+                Ok::<(), String>(())
+            })?;
+            return Ok(());
+        }
         std::fs::remove_file(path).map_err(|e| format!("删除失败: {e}"))?;
         // rpi 会话带两个伴生文件：`<path>.lock` 与 `<path>.progress.jsonl`。
         // 主文件删掉后一并清理，否则「0 消息不落盘」的清扫会留下孤儿文件
