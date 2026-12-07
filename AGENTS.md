@@ -8955,15 +8955,3 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   之后重启应用直接正常（Admin/会话树/输入卡/统计条都在）。
 - **dev 排障提示**：升级依赖后先 `npm run dev` 等它把 optimize 跑完再开
   WebView；`vite build` 不能证明运行时 dep 正常（它是构建期 bundle）。
-
-## 2026-12-07（八十二）emojibase 离线资产接线（stash `wip-after-0105` 的资产部分）（当前有效）
-
-- `vite.config.ts` 加 `mirach:emojibase-assets`（hermes 同名插件移植）：dev 的
-  `/emojibase/<locale>/<file>.json` 中间件 + build 只 emit zh/en 的
-  `data/messages/shortcodes` 六个文件，给 frimousse picker 离线用。
-- `emojibase-data@^16.0.2` 进 devDependencies（frimousse 的 peer 数据源；
-  picker UI 尚未接，但它不吃运行时代码）。
-- **验证**：`curl /emojibase/zh/data.json` 200 / 708KB；`vite build` 后
-  `dist/emojibase/{zh,en}/…` 六个文件齐全；tsc 0。stash 里 composer 的其余
-  WIP（输入历史/语音菜单旧结构）在 main 上已被后续版本覆盖，**不再整份
-  apply**；只剩表情 picker UI 未做。
