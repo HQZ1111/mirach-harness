@@ -8988,6 +8988,8 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
 - **超大热库一次性 compaction（PR 追加提交 b6b3b91）**：>64 MiB 的旧全量
   redb 在首次 open 时 compact 一次并在 META 标记，正常启动零成本；测试造
   空闲页断言文件缩小。宿主要等 PR 合并 + 重放补丁层后才会用上。
-- **仍欠（已知、非阻塞）**：schema 无 downgrade（条目行表只向上）；宿主
-  引擎树仍 detach `60c6371`，与 PR 分支有 API 漂移（approval session_mode
-  等补丁层），合并后需重放补丁层再同步。
+- **无 downgrade（重要）**：回退到旧引擎会读 `files.bytes`，段化后该列为空 →
+  旧二进制把会话看成空文件。回滚必须先恢复 `.store.sqlite` 备份（或先跑行表
+  →BLOB 的降级脚本，尚未写）。
+- **仍欠（已知、非阻塞）**：宿主引擎树仍 detach `60c6371`，与 PR 分支有 API
+  漂移（approval session_mode 等补丁层），合并后需重放补丁层再同步。
