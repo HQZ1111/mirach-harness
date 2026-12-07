@@ -8879,3 +8879,25 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   测试共用（后端 env 是进程级的）。
 - **验证**：cargo test 789 过 / 5 ignored（新增 store 键 + 磁盘并集用例）；
   实机启动正常。
+
+## 2026-12-07（七十八）审批跨句柄收集：后台会话也能点 needs-input（当前有效）
+
+v0.1.7 起后台 run 不会被切走杀掉，但 `pi_pending_approvals` 只读 **live**
+句柄的邮箱——后台会话走到审批点时，条目留在它自己的 retired/mains 邮箱里，
+侧栏看不到、`$workingSessionIds` 语义缺失（AGENTS 旧边界：「后台会话无
+busy 投影」的后半）。
+
+- `pending_approvals` 改为遍历 **live + mains + retired** 的 ui_dialog 邮箱，
+  每个条目带 `sessionPath`（handle → 行归属）；`retain_dialogs` 用"任一邮箱
+  仍 pending"做并集，避免只按 live 清掉后台条目。无句柄 = 清理空表。
+- `approval-bridge`：`PendingUiRequest.sessionPath?`；`samePending` 把它纳入
+  结构比较（路径变化也要通知）。新增纯函数 `pendingForSession`：卡片只画
+  **当前会话**的审批（路径大小写/分隔符归一；无 sessionPath 的旧行照旧；当前
+  路径未知时不过滤）。
+- 侧栏 `needsInput` 判定：`m.id === needsInputThreadId` **或**行的 path 命中
+  pending 的 sessionPath 集（后台行按路径点亮）。`profile-rail` 的
+  needs-input 计数同样按 pending.sessionPath → catalog 行 → profile 归组，
+  不再只看"当前活动会话"。
+- **验证**：cargo test 789 过 / 5 ignored；tsc 0；npm test 110 文件 / 1221 过
+  （新增 pendingForSession 3 条）；实机启动正常。跨句柄审批的实机触发需
+  真审批 gate + 后台 run，留待真模型验收批。

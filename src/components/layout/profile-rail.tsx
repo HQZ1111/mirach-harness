@@ -140,12 +140,35 @@ function useProfileUnreadCount(profile: null | string): number {
 function useProfileDotSummary(active: boolean, profileKey: null | string): ProfileDotSummary | null {
   const unread = useProfileUnreadCount(profileKey)
   const busy = useStore($hostBusy)
-  const pendingApprovals = useApprovalBridge().pending.length
+  const pending = useApprovalBridge().pending
+  // 待输入按 pending 的 sessionPath 归行再归 profile（后台会话的审批也带
+  // path；旧形状没有 path 的按"当前活动会话"折进它自己的 profile）。
   const activeSessionProfile = useSessionManage((s) => {
     const id = s.activeId
     return id ? (s.entries[id]?.profile ?? null) : null
   })
-  const needsInputCount = !active && pendingApprovals > 0 && activeSessionProfile === profileKey ? 1 : 0
+  const needsInputCount = useSessionManage((s) => {
+    let fallback = false
+    let count = 0
+    for (const req of pending) {
+      if (!req.sessionPath) {
+        fallback = true
+        continue
+      }
+      const key = req.sessionPath.replace(/\\/g, '/').toLowerCase()
+      for (const entry of Object.values(s.entries)) {
+        if (
+          entry.path?.replace(/\\/g, '/').toLowerCase() === key &&
+          (entry.profile ?? null) === profileKey
+        ) {
+          count += 1
+          break
+        }
+      }
+    }
+    if (fallback && activeSessionProfile === profileKey) count += 1
+    return count
+  })
   const workingCount = !active && needsInputCount === 0 && busy && activeSessionProfile === profileKey ? 1 : 0
   if (active || (needsInputCount === 0 && workingCount === 0 && unread === 0)) return null
   return {

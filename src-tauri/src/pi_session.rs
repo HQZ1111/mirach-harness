@@ -2614,23 +2614,66 @@ fn prompt_inner(
     }
 
     /// 挂起的审批/确认对话框（前端 approval-bridge 的 `PendingUiRequest[]`）。
-    /// 无活动会话 = 空数组。
+    ///
+    /// **跨句柄**（2026-12-07）：后台会话的 run 退在 retired/mains 里继续跑，
+    /// 走到审批点也必须能看到（否则侧栏的 needs-input 灯永远只亮焦点会话）。
+    /// 每个条目带 `sessionPath`（handle → 行归属）；没有会话句柄时清理空表。
     pub fn pending_approvals(&self) -> Result<Vec<serde_json::Value>, String> {
-        let Some(live) = self.live_opt()? else {
+        let mut handles: Vec<Arc<HarnessLive>> = Vec::new();
+        if let Some(live) = self.live_opt()? {
+            handles.push(live);
+        }
+        {
+            let mains = self
+                .shared
+                .mains
+                .lock()
+                .map_err(|_| "主会话表锁中毒".to_string())?;
+            handles.extend(mains.values().cloned());
+        }
+        {
+            let retired = self
+                .shared
+                .retired
+                .lock()
+                .map_err(|_| "退役表锁中毒".to_string())?;
+            handles.extend(retired.map.values().cloned());
+        }
+        if handles.is_empty() {
             self.approvals.cleanup();
             return Ok(Vec::new());
-        };
-        let mailbox = live.reload.ui_dialog.clone();
-        while let Some(request) =
-            mailbox.take_pending_filtered(|r| approval_row(&r.ui, &r.request_id).is_some())
-        {
-            if let Some(row) = approval_row(&request.ui, &request.request_id) {
-                self.approvals
-                    .upsert_dialog(request.request_id, request.ui.clone(), row);
+        }
+        // request id → 所属会话路径（应答/展示归属；registry 只存行）。
+        let mut owners: std::collections::HashMap<String, String> =
+            std::collections::HashMap::new();
+        for handle in &handles {
+            let mailbox = handle.reload.ui_dialog.clone();
+            while let Some(request) =
+                mailbox.take_pending_filtered(|r| approval_row(&r.ui, &r.request_id).is_some())
+            {
+                if let Some(row) = approval_row(&request.ui, &request.request_id) {
+                    self.approvals
+                        .upsert_dialog(request.request_id.clone(), request.ui.clone(), row);
+                    if let Some(path) = &handle.session_path {
+                        owners.insert(
+                            request.request_id,
+                            path.to_string_lossy().into_owned(),
+                        );
+                    }
+                }
             }
         }
-        self.approvals.retain_dialogs(|id| mailbox.is_pending(id));
-        Ok(self.approvals.list())
+        self.approvals
+            .retain_dialogs(|id| handles.iter().any(|h| h.reload.ui_dialog.is_pending(id)));
+        let mut rows = self.approvals.list();
+        for row in &mut rows {
+            if let Some(id) = row.get("id").and_then(|v| v.as_str()) {
+                if let Some(path) = owners.get(id) {
+                    row["sessionPath"] = serde_json::json!(path);
+                }
+            }
+        }
+        Ok(rows)
     }
 
     /// 应答审批/确认对话框。`cancelled = true` → 取消；否则按插件权限

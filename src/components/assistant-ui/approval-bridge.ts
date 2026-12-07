@@ -14,6 +14,8 @@ export interface PendingUiRequest {
   method: string
   payload: unknown
   extensionId: string | null
+  /** 所属会话文件（后台会话的审批也带；卡片按活动会话过滤、侧栏点灯）。 */
+  sessionPath?: string | null
 }
 
 interface ApprovalBridgeState {
@@ -32,7 +34,12 @@ function samePending(a: PendingUiRequest[], b: PendingUiRequest[]): boolean {
   for (let i = 0; i < a.length; i++) {
     const x = a[i]!
     const y = b[i]!
-    if (x.id !== y.id || x.method !== y.method || x.extensionId !== y.extensionId) {
+    if (
+      x.id !== y.id ||
+      x.method !== y.method ||
+      x.extensionId !== y.extensionId ||
+      (x.sessionPath ?? null) !== (y.sessionPath ?? null)
+    ) {
       return false
     }
     if (JSON.stringify(x.payload) !== JSON.stringify(y.payload)) return false
@@ -49,5 +56,26 @@ export const approvalBridge = createStore<ApprovalBridgeState>(() => ({
     approvalBridge.setState({ pending: next })
   },
 }))
+
+const pathKey = (path: null | string | undefined): string | null =>
+  path ? path.replace(/\\/g, '/').toLowerCase() : null
+
+/**
+ * 卡片只画**当前会话**自己的审批（2026-12-07）。
+ *
+ * pending 现在跨句柄收集（后台会话也要在侧栏点 needs-input），不按会话过滤
+ * 会把后台会话的审批卡画到当前会话里。没有 sessionPath 的旧形状照旧显示；
+ * 当前会话路径未知（启动/目录未就绪）时不过滤，避免瞬时全隐。
+ */
+export function pendingForSession(
+  pending: readonly PendingUiRequest[],
+  activePath: null | string | undefined,
+): PendingUiRequest[] {
+  const active = pathKey(activePath)
+  if (!active) return [...pending]
+  return pending.filter(
+    (req) => !req.sessionPath || pathKey(req.sessionPath) === active,
+  )
+}
 
 export const useApprovalBridge = () => useStore(approvalBridge)

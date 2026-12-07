@@ -476,6 +476,20 @@ const useThreadDisplay = (searchQuery: string) => {
   // pending 数组会让本组件对数组引用敏感（轮询每秒新数组 = 整棵会话树
   // 每秒重渲染；引用去重已在 approval-bridge，这里是第二道闸）。
   const hasPendingApprovals = useStore(approvalBridge, (s) => s.pending.length > 0);
+  // 后台会话的审批也要点亮各自的行（2026-12-07）：pending 行带 sessionPath，
+  // 按路径归行；没有 sessionPath 的旧行仍只挂在 mainThreadId。
+  const pendingApprovalPaths = useStore(approvalBridge, (s) => s.pending);
+  const pendingPathSet = useMemo(
+    () =>
+      new Set(
+        pendingApprovalPaths
+          .map((req) =>
+            req.sessionPath ? req.sessionPath.replace(/\\/g, "/").toLowerCase() : null,
+          )
+          .filter((p): p is string => p !== null),
+      ),
+    [pendingApprovalPaths],
+  );
   const seen = useSessionUnread((s) => s.seen);
   const markers = useSessionUnread((s) => s.markers);
   const runningThreadId = isRunning ? mainThreadId : null;
@@ -490,7 +504,10 @@ const useThreadDisplay = (searchQuery: string) => {
       map.set(
         m.id,
         sessionStatusBucket({
-          needsInput: m.id === needsInputThreadId,
+          needsInput:
+            m.id === needsInputThreadId ||
+            (m.path !== undefined &&
+              pendingPathSet.has(m.path.replace(/\\/g, "/").toLowerCase())),
           running:
             m.id === runningThreadId ||
             // 工作点双源（hermes $workingSessionIds 对偶）：actor streaming
@@ -505,7 +522,7 @@ const useThreadDisplay = (searchQuery: string) => {
       );
     }
     return map;
-  }, [metas, needsInputThreadId, runningThreadId, seen, markers, workByKey]);
+  }, [metas, needsInputThreadId, runningThreadId, seen, markers, workByKey, pendingPathSet]);
 
   // 状态筛选（hermes Filters>Status：五桶多选，空 = 不过滤）。
   const statusFilter = useSidebarView((s) => s.statusFilter);

@@ -8,15 +8,23 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { useStore } from 'zustand'
 
 import { dispatchNativeNotification } from '@/lib/native-notify'
 import { useHostT } from '@/i18n/host'
+import { sessionCatalog } from '@/components/panes/session-manage/session-catalog'
 
-import { approvalBridge, useApprovalBridge } from './approval-bridge'
+import { approvalBridge, pendingForSession, useApprovalBridge } from './approval-bridge'
 
 export function ApprovalCards() {
   const t = useHostT()
   const { pending } = useApprovalBridge()
+  const activeId = useStore(sessionCatalog, (s) => s.activeId)
+  const activePath = useStore(sessionCatalog, (s) =>
+    activeId ? s.entries[activeId]?.path : undefined,
+  )
+  // 后台会话的审批也进 pending（侧栏点灯用）；卡片只画当前会话自己的。
+  const visible = pendingForSession(pending, activePath)
   const [busyId, setBusyId] = useState<string | null>(null)
   const notifiedRef = useRef<Set<string>>(new Set())
 
@@ -49,7 +57,7 @@ export function ApprovalCards() {
     })
   }, [pending])
 
-  if (pending.length === 0) return null
+  if (visible.length === 0) return null
 
   const respond = async (id: string, value: unknown | null, cancelled: boolean) => {
     setBusyId(id)
@@ -72,7 +80,7 @@ export function ApprovalCards() {
 
   return (
     <div className="mb-3 flex flex-col gap-2">
-      {pending.map((req) => {
+      {visible.map((req) => {
         const busy = busyId === req.id
         // 去描边（用户 2026-10-14 全局去描边）：审批卡不留描边线——层次改阴影
         // （白卡垫在消息区浅调色层上，去线后需轻微抬升防融为一体）
