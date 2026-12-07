@@ -96,7 +96,6 @@ import {
 } from "@/components/assistant-ui/transcript-paging";
 import {
   isEmptyLayout,
-  showAttachSkeleton,
   showHistorySkeleton,
 } from "@/components/assistant-ui/thread-empty-layout";
 import {
@@ -916,7 +915,10 @@ const EngineAttachHint: FC = () => {
   const t = useHostT()
   const attaching = useEngineAttaching();
   const isRunning = useAuiState((s) => s.thread.isRunning);
-  if (!attaching || isRunning) return null;
+  const empty = useAuiState((s) => s.thread.messages.length === 0);
+  // 预览尾部一到就有内容了——此时不再报「载入中」（发送仍会等 open，但
+  // 界面已经可读，和微信一样没有加载文案）。
+  if (!attaching || isRunning || !empty) return null;
   return (
     <div
       data-slot="aui_engine-attach-hint"
@@ -1307,7 +1309,6 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   const { Welcome = EmptyStateWelcome } = useContext(ThreadComponentsContext);
   /** 引擎装配/水合在途（多会话并存的切换窗口；见下方开场闸门）。 */
   const engineAttaching = useEngineAttaching();
-  const messagesEmpty = useAuiState((s) => s.thread.messages.length === 0);
   const messageCount = useAuiState((s) => s.thread.messages.length);
 
   // ── 滚动位置按会话持久化（hermes thread-scroll 对标，runtime 代理建店）──
@@ -1548,17 +1549,14 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
           )}
           data-column-shift={statusPanelShift.offset ? "wide" : undefined}
         >
-          {/* 切换/装配窗口：消息还是空的但引擎在载入（多会话并存的水合
-              期间）——显示历史骨架，**不露空态开场**（用户 2026-11-28：
-              "切换会话会先出开场标识一下"）。hermes 同语义：加载中显示
-              skeleton，只有真正空的会话才显示 welcome。 */}
-          {showAttachSkeleton(engineAttaching, messagesEmpty) ? (
-            <ThreadHistorySkeleton />
-          ) : !engineAttaching ? (
+          {/* 装配窗口不再画骨架：尾部预览点击即起飞，内容直达落点（空白
+              只有极短一瞬 + 空内容时才有一行载入提示）。历史 loading（刷新
+              水合）仍用骨架。 */}
+          {!engineAttaching && (
             <AuiIf condition={isNewChatView}>
               <ChatEmptyBody Welcome={Welcome} />
             </AuiIf>
-          ) : null}
+          )}
           {showHistorySkeleton(engineAttaching, useAuiState(isHistoryLoadingView)) && (
             <ThreadHistorySkeleton />
           )}
@@ -1593,7 +1591,16 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
             // 三分之一，整段对话看起来"挤在一起"。
             className="mb-14 flex flex-col gap-y-[76px] empty:hidden"
           >
-            <MessageTurnList />
+            {/* 切换/水合期间旧滚动位置校正完成前先透明，落位后 150ms 淡入：
+                骨架撤了以后内容不会"突然闪现再挪"，而是直接出现在落点。 */}
+            <div
+              className={cn(
+                "flex flex-col gap-y-[76px] transition-opacity duration-150",
+                restoreRequest && "opacity-0",
+              )}
+            >
+              <MessageTurnList />
+            </div>
             {/* 错误与中断挂在**对话流末尾**（= 出问题那一轮的位置），
                 与 hermes assistant-message 的错误卡片同位。此前它们挂在
                 footer（输入框上方），用户 2026-11-27：「错误信息是否应该

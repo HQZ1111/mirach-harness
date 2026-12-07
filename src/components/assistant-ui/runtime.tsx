@@ -2753,6 +2753,22 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       threadScrollBridge.getState().requestRestore(id)
       const targetKey = sessionThreadKey(id)
       const warm = hydratedKeys.has(targetKey)
+      // **尾部预览立刻起飞**（2026-12-07）：不等下面的切换防抖。防抖原本
+      // 只为连点节流 open/hydrate，但让单击也要先看 250ms 骨架；peek 只是
+      // 读文件尾（不抢引擎），先画内容，重活仍在防抖后做。内容一到骨架就
+      // 不再占位，切换观感接近本地缓存。
+      let previewPromise: Promise<unknown> | null = null
+      if (!warm) {
+        const previewActor = getOrCreateActor(targetKey, targetKey)
+        previewPromise = peekTranscriptTail(path)
+          .then((peek) => {
+            if (peek && sessionCatalog.getState().activeId === id) {
+              applyTranscriptPeek(previewActor, peek, id)
+            }
+            return peek
+          })
+          .catch((e) => console.error('[pi] 会话尾部预览失败（等引擎水合）', e))
+      }
       // 冷切换的装配标记必须在第一个渲染帧之前立起来（同步写 store）：
       // 放到 debounce/peek 之后会让"消息为空 + 未 loading"的窗口露出空态
       // 开场（粒子首帧 + 居中收缩），随后消息落地再展开 = 上下跳。
@@ -2821,12 +2837,8 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
             })
           pendingOpenRef.current = openPromise.then(() => undefined)
           const targetActor = getOrCreateActor(targetKey, targetKey)
-          const peek = await peekTranscriptTail(path)
-          // 预览等待期间用户可能已切走：只在仍是当前选中时才挂（以
-          // catalog.activeId 为准——setActive 是同步 Zustand 写）
-          if (peek && !openSettled && sessionCatalog.getState().activeId === id) {
-            applyTranscriptPeek(targetActor, peek, id)
-          }
+          // 预览在点击同一拍已经起飞并原地落投影；这里只等它（失败已 console）。
+          await previewPromise
           if (!openSettled) setEngineAttaching(true)
           try {
             await openPromise
