@@ -8955,3 +8955,14 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   之后重启应用直接正常（Admin/会话树/输入卡/统计条都在）。
 - **dev 排障提示**：升级依赖后先 `npm run dev` 等它把 optimize 跑完再开
   WebView；`vite build` 不能证明运行时 dep 正常（它是构建期 bundle）。
+
+## 2026-12-07（八十四）表情反应与 emojibase 资产整体撤除（当前有效）
+
+用户："没用，删除吧"。`git revert e5b86f1 a6561de` 完整回退两批：
+- UI/store（`elements/message-reactions.tsx`、`message-reactions-store{,.test}.ts`）；
+- `vite.config.ts` 的 `mirach:emojibase-assets` 插件与 `emojibase-data`
+  devDependency（`npm install` 同步移除 node_modules 条目）。
+- 原因记录（避免再捡回来）：pi 无 `message.react`，动作是纯本地标记，模型
+  不感知也不回应，与已有 👍/👎 feedback 语义重叠；等引擎有反应面再考虑。
+- 验证：tsc 0、npm test 111 文件 / 1229 过（回退后仍全绿——revert 自带用例
+  一并移除）。
