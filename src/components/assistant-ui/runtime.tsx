@@ -2643,6 +2643,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       sessionCatalog.getState().setActive(id)
       setCurrentThreadId(id)
       mainViewStore.getState().showChat()
+      // 恢复请求在**切换同一拍**发出（thread.aui 用 layout effect 在绘制前
+      // 应用）。此前 warm 在 open 之后、cold 在 peek 与 hydrate 后各发一次：
+      // 每次都重新校正，内容高度变化时就是用户看到的"上下跳一下"。
+      threadScrollBridge.getState().requestRestore(id)
       const targetKey = sessionThreadKey(id)
       const warm = hydratedKeys.has(targetKey)
       // 冷切换的装配标记必须在第一个渲染帧之前立起来（同步写 store）：
@@ -2689,7 +2693,6 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
               console.error('[pi] 切换后会话目录刷新失败（侧栏行统计可能偏高）', e),
             )
             resetSessionScopedBridges(id)
-            threadScrollBridge.getState().requestRestore(id)
             branchBridge.getState().requestRefresh()
             sessionResume.getState().noteSuccess(id)
             // 未命名会话的标题补齐（hermes「打开即命名」语义；原料取文件头
@@ -2719,7 +2722,6 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           // catalog.activeId 为准——setActive 是同步 Zustand 写）
           if (peek && !openSettled && sessionCatalog.getState().activeId === id) {
             applyTranscriptPeek(targetActor, peek, id)
-            threadScrollBridge.getState().requestRestore(id)
           }
           if (!openSettled) setEngineAttaching(true)
           try {
@@ -2762,9 +2764,6 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           )
           resetSessionScopedBridges(id)
           sessionResume.getState().noteSuccess(id)
-          // 滚动位置恢复请求（打开会话成功路径）：视口按该会话的持久化
-          // 位置恢复阅读位
-          threadScrollBridge.getState().requestRestore(id)
           // 活动会话已换——分支条/fork 点随新会话刷新（防上一会话的投影残留）
           branchBridge.getState().requestRefresh()
           // 未命名会话的标题补齐（同热路径：原料 = 文件头首条 user 消息）

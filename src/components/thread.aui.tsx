@@ -157,6 +157,7 @@ import {
   memo,
   useCallback,
   useContext,
+  useLayoutEffect,
   useEffect,
   useRef,
   useState,
@@ -1318,6 +1319,10 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   // context 仍在）：消息滚动区才能用 mask 渐隐，composer 不被 mask。
   const [footerHost, setFooterHost] = useState<HTMLDivElement | null>(null);
   const restoreRequest = useStore(threadScrollBridge, (s) => s.scrollRestoreRequest);
+  // 装配中不应用滚动（骨架高度不是最终内容高度；此时滚一次会在水合后再
+  // 被校正一次 = 用户看到的"上下跳一下"）。
+  const attachingRef = useRef(engineAttaching);
+  attachingRef.current = engineAttaching;
   // 活动状态面板让位（与 ZCode conversationLayout.ts 逐条对账，2026-11-18）：
   // - 偏移只由"面板在场且非 mini 胶囊"决定（layout != none）；
   // - 偏移类本身是 `@min-[1280px]/conversation:-translate-x-42` —— 容器 <1280
@@ -1351,15 +1356,16 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   // scroll 事件 → assistant-ui Viewport 每次 setState 跟踪 isAtBottom →
   // "Maximum update depth exceeded"（整页只乘一段错误文本）。现在：只在目标
   // 位置真的变了才滚，且 100ms 节流。
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!restoreRequest) return;
     const target = restoreRequest.sessionId;
     const seq = restoreRequest.seq;
     let el: HTMLDivElement | null = viewportRef.current;
     let raf = 0;
-    let attempts = 0;
     let lastHeight = -1;
     let lastAppliedAt = 0;
+    let stableFrames = 0;
+    const deadline = performance.now() + 8000;
     let cancelled = false;
     const cancel = () => {
       cancelled = true;
@@ -1379,7 +1385,19 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
       const elNow = el;
       if (!elNow) {
         // 视口还没挂（面板刚激活/首帧）：下一帧再试，别把请求吞掉
-        if (++attempts > 120) {
+        if (performance.now() > deadline) {
+          threadScrollBridge.getState().consumeRestoreRequest(seq);
+          return;
+        }
+        raf = requestAnimationFrame(step);
+        return;
+      }
+      // 装配期（骨架，或 open/hydrate 在途）不应用滚动：骨架高度不是最终
+      // 内容高度，先滚一次再被水合校正 = 上下跳。等 attaching 落下再执行。
+      if (attachingRef.current) {
+        lastHeight = -1;
+        stableFrames = 0;
+        if (performance.now() > deadline) {
           threadScrollBridge.getState().consumeRestoreRequest(seq);
           return;
         }
@@ -1398,14 +1416,16 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
           lastAppliedAt = now;
           elNow.scrollTo({ top, behavior: "instant" });
         }
-        // 高度稳定 = 内容已落定（水合尾部/增量不再追加），恢复完成
-        if (heightSame) {
+        // 高度连续两帧不变 = 内容已落定（水合尾部/增量不再追加）。
+        // 单帧判定会在 peek 与 hydrate 之间的空档误收工，留下第二次校正。
+        stableFrames = heightSame ? stableFrames + 1 : 0;
+        if (stableFrames >= 2) {
           threadScrollBridge.getState().consumeRestoreRequest(seq);
           return;
         }
       }
-      if (++attempts > 120) {
-        // ~2s 仍不稳定（流式 inflight 在长高）：交还给视口自己的粘底行为
+      if (performance.now() > deadline) {
+        // 超时仍不稳定（流式 inflight 在长高）：交还给视口自己的粘底行为
         threadScrollBridge.getState().consumeRestoreRequest(seq);
         return;
       }

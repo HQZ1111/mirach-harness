@@ -8721,3 +8721,25 @@ voice-client-direct/voice-level-meter/voice-playback/voice-stream/voice-tts-echo
   非递归 SELECT + Rust 计算，要么先压测再上）。压测入口保留：
   `MIRACH_DEBUG_COLD=<db> cargo test --lib --features libsql-fs -- debug_stress_facts -- --ignored --nocapture`
   （注意 `cargo test` 偶发不执行 ignored，可直接运行测试二进制）。
+
+## 2026-12-07（七十二）切换会话"上下跳一下"：恢复请求只发一次 + 装配期不滚（当前有效）
+
+用户："切换会话，会话显示会从上面或者下面跳一下位置。"
+
+- **根因（两次校正）**：滚动恢复请求此前在切会话链上发了**三次**——
+  warm 在 `open_session` 成功之后，cold 在 `peekTranscriptTail` 落投影之后、
+  以及文件水合完成之后。每次 `requestRestore` 都会起一轮新的按帧校正；
+  peek 的短内容与 hydrate 的长内容高度不同，用户看到的就是内容先定位到
+  A 再被校正到 B（向上或向下跳）。
+- **修法**：
+  - `runtime.tsx::switchToThreadPath`：`setActive` / `setCurrentThreadId` /
+    `showChat` 之后**同一拍**只发一次 `threadScrollBridge.requestRestore(id)`；
+    warm/cold/peek/hydrate 路径上的三处重复请求全部删除。
+  - `thread.aui.tsx`：恢复循环改 `useLayoutEffect`（绘制前校正）；新增
+    `attachingRef`（每渲染刷新 `engineAttaching`）——装配期（骨架/open/
+    hydrate 在途）**一帧都不应用滚动**，只等标记落下；高度连续 **2 帧**
+    不变才 `consumeRestoreRequest`（单帧会在 peek→hydrate 空档误收工）；
+    超时从"120 帧≈2s"改为 `performance.now()+8000`（流式长会话留足时间）。
+- **验证**：全量 `npx tsc --noEmit` **0 错误**；`npm test` 108 文件 /
+  1212 用例全过；实机（hot 默认，Vite HMR）在 3 个会话间往复切换，内容
+  定位在各自持久化位置、无开场粒子、无中途第二次定位。
