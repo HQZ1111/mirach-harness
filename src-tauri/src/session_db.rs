@@ -591,9 +591,9 @@ pub fn session_store_backend() -> &'static str {
         .as_deref()
     {
         Some("sqlite") | Some("sqlite3") | Some("turso") | Some("libsql") => "sqlite",
-        Some("hot") | Some("cache") => "hot",
-        // 缺省 = redb（libSQL 冷读在启动列表上实测会卡住，hot 先保持 opt-in）。
-        _ => "redb",
+        Some("redb") => "redb",
+        // 缺省 = hot（冷库 sqlite 是唯一真相，redb 只做热缓存）。
+        _ => "hot",
     }
 }
 
