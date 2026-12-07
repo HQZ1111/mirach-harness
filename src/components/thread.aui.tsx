@@ -65,10 +65,6 @@ import ParticleText from "@/components/particle-text/ParticleText";
 import { ErrorState } from "@/components/assistant-ui/elements/error-state";
 import { ConnectionState } from "@/components/assistant-ui/elements/connection-state";
 import { MessageActions, type Reaction } from "@/components/assistant-ui/elements/message-actions";
-import {
-  ReactionBadge,
-  ReactionPicker,
-} from "@/components/assistant-ui/elements/message-reactions";
 import { MessageBranches } from "@/components/assistant-ui/elements/message-branches";
 import { MessageTiming, type TimingStat } from "@/components/assistant-ui/elements/message-timing";
 import { StoppedRun } from "@/components/assistant-ui/elements/stopped-run";
@@ -154,7 +150,6 @@ import {
   PencilIcon,
   PhoneIcon,
   RefreshCwIcon,
-  SmileIcon,
   Volume2Icon,
 } from "lucide-react";
 import {
@@ -2015,11 +2010,6 @@ const RegenerateMenuWired: FC = () => {
   );
 };
 
-const AssistantReactionRow: FC = () => {
-  const messageId = useAuiState((s) => s.message.id);
-  return <ReactionBadge messageId={messageId} className="mt-1" />;
-};
-
 const AssistantMessage: FC = () => {
   const {
     // 工具渲染默认 = PiToolUI 分流（ZCode 口径：摘要行 + 按需展开正文，
@@ -2142,8 +2132,6 @@ const AssistantMessage: FC = () => {
           />
         </AuiIf>
       </div>
-
-      <AssistantReactionRow />
 
       {/* 朗读面板（官方 read-aloud 元素）：footer 朗读钮展开，挂消息底部 */}
       {readAloudOpen && (
@@ -2268,8 +2256,6 @@ const AssistantActionBar: FC<{
   const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
   /** 隐藏的官方 ExportMarkdown 触发器：菜单项先补全历史，再程序化点击它。 */
   const exportTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const messageId = useAuiState((s) => s.message.id);
-  const [emojiOpen, setEmojiOpen] = useState(false);
   useEffect(
     () => () => {
       if (copiedTimerRef.current !== undefined)
@@ -2334,21 +2320,6 @@ const AssistantActionBar: FC<{
         forkable={forkable}
         className={cn(!feedbackEnabled && "aui-hide-reactions")}
       />
-      {/* 表情反应（hermes ReactionPicker）：quick→+ 展开完整 picker；本地
-          store，无服务端行。 */}
-      <ReactionPicker
-        messageId={messageId}
-        open={emojiOpen}
-        onOpenChange={setEmojiOpen}
-      >
-        <TooltipIconButton
-          tooltip="添加反应"
-          aria-expanded={emojiOpen}
-          data-state={emojiOpen ? "open" : "closed"}
-        >
-          <SmileIcon className="size-[14px]" />
-        </TooltipIconButton>
-      </ReactionPicker>
       {/* 换模型重生成（官方 regenerate-menu 元素）：reload 带
           runConfig.custom.modelOverride → runtime onReload 探测后
           pi_set_model + 重发。图标 = Shuffle（与「重新生成」的 ↻ 区分）。 */}
@@ -2531,10 +2502,6 @@ const UserMessage: FC = memo(function UserMessage() {
         <UserActionBar />
       </div>
 
-      <div className="col-start-2 flex justify-end empty:hidden">
-        <UserReactionRow />
-      </div>
-
       {/* 变体条独立成行：限定在气泡所在列（col-start-2）并跟随气泡右缘
           （justify-end）——col-span-full 会铺满整行，长变体文本从行左缘起
           排，视觉上挂在气泡左侧。empty:hidden：无变体时不占一行网格间隙。 */}
@@ -2550,8 +2517,6 @@ const UserMessage: FC = memo(function UserMessage() {
 
 const UserActionBar: FC = () => {
   const aui = useAui();
-  const messageId = useAuiState((s) => s.message.id);
-  const [emojiOpen, setEmojiOpen] = useState(false);
   // 复制（ZCode user hover 条=复制+编辑——补齐 Copy；copied 态 1.5s 复位，
   // 失败 console.error 可见）
   const [copied, setCopied] = useState(false);
@@ -2609,26 +2574,8 @@ const UserActionBar: FC = () => {
           <PencilIcon className="size-[14px]" />
         </TooltipIconButton>
       </ActionBarPrimitive.Edit>
-      <ReactionPicker
-        messageId={messageId}
-        open={emojiOpen}
-        onOpenChange={setEmojiOpen}
-      >
-        <TooltipIconButton
-          tooltip="添加反应"
-          aria-expanded={emojiOpen}
-          data-state={emojiOpen ? "open" : "closed"}
-        >
-          <SmileIcon className="size-[14px]" />
-        </TooltipIconButton>
-      </ReactionPicker>
     </ActionBarPrimitive.Root>
   );
-};
-
-const UserReactionRow: FC = () => {
-  const messageId = useAuiState((s) => s.message.id);
-  return <ReactionBadge messageId={messageId} className="mt-0.5" />;
 };
 
 const EditComposer: FC = () => {

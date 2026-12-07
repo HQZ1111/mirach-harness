@@ -8967,21 +8967,3 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   `dist/emojibase/{zh,en}/…` 六个文件齐全；tsc 0。stash 里 composer 的其余
   WIP（输入历史/语音菜单旧结构）在 main 上已被后续版本覆盖，**不再整份
   apply**；只剩表情 picker UI 未做。
-
-## 2026-12-07（八十三）消息表情反应（本地 tapback；hermes `message-reactions` 移植）（当前有效）
-
-用户澄清点：2026-11-22 删的是 **goo 弹窗效果**（AGENTS 1216），表情反应从未
-落地过，只在 2026-11-28 的待办里（"表情反应是干什么的" + stash 清单）。
-本批按 hermes `assistant-ui/thread/message-reactions.tsx` 移植 UI：
-
-- `elements/message-reactions.tsx`：六个 quick tapback +「+」frimousse 全量
-  picker（emojibase 走本机 `/emojibase`，不连 CDN）；Badge 平铺无边框、
-  自己的可点撤回。挂在 user/assistant 操作条 + 消息下方 Badge 行。
-- `message-reactions-store.ts`：localStorage `mirach:message-reactions.v1`，
-  按 durable message id（entryId）存，一消息一表情，再点同 emoji 撤回。
-- **如实边界**：pi 没有 `message.react`，模型**看不到**你的表情也**不会**
-  回应（hermes 有服务端行 + react_to_message 工具 + 上下文注入）；也没有
-  按反应过滤。与既有 👍/👎 的区别：那对是 feedback（发给模型），emoji 是
-  纯本地展示标记。真要双向反应得等引擎面。
-- **验证**：tsc 0；store 单测 3 条；实机 quick picker 选中 ❤️ → Badge
-  出现 → 点 Badge 撤回；切会话再切回 Badge 仍在（durable id + 持久化）。
