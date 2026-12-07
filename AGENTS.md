@@ -8899,8 +8899,10 @@ busy 投影」的后半）。
   needs-input 计数同样按 pending.sessionPath → catalog 行 → profile 归组，
   不再只看"当前活动会话"。
 - **验证**：cargo test 789 过 / 5 ignored；tsc 0；npm test 110 文件 / 1221 过
-  （新增 pendingForSession 3 条）；实机启动正常。跨句柄审批的实机触发需
-  真审批 gate + 后台 run，留待真模型验收批。
+  （新增 pendingForSession 3 条）；实机启动正常。**跨句柄审批已实机验证**：
+  会话 A 触发 bash 审批 → 切到会话 B（卡片隐藏、A 行 orange needs-input、
+  A 后台保持运行）→ 切回 A 卡片仍在 →「允许一次」→ 工具执行、输出 hello、
+  行点恢复。
 
 ## 2026-12-07（七十九）失效登记行修剪（七十三的收尾，当前有效）
 
