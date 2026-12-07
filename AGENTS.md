@@ -9015,3 +9015,14 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   hasMore/往返页仍在），ACTOR_CAP 12→8。实测 dev renderer 空闲基线仍约
   450MB（V8+dev bundle/sourcemap 为主，非历史增长）；宿主进程空闲 ~93MB。
   **生产包才有可比性**，dev 数字不作回归基线。
+
+### 内存补充实测（同日）
+
+- 同一二进制、同一数据：dev renderer **420–450MB WS**，生产 bundle
+  `vite build` + `vite preview` **271MB**；宿主空闲 81–93MB。**dev 的 ~150MB
+  是 Vite/React Compiler 源码与 sourcemap 开销，不是泄漏**。总 private
+  （13 个 WebView 进程含 GPU）生产 ~529MB；连开 6 个会话后 +39MB（新 DOM），
+  离开会话的 TRIM 已生效（1469 条会话离开后只留 120）。
+- 首屏水合页 `TRANSCRIPT_PAGE_SIZE` 256→**128**（大会话首次挂载的 DOM/投影
+  减半，历史靠「显示更早」补；小会话不变）。
+- 想更低只能上消息虚拟化（现在 assistant-ui 全量渲染 DOM）；单列。

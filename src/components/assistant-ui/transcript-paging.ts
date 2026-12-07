@@ -34,7 +34,7 @@ import {
 import type { TurnMessage, TurnUsage } from './turn-actor'
 
 /** 一页的原始条目数（`pi_get_messages_page.limit` 缺省值，与 hermes 同量级）。 */
-export const TRANSCRIPT_PAGE_SIZE = 256
+export const TRANSCRIPT_PAGE_SIZE = 128
 
 interface MessagesPageWire {
   messages?: Record<string, unknown>[]
