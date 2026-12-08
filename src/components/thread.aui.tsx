@@ -1311,6 +1311,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   const engineAttaching = useEngineAttaching();
   const messageCount = useAuiState((s) => s.thread.messages.length);
 
+
   // ── 滚动位置按会话持久化（hermes thread-scroll 对标，runtime 代理建店）──
   // 恢复：runtime 在水合/切会话成功后投递 restoreRequest（seq 版一次性），
   // 这里消费——用 'instant'（视口带 scroll-smooth，smooth 会横跨长会话做

@@ -898,7 +898,7 @@ export function ComposerWired() {
             ) : (
               <ComposerPrimitive.Input
                 aria-label={t('消息输入')}
-                className="max-h-40 min-h-[40px] w-full resize-none bg-transparent p-0 text-[length:var(--conversation-text-font-size)] leading-[20px] text-(--text) outline-none placeholder:text-(--text-4)"
+                className="max-h-40 min-h-[40px] w-full resize-none bg-transparent p-0 text-[length:var(--conversation-text-font-size)] leading-[20px] text-(--text) outline-none transition-[height] duration-150 ease-out placeholder:text-(--text-4) motion-reduce:transition-none"
                 enterKeyHint="send"
                 onKeyDown={(e) => {
                   onInputKeyDown(e)

@@ -9054,3 +9054,10 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
   `min-h-[22px]+pt` 空行（仅 New Chat 不渲染），切换/统计加载期高度不抖。
 - trace 复测：从 4 行草稿会话切到空草稿会话，footer 高度与输入框 top 全程
   不变；调试 overlay 已撤。
+
+### 追加二：输入卡高度改过渡
+
+逐帧 trace 在常见切换（长短、有无草稿、有无后台任务）里 footer/输入框 top 均恒定，
+用户仍感知"拱一下"，多半是**目标会话带草稿时首帧直接变高**。输入 textarea 加
+`transition-[height] 150ms ease-out`（`motion-reduce` 关闭）：草稿切换/换行的高度
+变化变成平滑插值，不再瞬间抬顶。
