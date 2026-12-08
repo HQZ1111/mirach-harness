@@ -309,7 +309,10 @@ pub(crate) fn test_env_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// 会话存储是否在「库模式」（缺省 = 是）。测试可线程局部覆盖。
+/// 会话存储是否在「库模式」（与引擎同判据：缺省 = 磁盘 JSONL）。
+/// 宿主 `main()` 在本进程里显式 `MIRACH_SESSION_STORE=db`（应用的数据已经在
+/// 库里，且要继续用库），所以只有宿主测试/裸引擎会走到缺省 false。
+/// 测试可线程局部覆盖。
 pub fn session_store_is_db() -> bool {
     #[cfg(test)]
     if let Some(db) = mode_override::current() {
@@ -320,7 +323,7 @@ pub fn session_store_is_db() -> bool {
             value.trim().to_ascii_lowercase().as_str(),
             "jsonl" | "file" | "off" | "0" | "false"
         ),
-        Err(_) => true,
+        Err(_) => std::env::var("MIRACH_SESSION_BACKEND").is_ok(),
     }
 }
 

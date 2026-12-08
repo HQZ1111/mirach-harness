@@ -2194,6 +2194,11 @@ fn main() {
         show_fatal_message(&format!("数据目录配置无效，应用无法启动：\n\n{e}"));
         return;
     }
+    // 引擎默认回到磁盘 JSONL（review 口径）；宿主数据在会话库里，本进程显式
+    // 选库。用户显式设置的环境变量优先（调试 jsonl 时不动它）。
+    if std::env::var_os("MIRACH_SESSION_STORE").is_none() {
+        std::env::set_var("MIRACH_SESSION_STORE", "db");
+    }
     // pi 会话持久化：strict = 每条消息即时落盘并进索引（会话列表/重命名/
     // 删除立即可见；默认 balanced 是定时 autosave，列表会延迟出现且
     // rename 可能撞未落盘文件的锁）。桌面壳本地 JSONL append 开销可忽略。

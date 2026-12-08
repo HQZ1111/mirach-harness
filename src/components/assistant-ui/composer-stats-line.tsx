@@ -468,8 +468,11 @@ export const ComposerStatsLine: FC<{ className?: string }> = ({ className }) => 
     contextWindow > 0 && usedTokens > 0 ? Math.min(100, (usedTokens / contextWindow) * 100) : 0
   const showContext = usedTokens > 0
 
-  // 一条读数都没有时不渲染（空会话不占位；DSH 同语义）。
-  if (stats.steps === 0 && !hasUsage && !showContext) return null
+  // 一条读数都没有时也不抽掉这一行：会话切换/统计加载中空着占位
+  // （min-h 22 + pt 4），输入框不会因为统计条消失/出现上下跳。只有
+  // New Chat（无活动会话）才真正不渲染这一行。
+  const activeSession = useStore(sessionCatalog, (s) => s.activeId)
+  if (stats.steps === 0 && !hasUsage && !showContext && !activeSession) return null
 
   return (
     <div

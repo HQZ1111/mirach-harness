@@ -9039,3 +9039,18 @@ emojibase 资产**未**一起进，stash 保留）。升级面（package.json）
 - 消息列外层按 `restoreRequest` 先 opacity-0，落位后 150ms 淡入：内容直接
   出现在落点，不再"闪现再挪"。
 - 实机 400ms 内已显示目标会话内容（WS probe），无框、无载入字。
+
+## 2026-12-08（八十七）切会话输入区上下弹：草稿恢复改 layout effect + 统计行占位（当前有效）
+
+用户："切会话，输入框下面的统计条会消失出现，输入框也会上下跳位置"（随后更正：
+"不是统计条，是整体往上一下再落回来"）。trace（footer 高度 + 输入框 top）确认
+根因是**草稿恢复时机**：
+
+- 旧恢复跑在 passive `useEffect`：切换首帧先按旧会话的多行草稿渲染输入卡，
+  之后 setText 新草稿/空串把高度改掉；输入卡底边固定，高度收缩 = 整块先上
+  再落回。现在恢复拆到 `useLayoutEffect`（同 commit 内重渲染，首帧就是新会话
+  高度），防抖 stash 留在 passive effect。
+- 统计行（`ComposerStatsLine`）无读数时不再整行抽掉：有活动会话就保留
+  `min-h-[22px]+pt` 空行（仅 New Chat 不渲染），切换/统计加载期高度不抖。
+- trace 复测：从 4 行草稿会话切到空草稿会话，footer 高度与输入框 top 全程
+  不变；调试 overlay 已撤。

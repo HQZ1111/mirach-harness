@@ -10,7 +10,7 @@
  * + 上传态遮罩）。斜杠/@=kit 匹配器；模型选择=pi 控制面（§4.5 IPC：
  * pi_list_models/pi_get_state/pi_set_model）。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FC, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type KeyboardEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import {
   ComposerPrimitive,
@@ -443,28 +443,35 @@ export function ComposerWired() {
     return () => setComposerTextHandler(null)
   }, [setText])
 
-  useEffect(() => {
-    if (lastDraftKeyRef.current !== threadId) {
-      lastDraftKeyRef.current = threadId
-      const draft = getComposerDraft(threadId)
-      if (draft) {
-        setText(draft)
-        return
-      }
-      // 发件箱恢复（hermes composer-outbox 对偶）：发送在打日志/关窗/刷新
-      // 瞬间断了（POST 未成功 retire）→ 该会话的未退场条目恢复成草稿文本
-      // （**不自动重发**，防双发）。恢复即 retire——文本已进 composer，
-      // 之后的去留交给草稿持久化。
-      const key = sessionThreadKey(threadId)
-      const pending = lastPendingSend(key)
-      if (pending) {
-        setText(pending.text)
-        sendOutbox.getState().retireSend(key, pending.id)
-        return
-      }
-      setText('')
+  // 切键恢复必须发生在**绘制前**：passive effect 会让首帧先带着旧会话的
+  // 多行草稿画一次，随后 setText 新草稿/空串把输入卡高度改掉——整个输入区
+  // 上下跳一下（用户 2026-12-08："输入框也会上下跳位置"）。layout effect
+  // 的 setState 在同一次 commit 内重渲染，首帧就是新会话的草稿高度。
+  useLayoutEffect(() => {
+    if (lastDraftKeyRef.current === threadId) return
+    lastDraftKeyRef.current = threadId
+    const draft = getComposerDraft(threadId)
+    if (draft) {
+      setText(draft)
       return
     }
+    // 发件箱恢复（hermes composer-outbox 对偶）：发送在打日志/关窗/刷新
+    // 瞬间断了（POST 未成功 retire）→ 该会话的未退场条目恢复成草稿文本
+    // （**不自动重发**，防双发）。恢复即 retire——文本已进 composer，
+    // 之后的去留交给草稿持久化。
+    const key = sessionThreadKey(threadId)
+    const pending = lastPendingSend(key)
+    if (pending) {
+      setText(pending.text)
+      sendOutbox.getState().retireSend(key, pending.id)
+      return
+    }
+    setText('')
+  }, [threadId, setText])
+
+  useEffect(() => {
+    // 切键这一帧由上面的 layout effect 恢复；这里只挂防抖 stash。
+    if (lastDraftKeyRef.current !== threadId) return
     const timer = window.setTimeout(() => setComposerDraft(threadId, value), 400)
     return () => window.clearTimeout(timer)
   }, [threadId, value, setText])
