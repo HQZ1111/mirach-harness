@@ -7,7 +7,7 @@ import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Input } from '@/hermes-mirror/components/ui/input'
 import { useI18n } from '@/hermes-mirror/i18n'
 import type { Translations } from '@/hermes-mirror/i18n/types'
-import { readableError } from '@/hermes-shim/store/notifications'
+import { readableError } from '@/hermes-mirror/store/notifications'
 
 import { aliasProblem } from './data/alias'
 import { accountName } from './data/join'

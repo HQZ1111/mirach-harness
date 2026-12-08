@@ -1,4 +1,4 @@
-import { openExternalLink } from '@/hermes-shim/lib/external-link'
+import { openExternalLink } from '@/hermes-mirror/lib/external-link'
 
 import { FALLBACK_PORTAL_URL } from '../../../settings/billing/use-billing-state'
 

@@ -1,8 +1,8 @@
 import { Checkbox as CheckboxPrimitive } from 'radix-ui'
 import * as React from 'react'
 
-import { Codicon } from './codicon'
-import { cn } from '@/lib/utils'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 const BOX =
   'group peer size-4 shrink-0 rounded-sm border border-input shadow-xs outline-none transition-shadow data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground'
@@ -30,4 +30,20 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     </CheckboxPrimitive.Root>
   )
 }
-export { Checkbox }
+
+/** The Checkbox look without a control, for rows that are themselves the toggle
+ *  (a real Checkbox is a button and can't nest inside one). */
+function CheckboxMark({ checked, className }: { checked: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(BOX, 'grid place-items-center', className)}
+      data-slot="checkbox-mark"
+      data-state={checked ? 'checked' : 'unchecked'}
+    >
+      {checked && <Codicon name="check" size="0.875rem" />}
+    </span>
+  )
+}
+
+export { Checkbox, CheckboxMark }

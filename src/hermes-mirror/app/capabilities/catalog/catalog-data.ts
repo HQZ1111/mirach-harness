@@ -2,7 +2,7 @@ import { skillCatalogInstallIdentifier } from '@hermes/shared'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
 import { CATALOG_ORIGIN } from '@/hermes-shim/lib/plugin-catalog'
-import { queryClient } from '@/hermes-shim/lib/query-client'
+import { queryClient } from '@/hermes-mirror/lib/query-client'
 
 import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
 
@@ -38,6 +38,12 @@ export interface CatalogEntry {
   imageUrl: string | null
   screenshots?: string[]
   addedAt?: string
+  /** Installed skill the user locked against agent edits. */
+  locked?: boolean
+  /** Installed skill's use count (skills only). */
+  usage?: number
+  /** Installed entry with a newer upstream version. */
+  updateAvailable?: boolean
   updatedAt?: string
   stars: number | null
   /** 1-based curated hero rank from the catalog feed (`catalog-curation.json`). */
@@ -79,6 +85,10 @@ function webUrl(value: unknown): string | null {
  *  slugs read as words (`software-development` → `Software Development`). */
 export const catalogLabel = (value: string) =>
   value.includes('.') ? value : value.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+
+/** The author line beside the source badge: empty when there is no author or it would only repeat the badge. */
+export const catalogAuthor = ({ author, source }: Pick<CatalogEntry, 'author' | 'source'>) =>
+  author.toLowerCase() === catalogLabel(source).toLowerCase() ? '' : author
 
 const isoDate = (value: unknown) => (Number.isFinite(Date.parse(text(value))) ? text(value) : undefined)
 
@@ -203,16 +213,6 @@ export function parseCatalog(kind: CatalogKind, data: unknown): CatalogEntry[] {
 }
 
 export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
-  // 宿主分支（2026-11-25 用户："技能与工具不是做成本地目录吗?"）：技能行 =
-  // **本地技能目录**——shim 的 getOfficialSkills 从 `pi_skills_search` 回答
-  // （hermes `optional-skills/` 的随包复制：22 分类 / 139 技能，见
-  // src-tauri/src/pi_skills_catalog.rs），安装/卸载也走本地 IPC。这里不再拉
-  // hermes 公共远端快照——那些行在本宿主不可安装（hermes hub 才认的标识）。
-  // 插件目录（kind === 'plugins'）仍走下方公共快照。
-  if (kind === 'skills') {
-    return []
-  }
-
   // Bound inactivity, not total transfer time: a large skills snapshot can
   // take minutes on a healthy slow connection. Headers and each body chunk
   // get the same deadline; an actually stalled download still terminates.
@@ -296,18 +296,40 @@ const catalogQuery = (kind: CatalogKind) =>
     retry: false
   })
 
-export function useCatalog(kind: CatalogKind) {
+export function useCatalog(kind: CatalogKind, wanted = true) {
   return useQuery({
     ...catalogQuery(kind),
     // A failed catalog stays parked across remounts (tab switches) until the
-    // user explicitly chooses Try again.
-    enabled: query => query.state.status !== 'error'
+    // user explicitly chooses Try again. A page that lists only what is installed never asks.
+    enabled: query => wanted && query.state.status !== 'error'
   })
 }
 
 /** Warm a catalog while the browser is idle so switching tabs doesn't pay the fetch + parse. */
 export function prefetchCatalogWhenIdle(kind: CatalogKind) {
-  const id = requestIdleCallback(() => void queryClient.prefetchQuery(catalogQuery(kind)), { timeout: 5_000 })
+  const prefetch = () => void queryClient.prefetchQuery(catalogQuery(kind))
 
-  return () => cancelIdleCallback(id)
+  if (typeof window.requestIdleCallback === 'function') {
+    let cancelled = false
+
+    const id = window.requestIdleCallback(() => {
+      if (!cancelled) {
+        prefetch()
+      }
+    }, { timeout: 5_000 })
+
+    return () => {
+      cancelled = true
+
+      if (typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(id)
+      }
+    }
+  }
+
+  const id = window.setTimeout(prefetch, 0)
+
+  return () => {
+    window.clearTimeout(id)
+  }
 }

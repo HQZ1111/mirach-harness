@@ -9,16 +9,16 @@ import { DisclosureCaret } from '@/hermes-mirror/components/ui/disclosure-caret'
 import { GlyphSpinner } from '@/hermes-mirror/components/ui/glyph-spinner'
 import { SidebarGroup, SidebarGroupContent } from '@/hermes-mirror/components/ui/sidebar'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
-import { deleteCronJob, getCronJobRuns, pauseCronJob, resumeCronJob, type SessionInfo } from '@/hermes-shim/hermes'
+import { deleteCronJob, getCronJobRuns, pauseCronJob, resumeCronJob, type SessionInfo } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { fmtDayTime, relativeTime } from '@/hermes-shim/lib/time'
-import { cn } from '@/hermes-shim/lib/utils'
+import { fmtDayTime, relativeTime } from '@/hermes-mirror/lib/time'
+import { cn } from '@/hermes-mirror/lib/utils'
 import { confirm } from '@/hermes-shim/store/confirm'
 import { updateCronJobs } from '@/hermes-mirror/store/cron'
 import { $changeEventsAvailable, $cronChangeTick } from '@/hermes-mirror/store/live-sync'
-import { notify, notifyError } from '@/hermes-shim/store/notifications'
-import { $selectedStoredSessionId } from '@/hermes-shim/store/session'
-import type { CronJob } from '@/hermes-mirror/types/hermes'
+import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { $selectedStoredSessionId } from '@/hermes-mirror/store/session'
+import type { CronJob } from '@/hermes-mirror/types/cron'
 
 import { jobState, jobTitle, nextRunOverdueMs, STATE_DOT } from '../../cron/job-state'
 import { isCronRunRow, openCronRun, reconcileCronRunVerdicts } from '../../cron/open-cron-run'
@@ -102,7 +102,7 @@ export function SidebarCronJobsSection({
   const [triggeringJobIds, setTriggeringJobIds] = useState<ReadonlySet<string>>(() => new Set())
   const triggerControllerRef = useRef<CronTriggerController | null>(null)
 
-  // eslint-disable-next-line no-restricted-syntax -- controller mount identity, not an atom mirror
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- controller mount identity, not an atom mirror
   useEffect(() => {
     const controller = createCronTriggerController((jobId, running) => {
       if (triggerControllerRef.current !== controller) {
@@ -362,7 +362,7 @@ function CronJobSidebarRow({
             <SidebarRowBody
               aria-expanded={expanded}
               aria-label={expanded ? c.hideRuns : c.showRuns}
-              className="focus-visible:bg-(--chrome-action-hover) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="focus-visible:bg-(--chrome-action-hover) focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40"
               onClick={onTogglePeek}
             >
               <SidebarRowLead>
@@ -477,7 +477,7 @@ function CronJobSidebarRuns({
               // closed (watchdog kill / crash) opens view-only (#88443).
               <button
                 className={cn(
-                  'truncate rounded-md px-1.5 py-0.5 text-left text-[0.6875rem] tabular-nums focus-visible:bg-(--chrome-action-hover) focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                  'truncate rounded-md px-1.5 py-0.5 text-left text-[0.6875rem] tabular-nums focus-visible:bg-(--chrome-action-hover) focus-visible:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40',
                   run.id === selectedSessionId
                     ? 'bg-(--ui-row-active-background) text-foreground'
                     : 'text-(--ui-text-secondary) hover:bg-(--chrome-action-hover) hover:text-foreground'

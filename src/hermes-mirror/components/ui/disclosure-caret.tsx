@@ -1,19 +1,34 @@
-import { Codicon, type CodiconProps } from './codicon'
-import { cn } from '@/lib/utils'
+import { Codicon, type CodiconProps } from '@/hermes-mirror/components/ui/codicon'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 interface DisclosureCaretProps extends Omit<CodiconProps, 'name'> {
   open: boolean
+  /** Override the caret's rotation timing (tool drawers use the drawer curve). */
+  durationMs?: number
+  /** Easing for the rotation, e.g. the tool drawer's `cubic-bezier`. */
+  ease?: string
+  /** No rotation transition at all (reduced motion / animations paused). */
+  instant?: boolean
 }
 
 // Chrome caret for collapsible sections: points right when closed (▶),
 // rotates to point down (▼) when open. Override `className` to layer
 // hover/opacity styling; twMerge resolves transition conflicts.
-export function DisclosureCaret({ className, open, size = '0.75rem', ...props }: DisclosureCaretProps) {
+export function DisclosureCaret({ className, durationMs, ease, instant, open, size = '0.75rem', ...props }: DisclosureCaretProps) {
+  const style =
+    instant || durationMs !== undefined || ease
+      ? {
+          transitionDuration: instant ? '0ms' : `${durationMs ?? 150}ms`,
+          transitionTimingFunction: instant ? 'linear' : ease
+        }
+      : undefined
+
   return (
     <Codicon
       className={cn('shrink-0 transition-transform duration-150', open && 'rotate-90', className)}
       name="chevron-right"
       size={size}
+      style={style}
       {...props}
     />
   )

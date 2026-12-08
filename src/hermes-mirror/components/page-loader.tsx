@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 
 import { Loader } from '@/hermes-mirror/components/ui/loader'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 interface PageLoaderProps extends Omit<ComponentProps<'div'>, 'children'> {
   label?: string

@@ -1,12 +1,12 @@
 import { fileUrlToNativePath, LOCAL_CONNECTION_ID } from '@hermes/shared'
 
 import { capabilityScoped, hermesApi, type OwnerScope, sessionFileOwnerScope } from '@/hermes-mirror/api/client'
-import type { MirachConnection } from '@/hermes-mirror/global'
-import { translateNow } from '@/i18n'
+import type { HermesConnection } from '@/hermes-mirror/global'
+import { translateNow } from '@/hermes-mirror/i18n'
 import { desktopFsCacheKey, isReadFileErrorResult, readDesktopFileDataUrl } from '@/hermes-mirror/lib/desktop-fs'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { LruCache } from '@/hermes-mirror/lib/lru-cache'
-import { capitalize } from '@/lib/text'
+import { capitalize } from '@/hermes-mirror/lib/text'
 import { notify, notifyError } from '@/hermes-mirror/store/notifications'
 import { $connection } from '@/hermes-mirror/store/session'
 
@@ -155,7 +155,7 @@ export async function resolveMediaDisplaySrc(path: string, owner?: OwnerScope): 
     hostHas('nativeHostFiles') &&
     window.hermesDesktop?.readFileDataUrl
   ) {
-    const dataUrl = await window.hermesDesktop.readFileDataUrl?.(filePathFromMediaPath(path))
+    const dataUrl = await window.hermesDesktop.readFileDataUrl(filePathFromMediaPath(path))
 
     if (isReadFileErrorResult(dataUrl)) {
       throw new Error(dataUrl.message || `Media file read failed: ${dataUrl.error}`)
@@ -184,7 +184,7 @@ export async function resolveMediaDisplaySrc(path: string, owner?: OwnerScope): 
     return mediaExternalUrl(path)
   }
 
-  const dataUrl = await window.hermesDesktop.readFileDataUrl?.(filePathFromMediaPath(path))
+  const dataUrl = await window.hermesDesktop.readFileDataUrl(filePathFromMediaPath(path))
 
   if (isReadFileErrorResult(dataUrl)) {
     throw new Error(dataUrl.message || `Media file read failed: ${dataUrl.error}`)
@@ -204,7 +204,7 @@ export interface MediaImageDimensions {
 // of reserving a frame that collapses again.
 const imageDimensions = new LruCache<string, 'broken' | MediaImageDimensions>(512)
 
-export function mediaImageKey(path: string, connection: MirachConnection | null, owner?: OwnerScope): string {
+export function mediaImageKey(path: string, connection: HermesConnection | null, owner?: OwnerScope): string {
   // File reads ignore URL query/fragment, but callers can use them to identify
   // a new revision. Keep them in the geometry key while joining proven aliases.
   const revision = /^file:/i.test(path) ? (path.match(/[?#].*$/)?.[0] ?? '') : ''

@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 
 import { PanelEmpty } from '@/hermes-mirror/app/overlays/panel'
 import { Button } from '@/hermes-mirror/components/ui/button'
-import { type ProfileScope, testMcpServer } from '@/hermes-shim/hermes'
+import { type ProfileScope, testMcpServer } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { PROBE_TTL_MS } from '@/hermes-mirror/lib/mcp-probe-cache'
 

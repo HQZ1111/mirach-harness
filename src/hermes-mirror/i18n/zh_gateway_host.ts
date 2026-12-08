@@ -4,9 +4,9 @@ import type { GatewayHostTranslations } from './types_gateway_host'
 export const zhGatewayHost: GatewayHostTranslations = {
   unavailableTitle: '网关设置不可用',
   unavailableDesc: '桌面 IPC 桥未暴露网关设置。',
-  webappHostTitle: 'Mirach 主机',
+  webappHostTitle: 'Hermes 主机',
   webappHostDesc:
-    'Webapp 始终运行在提供它的 Mirach 主机上。下方已保存的连接是这台机器的列表，与 Mirach Desktop 应用共享；其他网关通过此主机访问。',
+    'Webapp 始终运行在提供它的 Hermes 主机上。下方已保存的连接是这台机器的列表，与 Hermes Desktop 应用共享；其他网关通过此主机访问。',
   webappOauthPaste: {
     title: '完成登录',
     description: '如果登录标签页停在无法打开的地址（此浏览器不在网关所在的机器上），请将该地址粘贴到这里。',
@@ -16,7 +16,7 @@ export const zhGatewayHost: GatewayHostTranslations = {
   },
   webAccess: {
     title: '网页访问',
-    intro: '用手机或其他电脑，以你的 Nous 账户登录并打开这台电脑上的 Mirach。登录的人可以在这台电脑上运行命令。',
+    intro: '用手机或其他电脑，以你的 Nous 账户登录并打开这台电脑上的 Hermes。登录的人可以在这台电脑上运行命令。',
     failed: '无法更改网页访问',
     running: '运行中',
     stopped: '已停止',
@@ -24,7 +24,7 @@ export const zhGatewayHost: GatewayHostTranslations = {
     stopping: '正在停止',
     restartNeeded: '需要重启',
     unavailable: '不可用',
-    notRunningDetail: '启动后即可从其他设备打开 Mirach。',
+    notRunningDetail: '启动后即可从其他设备打开 Hermes。',
     needsNous: '请先在“提供商”中登录你的 Nous 账户。',
     runningLan: '在同一网络中的设备上打开此地址。',
     runningPublic: '通过你的网址提供服务。',
@@ -52,6 +52,9 @@ export const zhGatewayHost: GatewayHostTranslations = {
     lanUnencrypted: '连接未加密：同一网络中的其他人可能读取你发送和接收的内容。',
     noLan: '这台电脑没有其他设备可以访问的网络地址。',
     modePublic: '我自己的网址',
-    modePublicDetail: port => `你已有的 HTTPS 地址（例如 Tailscale Serve 或隧道），并转发到 http://127.0.0.1:${port}。`
+    modePublicDetail: port => `你已有的 HTTPS 地址（例如 Tailscale Serve 或隧道），并转发到 http://127.0.0.1:${port}。`,
+    multiAccount: providers =>
+      `通过 ${providers} 登录可能允许多个账户进入。每个登录的人都以你的身份操作，使用相同的聊天、记忆、智能体和终端。请为每个人提供独立的配置文件或 Hermes 实例。`,
+    multiAccountDocs: '每个 Hermes 只有一个所有者'
   }
 }

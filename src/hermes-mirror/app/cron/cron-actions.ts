@@ -1,4 +1,4 @@
-import { type CronJob, getApiRequestConnection, getCronJobs, triggerCronJob } from '@/hermes-shim/hermes'
+import { type CronJob, getApiRequestConnection, getCronJobs, triggerCronJob } from '@/hermes-mirror/hermes'
 import {
   beginCronJobsAction,
   beginCronJobsRequest,
@@ -18,7 +18,7 @@ export interface CronMutationRefreshResult<T> extends CronTriggerRefreshResult {
   value: T | null
 }
 
-function cronRequestScope(profile: string): string {
+export function cronRequestScope(profile: string): string {
   return `${getApiRequestConnection() ?? ''}\u0000${profile}`
 }
 

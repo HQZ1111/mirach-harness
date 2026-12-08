@@ -9,16 +9,17 @@ import {
   Button,
   cn,
   Codicon,
-  ComposerBar,
-  ComposerSend,
+  composerInputBacking,
+  composerSurfaceRing,
+  GHOST_ICON_BTN,
   GlyphSpinner,
+  PRIMARY_ICON_BTN,
   relativeTime,
   Tip,
-  useI18n,
+  useI18n
 } from '@hermes/plugin-sdk'
 import { type ComponentProps, type FormEvent, type ReactNode, useLayoutEffect, useReducer, useSyncExternalStore } from 'react'
 
-import { useUserAvatar } from '@/lib/user-avatar'
 import type { GroupReasonMessages } from './group-reason-locales'
 import { groupReasonText } from './group-reason-text'
 import { busyAt, type BusyMember, formatElapsed, isBusyStatus, type MemberStatus, type RoomCycle } from './group-room-status'
@@ -173,44 +174,49 @@ export function MemberStatusChip({ avatar, badge, labels, name, phase, status: g
   </Tip>
 }
 
-/** Avatar column width shared by message, typing and notice rows, so every body starts on one edge.
- *  2026-11-26 用户："头像的大小都对吗？对话显示和正常对话一下啊"——与主 thread
- *  的身份头像同尺寸（40px，`h-[40px]` 名字行中线对齐）。 */
-export const ROOM_AVATAR_SIZE = 40
-/** 绝对 px（不是 Tailwind 的 rem 档位）：宿主根字号 15px 时 `size-10` 只有
- *  37.5px，与主 thread 的 40px 头像不一致（2026-11-26 实测）。 */
-const AVATAR_COLUMN = 'w-[40px] shrink-0'
-/** 名字行高度 = 头像直径：名字中线与头像中线对齐（主 thread 同款）。 */
-const IDENTITY_ROW = 'h-[40px]'
+/** Avatar column width shared by message, typing and notice rows, so every body starts on one edge. */
+export const ROOM_AVATAR_SIZE = 28
+const AVATAR_COLUMN = 'w-7 shrink-0'
 
-/** One transcript row: avatar, name and time over the body, like a chat thread. Members'
- *  bodies read like the main thread's assistant answer (bare markdown); the user's own body
- *  sits in the main thread's user bubble (`--dt-user-bubble` fill, transcript hairline). */
-export function RoomMessage({ actions, author, avatar, badge, children, isUser = false, timestampMs }: {
-  actions?: ReactNode; author?: ReactNode; avatar?: ReactNode; badge?: ReactNode; children: ReactNode; isUser?: boolean; timestampMs?: number
+/** One transcript row matching regular chat: the human user's bubble sits right-aligned
+ *  (identical to regular chat's `.composer-human-message` with no left avatar gutter), while
+ *  bots sit left-aligned with their circular orb avatar, display name, `@handle`, and bare
+ *  markdown prose. */
+export function RoomMessage({ actions, author, avatar, badge, children, handle, isUser = false, timestampMs }: {
+  actions?: ReactNode; author?: ReactNode; avatar?: ReactNode; badge?: ReactNode; children: ReactNode; handle?: string; isUser?: boolean; timestampMs?: number
 }) {
   const { locale } = useI18n()
-  const userAvatar = useUserAvatar()
-  const face = avatar ?? (isUser
-    ? <img alt="" className="size-[40px] rounded-full object-cover" draggable={false} src={userAvatar} />
-    : null)
+  const timeNode = typeof timestampMs === 'number' && Number.isFinite(timestampMs)
+    ? <time className="shrink-0 text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)" dateTime={new Date(timestampMs).toISOString()}>{relativeTime(timestampMs, undefined, locale)}</time>
+    : null
 
-  // 与主对话一致：AI 在左（头像外侧左缘），用户在右（头像外侧右缘）。
-  // 名字行 **h-10 + items-center**，与 40px 头像中线对齐；用户的名字/时间
-  // 靠内容右缘，操作（悬停回复）移到最左——此前 `ml-auto` 把名字顶到了
-  // 左边（2026-11-26 用户："local-user ... 在左边吗？"）。
-  return <div className={cn('group/room-message flex items-start gap-2.5 py-2', isUser && 'flex-row-reverse')} data-room-message={isUser ? 'user' : 'member'}>
-    <div className={cn(AVATAR_COLUMN, isUser && 'flex justify-end')}>{face}</div>
-    <div className={cn('min-w-0 flex-1', isUser && 'flex flex-col items-end')}>
-      <div className={cn('flex w-full items-center gap-2', IDENTITY_ROW, isUser && 'justify-end')}>
-        {author && <span className="truncate text-[12px] leading-[18px] text-muted-foreground">{author}</span>}
+  if (isUser) {
+    return <div className="group/room-message flex flex-col items-end py-2.5" data-room-message="user">
+      <div className="mb-1 flex max-w-[min(100%,max(23.75rem,60%))] items-center justify-end gap-1.5" data-room-message-meta="">
+        {actions && <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/room-message:opacity-100 focus-within:opacity-100" data-room-message-actions="">{actions}</div>}
+        {author && <span className="truncate text-[length:calc(0.75rem*var(--conversation-meta-scale,1))] leading-[calc(1rem*var(--conversation-meta-scale,1))] font-medium text-(--ui-text-tertiary)">{author}</span>}
         {badge}
-        {typeof timestampMs === 'number' && Number.isFinite(timestampMs) &&
-          <time className="shrink-0 text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)" dateTime={new Date(timestampMs).toISOString()}>{relativeTime(timestampMs, undefined, locale)}</time>}
-        {actions && <div className={cn('flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/room-message:opacity-100 focus-within:opacity-100', isUser ? 'order-first mr-auto' : 'ml-auto')}>{actions}</div>}
+        {timeNode}
       </div>
-      <div className={cn(ROOM_TEXT_SCALE, 'wrap-anywhere min-w-0 text-pretty text-[length:var(--conversation-text-font-size)] leading-(--dt-line-height) text-foreground [&_pre]:whitespace-pre-wrap',
-        isUser && 'w-fit max-w-full rounded-[24px] border border-(--stroke-soft) bg-(--dt-user-bubble) px-4 py-3 text-left')} data-selectable-text="true" dir="auto">
+      <div className={cn(ROOM_TEXT_SCALE, 'composer-human-message wrap-anywhere w-fit max-w-[min(100%,max(23.75rem,60%))] min-w-0 rounded-xl border border-(--ui-stroke-tertiary) bg-(--dt-user-bubble) px-3 py-2 text-left text-pretty text-[length:var(--conversation-text-font-size)] leading-(--dt-line-height) text-foreground [&_pre]:whitespace-pre-wrap')} data-selectable-text="true" dir="auto">
+        {children}
+      </div>
+    </div>
+  }
+
+  const showHandle = Boolean(handle && typeof author === 'string' && author.trim().toLowerCase() !== handle.trim().toLowerCase() && !author.includes(`@${handle}`))
+
+  return <div className="group/room-message flex items-start gap-3 py-2.5" data-room-message="member">
+    <div className={cn(AVATAR_COLUMN, 'mt-0.5')}>{avatar}</div>
+    <div className="min-w-0 flex-1">
+      <div className="flex min-h-5 items-center gap-2" data-room-message-meta="">
+        {author && <span className="truncate text-[0.8125rem] font-semibold text-foreground" data-room-speaker-name="">{author}</span>}
+        {showHandle && <span className="shrink-0 text-xs text-(--ui-text-tertiary)" data-room-speaker-handle="">@{handle}</span>}
+        {badge}
+        {timeNode}
+        {actions && <div className="ml-auto flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/room-message:opacity-100 focus-within:opacity-100" data-room-message-actions="">{actions}</div>}
+      </div>
+      <div className={cn(ROOM_TEXT_SCALE, 'wrap-anywhere mt-1 min-w-0 text-pretty text-[length:var(--conversation-text-font-size)] leading-(--dt-line-height) text-foreground [&_pre]:whitespace-pre-wrap')} data-selectable-text="true" dir="auto">
         {children}
       </div>
     </div>
@@ -219,9 +225,9 @@ export function RoomMessage({ actions, author, avatar, badge, children, isUser =
 
 /** A one-line notice in the transcript (a failed turn, Stop), on the message rows' left edge. */
 export function RoomNoticeRow({ avatar, children, kind }: { avatar?: ReactNode; children: ReactNode; kind: string }) {
-  return <div className="flex min-w-0 items-center gap-3 overflow-hidden py-1" data-room-notice={kind}>
+  return <div className="flex min-w-0 items-center gap-3 py-1" data-room-notice={kind}>
     <div className={cn(AVATAR_COLUMN, 'flex justify-end')}>{avatar}</div>
-    <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs">{children}</div>
+    <div className="flex min-w-0 flex-1 items-center gap-2 text-[length:calc(0.75rem*var(--conversation-meta-scale,1))] leading-[calc(1rem*var(--conversation-meta-scale,1))]">{children}</div>
   </div>
 }
 
@@ -241,13 +247,13 @@ export function RoomTypingRow({ avatar, labels, name, status: given }: {
   const status = useShownStatus(given) as ReturnType<typeof busyAt>  // a busy member always resolves busy
   const line = status.tool ? fill(labels.typingTool, { name, tool: status.tool }) : fill(labels.typing, { name })
 
-  return <div className="flex items-start gap-2.5 py-2" data-room-typing={status.kind}>
-    <div className={AVATAR_COLUMN}>{avatar}</div>
+  return <div className="flex items-start gap-3 py-2" data-room-typing={status.kind}>
+    <div className={cn(AVATAR_COLUMN, 'mt-0.5')}>{avatar}</div>
     <Tip label={line}><div className="inline-flex min-w-0 items-center gap-2 rounded-2xl bg-(--ui-bg-quaternary) px-3 py-1.5">
       <span aria-hidden="true" className="inline-flex shrink-0 gap-1">
         {[0, 160, 320].map(delay => <span className="size-1.5 animate-pulse rounded-full bg-(--ui-text-secondary)" key={delay} style={{ animationDelay: `${delay}ms` }} />)}
       </span>
-      <span className={cn('min-w-0 truncate text-xs tabular-nums', status.kind === 'stalled' ? STATUS_TONE.stalled : 'text-(--ui-text-secondary)')}>
+      <span className={cn('min-w-0 truncate text-[length:calc(0.75rem*var(--conversation-meta-scale,1))] leading-[calc(1rem*var(--conversation-meta-scale,1))] tabular-nums', status.kind === 'stalled' ? STATUS_TONE.stalled : 'text-(--ui-text-secondary)')}>
         {`${name} · ${memberStatusText(status, labels)}`}
       </span>
     </div></Tip>
@@ -285,12 +291,10 @@ export function RoomHeader({ backLabel, children, onBack, onStop, onTitle, stopD
   backLabel?: string; children?: ReactNode; onBack?: () => void; onStop?: () => void; onTitle?: () => void
   stopDisabled?: boolean; stopLabel: string; title: ReactNode; titleExpanded?: boolean; titleLabel?: string; trailing?: ReactNode; working: boolean
 }) {
-  // Title row = full pane width on the host content line (`--rail-gutter`), so
-  // the room title sits on the same X/Y as the other panes' tab labels:
-  // tab strip is 75px and its label is centered (37.5px); pt-6 = 22.5px puts
-  // the 30px title row center on that line. Roster chips stay in the centered
-  // transcript column (max-w-3xl).
-  return <header className="shrink-0 border-b border-(--ui-stroke-secondary) pb-2.5 pe-4 ps-[var(--rail-gutter)] pt-6">
+  // Inner column matches the transcript and composer so every edge aligns with regular chat;
+  // right padding keeps room for Simple mode's floating top-right panel toggle.
+  return <header className="shrink-0 border-b border-(--ui-stroke-secondary) px-4 pb-2.5 pt-2 pr-12" data-room-header="">
+    <div className="mx-auto flex w-full max-w-[var(--portal-conversation-column,48rem)] min-w-0 flex-col gap-2" data-room-header-inner="">
     <div className="flex min-w-0 items-center gap-1">
       {onBack && <Tip label={backLabel}>
         <Button aria-label={backLabel} className="text-(--ui-text-tertiary)" onClick={onBack} size="icon-sm" variant="ghost"><Codicon name="arrow-left" /></Button>
@@ -302,14 +306,15 @@ export function RoomHeader({ backLabel, children, onBack, onStop, onTitle, stopD
           </Button>
         </Tip>
         : <h2 className="min-w-0 flex-1 truncate px-1 text-[0.9375rem] font-semibold text-foreground">{title}</h2>}
-      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5" data-room-header-actions="">
         {working && onStop && <Tip label={stopLabel}>
           <Button aria-label={stopLabel} className="text-(--ui-accent)" disabled={stopDisabled} onClick={onStop} size="icon-sm" variant="ghost"><Codicon name="debug-stop" /></Button>
         </Tip>}
         {trailing}
       </div>
     </div>
-    {children && <div className="mx-auto mt-2 flex w-full max-w-[max(330px,calc(100cqw_-_176px))] min-w-0 flex-col gap-2">{children}</div>}
+    {children}
+    </div>
   </header>
 }
 
@@ -318,45 +323,53 @@ export function AvatarStack({ avatars, max = 4 }: { avatars: { key: string; node
   const shown = avatars.slice(0, max)
 
   return <span className="inline-flex shrink-0 items-center -space-x-1.5" data-avatar-stack="">
-    {shown.map(({ key, node }) => <span className="rounded-full ring-2 ring-(--ui-bg-primary,var(--dt-background))" key={key}>{node}</span>)}
+    {shown.map(({ key, node }) => <span className="inline-flex shrink-0 overflow-hidden rounded-full ring-2 ring-(--ui-bg-primary,var(--dt-background))" key={key}>{node}</span>)}
     {avatars.length > max && <span className="pl-2.5 text-[0.625rem] text-(--ui-text-tertiary)">+{avatars.length - max}</span>}
   </span>
 }
 
-/** The main composer's surface around a plugin input. 2026-11-23: this is the
- *  HOST's actual `ComposerBar` + `ComposerSend` (same components as the session
- *  composer), not a lookalike — the room input must feel identical to "my input
- *  box". `attach` renders straight into the surface grid: its parts pick
- *  `ROOM_COMPOSER_AREAS` (the attach button, the pending-file chips). */
-export function RoomComposer({ above, aboveSurface, attach, canSend, children, onSubmit, sendLabel, status, ...form }: {
+/** The main composer's surface around a plugin input: ring, fill, ghost attach on the left,
+ *  the round primary send on the right. Enter sends (the input owns that). `attach` renders
+ *  straight into the surface grid: its parts pick `ROOM_COMPOSER_AREAS` (the attach button,
+ *  the pending-file chips). */
+export function RoomComposer({ above, attach, canSend, children, onSubmit, sendLabel, status, ...form }: {
   above?: ReactNode; attach?: ReactNode; canSend: boolean; children: ReactNode; onSubmit: () => void; sendLabel: string
   /** The room's slim status strip (round, who works), docked on the surface's top edge. */
   status?: ReactNode
-  /** Rows that belong above the composer **surface** itself (回复引用条). 用户
-   *  2026-11-26："正在回复 ... 怎么不在输入框上面，跑输入框里面了"——上游把
-   *  它放在 surface 的 reply 行，宿主按用户口径移到卡外（与轮次状态同层）。 */
-  aboveSurface?: ReactNode
 } & Omit<ComponentProps<'form'>, 'onSubmit'>) {
-  return <form {...form} className={cn('pb-4 pt-1 md:pb-6', form.className)} onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit() }}>
-    {/* 轮次状态（已结束/进行中）在输入卡**上面**——用户 2026-11-23：
-        "群聊的输入框里面有个已结束，这个提示应该在输入框的上面"。 */}
+  return <form {...form} className={cn('pb-3 pt-1', form.className)} data-room-composer="" onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit() }}>
     {status}
-    {aboveSurface ? <div className="min-w-0 px-2 pb-1.5">{aboveSurface}</div> : null}
-    <ComposerBar>
-      {above ? <div className="min-w-0">{above}</div> : null}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 [grid-template-areas:'files_files_files''input_input_input''attach_._send']">
+    <div className={cn('relative isolate rounded-2xl', composerSurfaceRing)} data-room-composer-surface="" data-slot="room-composer-surface">
+      <span aria-hidden className="portal-composer-edge hidden" data-room-composer-edge="" />
+      <div aria-hidden className={composerInputBacking} />
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-(--composer-control-gap) gap-y-1 px-(--composer-surface-pad-x) py-(--composer-surface-pad-y) [grid-template-areas:'reply_reply_reply''files_files_files''attach_input_send']" data-room-composer-grid="">
+        {above && <div className="min-w-0 [grid-area:reply]" data-room-reply-slot="">{above}</div>}
         {attach}
         <div className="min-w-0 [grid-area:input]">{children}</div>
         <Tip label={sendLabel}>
-          <ComposerSend aria-label={sendLabel} className="[grid-area:send]" disabled={!canSend} idle={!canSend} streaming={false} type="submit" />
+          <Button aria-label={sendLabel} className={cn(PRIMARY_ICON_BTN, 'room-composer-send mb-1 [grid-area:send]')} disabled={!canSend} type="submit">
+            <span aria-hidden="true" className="room-composer-send-label hidden min-w-0 truncate">{sendLabel}</span>
+            <Codicon className="room-composer-send-icon-classic" name="arrow-up" size="0.875rem" />
+            <Codicon className="room-composer-send-icon-portal hidden" name="newline" size="1rem" />
+          </Button>
         </Tip>
       </div>
-    </ComposerBar>
+    </div>
   </form>
 }
 
 /** Where an attachment control sits inside a `RoomComposer` surface. */
-export const ROOM_COMPOSER_AREAS = { button: '[grid-area:attach]', files: 'min-w-0 [grid-area:files]' } as const
+export const ROOM_COMPOSER_AREAS = { button: 'mb-1 [grid-area:attach]', files: 'min-w-0 [grid-area:files]' } as const
+
+/** The ghost `+` the main composer uses for attachments. */
+export function RoomAttachButton({ disabled, label, onClick }: { disabled?: boolean; label: string; onClick: () => void }) {
+  return <Tip label={label}>
+    <Button aria-label={label} className={GHOST_ICON_BTN} disabled={disabled} onClick={onClick} size="icon" type="button" variant="ghost">
+      <Codicon name="add" size="0.875rem" />
+    </Button>
+  </Tip>
+}
+
 /** `Replying to Ada: first line…` above the composer, dismissible. */
 export function RoomReplyChip({ cancelLabel, label, onCancel, quote }: { cancelLabel: string; label: string; onCancel: () => void; quote?: string }) {
   return <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-(--chrome-action-hover) px-2 py-1 text-[0.6875rem]" data-room-reply="">
@@ -367,8 +380,6 @@ export function RoomReplyChip({ cancelLabel, label, onCancel, quote }: { cancelL
   </div>
 }
 
-/** Borderless input inside a `RoomComposer` surface — same geometry as the main
- *  composer's textarea (host `ComposerPrimitive.Input`): 40px min height, 14px
- *  text, no padding, no border. */
+/** Borderless input inside a `RoomComposer` surface (the surface owns the ring). */
 export const ROOM_COMPOSER_INPUT_CLASS =
-  `${ROOM_TEXT_SCALE} !border-transparent !bg-transparent !shadow-none max-h-40 min-h-(--composer-input-min-height) w-full resize-none p-0 text-[length:var(--conversation-text-font-size)] leading-[20px] outline-none placeholder:text-(--text-4)`
+  `${ROOM_TEXT_SCALE} !border-transparent !bg-transparent !shadow-none min-h-(--composer-input-min-height) px-1 py-1 text-[length:var(--conversation-text-font-size)] leading-(--dt-line-height) placeholder:text-(--ui-text-tertiary)`

@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { useState } from 'react'
 
-import { Codicon } from './codicon'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -12,7 +12,7 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
   ContextMenuTrigger
-} from './context-menu'
+} from '@/hermes-mirror/components/ui/context-menu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,7 +23,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
-} from './dropdown-menu'
+} from '@/hermes-mirror/components/ui/dropdown-menu'
 
 // One place to define a set of actions and get BOTH a kebab dropdown and a
 // matching right-click context menu — so a row's ⋯ menu and its right-click menu

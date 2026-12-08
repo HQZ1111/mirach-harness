@@ -26,6 +26,7 @@ import { enModelSettings } from './en_model_settings'
 import { enNotices } from './en_notices'
 import { enNotifications } from './en_notifications'
 import { enOnboarding } from './en_onboarding'
+import { enPersonalities } from './en_personalities'
 import { enPluginPreviewAccess } from './en_plugin_preview_access'
 import { enPluginUpdate } from './en_plugin_update'
 import { enPluginUpdateAll } from './en_plugin_update_all'
@@ -36,9 +37,12 @@ import { enSharedMetrics } from './en_shared_metrics'
 import { enThemePicker } from './en_theme_picker'
 import { enUninstallSection } from './en_uninstall_section'
 import { enUpdateChannel } from './en_update_channel'
+import { enUpdateWait } from './en_update_wait'
+import { simplifiedAgentsCopy } from './simplified-agents'
 import type { Translations } from './types'
 
 export const en: Translations = {
+  simplifiedAgents: simplifiedAgentsCopy['en'],
   externalOpenFailed: enExternalOpenFailed,
   sharedMetrics: enSharedMetrics,
   sandbox: enSandbox,
@@ -77,12 +81,9 @@ export const en: Translations = {
 
     card: {
       kindManaged: 'Managed',
-      kindCatalog: 'MCP · Catalog',
       kindCustom: 'MCP · Custom',
       kindPlugin: (plugin: string) => `MCP · Plugin ${plugin}`,
-      inCatalog: 'In the Mirach catalog',
-      hostedTwin: 'Managed version available',
-      alsoLocal: 'Also runs on this device',
+      inCatalog: 'In the Hermes catalog',
       open: (name: string) => `Open ${name}`,
       turnServerOn: (name: string) => `Turn ${name} on`,
       turnServerOff: (name: string) => `Turn ${name} off`,
@@ -111,7 +112,6 @@ export const en: Translations = {
       verb: {
         authenticate: 'Authenticate',
         connect: 'Connect',
-        install: 'Install',
         openLogs: 'Open logs',
         reconnect: 'Reconnect',
         stopWaiting: 'Stop waiting',
@@ -130,7 +130,7 @@ export const en: Translations = {
       loading: 'Reading the catalog and the servers on this computer',
       emptyTitle: 'No apps here yet. Add a server on this computer to get started.',
       noMatchTitle: 'No matching apps',
-      noMatchBody: 'Nothing here matches. Point Mirach at your own MCP server to add it.',
+      noMatchBody: 'Nothing here matches. Point Hermes at your own MCP server to add it.',
       clearSearch: 'Clear the search',
       hostedFailedTitle: 'Could not reach the hosted apps.',
       hostedFailedBody: 'The servers on this computer are unaffected and still running. Nothing was turned off.',
@@ -144,7 +144,7 @@ export const en: Translations = {
       managedUnavailable: 'Managed apps are not available for this account yet.',
       writeFailed: 'That change was not saved.',
       refreshFailed: 'The tool list was not refreshed.',
-      disconnectNoAccount: 'Mirach has no account to disconnect here. Refresh the page and try again.',
+      disconnectNoAccount: 'Hermes has no account to disconnect here. Refresh the page and try again.',
       disconnectRefused:
         'Nous could not remove this sign-in right now. Turn the app off with the switch instead, or try again later.'
     },
@@ -186,24 +186,18 @@ export const en: Translations = {
     dialog: {
       disconnect: 'Disconnect',
       disconnectTitle: (name: string) => `Disconnect ${name}?`,
-      disconnectBody: 'Mirach stops acting as this account. You can connect again at any time.',
+      disconnectBody: 'Hermes stops acting as this account. You can connect again at any time.',
       menuRefreshTools: 'Refresh tools',
       moreActions: 'More actions',
       removeServerTitle: (name: string) => `Remove ${name}?`,
       removeServerBody: 'The entry leaves mcp.json on this computer. Nothing else is deleted.',
-      appSwitch: (name: string) => `Mirach can use ${name}`,
-      waysTitle: (name: string) => `Where ${name} runs`,
-      wayNotConnected: (name: string) => `Not connected yet. Sign in to ${name} in your browser.`,
-      wayHosted: 'Managed',
-      bothOn: (name: string) => `Both are on, so Mirach sees every ${name} tool twice.`,
-      turnOffLocal: 'Turn off the local server',
+      appSwitch: (name: string) => `Hermes can use ${name}`,
       providedByPlugin: (plugin: string) => `Provided by plugin ${plugin}`,
       openPlugins: 'Open the Plugins tab',
-      // Verbatim, by decision of the design of record.
       nousLine: 'Nous apps follow your account, not the profile.',
       rulesReadOnly: 'Rules cannot be changed right now.',
       rulesAppOff: (name: string) => `Turn ${name} on to change its tools.`,
-      rulesSignIn: 'Sign in to change what Mirach may do here.',
+      rulesSignIn: 'Sign in to change what Hermes may do here.',
       orgNote: (count: number) => `Your organisation turned ${count} tools off.`,
       orgLink: 'Open the connectors admin',
       connectEnded: 'The sign-in did not finish.',
@@ -218,9 +212,8 @@ export const en: Translations = {
 
     tools: {
       title: 'Tools',
-      notInstalledBody: 'Install it on this device to see the tools it brings.',
-      summaryTitle: (name: string) => `What Mirach may do with ${name}`,
-      summaryPreviewTitle: (name: string) => `What Mirach could do with ${name} once you connect`,
+      summaryTitle: (name: string) => `What Hermes may do with ${name}`,
+      summaryPreviewTitle: (name: string) => `What Hermes could do with ${name} once you connect`,
       summaryCount: (count: number) => `${count} tool${count === 1 ? '' : 's'}`,
       summaryAllTools: 'All tools',
       summaryOther: 'Other',
@@ -253,7 +246,7 @@ export const en: Translations = {
       needsAuthBody: 'The sign-in stays on this computer. Nothing leaves it.',
       retry: 'Retry',
       goneTitle: (name: string) => `${name} left the catalog.`,
-      goneBody: 'Mirach cannot call it any more. The row stays until you remove it, so nothing vanishes.',
+      goneBody: 'Hermes cannot call it any more. The row stays until you remove it, so nothing vanishes.',
       remove: 'Remove',
       offTitle: (name: string) => `${name} is off.`,
       offBody: 'Turn it on with the switch above to read the tools it brings.',
@@ -297,7 +290,7 @@ export const en: Translations = {
 
   sessionImport: {
     title: 'Continue from another app',
-    subtitle: 'Bring a conversation into Mirach and pick up where you left off.',
+    subtitle: 'Bring a conversation into Hermes and pick up where you left off.',
     action: 'Import session',
     readingFrom: 'Reading from',
     connectedComputer: 'the connected computer',
@@ -315,18 +308,18 @@ export const en: Translations = {
     more: 'Load more sessions',
     messages: 'messages',
     choose: 'A conversation worth continuing',
-    chooseHelp: 'Choose a session to read its history before bringing it into Mirach.',
+    chooseHelp: 'Choose a session to read its history before bringing it into Hermes.',
     previewLoading: 'Opening preview',
     previewError: 'Preview unavailable',
     previewHelp: 'The source may have moved or changed. Refresh the list and try again.',
     previewLimit: 'Preview shortened for readability. The complete conversation is imported.',
     you: 'You',
-    snapshot: 'This conversation is already in Mirach. Open your existing copy to continue.',
+    snapshot: 'This conversation is already in Hermes. Open your existing copy to continue.',
     copyNotice:
       'Copies conversation text. Source files stay unchanged. Tool output and reasoning are not carried over.',
     importing: 'Importing…',
-    open: 'Open in Mirach',
-    continue: 'Continue in Mirach',
+    open: 'Open in Hermes',
+    continue: 'Continue in Hermes',
     importError: 'Could not import this conversation.'
   },
   common: {
@@ -372,6 +365,11 @@ export const en: Translations = {
     off: 'Off'
   },
 
+  chatAgentChip: {
+    hideAgentName: 'Hide agent name',
+    showAgentName: 'Show agent name'
+  },
+
   fileMenu: {
     revealFinder: 'Reveal in Finder',
     revealExplorer: 'Reveal in File Explorer',
@@ -397,7 +395,7 @@ export const en: Translations = {
 
   notifications: {
     sharedProfileWarning:
-      'Another Mirach installation is using this profile. Both installations share its settings and data, so changes can conflict. You can continue, or close the other installation before making changes.',
+      'Another Hermes installation is using this profile. Both installations share its settings and data, so changes can conflict. You can continue, or close the other installation before making changes.',
     region: 'Notifications',
     hide: 'Hide',
     show: 'Show',
@@ -410,17 +408,17 @@ export const en: Translations = {
     compressDeferredDone: 'Context compression finished',
     backendOutOfDateTitle: 'Backend out of date',
     backendOutOfDateMessage:
-      'Your Mirach backend is older than this desktop build and may not work correctly. Update to align them.',
-    desktopOutOfDateTitle: 'Mirach app out of date',
+      'Your Hermes backend is older than this desktop build and may not work correctly. Update to align them.',
+    desktopOutOfDateTitle: 'Hermes app out of date',
     desktopOutOfDateMessage:
-      'This Mirach app is older than the backend it is connected to and may not work correctly. Update the app to align them.',
+      'This Hermes app is older than the backend it is connected to and may not work correctly. Update the app to align them.',
     updateDesktopApp: 'Update app',
     installMethodUnsupportedTitle: 'Unsupported install method',
-    updateMirach: 'Update Mirach',
+    updateHermes: 'Update Hermes',
     updateReadyTitle: 'Update ready',
     updateReadyMessage: count => `${count} new change${count === 1 ? '' : 's'} available.`,
     updateReadyMessageUnknown: 'A new update is available.',
-    updateReadyMessageAppInstaller: 'A new version of Mirach is ready. Update now and Windows will finish it for you.',
+    updateReadyMessageAppInstaller: 'A new version of Hermes is ready. Update now and Windows will finish it for you.',
     seeWhatsNew: "See what's new",
     mcp: {
       needsAuthTitle: 'MCP server needs re-authentication',
@@ -437,21 +435,25 @@ export const en: Translations = {
       elevenLabsNeedsKey: 'Voice input needs an ElevenLabs key. Add one in Settings → Keys.',
       elevenLabsRejectedKey: "ElevenLabs didn't accept your API key. Update it in Settings → Keys, then try again.",
       diskFull: 'Disk full — free some space, then try again.',
-      storageFailure: "Mirach couldn't save to its data folder. Open Maintenance to check and repair it.",
+      storageFailure: "Hermes couldn't save to its data folder. Open Maintenance to check and repair it.",
       gatewayAuthFailed:
-        'This Mirach no longer accepts your saved sign-in. Open Gateways and sign in again (or paste a new access token), then retry.',
+        'This Hermes no longer accepts your saved sign-in. Open Gateways and sign in again (or paste a new access token), then retry.',
       methodNotAllowed:
-        "Mirach' background service is out of step with the app, probably after an update. Restart it to fix this.",
+        "Hermes' background service is out of step with the app, probably after an update. Restart it to fix this.",
       microphonePermission: 'Microphone permission was denied.',
+      errorPage: (status: null | number) =>
+        status === null
+          ? 'The server returned an error. Try again.'
+          : `The server returned an error (${status}). Try again.`,
       openaiRejectedApiKey: "OpenAI didn't accept your API key. Update it in Settings → Keys, then try again.",
       openaiTtsNeedsKey: 'Voice needs an OpenAI key. Add one in Settings → Keys.',
       codeSkewRestartRequired:
-        'Mirach was updated but is still running the old version. Restart it to finish the update.',
+        'Hermes was updated but is still running the old version. Restart it to finish the update.',
       rpcOutOfSync: 'The app and the backend are on different versions. Update both.',
-      restartMirachFailed: "Couldn't restart Mirach"
+      restartHermesFailed: "Couldn't restart Hermes"
     },
     actions: {
-      restartMirach: 'Restart Mirach',
+      restartHermes: 'Restart Hermes',
       openKeys: 'Open Keys',
       openGateways: 'Open Gateways',
       openMaintenance: 'Open Maintenance'
@@ -481,7 +483,7 @@ export const en: Translations = {
       liveEndedConnectionLost: 'The live voice session lost its connection.',
       liveEndedClosed: 'The live voice session was closed by the service.',
       liveError: 'Live voice',
-      liveDelegationFailed: 'Could not hand the request to Mirach',
+      liveDelegationFailed: 'Could not hand the request to Hermes',
       liveUnavailable: reason => `GPT-Live voice chat is not available: ${reason}. Using speech-to-text instead.`
     },
     native: {
@@ -499,8 +501,8 @@ export const en: Translations = {
       denyAction: 'Deny',
       inputTitle: 'Input needed',
       inputTitleNamed: session => `Input needed — ${session}`,
-      inputBody: 'Mirach is waiting for your response.',
-      turnDoneTitle: 'Mirach finished',
+      inputBody: 'Hermes is waiting for your response.',
+      turnDoneTitle: 'Hermes finished',
       turnDoneBody: 'Message complete.',
       turnErrorTitle: 'Turn failed',
       backgroundDoneTitle: 'Background task finished',
@@ -586,6 +588,8 @@ export const en: Translations = {
       'nav.artifacts': 'Open artifacts',
       'nav.cron': 'Open scheduled jobs',
       'nav.agents': 'Open agents',
+      'nav.back': 'Go back',
+      'nav.forward': 'Go forward',
       'session.new': 'New session',
       'session.newTab': 'New session tab',
       'session.newWindow': 'New window',
@@ -672,6 +676,7 @@ export const en: Translations = {
       'profile.prev': 'Previous profile',
       'profile.toggleAll': 'Toggle all-profiles view',
       'profile.create': 'Create profile',
+      'agents.new': 'New profile (Profiles page)',
       'composer.send': 'Send message',
       'composer.newline': 'Insert newline',
       'composer.steer': 'Steer the running turn',
@@ -756,7 +761,7 @@ export const en: Translations = {
     exportConfig: 'Export config',
     importConfig: 'Import config',
     resetToDefaults: 'Reset to defaults',
-    resetConfirm: 'Reset all settings to Mirach defaults?',
+    resetConfirm: 'Reset all settings to Hermes defaults?',
     exportFailed: 'Export failed',
     resetFailed: 'Reset failed',
     pluginPages: {
@@ -781,6 +786,8 @@ export const en: Translations = {
       mcp: 'MCP',
       archivedChats: 'Archived Chats',
       sessions: 'Sessions',
+      usage: 'Usage',
+      system: 'System',
       backup: 'Backup & Transfer',
       backupOnly: 'Backup',
       about: 'About',
@@ -793,12 +800,11 @@ export const en: Translations = {
       title: 'Desktop plugins',
       openFolder: 'Open Desktop plugins folder',
       rescan: 'Rescan',
-      enable: 'Enable',
-      disable: 'Disable',
       reveal: 'Reveal in file manager',
       failed: 'failed',
       kinds: { bundled: 'bundled', disk: 'on disk', runtime: 'runtime' },
       installModal: {
+        runInBackground: 'Run in background',
         installFromGit: 'Install from Git',
         reviewRepository: 'Review repository',
         repoPlaceholder: 'https://github.com/owner/repo',
@@ -864,7 +870,7 @@ export const en: Translations = {
         desktopSuccess: name => `Desktop plugin ${name} installed`,
         agentFailed: 'Agent plugin install failed',
         installUncertain:
-          'Mirach stopped waiting for the install result, but the plugin may still be installing. Close this dialog and use Rescan in Plugins before trying Install again.',
+          'Hermes stopped waiting for the install result, but the plugin may still be installing. Close this dialog and use Rescan in Plugins before trying Install again.',
         desktopFailed: 'Desktop plugin install failed',
         missingEnv: (name, vars) =>
           `${name} is installed but needs a key before it can work: ${vars}. Add it now, or the plugin's tools will fail.`
@@ -916,7 +922,8 @@ export const en: Translations = {
       deleteAction: 'Remove saved item',
       otpField: 'Authenticator key',
       otpPlaceholder: 'Base32 secret or otpauth:// link',
-      otpHint: 'The "setup key" the site shows when you enable 2FA. With it saved, Mirach generates the codes itself.',
+      otpHint:
+        'The "setup key" the site shows when you enable 2FA. With it saved, Hermes generates the codes itself.',
       twoFactorBadge: '2FA auto',
       deleteTitle: 'Delete this item?',
       deleteDescription: label => `"${label}" will be removed. This cannot be undone.`,
@@ -927,10 +934,10 @@ export const en: Translations = {
           'Installed password managers are picked up automatically. The agent asks you to unlock one the first time it needs a login from it (once per session); only a session token stays in memory, and the agent never sees your master password or any login.',
         toggleFailed: 'Could not update password manager',
         notInstalled: name =>
-          `Not detected. Install the ${name} command-line tool and sign in to it; Mirach picks it up automatically.`,
-        disabledDesc: 'Detected but turned off for Mirach.',
+          `Not detected. Install the ${name} command-line tool and sign in to it; Hermes picks it up automatically.`,
+        disabledDesc: 'Detected but turned off for Hermes.',
         lockedDesc: 'Detected. The agent will ask you to unlock it when it needs a login, or unlock now.',
-        unlockedDesc: 'Unlocked for this session. Locks automatically after 30 minutes idle or when Mirach closes.',
+        unlockedDesc: 'Unlocked for this session. Locks automatically after 30 minutes idle or when Hermes closes.',
         statusLocked: 'Locked',
         statusNotDetected: 'Not detected',
         statusOff: 'Off',
@@ -957,7 +964,7 @@ export const en: Translations = {
       advanced: 'Advanced'
     },
     searchPlaceholder: {
-      about: 'About Mirach Desktop',
+      about: 'About Hermes Desktop',
       config: 'Search settings...',
       gateway: 'Gateway connection...',
       keys: 'Search API keys...',
@@ -967,16 +974,23 @@ export const en: Translations = {
     modeOptions: {
       light: { label: 'Light', description: 'Bright desktop surfaces' },
       dark: { label: 'Dark', description: 'Low-glare workspace' },
-      system: { label: 'System', description: 'Follow OS appearance' }
+      system: { label: 'Auto', description: 'Follow OS appearance' }
     },
     appearance: {
+      redesign: {
+        toolViewTitle: 'Tool calls',
+        toolViewDesc: 'Simple hides raw tool payloads; Technical shows full input/output.',
+        product: 'Simple',
+        introSplashTitle: 'Welcome screen',
+        embedsTitle: 'Link previews'
+      },
       chatTextScaleTitle: 'Chat Text Size',
       chatTextScaleDesc:
         'Scales conversation text and the message editor relative to UI Scale. Sidebars and controls stay the same size.',
       title: 'Appearance',
       intro: 'Desktop-only. Mode is brightness; theme is palette and chat chrome.',
       colorMode: 'Color Mode',
-      colorModeDesc: 'Pick a fixed mode or let Mirach follow your system setting.',
+      colorModeDesc: 'Pick a fixed mode or let Hermes follow your system setting.',
       toolViewTitle: 'Tool Call Display',
       toolViewDesc: 'Product hides raw tool payloads; Technical shows full input/output.',
       hideCodeDiffsTitle: 'Hide code diffs',
@@ -1049,14 +1063,14 @@ export const en: Translations = {
       modelPricingTitle: 'Model Pricing',
       modelPricingDesc: 'Show input, output, and cache-read prices per million tokens in the model picker.',
       reactionsTitle: 'Message Reactions',
-      reactionsDesc: 'iMessage-style emoji tapbacks — react to messages, and Mirach can react to yours.',
+      reactionsDesc: 'iMessage-style emoji tapbacks — react to messages, and Hermes can react to yours.',
       tipsTitle: 'In-App Tips',
       tipsDesc:
-        'Occasional hints from the app and Mirach. Each tip appears once. Turns off automatically after your first 30 days; you can turn it back on.',
+        'Occasional hints from the app and Hermes. Each tip appears once. Turns off automatically after your first 30 days; you can turn it back on.',
       tipsReset: (count: number) => `Show ${count} ${count === 1 ? 'tip' : 'tips'} again`,
       toursTitle: 'Guided Tours',
       toursDesc:
-        'Let Mirach spotlight each step as it guides you through the app. Turns off automatically after your first 30 days; you can turn it back on.',
+        'Let Hermes spotlight each step as it guides you through the app. Turns off automatically after your first 30 days; you can turn it back on.',
       composerPopoutTitle: 'Floating Composer',
       composerPopoutDesc: 'Allow dragging the composer out of its dock. When off, it stays docked at the bottom.',
       fileBrowserTitle: 'File Browser',
@@ -1096,9 +1110,9 @@ export const en: Translations = {
       pet: {
         title: 'Pet',
         intro:
-          'Adopt an animated petdex mascot that floats over the app and reacts to what Mirach is doing — running while tools execute, celebrating on success, sulking on errors.',
+          'Adopt an animated petdex mascot that floats over the app and reacts to what Hermes is doing — running while tools execute, celebrating on success, sulking on errors.',
         restartHint:
-          'Pets need a quick restart — the running app started before this feature was added. Quit and reopen Mirach, then come back here.',
+          'Pets need a quick restart — the running app started before this feature was added. Quit and reopen Hermes, then come back here.',
         scaleTitle: 'Size',
         scaleDesc: 'Resize the floating mascot. Applies everywhere instantly.',
         roamTitle: 'Roam',
@@ -1136,6 +1150,7 @@ export const en: Translations = {
     uninstallSection: enUninstallSection,
     backup: enBackupTransfer,
     memoryLayers: enMemoryLayers,
+    personalities: enPersonalities,
     customEndpoints: {
       active: 'Active',
       apiKeySet: 'API key set',
@@ -1182,11 +1197,17 @@ export const en: Translations = {
       screenRecording: 'Screen Recording',
       driverHealth: 'Driver health'
     },
-    about: { updates: 'Updates', channel: enUpdateChannel },
+    about: {
+      updates: 'Updates',
+      channel: enUpdateChannel,
+      prestageTitle: 'Prepare updates in the background',
+      prestageDesc: 'Download and stage app updates while Hermes runs so restarting takes seconds.',
+      prestageFailed: 'Could not save background update setting'
+    },
     config: {
       minimizeToTrayTitle: 'Minimize to tray',
       minimizeToTrayDesc:
-        'Minimize windows or close the main window to hide them in the system tray (menu bar on macOS) and keep Mirach running. Use Quit Mirach from the tray menu or Cmd+Q to exit. Off by default; applies only to this device.',
+        'Minimize windows or close the main window to hide them in the system tray (menu bar on macOS) and keep Hermes running. Use Quit Hermes from the tray menu or Cmd+Q to exit. Off by default; applies only to this device.',
       minimizeToTrayUnavailable:
         'The system tray is unavailable. Windows will minimize and close normally. Turn this off and on to retry.',
       none: 'None',
@@ -1197,7 +1218,7 @@ export const en: Translations = {
       searchPlaceholder: 'Search…',
       noResults: 'No results found',
       systemDefault: 'System default',
-      loading: 'Loading Mirach configuration...',
+      loading: 'Loading Hermes configuration...',
       emptyTitle: 'Nothing to configure',
       emptyDesc: 'This section has no adjustable settings.',
       failedLoad: 'Settings failed to load',
@@ -1235,27 +1256,27 @@ export const en: Translations = {
       description:
         'Tap and release ⌘ + Option on Mac, or Ctrl + Alt on Windows/Linux, to bring the HUD forward from any app. Off by default; applies only to this device.',
       permission:
-        'Allow Mirach in System Settings → Privacy & Security → Input Monitoring, then retry. This gesture does not record keystrokes or capture your screen.',
+        'Allow Hermes in System Settings → Privacy & Security → Input Monitoring, then retry. This gesture does not record keystrokes or capture your screen.',
       unavailable:
-        'The HUD gesture helper could not start or stopped unexpectedly. Retry, or restart Mirach. The existing HUD shortcut still works inside Mirach.',
+        'The HUD gesture helper could not start or stopped unexpectedly. Retry, or restart Hermes. The existing HUD shortcut still works inside Hermes.',
       missingHelper:
-        'This Mirach installation is missing the HUD gesture helper. Update or reinstall Mirach, then retry.',
+        'This Hermes installation is missing the HUD gesture helper. Update or reinstall Hermes, then retry.',
       unsupportedSession:
         'This desktop session does not support global modifier taps. Linux requires X11; Wayland is not supported.'
     },
     screenshot: {
       enabledTitle: 'Screenshot shortcut',
       enabledDesc:
-        'Press both Command keys together from any app to capture its frontmost window and attach it to your current Mirach draft. Never sends automatically. Off by default; applies only to this Mac. Window contents may be sensitive — review the attachment before sending.',
+        'Press both Command keys together from any app to capture its frontmost window and attach it to your current Hermes draft. Never sends automatically. Off by default; applies only to this Mac. Window contents may be sensitive — review the attachment before sending.',
       statusTitle: 'Screenshot shortcut status',
       checking: 'Checking screenshot shortcut…',
       disabled: 'Screenshot shortcut is off.',
       starting: 'Starting the shortcut listener. It is not ready yet.',
       ready: 'Shortcut is ready. Screenshots attach to your current draft without sending.',
       inputPermission:
-        'Input Monitoring permission lets Mirach detect both Command keys while another app is active. Allow Mirach in System Settings → Privacy & Security → Input Monitoring, then return here and retry.',
+        'Input Monitoring permission lets Hermes detect both Command keys while another app is active. Allow Hermes in System Settings → Privacy & Security → Input Monitoring, then return here and retry.',
       screenPermission:
-        'Screen Recording permission lets Mirach capture the frontmost app window when you use this shortcut. Allow Mirach in System Settings → Privacy & Security → Screen Recording, then return here and retry. Restart Mirach if macOS asks.',
+        'Screen Recording permission lets Hermes capture the frontmost app window when you use this shortcut. Allow Hermes in System Settings → Privacy & Security → Screen Recording, then return here and retry. Restart Hermes if macOS asks.',
       openSettings: 'Open System Settings',
       retry: 'Retry',
       unavailable: 'The screenshot shortcut is unavailable. Retry, or turn it off.',
@@ -1269,7 +1290,7 @@ export const en: Translations = {
     quickEntry: {
       enabledTitle: 'Quick Entry',
       enabledDesc:
-        'Summon a small composer from anywhere with a global shortcut and fire a prompt without opening Mirach.',
+        'Summon a small composer from anywhere with a global shortcut and fire a prompt without opening Hermes.',
       shortcutTitle: 'Quick Entry shortcut',
       shortcutDesc: 'Needs at least one modifier, e.g. CommandOrControl+Shift+Space.',
       active: 'Shortcut is active.',
@@ -1299,7 +1320,8 @@ export const en: Translations = {
     // v2 multi-connection registry: Settings → Gateways.
     connections: {
       title: 'Registered gateways',
-      intro: 'Manage this device and every Mirach gateway it can reach through remote, SSH, or Cloud connections.',
+      intro:
+        'Manage this device and every Hermes gateway it can reach through remote, SSH, or Cloud connections.',
       stagedNote:
         'Every gateway stays connected. Profiles, chats, messaging, and cron jobs stay with their gateway, and Sessions can show all of them at once.',
       launchModeTitle: 'At startup, return to Sessions on the last-used gateway',
@@ -1326,15 +1348,19 @@ export const en: Translations = {
       updateAllRunning: 'Updating all instances…',
       updateAllDone: 'Updates dispatched',
       updateAllFailed: 'Update fan-out failed',
-      updateSkippedCloud: 'Managed by Mirach Cloud',
+      updateAllConfirmTitle: 'Update Hermes everywhere?',
+      updateAllConfirmDesc:
+        'Hermes updates and restarts on each of these. Turns running on them stop until it is back.',
+      updateSkippedCloud: 'Managed by Hermes Cloud',
+      updateSkippedTargetChanged: 'Not updated: it now points at a different address than the one you confirmed',
       kindLocal: 'Local',
       kindRemote: 'Remote gateway',
-      kindCloud: 'Mirach Cloud',
+      kindCloud: 'Hermes Cloud',
       kindSsh: 'SSH',
-      kindLocalDesc: 'The Mirach runtime managed by this app.',
-      kindRemoteDesc: 'A Mirach gateway reachable over HTTP(S) — LAN, Tailscale, or the internet.',
-      kindCloudDesc: 'A hosted instance discovered through your Mirach Cloud account.',
-      kindSshDesc: 'A Mirach install reached over SSH.',
+      kindLocalDesc: 'The Hermes runtime managed by this app.',
+      kindRemoteDesc: 'A Hermes gateway reachable over HTTP(S) — LAN, Tailscale, or the internet.',
+      kindCloudDesc: 'A hosted instance discovered through your Hermes Cloud account.',
+      kindSshDesc: 'A Hermes install reached over SSH.',
       labelTitle: 'Name',
       labelDesc: 'Required. Shown everywhere this instance appears; must be unique (e.g. “Homelab”, “Work laptop”).',
       labelPlaceholder: 'Homelab',
@@ -1342,7 +1368,7 @@ export const en: Translations = {
       sshHostTitle: 'SSH host',
       headersTitle: 'Extra gateway headers',
       headersDesc:
-        'Sent with every HTTP and WebSocket request to this gateway — for access proxies such as Cloudflare Access (CF-Access-Client-Id / CF-Access-Client-Secret). Values are stored encrypted. Headers Mirach manages (Authorization, Cookie, Host…) are ignored.',
+        'Sent with every HTTP and WebSocket request to this gateway — for access proxies such as Cloudflare Access (CF-Access-Client-Id / CF-Access-Client-Secret). Values are stored encrypted. Headers Hermes manages (Authorization, Cookie, Host…) are ignored.',
       headerValuePlaceholder: 'Value',
       headerValueSaved: 'Saved — leave blank to keep',
       headerAdd: 'Add header',
@@ -1353,7 +1379,7 @@ export const en: Translations = {
       sameBackendHint: (label: string) => `Same backend as “${label}”`,
       localAddHint: 'Local is unavailable: the managed local connection already exists (there is only ever one).',
       cloudAddHint:
-        'Tip: signing in under Mirach Cloud above discovers your agents automatically — use this form only to register a known instance URL by hand.',
+        'Tip: signing in under Hermes Cloud above discovers your agents automatically — use this form only to register a known instance URL by hand.',
       save: 'Save connection',
       saving: 'Saving…',
       cancel: 'Cancel',
@@ -1383,22 +1409,22 @@ export const en: Translations = {
       title: 'Gateway Connection',
       envOverride: 'env override',
       intro:
-        'Local by default. Use remote when this app should drive a Mirach backend elsewhere. Gateway connections are machine-level; profiles are discovered from the gateways you connect.',
-      envOverrideTitle: 'This connection was fixed by the way Mirach was launched.',
+        'Local by default. Use remote when this app should drive a Hermes backend elsewhere. Gateway connections are machine-level; profiles are discovered from the gateways you connect.',
+      envOverrideTitle: 'This connection was fixed by the way Hermes was launched.',
       envOverrideDesc:
-        'A startup setting outside the app chose this connection, so the options below are read-only. Restart Mirach without that setting — or ask whoever set it up — to change it here.',
+        'A startup setting outside the app chose this connection, so the options below are read-only. Restart Hermes without that setting — or ask whoever set it up — to change it here.',
       modeTitle: 'Connection mode',
       localTitle: 'Local gateway',
-      localDesc: 'Start a private Mirach backend on localhost. This is the default and works offline.',
+      localDesc: 'Start a private Hermes backend on localhost. This is the default and works offline.',
       remoteTitle: 'Remote gateway',
-      remoteDesc: 'Connect this desktop shell to a remote Mirach backend.',
+      remoteDesc: 'Connect this desktop shell to a remote Hermes backend.',
       remoteAuthHint: 'Hosted gateways use OAuth or a username and password; self-hosted ones may use a session token.',
-      cloudTitle: 'Mirach Cloud',
-      cloudDesc: 'Sign in once to Mirach Cloud and pick from the agents on your account — no URL to paste.',
-      cloudSignInTitle: 'Mirach Cloud',
-      cloudSignIn: 'Sign in to Mirach Cloud',
-      cloudSignedIn: 'Signed in to Mirach Cloud',
-      cloudNeedsSignIn: 'Sign in to Mirach Cloud to discover the agents on your account.',
+      cloudTitle: 'Hermes Cloud',
+      cloudDesc: 'Sign in once to Hermes Cloud and pick from the agents on your account — no URL to paste.',
+      cloudSignInTitle: 'Hermes Cloud',
+      cloudSignIn: 'Sign in to Hermes Cloud',
+      cloudSignedIn: 'Signed in to Hermes Cloud',
+      cloudNeedsSignIn: 'Sign in to Hermes Cloud to discover the agents on your account.',
       cloudSignedInDesc: 'You are signed in. Pick an agent below; the session refreshes automatically.',
       cloudAgentsTitle: 'Your agents',
       cloudOrgPickerTitle: 'Choose an organization',
@@ -1419,11 +1445,11 @@ export const en: Translations = {
       cloudUseSaved: 'Use gateway',
       cloudActive: 'Active in this window',
       cloudConnecting: 'Connecting…',
-      cloudDiscoverFailed: 'Could not load your Mirach Cloud agents',
+      cloudDiscoverFailed: 'Could not load your Hermes Cloud agents',
       cloudConnectFailed: 'Could not connect to that agent',
-      cloudSignInFailed: 'Mirach Cloud sign-in failed',
-      cloudSignedOutTitle: 'Signed out of Mirach Cloud',
-      cloudSignedOutMessage: 'Cleared the Mirach Cloud session.',
+      cloudSignInFailed: 'Hermes Cloud sign-in failed',
+      cloudSignedOutTitle: 'Signed out of Hermes Cloud',
+      cloudSignedOutMessage: 'Cleared the Hermes Cloud session.',
       cloudConnectedTitle: 'Connected',
       cloudConnectedPill: 'Connected',
       cloudConnectedTo: name => `Connected to ${name}.`,
@@ -1433,7 +1459,7 @@ export const en: Translations = {
       remoteUrlDesc: 'Base URL for the remote dashboard backend. Path prefixes are supported, for example /hermes.',
       probing: 'Checking how this gateway authenticates…',
       probeError:
-        "Mirach can't reach that address. Check the URL and that the other computer is running Mirach — sign-in options appear once it answers.",
+        "Hermes can't reach that address. Check the URL and that the other computer is running Hermes — sign-in options appear once it answers.",
       signedIn: 'Signed in',
       signIn: 'Sign in',
       signOut: 'Sign out',
@@ -1474,9 +1500,9 @@ export const en: Translations = {
       enterUrlFirst: 'Enter a remote URL first.',
       restartingTitle: 'Gateway connection restarting',
       savedTitle: 'Gateway settings saved',
-      restartingMessage: 'Mirach Desktop will reconnect using the saved settings — the shell stays open.',
+      restartingMessage: 'Hermes Desktop will reconnect using the saved settings — the shell stays open.',
       savedMessage: 'Saved for the next restart.',
-      connectedTo: (baseUrl, version) => `Connected to ${baseUrl}${version ? ` · Mirach ${version}` : ''}`,
+      connectedTo: (baseUrl, version) => `Connected to ${baseUrl}${version ? ` · Hermes ${version}` : ''}`,
       reachableTitle: 'Remote gateway reachable',
       signedOutTitle: 'Signed out',
       signedOutMessage: 'Cleared the remote gateway session.',
@@ -1488,7 +1514,7 @@ export const en: Translations = {
       saveFailed: 'Could not save gateway settings',
       sshTitle: 'Connect via SSH',
       sshDesc:
-        'Mirach is launched on the remote over SSH and tunneled to this app — nothing to start or expose yourself. Requires working key-based SSH access to the host.',
+        'Hermes is launched on the remote over SSH and tunneled to this app — nothing to start or expose yourself. Requires working key-based SSH access to the host.',
       sshTrustHint: 'The first presented host key is trusted and pinned; later changes fail closed.',
       sshHostTitle: 'Host',
       sshHostDesc: 'user@host, or a Host alias from ~/.ssh/config.',
@@ -1503,27 +1529,27 @@ export const en: Translations = {
       sshPortDesc: 'Blank = 22 or the ~/.ssh/config port.',
       sshKeyTitle: 'Identity file',
       sshKeyDesc: 'Private key path. Blank = ssh-agent or ~/.ssh/config.',
-      sshMirachPathTitle: 'Mirach path (optional)',
-      sshMirachPathDesc: 'Full path to the remote hermes binary. Blank = auto-detect.',
-      sshMirachPathPlaceholder: 'auto-detect',
+      sshHermesPathTitle: 'Hermes path (optional)',
+      sshHermesPathDesc: 'Full path to the remote hermes binary. Blank = auto-detect.',
+      sshHermesPathPlaceholder: 'auto-detect',
       sshTestConnection: 'Test SSH',
       sshConnect: 'Connect',
       sshButtonsHint: 'Save applies on the next launch. Connect reconnects now.',
-      sshReachable: (host, platform) => `Reachable: ${host} (${platform}) — Mirach found`,
+      sshReachable: (host, platform) => `Reachable: ${host} (${platform}) — Hermes found`,
       sshIncompleteHost: 'Enter an SSH host before connecting.',
       sshErrUnreachable: 'Could not reach that host over SSH. Check the host, port, and your network.',
       sshErrAuth:
-        'SSH authentication failed. Load your key into the ssh-agent (ssh-add) or set an IdentityFile in ~/.ssh/config — Mirach runs ssh non-interactively.',
+        'SSH authentication failed. Load your key into the ssh-agent (ssh-add) or set an IdentityFile in ~/.ssh/config — Hermes runs ssh non-interactively.',
       sshErrHostKey:
         'The host key has CHANGED since you last connected. Verify this is expected, then run ssh-keygen -R <host> and reconnect.',
       sshErrNotInstalled:
-        'Mirach is not installed on the remote host. Install it there (curl -fsSL https://hermes-agent.nousresearch.com/install.sh | sh) or set the Mirach path.',
+        'Hermes is not installed on the remote host. Install it there (curl -fsSL https://hermes-agent.nousresearch.com/install.sh | sh) or set the Hermes path.',
       sshErrPlatform:
-        'Unsupported remote platform. Mirach Desktop SSH mode supports Linux, macOS, and Windows remote hosts.',
+        'Unsupported remote platform. Hermes Desktop SSH mode supports Linux, macOS, and Windows remote hosts.',
       sshErrTimeout: 'SSH connection timed out. The host may be unreachable or asleep.',
-      sshErrUpdateRequired: 'Update Mirach on the remote host before connecting with Desktop SSH.',
+      sshErrUpdateRequired: 'Update Hermes on the remote host before connecting with Desktop SSH.',
       sshErrInteractiveAuth:
-        'Tailscale SSH requires an interactive browser check. In Terminal, run `ssh <host> true`, complete the check, then retry — Mirach runs SSH non-interactively.',
+        'Tailscale SSH requires an interactive browser check. In Terminal, run `ssh <host> true`, complete the check, then retry — Hermes runs SSH non-interactively.',
       sshErrUnknown: 'SSH connection failed.'
     },
     keys: {
@@ -1533,7 +1559,14 @@ export const en: Translations = {
     },
     search: {
       placeholder: 'Search all settings…',
-      pill: 'Search'
+      pill: 'Search',
+      menuPlaceholder: 'Search settings…',
+      menuLabel: 'Search settings',
+      appearancePlaceholder: 'Search appearance…',
+      advancedPlaceholder: 'Search advanced…',
+      noResults: (query: string) => `No settings match “${query}”`,
+      searchAll: 'Search all settings',
+      agentPrefix: 'Agent'
     },
     profileScope: {
       appliesTo: 'Applies to',
@@ -1552,9 +1585,6 @@ export const en: Translations = {
       serverJson: 'Server JSON',
       remove: 'Remove',
       test: 'Test connection',
-      catalogLoading: 'Loading MCP catalog...',
-      catalogInstallFailed: name => `Failed to install ${name}`,
-      catalogEnvRequired: 'Fill in the required values before installing.',
       capabilitySummary: (tools, prompts, resources) =>
         `${[`${tools} tools`, ...(prompts ? [`${prompts} prompts`] : []), ...(resources ? [`${resources} resources`] : [])].join(', ')} enabled`,
       costTokens: tokens => `~${tokens} tok/call`,
@@ -1570,7 +1600,7 @@ export const en: Translations = {
       noOutput: 'No output yet.',
       deepLinkTitle: 'Add MCP server?',
       deepLinkDescription:
-        'A link asked to add this MCP server to Mirach. Review the exact configuration below — it comes from the link, not from Mirach.',
+        'A link asked to add this MCP server to Hermes. Review the exact configuration below — it comes from the link, not from Hermes.',
       deepLinkStdioWarning:
         'This server runs a local process on your machine with the command shown below. Only continue if you trust its source.',
       deepLinkConfirm: 'Add server',
@@ -1651,10 +1681,10 @@ export const en: Translations = {
 
         plan: 'Plan',
         paymentAndCredits: 'Payment & credits',
-        usage: 'Usage'
+        usage: 'Plan limits'
       },
       usage: {
-        title: 'Usage'
+        title: 'Plan limits'
       },
       buyCredits: {
         customAmount: 'Custom credit amount',
@@ -1689,7 +1719,7 @@ export const en: Translations = {
       },
       keepGoingOnCredits: {
         title: 'Keep going on credits',
-        description: 'Use your credits when included usage runs out. Off: Mirach waits for the reset.',
+        description: 'Use your credits when included usage runs out. Off: Hermes waits for the reset.',
         approveInBrowser: 'Approve Remote Spending in your browser to change this. It applies as soon as you approve.',
         openAgain: 'Open again',
         cancel: 'Cancel',
@@ -1822,7 +1852,7 @@ export const en: Translations = {
         cliBillingDisabled: {
           title: 'Remote spending is off',
           message:
-            "Remote spending is off for this account — a billing admin can turn it on from the portal's Mirach Agent page."
+            "Remote spending is off for this account — a billing admin can turn it on from the portal's Hermes Agent page."
         },
         roleRequired: {
           title: 'Admin role required',
@@ -1887,7 +1917,7 @@ export const en: Translations = {
       connectAccount: 'Connect an account',
       haveApiKey: 'Have an API key instead?',
       intro:
-        'Sign in with a subscription — no API key to copy. Mirach runs the browser sign-in for you, right here in the app.',
+        'Sign in with a subscription — no API key to copy. Hermes runs the browser sign-in for you, right here in the app.',
       connected: 'Connected',
       collapse: 'Collapse',
       connectAnother: 'Connect another provider',
@@ -1909,14 +1939,14 @@ export const en: Translations = {
       signOutLocal: 'Sign out on this device',
       disconnectAccount: 'Disconnect account',
       signOutConfirm: 'Other devices signed in to this account stay connected.',
-      disconnectConfirm: 'This revokes Mirach\' access with the provider and removes credentials on this device.',
+      disconnectConfirm: 'This revokes Hermes\' access with the provider and removes credentials on this device.',
       failedRemove: provider => `Could not remove ${provider}`,
       noProviderKeys: 'No provider API keys available.',
       searchKeys: 'Search providers…',
       noKeysMatch: 'No providers match your search.',
       localEndpoint: {
         title: 'Local / custom endpoint',
-        description: 'Point Mirach at any OpenAI-compatible endpoint (Zyphra, vLLM, llama.cpp, Ollama, etc).'
+        description: 'Point Hermes at any OpenAI-compatible endpoint (Zyphra, vLLM, llama.cpp, Ollama, etc).'
       },
       loading: 'Loading providers...'
     },
@@ -2044,28 +2074,35 @@ export const en: Translations = {
         needsSetupConfirmAction: 'Select anyway',
         unavailableTitle: 'Terminal commands are unavailable',
         unavailableMessage: backend =>
-          `Mirach can't run shell commands right now: ${backend} isn't ready. Switch to Local, or finish setting up ${backend} and try again.`,
+          `Hermes can't run shell commands right now: ${backend} isn't ready. Switch to Local, or finish setting up ${backend} and try again.`,
         openBackendSettings: 'Open terminal settings',
         useLocal: 'Use Local',
         switchedToLocal: 'Terminal commands now run locally. Applies to new sessions.'
       },
       browserRealProfile: {
+        unavailable:
+          'Not available: the machine running Hermes has no Chrome, Edge, Brave or Chromium set as its default browser, so there is no profile to copy. Cloud agents never have one.',
+        unavailableNoProfile:
+          'Not available yet: the default browser on the machine running Hermes has never been opened, so it has no profile to copy. Open it once to create one, then come back.',
         label: 'Use My Real Browser Profile',
         description:
-          'Copies your default browser\'s logins and cookies into a managed snapshot the agent browses with, and signs the in-app Browser tab in with them too. Your live profile is never opened directly. Applies to new sessions.',
+          "Copies your default browser's logins and cookies into a managed snapshot the agent browses with, and signs the in-app Browser tab in with them too. Your live profile is never opened directly. Applies to new sessions.",
         enabledTitle: 'Real-profile browsing on',
         enabledMessage: 'New sessions will browse with a snapshot of your default browser profile.',
         disabledTitle: 'Real-profile browsing off',
-        disabledMessage: 'The profile snapshot will be deleted and the in-app browser signed out of it; new sessions use a clean browser.',
+        disabledMessage:
+          'The profile snapshot will be deleted and the in-app browser signed out of it; new sessions use a clean browser.',
         failedSave: 'Could not save the real-profile setting',
         reimportSignins: 'Re-import sign-ins',
         signinsImportedTitle: 'In-app browser sign-ins',
-        signinsImported: count => `Signed the in-app browser in with ${count} cookie${count === 1 ? '' : 's'} from your browser profile.`,
-        signinsRemote: 'This backend runs on another machine, so its browser profile is not imported into the in-app browser.',
+        signinsImported: count =>
+          `Signed the in-app browser in with ${count} cookie${count === 1 ? '' : 's'} from your browser profile.`,
+        signinsRemote:
+          'This backend runs on another machine, so its browser profile is not imported into the in-app browser.',
         signinsFailed: 'Could not import sign-ins into the in-app browser',
         prompt: {
           title: 'Stay signed in to your sites',
-          body: 'Let Mirach browse with a snapshot of your default browser profile, so sites open already signed in, both for the agent and in the in-app Browser tab.',
+          body: 'Let Hermes browse with a snapshot of your default browser profile, so sites open already signed in, both for the agent and in the in-app Browser tab.',
           bulletSnapshot: 'Cookies and logins are copied into a managed snapshot.',
           bulletLiveProfile: 'Your live browser profile is never opened directly.',
           bulletLocal: 'Nothing leaves this computer.',
@@ -2079,6 +2116,16 @@ export const en: Translations = {
 
   skillDeepLink: enSkillDeepLink,
   skills: {
+    inventoryScopeHint:
+      'Installations are scoped to the selected agent and machine. Agent-specific tool enablement and overrides live in Agent settings. Hosted connector accounts are shared by agents using the same Nous account.',
+    agentScopeHint: 'Changes apply only to this agent. Existing conversations keep their current tools.',
+    toolSecretsHint:
+      'API keys, endpoints and providers used by this agent. Provider sign-ins can be shared across agents; hosted connector accounts are shared by agents using the same Nous account.',
+    openAgentSettings: 'Profile settings',
+    openToolLibrary: 'Browse the tool library',
+    remotePluginHint:
+      'Open this profile on its gateway to manage its plugins. Plugin installation uses the connected gateway.',
+    showAllToolsets: (count: number) => `Show all ${count}`,
     tabSkills: 'Skills',
     tabToolsets: 'Tools',
     configuringProfile: 'Configuring:',
@@ -2147,7 +2194,7 @@ export const en: Translations = {
       halfDesktopHint: 'this app, same for every profile',
       halfAgent: 'Agent',
       halfAgentIn: (profile: string) => `Agent in ${profile}`,
-      defaultProfile: 'Mirach (default)',
+      defaultProfile: 'Hermes (default)',
       kindAgent: 'Agent',
       kindDesktop: 'Desktop',
       kindBoth: 'Agent + Desktop',
@@ -2167,11 +2214,18 @@ export const en: Translations = {
       emptyHint: 'Browse the catalog below and install a reviewed plugin with one click.',
       loadFailed: 'Could not load agent plugins',
       toggleFailed: (name: string) => `Could not toggle ${name}`,
+      restartRequired: 'Restart required',
+      restartRequiredTip: 'Restart Hermes for this plugin to take effect.',
+      restartRequiredToast: (name: string) => `${name} is on. Restart Hermes for it to take effect.`,
+      restartRequiredBanner: (count: number, names: string) =>
+        count === 1
+          ? `${names} needs a Hermes restart to take effect.`
+          : `${count} plugins need a Hermes restart to take effect: ${names}.`,
       toolsetOn: (name: string, profile: string) => `${name} agent tools enabled for ${profile}`,
       toolsetOff: (name: string, profile: string) => `${name} agent tools disabled for ${profile}`,
       toolsetToggleFailed: (name: string) =>
         `Could not toggle the ${name} agent tools; the Desktop panel was left unchanged`,
-      legacyBackend: 'This backend predates key-addressed plugin toggles — update Mirach to manage it here.',
+      legacyBackend: 'This backend predates key-addressed plugin toggles — update Hermes to manage it here.',
       portableBadge: 'portable',
       serverStates: {
         connected: 'connected',
@@ -2185,7 +2239,7 @@ export const en: Translations = {
         unknown: 'status unknown'
       },
       alreadyInstalled: (name: string) => `${name} is already installed in this profile.`,
-      catalogProvenance: (sha: string) => `Installed from the Mirach catalog${sha ? ` at pin ${sha}` : ''}.`,
+      catalogProvenance: (sha: string) => `Installed from the Hermes catalog${sha ? ` at pin ${sha}` : ''}.`,
       pinnedProvenance: (sha: string) =>
         `Pinned to commit ${sha}. Updates are refused until it is reinstalled with a new pin.`,
       pinnedBadge: (sha: string) => `pinned @ ${sha}`,
@@ -2206,9 +2260,9 @@ export const en: Translations = {
       deepLinkErrorTitle: 'Plugin install link rejected',
       deepLinkCatalogInvalidName: 'The link\u2019s catalog name is missing or invalid.',
       deepLinkCatalogUnknown: (name: string) =>
-        `\u201C${name}\u201D is not in the Mirach plugin catalog. Nothing was installed.`,
+        `\u201C${name}\u201D is not in the Hermes plugin catalog. Nothing was installed.`,
       deepLinkCatalogUnavailable:
-        'Could not load the Mirach plugin catalog. Check your connection and open the link again.',
+        'Could not load the Hermes plugin catalog. Check your connection and open the link again.',
       settingsToggle: (name: string) => `Settings: ${name}`,
       settingsForm: {
         save: 'Save settings',
@@ -2226,9 +2280,6 @@ export const en: Translations = {
     hub: {
       searchPlaceholder: 'Search the skill hub',
       search: 'Search',
-      pickerBrowse: 'Browse hubs',
-      pickerHide: 'Hide hubs',
-      pickerHint: 'Pick a skill to install.',
       searching: 'Searching...',
       connectingHubs: 'Connecting to skill hubs...',
       connectedHubs: 'Connected hubs:',
@@ -2295,7 +2346,7 @@ export const en: Translations = {
     loadFailed: 'Could not load memory graph',
     loading: 'Loading…',
     emptyTitle: 'Nothing learned yet',
-    emptyDesc: 'As Mirach builds skills and memories for your work, they appear here.',
+    emptyDesc: 'As Hermes builds skills and memories for your work, they appear here.',
     share: 'Share map',
     shareHint:
       'Copy the code to share this map, or paste one to load. It only includes the layout, not your memory or skill text.',
@@ -2371,6 +2422,15 @@ export const en: Translations = {
     commandCenter: 'Command Center',
     appearance: 'Appearance',
     settings: 'Settings',
+    allAgents: 'All agents',
+    agentLabel: 'Agent',
+    portalBilling: 'Billing and credits are managed in Portal',
+    status: 'Status',
+    troubleshooting: 'Troubleshooting',
+    logs: 'Logs',
+    thisDevice: 'This device',
+    activeChats: 'Active chats',
+    versionLabel: 'Version',
     changeTheme: 'Change theme',
     changeColorMode: 'Change color mode…',
     pets: {
@@ -2378,7 +2438,7 @@ export const en: Translations = {
       placeholder: 'Search pets…',
       loading: 'Loading petdex gallery…',
       error: 'Could not reach the petdex gallery.',
-      staleBackend: 'Restart Mirach to use pets — the backend predates this feature.',
+      staleBackend: 'Restart Hermes to use pets — the backend predates this feature.',
       empty: 'No matching pets.',
       turnOff: 'Turn off',
       turnOn: 'Turn on',
@@ -2405,8 +2465,8 @@ export const en: Translations = {
       hatchComposing: 'Piecing it together…',
       hatchSaving: 'Almost there…',
       namePlaceholder: 'Name your pet',
-      staleBackend: 'Update Mirach to generate pets.',
-      backgroundHint: 'You can close this — Mirach will notify you when it’s done.',
+      staleBackend: 'Update Hermes to generate pets.',
+      backgroundHint: 'You can close this — Hermes will notify you when it’s done.',
       slowProviderHint: 'This can take several minutes',
       remix: 'Remix',
       remixConfirmTitle: 'Remix this look?',
@@ -2436,14 +2496,14 @@ export const en: Translations = {
     sections: { maintenance: 'Maintenance', sessions: 'Sessions', system: 'System', usage: 'Usage' },
     nav: {
       newChat: { title: 'New session', detail: 'Start a fresh session' },
-      settings: { title: 'Settings', detail: 'Configure Mirach desktop' },
+      settings: { title: 'Settings', detail: 'Configure Hermes desktop' },
       capabilities: { title: 'Capabilities', detail: 'Skills, tools, MCP servers, and plugins' },
       messaging: { title: 'Messaging', detail: 'Set up Telegram, Slack, Discord, and more' },
       artifacts: { title: 'Artifacts', detail: 'Browse generated outputs' }
     },
     sectionEntries: {
       sessions: { title: 'Sessions panel', detail: 'Search, pin, and manage sessions' },
-      system: { title: 'System panel', detail: 'Gateway status, logs, restart/update' },
+      system: { title: 'System panel', detail: 'Gateway status, logs, and diagnostics' },
       usage: { title: 'Usage panel', detail: 'Token, cost, and skill activity' }
     },
     providerNavigate: 'Navigate',
@@ -2458,7 +2518,7 @@ export const en: Translations = {
     noSessions: 'No sessions yet.',
     gatewayRunning: 'Messaging gateway running',
     gatewayStopped: 'Messaging gateway stopped',
-    hermesActiveSessions: (version, count) => `Mirach ${version} · Active sessions ${count}`,
+    hermesActiveSessions: (version, count) => `Hermes ${version} · Active sessions ${count}`,
     restartGateway: 'Restart gateway',
     openBrowser: 'Toggle browser',
     toggleBrowser: 'Toggle browser',
@@ -2467,7 +2527,7 @@ export const en: Translations = {
     sharedGatewayRestartDescription: bots => `All bots on this device reconnect: ${bots}`,
     sharedGatewayRestartConfirm: 'Restart all',
     sharedGatewayRestarted: count => `Shared gateway restarted (${count} ${count === 1 ? 'bot' : 'bots'})`,
-    updateMirach: 'Update Mirach',
+    updateHermes: 'Update Hermes',
     reloadWindow: 'Reload window',
     actionRunning: 'running',
     actionDone: 'done',
@@ -2509,7 +2569,7 @@ export const en: Translations = {
       debugShareDesc: 'Upload a summary (versions, config keys, error counts; no log text), get a shareable link (auto-deletes in 6h)',
       debugShareConfirm: 'Upload debug report to a public paste?',
       debugShareConfirmDesc:
-        'Uploads a summary to a public paste service: Mirach, Python and OS versions, connected platform and toolset names, config key names (no values) and warning/error counts. It contains no log lines or message text. Pastes auto-delete after 6 hours; if paste.rs is unreachable, the dpaste.com fallback keeps them public for 1 day and they cannot be deleted early.',
+        'Uploads a summary to a public paste service: Hermes, Python and OS versions, connected platform and toolset names, config key names (no values) and warning/error counts. It contains no log lines or message text. Pastes auto-delete after 6 hours; if paste.rs is unreachable, the dpaste.com fallback keeps them public for 1 day and they cannot be deleted early.',
       debugShareRunning: 'Uploading debug report...',
       debugShareLinks: 'Share links',
       debugShareFailed: 'Debug share failed',
@@ -2544,18 +2604,30 @@ export const en: Translations = {
   },
 
   messaging: {
+    sections: { setUp: 'Set up', notSetUp: 'Not set up' },
+    manage: 'Manage',
+    setUp: 'Set up',
+    filter: 'Filter',
+    filterShow: 'Show',
+    clearSearch: 'Clear search',
+    waitingChip: count => `${count} waiting`,
+    turnOn: name => `Turn on ${name}`,
+    noChanges: 'No changes to save',
+    emptyTitle: 'No messaging platforms found',
+    emptyQuery: query => `No platforms match “${query}”.`,
+    emptyBody: 'Try another search or filter.',
     catalog: {
       sectionTitle: 'Available to install',
       badges: { official: 'Official', verified: 'Verified' },
       notInstalled: 'Not installed',
-      intro: (name: string) => `${name} is a plugin from the Mirach catalog. Install turns it on, then you can enter its credentials here.`,
+      intro: (name: string) => `${name} is a plugin from the Hermes catalog. Install turns it on, then you can enter its credentials here.`,
       disclosure: 'Disclosure:',
       install: 'Install',
       installing: 'Installing…',
       installed: (name: string) => `${name} installed`,
       installedDetail: 'Enter its credentials to connect it.',
       installFailed: (name: string) => `Could not install ${name}`,
-      lazyOff: 'Automatic plugin installs are off (security.allow_lazy_installs), so Mirach does not install it from here.',
+      lazyOff: 'Automatic plugin installs are off (security.allow_lazy_installs), so Hermes does not install it from here.',
       runCommand: 'Install it from a terminal:',
     },
     search: 'Search messaging...',
@@ -2601,6 +2673,8 @@ export const en: Translations = {
     replaceValue: 'Replace current value',
     openDocs: 'Open docs',
     clearField: key => `Clear ${key}`,
+    clearConfirmTitle: key => `Clear ${key}?`,
+    clearConfirmDesc: platform => `${platform} loses this saved value. Paste it again to restore it.`,
     addListEntry: 'Add another',
     removeListEntry: 'Remove',
     listEntryPlaceholder: 'Enter an ID',
@@ -2638,19 +2712,23 @@ export const en: Translations = {
     restartNeeded: 'Saved. Restart the messaging gateway so the new settings take effect.',
     restartNow: 'Restart now',
     restarting: 'Restarting…',
-    restartFailedManual: "Mirach couldn't restart to apply your messaging settings",
+    restartFailedManual: "Hermes couldn't restart to apply your messaging settings",
     restartFailedManualDetail: 'Try Restart again; if it still fails, open the logs and send diagnostics.',
     restartAgain: 'Restart again',
     openLogs: 'Open logs',
     relayLink: {
       title: 'Team Gateway',
       badge: 'No bot token needed',
-      intro: (platform: string) => `${platform} reaches this agent through the shared Mirach bot. Link your ${platform} account to it and message the bot to talk to your agent.`,
+      intro: (platform: string) =>
+        `${platform} reaches this agent through the shared Hermes bot. Link your ${platform} account to it and message the bot to talk to your agent.`,
       link: (platform: string) => `Link ${platform}`,
       linkAnother: (platform: string) => `Link another ${platform} account`,
       linkedAccounts: 'Linked accounts',
       unlink: 'Unlink',
       unlinkFailed: 'Couldn’t unlink that account',
+      unlinkConfirmTitle: 'Unlink this account?',
+      unlinkConfirmDesc: (account, platform) =>
+        `${account} can no longer message Hermes on ${platform} until it links again.`,
       stepOpen: (platform: string) => `1. Scan the code with your phone, or open the bot in ${platform}.`,
       stepSend: '2. Send the bot this message from the account you want to link:',
       open: (platform: string) => `Open ${platform}`,
@@ -2666,15 +2744,16 @@ export const en: Translations = {
       managedNote: (platform: string) => `Team Gateway carries messaging on this deployment, so the gateway turns the direct ${platform} connection off at every start. To run it alongside the relay, set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in the gateway's environment (a direct connection keeps the instance from scaling to zero and can deliver messages twice).`,
       managedIntro: "This agent's accounts are linked from Nous Portal.",
       openPortal: 'Link accounts in Nous Portal',
-      noNewAccount: (platform: string) => `The code is no longer active and no new account appeared. If your ${platform} account isn't listed, get a new code and try again.`
+      noNewAccount: (platform: string) =>
+        `The code is no longer active and no new account appeared. If your ${platform} account isn't listed, get a new code and try again.`
     },
     telegramQr: {
       title: 'Choose how to connect your Telegram bot',
-      subtitle: 'Both options connect a bot you control and save its credentials only to this Mirach installation.',
+      subtitle: 'Both options connect a bot you control and save its credentials only to this Hermes installation.',
       quickSetup: 'Quick setup',
       recommended: 'Recommended',
       quickHelp:
-        'Scan a QR code and confirm in Telegram. Mirach creates the bot and detects your Telegram user ID automatically.',
+        'Scan a QR code and confirm in Telegram. Hermes creates the bot and detects your Telegram user ID automatically.',
       createWithQr: 'Create with QR',
       starting: 'Starting…',
       replaceWarning:
@@ -2872,7 +2951,7 @@ export const en: Translations = {
     failedImport: 'Failed to import profile',
     failedExport: 'Failed to export profile',
     exportNeedsHost: name =>
-      `The browser can't save a profile archive. On the Mirach host, run: hermes profile export ${name}`,
+      `The browser can't save a profile archive. On the Hermes host, run: hermes profile export ${name}`,
     allProfiles: 'All profiles',
     showAllProfiles: 'Show all profiles',
     notServedHere: 'Not served here',
@@ -2888,10 +2967,10 @@ export const en: Translations = {
       onGateway: (name, gateway) => `${name} · ${gateway}`,
       switchTo: (name, gateway) => `Open ${name} on ${gateway}`,
       deleteOn: gateway => ` on ${gateway}`,
-      localDevice: 'This device (local backend — installs Mirach if missing, otherwise opens a fresh session)',
-      installDeviceTitle: 'Install Mirach on This device?',
+      localDevice: 'This device (local backend — installs Hermes if missing, otherwise opens a fresh session)',
+      installDeviceTitle: 'Install Hermes on This device?',
       installDeviceDesc:
-        'This will install Mirach locally, then open a fresh session on this computer. Nothing is installed until you confirm.',
+        'This will install Hermes locally, then open a fresh session on this computer. Nothing is installed until you confirm.',
       installDeviceConfirm: 'Install locally',
       connectExistingInstead: 'Connect to existing instead'
     },
@@ -2907,7 +2986,7 @@ export const en: Translations = {
       runHere: 'Run on this computer…',
       sandboxed: 'Sandboxed',
       title: (profile: string) => `Connect ${profile} to a remote host`,
-      description: 'Sessions in this profile will run on the remote Mirach you point it at, instead of this computer.',
+      description: 'Sessions in this profile will run on the remote Hermes you point it at, instead of this computer.',
       urlLabel: 'Remote address',
       urlPlaceholder: 'https://hermes.example.com',
       urlInvalid: 'Enter a full address starting with http:// or https://',
@@ -2942,7 +3021,7 @@ export const en: Translations = {
     setAsDefault: 'Set as default',
     defaultProfile: 'Default profile',
     defaultSet: name => `${name} is now the default`,
-    defaultDescription: 'Used when Mirach opens and for new chats. Existing sessions stay in their profiles.',
+    defaultDescription: 'Used when Hermes opens and for new chats. Existing sessions stay in their profiles.',
     failedSetDefault: 'Could not set the default profile',
     setColor: color => `Set color ${color}`,
     autoColor: 'Auto',
@@ -2980,7 +3059,7 @@ export const en: Translations = {
     deleteDescMid: ' and remove its ',
     deleteDescSuffix: ' directory. This cannot be undone.',
     deleting: 'Deleting...',
-    createDesc: 'Profiles are independent Mirach environments: separate config, skills, and SOUL.md.',
+    createDesc: 'Profiles are independent Hermes environments: separate config, skills, and SOUL.md.',
     nameLabel: 'Name',
     cloneFrom: 'Clone from',
     cloneFromNone: 'None (blank)',
@@ -3014,7 +3093,7 @@ export const en: Translations = {
   },
 
   modelAssignment: {
-    saveFailed: 'Mirach did not save that model change.',
+    saveFailed: 'Hermes did not save that model change.',
     confirmTitle: 'Model Selection Warning',
     confirmDetail: 'Confirm only if you accept this trade-off.',
     confirmAction: 'Confirm',
@@ -3084,7 +3163,7 @@ export const en: Translations = {
     everyHourAt: minute => `Every hour at :${minute}`,
     newCron: 'New cron',
     emptyDescNew:
-      'Schedule a prompt to run on a cron expression. Mirach will run it and deliver results to the destination you pick.',
+      'Schedule a prompt to run on a cron expression. Hermes will run it and deliver results to the destination you pick.',
     emptyDescSearch: 'Try a broader search query.',
     emptyTitleNew: 'No scheduled jobs yet',
     emptyTitleSearch: 'No matches',
@@ -3300,8 +3379,8 @@ export const en: Translations = {
     storageCorrupt: {
       title: 'Session database is damaged',
       body: (profiles: string) =>
-        `Mirach can't read all of the session history for ${profiles}. Chats missing from this list were not deleted; the file they are stored in is damaged.`,
-      action: 'Quit Mirach on this profile, then inspect the file without changing it, or restore a snapshot:',
+        `Hermes can't read all of the session history for ${profiles}. Chats missing from this list were not deleted; the file they are stored in is damaged.`,
+      action: 'Quit Hermes on this profile, then inspect the file without changing it, or restore a snapshot:',
       guide: 'Recovery guide'
     },
     noFilterMatches: 'No sessions match these filters',
@@ -3310,6 +3389,7 @@ export const en: Translations = {
     showMoreIn: (count, label) => `Show ${count} more in ${label}`,
     loading: 'Loading…',
     loadMore: 'Load more',
+    loadOlder: 'Load older',
     loadCount: step => `Load ${step} more`,
     messageCount: count => `${count} ${count === 1 ? 'message' : 'messages'}`,
     toolCallCount: count => `${count} ${count === 1 ? 'tool call' : 'tool calls'}`,
@@ -3338,6 +3418,26 @@ export const en: Translations = {
       finishedUnread: 'Finished — unread',
       backgroundRunning: 'Background task running',
       draftSession: 'Draft — nothing sent yet',
+      statusWorking: 'Working',
+      statusNeedsYou: 'Needs you',
+      statusNeedsInput: 'Needs input',
+      statusDelegatingSimple: count => `${count} running`,
+      statusDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagent' : 'subagents'}`,
+      statusBackgroundSimple: 'Running',
+      statusBackgroundAdvanced: 'Background job',
+      popoverWorkingSimple: count => `Writing reply · ${count} ${count === 1 ? 'task' : 'tasks'} running`,
+      popoverWorkingAdvanced: count => `Writing reply · ${count} ${count === 1 ? 'subagent' : 'subagents'} running`,
+      popoverDelegatingSimple: count => `Finishing up · ${count} ${count === 1 ? 'task' : 'tasks'} left`,
+      popoverDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagent' : 'subagents'} running`,
+      taskStatusRunning: 'Running',
+      taskStatusDone: 'Done',
+      srDelegatingSimple: count => `reply ready, ${count} ${count === 1 ? 'task' : 'tasks'} still running`,
+      srDelegatingAdvanced: count => `reply ready, ${count} ${count === 1 ? 'subagent' : 'subagents'} still running`,
+      srAllTasksDoneSimple: 'all tasks done',
+      srAllTasksDoneAdvanced: 'all subagents done',
+      rollupNeedsYou: count => `${count} needs you`,
+      rollupWorking: count => `${count} working`,
+      rollupRunning: count => `${count} running`,
       handoffOrigin: platform => `Handed off from ${platform}`,
       ownedByProfile: profile => `Profile: ${profile}`,
       renamed: 'Renamed',
@@ -3377,12 +3477,13 @@ export const en: Translations = {
     switchingProfileSlow: 'Still connecting. Messages you send now will wait and go to this agent.',
     switchProfileFailed: profile => `Couldn’t switch to ${profile}`,
     willSendTo: profile => `Will send to ${profile}`,
-    placeholderStarting: 'Starting Mirach...',
-    placeholderReconnecting: 'Reconnecting to Mirach…',
+    placeholderStarting: 'Starting Hermes...',
+    placeholderReconnecting: 'Reconnecting to Hermes…',
     placeholderFollowUp: 'Send follow-up',
+    browseAllSessions: 'Browse all sessions…',
     newSessionPlaceholders: [
       'What are we building?',
-      'Give Mirach a task',
+      'Give Hermes a task',
       "What's on your mind?",
       'Describe what you need',
       'What should we tackle?',
@@ -3419,9 +3520,10 @@ export const en: Translations = {
     stopDictation: 'Stop dictation',
     transcribingDictation: 'Transcribing dictation',
     voiceControls: 'Voice',
+    sessionControls: 'Session controls',
     voiceEngine: 'Voice chat engine',
-    voiceEngineChained: 'Speech-to-text + Mirach voice',
-    voiceEngineLive: 'GPT-Live (full-duplex, delegates to Mirach)',
+    voiceEngineChained: 'Speech-to-text + Hermes voice',
+    voiceEngineLive: 'GPT-Live (full-duplex, delegates to Hermes)',
     voiceEngineLiveNeedsKey: 'Needs an OpenAI API key',
     voiceEngineChangeFailed: 'Could not change the voice chat engine',
     voiceEngineChainedShort: 'speech-to-text',
@@ -3430,6 +3532,8 @@ export const en: Translations = {
     speakReplies: 'Read replies aloud',
     stopSpeakingReplies: 'Stop reading replies aloud',
     wakeWord: phrase => `Wake word "${phrase}"`,
+    wakeWordLabel: 'Wake word',
+    wakeWordHint: phrase => `Say "${phrase}" to start`,
     wakeWordListening: phrase => `Wake word: "${phrase}" — listening`,
     wakeWordOff: phrase => `Wake word: "${phrase}" — off`,
     wakeWordPausedVoice: phrase => `Wake word: "${phrase}" — paused during voice chat`,
@@ -3470,7 +3574,7 @@ export const en: Translations = {
       '/journey': 'Open the memory graph — skills + memories over time',
       '/queue': 'Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts',
       '/steer': 'Inject a message after the next tool call without interrupting',
-      '/goal': 'Set a standing goal Mirach works on across turns until achieved',
+      '/goal': 'Set a standing goal Hermes works on across turns until achieved',
       '/refine': 'Review this conversation now and save lessons to memory/skills',
       '/review': 'Spawn an independent subagent to review the work just discussed (PR, code, docs)',
       '/loop': 'Re-run a prompt on a recurring interval in this session',
@@ -3480,7 +3584,7 @@ export const en: Translations = {
       '/context':
         'Show detailed context window view with usage gauge, category breakdown, compression stats, and throughput',
       '/whoami': 'Show your slash command access (admin / user)',
-      '/profile': 'Switch the active Mirach profile',
+      '/profile': 'Switch the active Hermes profile',
       '/personality': 'Set a predefined personality',
       '/timestamps': 'Toggle [HH:MM] timestamps on messages and /history',
       '/diff': 'Show git changes in the working directory',
@@ -3502,7 +3606,7 @@ export const en: Translations = {
       '/palette': 'Open the fuzzy command palette (also Ctrl+P)',
       '/usage': 'Show token usage and rate limits; `reset` redeems a banked Codex limit reset',
       '/platform': 'Pause, resume, or list a failing gateway platform',
-      '/version': 'Show Mirach Agent version',
+      '/version': 'Show Hermes Agent version',
       '/debug': 'Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links',
       '/model': 'Switch the model for this session'
     },
@@ -3517,7 +3621,7 @@ export const en: Translations = {
       'composer.history': 'cycle popover / history'
     },
     attachUrlTitle: 'Attach a URL',
-    attachUrlDesc: 'Mirach will fetch the page and include it as context for this turn.',
+    attachUrlDesc: 'Hermes will fetch the page and include it as context for this turn.',
     urlPlaceholder: 'https://example.com/post',
     urlHintPre: 'Include the full URL, e.g. ',
     attach: 'Attach',
@@ -3581,6 +3685,34 @@ export const en: Translations = {
     snippetsDesc: 'Pick a starter prompt to drop into the composer.',
     dropFiles: 'Drop files to attach',
     dropSession: 'Drop to link this chat',
+    messageHermes: 'Message Hermes',
+    portalPlaceholders: ['Ask Hermes anything', 'Give Hermes a task', 'Automate something with Hermes'],
+    talkToHermes: 'Talk to Hermes',
+    dictate: 'Dictate',
+    cancelDictation: 'Cancel dictation',
+    stopAndSend: 'Stop and send',
+    dictationStarted: 'Dictation started',
+    dictationAdded: 'Dictation added to your message',
+    dictationCanceled: 'Dictation canceled',
+    hermesWorking: 'Hermes is working',
+    stopAnnouncement: 'Stopped',
+    hermesListening: agent => `${agent} is listening…`,
+    hermesTalking: agent => `${agent} is talking…`,
+    announceListening: agent => `${agent} is listening`,
+    announceTalking: agent => `${agent} is talking`,
+    hermesMuted: agent => `${agent} is muted`,
+    voiceConversationEnded: 'Voice conversation ended',
+    fileAdded: name => `${name} added`,
+    voiceOptions: 'Voice options',
+    voiceSettings: 'Voice settings',
+    addFilesOrLinks: 'Add files or links',
+    filesAndPhotos: 'Files and photos',
+    link: 'Link',
+    attachTipSimple: paste => `Drag files or paste (${paste})`,
+    attachTipAdvanced: '@ for files, / for commands',
+    moreOptions: 'More options',
+    changeModel: 'Change model',
+    queuedForRun: 'Queued · sends when this run finishes',
     snippets: {
       codeReview: {
         label: 'Code review',
@@ -3605,6 +3737,8 @@ export const en: Translations = {
     showStack: 'Show status stack',
     agents: 'Agents',
     background: count => `${count} Background`,
+    backgroundTask: 'Background task',
+    subagent: 'Subagent',
     goalActive: 'Goal active',
     goalBlocked: 'Goal blocked',
     goalDone: 'Goal done',
@@ -3743,7 +3877,7 @@ export const en: Translations = {
       createPr: 'Create PR',
       openPr: 'Open PR',
       ghMissing: 'Install the GitHub CLI (gh) and sign in to open PRs',
-      agentShip: 'Ask Mirach to open PR',
+      agentShip: 'Ask Hermes to open PR',
       agentShipUnavailable: "The chat that owns these changes isn't on screen.",
       agentShipPrompt:
         'Review the current changes, commit them with a clear conventional-commit message, push the branch, and open a pull request.',
@@ -3751,28 +3885,32 @@ export const en: Translations = {
       branchOffFrom: base => `New branch from ${base}`,
       switchTo: branch => `Switch to ${branch}`,
       switchFailed: branch => `Could not switch to ${branch}`,
+      branchInFolder: (branch, folder) => `${branch}, checked out in ${folder}`,
+      sessionBranches: count => (count === 1 ? '1 branch' : `${count} branches`),
+      sessionBranchesTitle: 'Branches this chat is working on',
+      mainLane: 'This chat',
       worktrees: 'Worktrees'
     }
   },
 
   updates: {
-    discontinuedTitle: 'This build of Mirach is no longer supported',
+    discontinuedTitle: 'This build of Hermes is no longer supported',
     discontinuedBody:
-      'This build of Mirach is no longer supported and may break — uninstall it. Your data stays on disk.',
+      'This build of Hermes is no longer supported and may break — uninstall it. Your data stays on disk.',
     channels: { stable: 'Stable', canary: 'Canary' },
     bundleSwapPending: 'Restart to finish the update',
     bundleSwapPendingDesc:
-      'The updated app is already installed — Mirach only needs to restart to load it. Chats and settings are untouched.',
-    bundleSwapPendingAction: 'Restart Mirach',
+      'The updated app is already installed — Hermes only needs to restart to load it. Chats and settings are untouched.',
+    bundleSwapPendingAction: 'Restart Hermes',
     stages: {
       idle: 'Getting ready…',
       prepare: 'Getting ready…',
       fetch: 'Downloading…',
       pull: 'Almost there…',
       pydeps: 'Finishing up…',
-      update: 'Updating Mirach…',
+      update: 'Updating Hermes…',
       rebuild: 'Rebuilding the desktop app…',
-      restart: 'Restarting Mirach…',
+      restart: 'Restarting Hermes…',
       done: 'Update complete',
       manual: 'Update from your terminal',
       guiSkew: 'Update the desktop app',
@@ -3782,59 +3920,64 @@ export const en: Translations = {
     checkFailedTitle: 'Couldn’t check for updates',
     tryAgain: 'Try again',
     notAvailableTitle: 'Update not available',
-    unsupportedMessage: 'This version of Mirach can’t update itself from inside the app.',
+    unsupportedMessage: 'This version of Hermes can’t update itself from inside the app.',
     connectionRetry:
-      "Mirach couldn't reach the update server. Check your internet connection and try again. If you use a remote Mirach, make sure it is online.",
-    gitUnusable: 'Mirach could not run Git on this computer, so it could not check for updates.',
+      "Hermes couldn't reach the update server. Check your internet connection and try again. If you use a remote Hermes, make sure it is online.",
+    gitUnusable: 'Hermes could not run Git on this computer, so it could not check for updates.',
     connectionSettings: 'Connection settings',
     openDownloadPage: 'Open download page',
     latestBody: 'You’re running the latest version.',
     latestBodyBackend: 'The backend is running the latest version.',
+    latestBodyBackendTrack: track => `The backend is running the latest version (${track}).`,
+    latestBodyBackendAhead: track => `The backend is ahead of the latest release (${track}).`,
     allSetTitle: 'You’re all set',
     availableTitle: 'New update available',
-    availableBody: 'A new version of Mirach is ready to install.',
+    availableBody: 'A new version of Hermes is ready to install.',
     availableTitleBackend: 'Backend update available',
-    availableBodyBackend: 'A newer version of the connected Mirach backend is ready to install.',
+    availableBodyBackend: 'A newer version of the connected Hermes backend is ready to install.',
     availableBodyNoChangelog: 'A newer version is ready. Release notes aren’t available for this install type.',
     availableBodyAppInstaller:
-      'A new version of Mirach is ready. Mirach will close, Windows will finish the update, and Mirach will reopen on its own.',
+      'A new version of Hermes is ready. Hermes will close, Windows will finish the update, and Hermes will reopen on its own.',
     updateNow: 'Update now',
+    restartToUpdate: 'Restart to update',
+    updateStagedReady: 'Update ready — restart to apply',
+    updatePreparingBackground: 'Preparing update in the background…',
     maybeLater: 'Maybe later',
     moreChanges: count => `+ ${count} more change${count === 1 ? '' : 's'} included.`,
     copyFullLog: 'Copy full changelog',
     manualTitle: 'Update from your terminal',
     manualUnavailableTitle: "Can't update from here",
-    manualBody: 'You installed Mirach from the command line, so updates run there too. Paste this into your terminal:',
-    manualBodyBackend: 'The Mirach backend is managed outside this app. Run this on the server that hosts it:',
-    manualPickedUp: 'Mirach will pick up the new version next time you launch it.',
+    manualBody: 'You installed Hermes from the command line, so updates run there too. Paste this into your terminal:',
+    manualBodyBackend: 'The Hermes backend is managed outside this app. Run this on the server that hosts it:',
+    manualPickedUp: 'Hermes will pick up the new version next time you launch it.',
     manualPickedUpBackend: 'The backend picks up the new version after the update completes.',
     guiSkewTitle: 'Update the desktop app',
     guiSkewBody:
-      'The backend was updated, but this desktop app package wasn’t changed. Update or reinstall the Mirach desktop app (your AppImage / .deb / .rpm) to match.',
+      'The backend was updated, but this desktop app package wasn’t changed. Update or reinstall the Hermes desktop app (your AppImage / .deb / .rpm) to match.',
     copy: 'Copy',
     copied: 'Copied',
     done: 'Done',
     applyingBody:
-      'The Mirach updater takes over in its own window and reopens Mirach automatically when it’s done. Please don’t reopen Mirach yourself while it’s updating.',
+      'The Hermes updater takes over in its own window and reopens Hermes automatically when it’s done. Please don’t reopen Hermes yourself while it’s updating.',
     applyingBodyBackend:
-      'The remote backend is applying the update and will restart. Mirach reconnects automatically when it’s back.',
-    applyingClose: 'This window will close while the update runs, then Mirach reopens on its own.',
+      'The remote backend is applying the update and will restart. Hermes reconnects automatically when it’s back.',
+    applyingClose: 'This window will close while the update runs, then Hermes reopens on its own.',
     applyingBodyAppInstaller:
-      'Mirach will close and Windows will finish the update. Mirach will reopen when it’s done — you don’t need to do anything.',
-    applyingCloseAppInstaller: 'This window will close, Windows finishes the update, and Mirach reopens on its own.',
+      'Hermes will close and Windows will finish the update. Hermes will reopen when it’s done — you don’t need to do anything.',
+    applyingCloseAppInstaller: 'This window will close, Windows finishes the update, and Hermes reopens on its own.',
     checkUnknownTitleAppInstaller: 'Couldn’t check for updates',
     checkUnknownBodyAppInstaller:
-      'Windows couldn’t check for updates right now. Updates also install automatically when you restart Mirach.',
+      'Windows couldn’t check for updates right now. Updates also install automatically when you restart Hermes.',
     errorTitle: 'Update didn’t finish',
     errorBody: 'No worries — nothing was lost. You can try again now.',
-    blockerTitle: 'Close local previews to update Mirach?',
+    blockerTitle: 'Close local previews to update Hermes?',
     blockerBody:
-      'Mirach needs to stop these local previews before updating. This will not modify or delete your files.',
-    foreignBlockerTitle: 'Close other processes to update Mirach',
+      'Hermes needs to stop these local previews before updating. This will not modify or delete your files.',
+    foreignBlockerTitle: 'Close other processes to update Hermes',
     foreignBlockerBody:
-      'Mirach can’t safely close these processes automatically. Close the app, terminal, or service that owns each one, then try the update again.',
+      'Hermes can’t safely close these processes automatically. Close the app, terminal, or service that owns each one, then try the update again.',
     mixedBlockerBody:
-      'Mirach can close the local previews listed below. Other processes must be closed manually before the update can continue.',
+      'Hermes can close the local previews listed below. Other processes must be closed manually before the update can continue.',
     closePreviewsAndUpdate: 'Close previews and update',
     closePreviewsAndCheckAgain: 'Close previews and check again',
     localPreview: 'Local preview',
@@ -3857,6 +4000,7 @@ export const en: Translations = {
     changeLogOther: 'Other improvements',
     changeLogFallbackLabel: 'In this update',
     changeLogFallbackItem: 'Improvements and fixes',
+    wait: enUpdateWait,
     applyStatus: {
       preparing: 'Updating backend…',
       pulling: 'Backend updating…',
@@ -3866,7 +4010,7 @@ export const en: Translations = {
       noReturn: 'Backend didn’t come back online. The update may not have completed — check the backend host.',
       owed: steps => `Backend updated, but still owed: ${steps}. Re-run \`hermes update\` to finish them.`
     },
-    appName: 'Mirach', // Update-status overlay + version-details (mechanism-aware update UI).
+    appName: 'Hermes', // Update-status overlay + version-details (mechanism-aware update UI).
     version: (value: string) => `Version ${value}`,
     versionUnavailable: 'Version unavailable',
     checkNow: 'Check now',
@@ -3888,7 +4032,7 @@ export const en: Translations = {
     justNowSuffix: ' · just now',
     bundleOutOfSync: 'App build out of date',
     bundleOutOfSyncDesc:
-      'The Mirach runtime was updated, but the desktop app itself is still an older build. Update it to pick up the latest fixes.',
+      'The Hermes runtime was updated, but the desktop app itself is still an older build. Update it to pick up the latest fixes.',
     bundleOutOfSyncAction: 'Get the installer',
     checkingShort: 'Checking…',
     releaseAvailable: tag => `Version ${tag} is available.`,
@@ -3923,7 +4067,7 @@ export const en: Translations = {
       skipped: 'Skipped',
       failed: 'Failed'
     },
-    oneTimeTitle: 'Mirach needs a one-time install',
+    oneTimeTitle: 'Hermes needs a one-time install',
     unsupportedDesc: platform =>
       `Automated first-launch install isn’t available on ${platform} yet. Open Terminal and run the command below, then relaunch this app. Subsequent launches will skip this step.`,
     installCommand: 'Install command',
@@ -3931,27 +4075,27 @@ export const en: Translations = {
     viewDocs: 'View install docs',
     installTo: 'Will install to',
     retryAfterRun: 'I’ve run it -- retry',
-    setupChoiceTitle: 'Set up Mirach Desktop',
+    setupChoiceTitle: 'Set up Hermes Desktop',
     setupChoiceDesc:
-      'Connect this app to a Mirach gateway you already run, or install Mirach locally on this computer.',
-    setupChoiceDescLocal: 'Install Mirach on this computer, or connect to a Mirach gateway you already run.',
-    connectExistingTitle: 'Connect to existing Mirach',
+      'Connect this app to a Hermes gateway you already run, or install Hermes locally on this computer.',
+    setupChoiceDescLocal: 'Install Hermes on this computer, or connect to a Hermes gateway you already run.',
+    connectExistingTitle: 'Connect to existing Hermes',
     connectExistingShort: 'Connect existing',
     connectExistingDesc: 'Use a remote backend with a session token or browser sign-in. No local install will start.',
-    installLocalTitle: 'Install Mirach locally',
-    installLocalDesc: 'Download Mirach, create its Python environment, and run the backend on this computer.',
-    useLocalTitle: 'Use Mirach on this computer',
-    useLocalDesc: 'A Mirach runtime is already installed here — start it with one click. Nothing downloads.',
-    bundledLocalDesc: 'Use the Mirach runtime included with this app — the bundled backend is the local install.',
-    localStartUnavailable: 'Local installation could not start. Restart Mirach Desktop and try again.',
-    remoteSetupTitle: 'Connect to existing Mirach',
-    remoteSetupDesc: 'Enter your gateway URL. Mirach Desktop will detect whether it needs a token or browser sign-in.',
+    installLocalTitle: 'Install Hermes locally',
+    installLocalDesc: 'Download Hermes, create its Python environment, and run the backend on this computer.',
+    useLocalTitle: 'Use Hermes on this computer',
+    useLocalDesc: 'A Hermes runtime is already installed here — start it with one click. Nothing downloads.',
+    bundledLocalDesc: 'Use the Hermes runtime included with this app — the bundled backend is the local install.',
+    localStartUnavailable: 'Local installation could not start. Restart Hermes Desktop and try again.',
+    remoteSetupTitle: 'Connect to existing Hermes',
+    remoteSetupDesc: 'Enter your gateway URL. Hermes Desktop will detect whether it needs a token or browser sign-in.',
     remoteUrlTitle: 'Gateway URL',
-    remoteUrlDesc: 'Use the base URL of the Mirach gateway, including https:// when remote.',
+    remoteUrlDesc: 'Use the base URL of the Hermes gateway, including https:// when remote.',
     remoteUrlPlaceholder: 'https://gateway.example.com/hermes',
     probing: 'Detecting gateway authentication...',
     probeError:
-      "Mirach can't reach that address. Check the URL and that the other computer is running Mirach — sign-in options appear once it answers.",
+      "Hermes can't reach that address. Check the URL and that the other computer is running Hermes — sign-in options appear once it answers.",
     probeErrorDetails: 'Details',
     identityProvider: 'your identity provider',
     authTitle: 'Authentication',
@@ -3972,12 +4116,12 @@ export const en: Translations = {
     applyRemote: 'Apply and reconnect',
     backToSetup: 'Back',
     failedTitle: 'Installation failed',
-    settingUpTitle: 'Setting up Mirach Agent',
+    settingUpTitle: 'Setting up Hermes Agent',
     finishingTitle: 'Finishing up',
     failedDesc:
-      'One of the setup steps did not finish. This can happen when another copy of Mirach is running, the internet connection dropped, or antivirus blocked the installer. Close other Mirach windows, then choose Reload and retry. If it fails again, open the logs and send them to support.',
+      'One of the setup steps did not finish. This can happen when another copy of Hermes is running, the internet connection dropped, or antivirus blocked the installer. Close other Hermes windows, then choose Reload and retry. If it fails again, open the logs and send them to support.',
     activeDesc:
-      'This is a one-time setup. The Mirach installer is downloading dependencies and configuring your machine. Subsequent launches will skip this step.',
+      'This is a one-time setup. The Hermes installer is downloading dependencies and configuring your machine. Subsequent launches will skip this step.',
     progress: (completed, total) => `${completed} of ${total} steps complete`,
     currentStage: stage => ` -- now: ${stage}`,
     fetchingManifest: 'Fetching installer manifest...',
@@ -4000,7 +4144,7 @@ export const en: Translations = {
   freeTier: {
     providerRowTitle: 'Nous · free tier',
     providerRowPitch: 'Sign in with a Nous account to unlock more models and tools.',
-    readyTitle: 'Mirach is ready.',
+    readyTitle: 'Hermes is ready.',
     readyCaption: 'Free · connectors included',
     begin: 'Begin',
     signInInstead: 'Sign in with a Nous account instead',
@@ -4036,32 +4180,32 @@ export const en: Translations = {
     errorBody: "Sign-in didn't finish. Try again whenever you're ready.",
     busyHeading: 'Almost there',
     busyBody: wait =>
-      `Mirach couldn't finish signing you in because the Nous service is busy. Try again in ${wait}. Your session is still here in the meantime.`,
+      `Hermes couldn't finish signing you in because the Nous service is busy. Try again in ${wait}. Your session is still here in the meantime.`,
     unreachableBody:
-      "Mirach couldn't reach the Nous service to finish signing you in. Check your internet connection and try again. Your session is still here.",
+      "Hermes couldn't reach the Nous service to finish signing you in. Check your internet connection and try again. Your session is still here.",
     alreadySignedInHeading: 'Already signed in.',
-    alreadySignedInBody: 'This Mirach is already signed in to a Nous account.',
+    alreadySignedInBody: 'This Hermes is already signed in to a Nous account.',
     offer: {
-      heading: 'Keep going with Mirach',
-      body: "You're on the free allowance. If you keep using Mirach, you'll start running into limits. Sign in with a free Nous account for a bigger allowance.",
+      heading: 'Keep going with Hermes',
+      body: "You're on the free allowance. If you keep using Hermes, you'll start running into limits. Sign in with a free Nous account for a bigger allowance.",
       signIn: 'Sign in',
       notNow: 'Not now'
     },
     setupFailed: {
       gateClosed:
-        "This version of Mirach can't start without a Nous account. Sign in or create one, it's free and only takes a minute.",
+        "This version of Hermes can't start without a Nous account. Sign in or create one, it's free and only takes a minute.",
       paused:
-        'Using Mirach without signing in is paused for a moment. Mirach will keep checking. Signing in is free and gets you going right now.',
+        'Using Hermes without signing in is paused for a moment. Hermes will keep checking. Signing in is free and gets you going right now.',
       rateLimited: wait =>
-        `Lots of people are getting started right now, so Mirach will try again in ${wait}. Signing in is free and skips the wait.`,
+        `Lots of people are getting started right now, so Hermes will try again in ${wait}. Signing in is free and skips the wait.`,
       unreachable:
-        "Mirach couldn't reach the Nous service. Check your internet connection, then tap Try again. Or connect another provider for now.",
+        "Hermes couldn't reach the Nous service. Check your internet connection, then tap Try again. Or connect another provider for now.",
       serverError: 'The Nous service had a hiccup. Tap Try again in a moment, or connect another provider for now.',
       powRequired:
         "The Nous server asked for a proof of work, but that isn't implemented in your Agent yet. Sign in or create a free Nous account to continue.",
       locked: "This session can't continue without signing in. Sign in or create a free Nous account to keep going.",
       generic:
-        "Mirach couldn't set up free access without signing in. Signing in is free, or connect another provider.",
+        "Hermes couldn't set up free access without signing in. Signing in is free, or connect another provider.",
       signInBelow: 'Signing in is free. Pick Nous below.',
       tryAgain: 'Try again',
       retrying: 'Trying again…'
@@ -4152,9 +4296,12 @@ export const en: Translations = {
       updateFailed: 'Model option update failed',
       fastFailed: 'Fast mode update failed',
       daybreak: 'Daybreak',
-      daybreakFailed: 'Daybreak update failed'
+      daybreakFailed: 'Daybreak update failed',
+      extendedContext: (size: string) => `${size} context`
     },
     gatewayMenu: {
+      connectionLabel: 'Connection',
+      inferenceLabel: 'Inference',
       gateway: 'Gateway',
       connected: 'Connected',
       connecting: 'Connecting',
@@ -4168,7 +4315,23 @@ export const en: Translations = {
       connection: label => `Connection: ${label}`,
       recentActivity: 'Recent activity',
       viewAllLogs: 'View all logs →',
-      messagingPlatforms: 'Messaging platforms'
+      messagingPlatforms: 'Messaging platforms',
+      machineStatus: (machine, status) => `${machine} status: ${status}`,
+
+      address: 'Address',
+      deviceActions: device => `Device details and actions: ${device}`,
+      expandAgentsFor: device => `Expand agents for ${device}`,
+      collapseAgentsFor: device => `Collapse agents for ${device}`,
+      openInSettings: 'Open in settings',
+      ordering: 'Ordering',
+      troubleshootConnection: 'Troubleshoot connection',
+      viewActivity: 'View activity',
+      reconnectDevice: 'Reconnect this device',
+      checkAgain: 'Check again',
+      switchToMachine: 'Switch to this gateway',
+      machineSettings: 'Gateways',
+      restartTitle: 'Restart the gateway?',
+      restartBody: 'Turns running on this gateway stop. It comes back in a few seconds and reconnects on its own.'
     },
     approvalMode: {
       perProfile: 'Per profile',
@@ -4189,13 +4352,13 @@ export const en: Translations = {
       updateInProgress: 'Update in progress',
       commitsBehind: (count, branch) => `${count} commit${count === 1 ? '' : 's'} behind ${branch}`,
       releaseAvailable: (tag: string) => `Version ${tag} is available.`,
-      desktopVersion: version => `Mirach Desktop v${version}`,
+      desktopVersion: version => `Hermes Desktop v${version}`,
       backendVersion: version => `Backend v${version}`,
       clientLabel: version => `client v${version}`,
       connectionSsh: host => `SSH: ${host}`,
       connectionRemote: host => `Remote: ${host}`,
       connectionCloud: host => `Cloud: ${host}`,
-      connectionCloudTooltip: host => `Mirach Cloud · ${host}`,
+      connectionCloudTooltip: host => `Hermes Cloud · ${host}`,
       connectionSshTooltip: host => `SSH · ${host}`,
       connectionRemoteTooltip: host => `Remote · ${host}`,
       backendLabel: version => `backend v${version}`,
@@ -4354,12 +4517,9 @@ export const en: Translations = {
     terminalCloseAll: 'Close all',
     terminalNewOn: 'New terminal on…',
     terminalGatewayRemoved: 'Removed gateway',
-    terminalGatewayRemovedBody:
-      'The gateway this terminal ran on was removed, so it can\'t reopen. Close this tab.',
-    terminalGatewayNoShellBody:
-      'This gateway has no shell access, so this terminal can\'t reopen. Close this tab.',
-    terminalDisconnectedBody:
-      'Terminal disconnected. Press Enter to start a new shell; scrollback is preserved.',
+    terminalGatewayRemovedBody: 'The gateway this terminal ran on was removed, so it can\'t reopen. Close this tab.',
+    terminalGatewayNoShellBody: 'This gateway has no shell access, so this terminal can\'t reopen. Close this tab.',
+    terminalDisconnectedBody: 'Terminal disconnected. Press Enter to start a new shell; scrollback is preserved.',
     terminalDropUploadFailed: name => `Could not upload ${name}`,
     terminalDropTooLargeTitle: 'Too large to upload',
     terminalDropTooLarge: (names, limit) => `Each file can be up to ${limit}. Not uploaded: ${names}`,
@@ -4396,7 +4556,7 @@ export const en: Translations = {
     binaryTitle: 'This looks like a binary file',
     binaryBody: label => `Previewing ${label} may show unreadable text.`,
     largeTitle: 'This file is large',
-    largeBody: (label, size) => `${label} is ${size}. Mirach will only show the first 512 KB.`,
+    largeBody: (label, size) => `${label} is ${size}. Hermes will only show the first 512 KB.`,
     previewAnyway: 'Preview anyway',
     truncated: 'Showing first 512 KB.',
     noInlineTitle: 'No inline preview',
@@ -4436,11 +4596,11 @@ export const en: Translations = {
 
   interfaceMode: {
     title: 'Interface mode',
-    hint: 'Changes what is shown, not what Mirach can do.',
+    hint: 'Changes what is shown, not what Hermes can do.',
     sessionNote: 'Set by Simple mode. A change here lasts for this session; switch to Advanced to make it yours.',
     simple: {
       label: 'Simple',
-      description: 'For talking to Mirach. Sidebar and chat; no terminal, file or diff panes.'
+      description: 'For talking to Hermes. Sidebar and chat; no terminal, file or diff panes.'
     },
     advanced: {
       label: 'Advanced',
@@ -4455,6 +4615,7 @@ export const en: Translations = {
     hideStripTab: title => `Hide ${title}`,
     zoneMenuLabel: title => `Zone options for ${title}`,
     lastTabKeptTitle: 'Last tab stays',
+    resizePanes: 'Resize panes',
     lastTabKeptBody: 'This zone needs at least one visible tab. Show another tab first, or collapse the whole sidebar.',
     toggleStripTab: title => `Toggle ${title} tab`,
     minimize: 'Minimize',
@@ -4527,7 +4688,8 @@ export const en: Translations = {
     thread: {
       loadingSession: 'Loading session',
       showEarlier: 'Show earlier messages',
-      loadingResponse: 'Mirach is loading a response',
+      showNewer: 'Show newer messages',
+      loadingResponse: 'Hermes is loading a response',
       loadingLocalModel: model => `Loading ${model} into memory`,
       processingPrompt: 'Processing prompt',
       resumeWhenBackgroundDone: count =>
@@ -4575,7 +4737,7 @@ export const en: Translations = {
       errorRetryAtResetShort: time => `Retry at ${time}`,
       errorRateLimitResetBody: (provider, time) => `You've hit ${provider}'s rate limit. It resets at ${time}.`,
       errorGenericProvider: 'The AI service',
-      errorToastTitle: "Mirach couldn't finish the reply",
+      errorToastTitle: "Hermes couldn't finish the reply",
       errorRetry: 'Retry',
       errorRetryScheduled: (time, wait) => `Retrying at ${time} — in ${wait}`,
       errorRetryScheduledCancel: 'Cancel',
@@ -4590,8 +4752,8 @@ export const en: Translations = {
       errorOpenBillingSettings: 'Open billing settings',
       errorCompressConversation: 'Compress conversation',
       errorCompressFailed: 'Could not compress the conversation',
-      errorOpenMirachFolder: 'Open Mirach folder',
-      errorOpenMirachFolderFailed: 'Could not open the Mirach folder',
+      errorOpenHermesFolder: 'Open Hermes folder',
+      errorOpenHermesFolderFailed: 'Could not open the Hermes folder',
       errorUpdateApiKey: 'Update API key',
       errorSignInAgain: provider => `Sign in to ${provider} again`,
       errorSignInFreeTier: 'Sign in with a Nous account',
@@ -4610,6 +4772,8 @@ export const en: Translations = {
       readAloudFullResponseHint: 'Shift-click: read the full response',
       editMessage: 'Edit message',
       expandMessage: 'Expand message',
+      pinPrompts: 'Pin prompts',
+      unpinPrompts: 'Unpin prompts',
       scrollToBottom: 'Scroll to bottom',
       stop: 'Stop',
       restorePrevious: 'Restore previous checkpoint',
@@ -4647,7 +4811,7 @@ export const en: Translations = {
       envRequired: 'Fill in the required credentials first',
       sendFailed: 'Could not send MCP setup response',
       reloadFailed: 'Server saved, but reloading MCP tools failed — they load next session',
-      gatewayDisconnected: 'Mirach is offline right now. Reconnect, then send it again.'
+      gatewayDisconnected: 'Hermes is offline right now. Reconnect, then send it again.'
     },
     tool: {
       copyCode: 'Copy code',
@@ -4661,6 +4825,7 @@ export const en: Translations = {
       copyFile: 'Copy file',
       copyPath: 'Copy path',
       failedCalls: (count: number) => `${count} tool call${count === 1 ? '' : 's'} failed`,
+      notRecordedCalls: (count: number) => `${count} more tool call${count === 1 ? '' : 's'} not recorded`,
       skillActivity: {
         loading: 'Loading skill',
         loaded: 'Loaded skill',
@@ -4687,6 +4852,12 @@ export const en: Translations = {
       resultUnavailable: 'Result unavailable',
       resultInterrupted: 'Interrupted',
       memoryWriteNoted: 'Memory write noted',
+      previewSummary: size => `Showing preview (${size} total)`,
+      previewSummaryUnknown: 'Showing preview',
+      showAllOutput: 'Show all',
+      loadingFullOutput: 'Loading…',
+      loadFullOutputFailed: 'Could not load full output',
+      retryLoadFullOutput: 'Try again',
       actions: {
         read: 'Read',
         reading: 'Reading',
@@ -4753,21 +4924,21 @@ export const en: Translations = {
   },
 
   prompts: {
-    gatewayDisconnected: 'Mirach is offline right now. Reconnect, then send it again.',
+    gatewayDisconnected: 'Hermes is offline right now. Reconnect, then send it again.',
     reconnect: 'Reconnect',
     sudoSendFailed: 'Could not send sudo password',
     sudoRequestClosed: 'The command stopped waiting for the password. Run it again.',
     secretSendFailed: 'Could not send secret',
     sudoTitle: 'Administrator password',
     sudoDesc:
-      'Review the command before entering your sudo password. Mirach keeps it in memory and passes it to sudo, not to the model, for this command and any later sudo command in this session. The command output still goes to the model.',
+      'Review the command before entering your sudo password. Hermes keeps it in memory and passes it to sudo, not to the model, for this command and any later sudo command in this session. The command output still goes to the model.',
     sudoCommandUnavailable:
       'This agent did not provide the command. Cancel if you cannot verify it in the conversation.',
     sudoInstallDesc:
-      'Mirach needs your sudo password to install the Bot Screen packages (TigerVNC + Xfce) on the gateway host. It is sent only to that host.',
+      'Hermes needs your sudo password to install the Bot Screen packages (TigerVNC + Xfce) on the gateway host. It is sent only to that host.',
     sudoPlaceholder: 'sudo password',
     secretTitle: 'Secret required',
-    secretDesc: 'Mirach needs a credential to continue.',
+    secretDesc: 'Hermes needs a credential to continue.',
     secretPlaceholder: 'secret value',
     vaultUnlockSendFailed: 'Could not send master password',
     vaultUnlockTitle: name => `Unlock ${name}`,
@@ -4779,7 +4950,7 @@ export const en: Translations = {
     vaultSaveSendFailed: 'Could not save the login',
     vaultSaveTitle: site => `Save your ${site} login?`,
     vaultSaveDesc: origin =>
-      `Mirach reached a sign-in page at ${origin} and has no login for it. Enter it once here; it is encrypted on this machine and filled into the page without the model ever seeing the password.`,
+      `Hermes reached a sign-in page at ${origin} and has no login for it. Enter it once here; it is encrypted on this machine and filled into the page without the model ever seeing the password.`,
     vaultSaveIdentifierLabel: 'Email or username',
     vaultSaveIdentifierPlaceholder: 'you@example.com',
     vaultSavePasswordPlaceholder: 'Password',
@@ -4789,17 +4960,21 @@ export const en: Translations = {
     vaultCodeSendFailed: 'Could not send the code',
     vaultCodeTitle: site => `Verification code for ${site}`,
     vaultCodeDesc: site =>
-      `${site} is asking for a one-time code (text message, email or authenticator app). Enter it here and Mirach types it into the page; the model never sees it.`,
+      `${site} is asking for a one-time code (text message, email or authenticator app). Enter it here and Hermes types it into the page; the model never sees it.`,
     vaultCodeLabel: 'Code',
     vaultCodeFootnote:
-      'Tip: save the authenticator key with this login in Settings → Passwords & Logins and Mirach enters codes for you.',
+      'Tip: save the authenticator key with this login in Settings → Passwords & Logins and Hermes enters codes for you.',
     vaultCodeSkip: 'Skip',
     vaultCodeConfirm: 'Enter code'
   },
 
   desktop: {
     audioReadFailed: 'Could not read recorded audio',
+    sessionOpenFailed: "Couldn't open this session",
     sessionUnavailable: 'Session unavailable',
+    sessionOwnerConflictTitle: "Couldn't open this chat",
+    sessionOwnerConflictBody:
+      'Another chat with the same ID is already open. Close it first, or open this chat in a new window.',
     createSessionFailed: 'Could not create a new session',
     promptFailed: 'Prompt failed',
     providerCredentialRequired: 'Add a provider credential before sending your first message.',
@@ -4807,6 +4982,7 @@ export const en: Translations = {
     slashCommandIgnoredTitle: 'Command not sent',
     slashCommandIgnoredBody:
       'Slash commands cannot be combined with attachments. Remove the attachment or send the command separately.',
+    steerAttachmentsIgnoredBody: "Steer can't carry attachments; use /queue or send it after the turn.",
     desktopCommands: 'Desktop commands',
     skillCommandsAvailable: count => `${count} skill commands available.`,
     warningLine: message => `warning: ${message}`,
@@ -4823,6 +4999,7 @@ export const en: Translations = {
     setProfileFailed: 'Failed to set profile',
     sttDisabled: 'Speech-to-text is disabled in settings.',
     stopFailed: 'Stop failed',
+    stopRetry: 'Retry',
     regenerateFailed: 'Regenerate failed',
     editFailed: 'Edit failed',
     editTurnUnavailable: 'This turn is no longer in server history (it may have been compressed away).',
@@ -4865,8 +5042,8 @@ export const en: Translations = {
     sessionExportFailed: 'Could not export session',
     imageSaved: 'Image saved',
     downloadStarted: 'Download started',
-    restartToUseSaveImage: 'Restart Mirach Desktop to use Save Image.',
-    restartToSaveImages: 'Restart Mirach Desktop to save images',
+    restartToUseSaveImage: 'Restart Hermes Desktop to use Save Image.',
+    restartToSaveImages: 'Restart Hermes Desktop to save images',
     imageDownloadFailed: 'Image download failed',
     openImage: 'Open image',
     downloadImage: 'Download image',
@@ -4893,7 +5070,7 @@ export const en: Translations = {
       systemNote: platform => `↻ Handed off to ${platform} — resume here anytime.`,
       failed: error => `Handoff failed: ${error}`,
       timedOut:
-        "Mirach couldn't reach your messaging connection. Start it from Settings → Messaging, then try the handoff again.",
+        "Hermes couldn't reach your messaging connection. Start it from Settings → Messaging, then try the handoff again.",
       startMessaging: 'Start messaging'
     }
   },
@@ -4907,14 +5084,14 @@ export const en: Translations = {
       },
       skills: {
         title: 'Teach it once',
-        text: 'Skills are folders of instructions Mirach loads when the work calls for them.'
+        text: 'Skills are folders of instructions Hermes loads when the work calls for them.'
       },
       messaging: {
-        title: 'Mirach away from your desk',
+        title: 'Hermes away from your desk',
         text: 'Connect Telegram, Discord, Slack and more — same agent, same memory.'
       },
       artifacts: {
-        title: 'Everything Mirach made',
+        title: 'Everything Hermes made',
         text: 'Images, files and links from every session, indexed in one place.'
       },
       cron: {
@@ -4927,7 +5104,7 @@ export const en: Translations = {
       },
       profiles: {
         title: 'Profiles are separate',
-        text: 'Each one is its own Mirach — own keys, own memory, own sessions.'
+        text: 'Each one is its own Hermes — own keys, own memory, own sessions.'
       },
       'composer-mentions': {
         title: 'Attach and command',
@@ -4943,6 +5120,17 @@ export const en: Translations = {
         text: 'Files, terminal, review and the in-app browser share the right side.'
       }
     }
+  },
+
+  pageDescriptions: {
+    library: 'Images, files and links your agents made or saved, all in one place.',
+    agent: 'What this agent can do, what it knows, and when it works on its own.',
+    providers: 'The AI services your agents run on. Sign in with an account or add a key.',
+    toolsKeys: 'Keys that let your agents use outside tools, like web search or voice.',
+    mainModel: 'The model new chats start with, and how hard it thinks.',
+    behavior: 'How your agents talk to you and what they show in a chat.',
+    projectsDiscovery:
+      'Where your agents work on this computer, and which folders Hermes checks for projects.'
   },
 
   errors: {

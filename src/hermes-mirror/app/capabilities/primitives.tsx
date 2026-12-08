@@ -49,3 +49,12 @@ export function CapabilityEmpty({ noun, query }: { noun: string; query: string }
     </div>
   )
 }
+
+/** Most-used / least-used flip for a list strip. */
+export function SortButton({ desc, onFlip }: { desc: boolean; onFlip: () => void }) {
+  const { t } = useI18n()
+
+  return (
+    <ListStripButton onClick={onFlip}>{desc ? t.skills.sortMostUsedDesc : t.skills.sortLeastUsedAsc}</ListStripButton>
+  )
+}

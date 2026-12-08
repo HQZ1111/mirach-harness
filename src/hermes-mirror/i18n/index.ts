@@ -1,4 +1,4 @@
-export { isBundledLocale, TRANSLATIONS } from './catalog'
+export { BUNDLED_LOCALES, isBundledLocale, TRANSLATIONS } from './catalog'
 export {
   getConfigDisplayLanguage,
   type I18nConfigClient,
@@ -9,13 +9,15 @@ export {
 } from './context'
 export {
   DEFAULT_LOCALE,
+  isLocale,
   isRtlLocale,
   isSupportedLocaleValue,
   type LanguageOption,
+  languageOptions,
   LOCALE_OPTIONS,
   localeConfigValue,
   localeMeta,
-  normalizeLocale,
+  normalizeLocale
 } from './languages'
 export { LocalizedTabTitle } from './localized-tab-title'
 export {
@@ -24,6 +26,7 @@ export {
   type PluginLocaleBundles,
   type PluginMessages,
   type PluginMessageValue,
+  type PluginShellWording,
   type PluginTranslate,
   registerPluginLocales,
   translatePlugin,
@@ -36,6 +39,7 @@ export {
   isRegisteredLocale,
   registerAppLocale,
   resolveTranslations,
+  unregisterAppLocaleSource
 } from './registry'
-export { setRuntimeI18nLocale, translateNow } from './runtime'
+export { runtimeTranslations, setRuntimeI18nLocale, translateNow } from './runtime'
 export type { BundledLocale, Locale, ToolTitleKey, Translations } from './types'

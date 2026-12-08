@@ -229,11 +229,14 @@ export interface OpenRosterBotOptions {
    *  (⌘/⌃-click, "Open in new tab") instead of loading it into main. An
    *  already-open Bot Chat is fronted either way. */
   intent?: BotChatOpenIntent
+  /** The name the clicked row shows (the redesign's agent rows read the profile name). A failure
+   *  toast names the agent with it and says why in its body, so it never names another agent. */
+  label?: string
 }
 
 export async function openRosterBot(
   bot: RosterRow,
-  { intent = 'in-place' }: OpenRosterBotOptions = {}
+  { intent = 'in-place', label }: OpenRosterBotOptions = {}
 ): Promise<boolean> {
   const generation = bumpBotOpenGeneration()
   const key = botRosterKey(bot)
@@ -253,23 +256,6 @@ export async function openRosterBot(
   haptic('tap')
   saveSelectedRosterBot(bot)
   setBotsWorkspaceOwner(botWorkspaceOwnerKey(bot), bot)
-
-  // 宿主适配（非上游）：点本地 bot 行 = 进入该 bot 的环境——活动环境跟随，
-  // 侧栏换源 / 左栏底栏 / 环境菜单 / 本行高亮四处同源（2026-11-25 用户：
-  // "左侧栏底部头像、会话选项的环境、机器人页的选中，三个不统一"）。
-  // 远端行不动本机环境；跟随失败不阻断打开（host.focusProfile 里已 console
-  // 可见）。
-  if ((bot.connectionId ?? '') === '' || bot.connectionId === 'local') {
-    const focus = host.focusProfile
-    if (typeof focus === 'function') {
-      try {
-        await focus.call(host, bot.name)
-      } catch (error) {
-        console.error('[bots] focusProfile 失败（继续打开）', error)
-      }
-    }
-  }
-
   const dismissedGroup = dismissGroupChatForBotOpen()
 
   if (!dismissedGroup) {
@@ -337,7 +323,7 @@ export async function openRosterBot(
     if (generation === getBotOpenGeneration()) {
       $openBotChat.set(null)
       restorePreviousGroup()
-      notifyBotOpenFailure(error, bot, 'reach')
+      notifyBotOpenFailure(error, bot, 'reach', label ? { botName: label, explain: true } : undefined)
     }
 
     settlePendingBotOpen(generation)
@@ -389,7 +375,7 @@ export async function openRosterBot(
     if (generation === getBotOpenGeneration()) {
       $openBotChat.set(null)
       restorePreviousGroup()
-      notifyBotOpenFailure(error, bot, 'open', displayName(bot, meta))
+      notifyBotOpenFailure(error, bot, 'open', { botName: label || displayName(bot, meta), explain: Boolean(label) })
     }
 
     settlePendingBotOpen(generation)

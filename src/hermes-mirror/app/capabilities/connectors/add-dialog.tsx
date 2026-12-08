@@ -2,9 +2,9 @@ import { useState } from 'react'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/hermes-mirror/components/ui/dialog'
-import type { ProfileScope } from '@/hermes-shim/hermes'
+import type { ProfileScope } from '@/hermes-mirror/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { notifyError } from '@/hermes-shim/store/notifications'
+import { notifyError } from '@/hermes-mirror/store/notifications'
 
 import { McpJsonEditor } from '../mcp/mcp-editor'
 import type { McpServersController } from '../mcp/use-mcp-servers'

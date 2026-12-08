@@ -9,6 +9,7 @@
 import * as sdk from '@hermes/plugin-sdk'
 import { profileColor } from '@hermes/plugin-sdk'
 
+import { isBackfilledFacePng } from './avatar-image'
 import type { AvatarAppearance, AvatarShape, BotMeta, FaceMood } from './types'
 
 // Deterministic blob avatars (name → face). Feature-detected: older SDKs
@@ -17,7 +18,10 @@ export const blobatarSvg = typeof sdk === 'undefined' ? undefined : sdk.blobatar
 // Budgeted render loop (fps cap + observability pause + dormancy + teardown).
 // Feature-detected: older desktops fall back to the hand-rolled clock below.
 const createBudgetedLoop = typeof sdk === 'undefined' ? undefined : sdk.createBudgetedLoop
-
+// The redesign's circular artwork orb. Feature-detected so older SDKs keep faces everywhere.
+const AgentMark = typeof sdk !== 'undefined' && 'AgentMark' in sdk ? sdk.AgentMark : undefined
+const AgentOrb = typeof sdk !== 'undefined' && 'AgentOrb' in sdk ? sdk.AgentOrb : undefined
+const parseOrbShape = typeof sdk !== 'undefined' && 'parseOrbShape' in sdk ? sdk.parseOrbShape : undefined
 // ── avatars (shape + color + eyes) ──────────────────────────────────────────
 
 // The original flat shapes. Sigils ('sigil-N') and platonic
@@ -215,7 +219,7 @@ function blobMarkup(shape: null | string | undefined, name: string, size: number
 
   try {
     // The name goes in as escaped text, through a replacer so `$&`-style patterns in it stay literal.
-    return blobatarSvg(seed, opts)?.replace('<svg ', () => `<svg data-bot-face="${attributeText(name)}" `) ?? null
+    return blobatarSvg(seed, opts).replace('<svg ', () => `<svg data-bot-face="${attributeText(name)}" `)
   } catch {
     return null
   }
@@ -1011,13 +1015,21 @@ export function BotFace({ shape, color, image, size = 36, name = 'agent', mood =
         style={{
           width: size,
           height: size,
-          // 头像统一圆形（2026-11-25 用户："头像统一成圆形"）——上传照片/
-          // 品牌 logo 同口径；与对话区身份头像（rounded-full）一致。
-          borderRadius: '50%',
+          borderRadius: '22%',
           objectFit: 'cover',
           display: 'block'
         }}
       />
+    )
+  }
+
+  const orb = parseOrbShape?.(shape)
+
+  if (orb && AgentOrb) {
+    return (
+      <span data-bot-face={name} style={{ display: 'inline-flex' }}>
+        <AgentOrb color={color} image={null} index={orb.index} inverted={orb.inverted} profile={name} size={size} />
+      </span>
     )
   }
 
@@ -1162,4 +1174,31 @@ export function botAppearance(name: string, meta: BotMeta | null | undefined): A
     color: meta?.color || profileColor(name),
     image: meta?.image || null
   }
+}
+
+/** A bot where it is shown rather than edited (rows, rooms, a chat's empty state). The redesign draws
+ *  agents as their tile there, matching the sidebar; classic and the avatar editors keep the face. */
+export function BotBadge(props: BotFaceProps) {
+  const face = <BotFace {...props} />
+  const name = props.name ?? 'default'
+
+  if (!AgentMark) {
+    return face
+  }
+
+  // The tile carries the bot's marker as the faces do, so a row is still found by its bot. Only the
+  // tile gets it: the face already has its own, and a second one in classic matched every row twice.
+  const photo = props.image && !isBackfilledFacePng(props.image) ? props.image : null
+
+  return (
+    <AgentMark
+      color={props.color}
+      fallback={face}
+      image={photo}
+      profile={name}
+      shape={props.shape}
+      size={props.size ?? 36}
+      tileAttributes={{ 'data-bot-face': name }}
+    />
+  )
 }

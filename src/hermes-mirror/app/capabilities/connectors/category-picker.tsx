@@ -13,7 +13,7 @@ import {
 import { controlVariants } from '@/hermes-mirror/components/ui/control'
 import { Popover, PopoverContent, PopoverTrigger } from '@/hermes-mirror/components/ui/popover'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import { categoryLabel, type CountedValue, UNCATEGORISED } from './derive-tools'
 

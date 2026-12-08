@@ -204,6 +204,26 @@ export function isSubmitEnter(event: {
 // 实际挂载位置由宿主面板决定。
 
 export const CHAT_EMPTY_AREA = 'chat.empty'
+/** 上游 `CHAT_HEADER_IDENTITY_AREA`（`lib/chat-header-identity.ts`）：列头身份贡献。
+ *  宿主在 ChatTabLabel 消费（首个认领会替换标题并给头像）。 */
+export const CHAT_HEADER_IDENTITY_AREA = 'chat.header.identity'
+
+export { AgentOrb } from '@/hermes-mirror/components/ui/agent-orb'
+export { AgentOrbPicker } from '@/hermes-mirror/components/ui/agent-orb-picker'
+export {
+  defaultAvatarIndexFor,
+  formatOrbShape,
+  parseOrbShape,
+  type ParsedOrbShape,
+  type PortalAgentAvatarConfig,
+  setPortalAgentAvatar,
+} from '@/hermes-mirror/store/portal-agent-avatar'
+export { usePortalShell } from '@/hermes-mirror/store/shell-variant'
+export {
+  $botChatScopes,
+  $botChatSessionIds,
+  type SessionTileWorkspaceScope,
+} from '@/hermes-mirror/store/session-states'
 /**
  * 上游 `COMPOSER_AREAS`（`app/chat/composer/contrib.ts:32`）：输入区的 11 个
  * 贡献槽位。

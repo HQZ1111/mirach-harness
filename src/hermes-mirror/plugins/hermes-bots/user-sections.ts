@@ -55,6 +55,12 @@ export const $botSections = atom<BotSection[]>([])
  *  it is right); Undo takes it out early. The token keeps an earlier delete's
  *  clear from expiring a later delete of the same id. */
 const pendingSectionDeletes = new Map<string, symbol>()
+
+/** Test seam. */
+export function resetBotSectionDeletes(): void {
+  pendingSectionDeletes.clear()
+}
+
 /** Roster key of the bot in flight during a drag. Session-only, and cleared
  *  on dragend even when the drop lands outside any target — a stuck
  *  "dragging" state outlives the gesture and reads as a broken pane. */

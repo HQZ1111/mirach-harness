@@ -3,7 +3,7 @@ import { atom } from 'nanostores'
 
 import { DEFAULT_LOCALE } from './languages'
 import { resolveTranslations } from './registry'
-import type { Locale } from './types'
+import type { Locale, Translations } from './types'
 
 const $runtimeLocale = atom<Locale>(DEFAULT_LOCALE)
 
@@ -69,6 +69,14 @@ export const subscribeRuntimeI18nLocale = $runtimeLocale.listen
 export function getRuntimeI18nLocale(): Locale {
   return $runtimeLocale.get()
 }
+
+/** The merged catalog for the active runtime locale (bundled + registered
+ *  packs) — for module-level code that reads whole copy blocks rather than
+ *  one key. React should keep using `useI18n().t`. */
+export function runtimeTranslations(): Translations {
+  return resolveTranslations($runtimeLocale.get())
+}
+
 export function translateNow(key: string, ...args: unknown[]): string {
   return translateFrom(resolveTranslations, $runtimeLocale.get(), key, args)
 }

@@ -24,13 +24,14 @@ import {
   queryClient,
   RowButton,
   SessionStatusDot,
+  SidebarRowLead,
   Tip,
   useI18n,
   useValue
 } from '@hermes/plugin-sdk'
 
 import { avatarColor, botAppearance, BotFace } from './avatar'
-import { isChosenAvatarImage } from './avatar-image'
+import { isBackfilledFacePng } from './avatar-image'
 import {
   $botChatFocused,
   $focusedBotOwner,
@@ -69,13 +70,14 @@ import { botRosterMeta, botWorkspaceOwnerKey, setBotsWorkspaceOwner } from './ro
 import { rowAge } from './row-age'
 import {
   A2A_PREFIX_RE,
+  botCanonicalSessionId,
   botRowOwnsWorkspace,
   botWorkingMood,
   previewKind,
   useTurnBusy,
   workerActiveAt
 } from './row-helpers'
-import { openBotScreen } from './screen-open'
+import { openBotScreen, toggleBotScreenAutoOpen } from './screen-open'
 import type { GroupMember, RosterRow } from './types'
 import {
   $botSections,
@@ -129,10 +131,9 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
   // can highlight a remote row, which has no focusable local chat.
   const isActive = botRowOwnsWorkspace(bot, activeGroup, botChatFocused, focusedOwner, selectedRosterKey)
 
-  const { color, image } = botAppearance(bot.name, meta)
-  // Keep user photos/pets (even 160×160 ones); drop only the unknown-source
-  // 160px SVG backfill so the math face can move.
-  const photo = isChosenAvatarImage(image, meta?.imageKind)
+  const { shape, color, image } = botAppearance(bot.name, meta)
+  // Keep user photos/pets. Drop the 160px SVG backfill so the math face can move.
+  const photo = Boolean(image && !isBackfilledFacePng(image))
   const turnBusy = useTurnBusy()
   // Preview identity must match click identity (#88200): when the backend
   // resolved the pinned canonical chat, preview THAT session — not the
@@ -152,8 +153,9 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
 
   const groupKeys = useValue($activeGroupMemberKeys)
   const botMood = botWorkingMood(bot, focusedOwner, turnBusy, activeConnectionId, Date.now(), groupKeys)
-  // 状态点已改挂在头像右下角（见下方头像块），tone 直接取 botMood——
-  // 不再算 canonical 会话 id（那是 storedSessionId 版 SDK 的入参）。
+  // Status keys off the canonical Bot Chat — the very session this row opens,
+  // so the dot and the click can never describe different conversations.
+  const canonicalSessionId = botCanonicalSessionId(bot)
   // Needs-attention badge (#93091 item 3): background failures record under
   // the selection key (group turns) or the route key (relay deliveries) —
   // check both. Local/unannotated rows carry no connectionId, so their relay
@@ -233,16 +235,13 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
       aria-busy={isOpening || undefined}
       aria-label={rowTooltip}
       className={cn(
-        'relative flex w-full min-w-0 max-w-full items-center gap-2.5 overflow-hidden rounded-md px-2 py-2 text-left transition-colors',
+        'flex w-full min-w-0 max-w-full items-center gap-2.5 overflow-hidden rounded-md px-2 py-2 text-left transition-colors',
         'hover:bg-(--chrome-action-hover)',
-        // 选中底由名单层的滑动 pill 承担（roster-active-pill.tsx，2026-11-23
-        // 用户："机器人页也用这个组件选择"）——行本身不再画静态底，否则
-        // pill 会被行底完全盖住/同色不可见。
+        isActive && 'bg-(--ui-row-active-background)',
         // The row being dragged fades in place; the browser's drag image is
         // the row itself, so the ghost under the pointer is the full row.
         dragging && 'opacity-40'
       )}
-      data-roster-active={isActive ? '' : undefined}
       data-roster-key={rosterKey}
       draggable
       onClick={open}
@@ -254,31 +253,24 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
       }}
       onPointerEnter={warm}
     >
-      <div className={cn('relative shrink-0', !sourceStatus.available && 'grayscale opacity-60')}>
-        {/* 头像统一圆形（2026-11-25 用户："头像统一成圆形"）：行内一律按
-            circle 渲染——照片走 BotFace 的 <img>（borderRadius 50%），
-            表情脸强制 circle silhouette（存储的 shape 仍归编辑对话框）。 */}
+      <div className={cn('shrink-0', !sourceStatus.available && 'grayscale opacity-60')}>
         <BotFace
           color={avatarColor(color, bot.name)}
           image={photo ? image : null}
           mood={botMood}
           name={bot.name}
-          shape="circle"
-          size={40}
+          shape={shape}
+          size={34}
         />
-        {/* 状态点搬到头像右下角（2026-11-25 用户："状态点放在头像的右下角"）
-            ——原来挂在名字行首的 SidebarRowLead 里；底盘 + 细环把它从脸部
-            颜色上分离（与群聊行的可用性角标同一套令牌）。
-            宿主 SDK 的 SessionStatusDot 是 tone 版（sdk/index.ts 的本地
-            对偶，不读 storedSessionId），tone 直接取 botMood：面部在做工 =
-            live（品牌蓝），否则 idle——点不撒谎。 */}
-        <span className="absolute -right-0.5 -bottom-0.5 flex size-3.5 items-center justify-center rounded-full bg-(--ui-bg-primary) ring-1 ring-(--ui-stroke-tertiary)">
-          <SessionStatusDot tone={botMood === 'work' || botMood === 'think' ? 'live' : 'idle'} />
-        </span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
+            {/* The session row's own lead cell, so a bot's name sits on the
+                same left edge as every session name above it in the rail. */}
+            <SidebarRowLead>
+              <SessionStatusDot storedSessionId={canonicalSessionId} />
+            </SidebarRowLead>
             {pinned ? (
               <Tip label={b.roster.pinned}>
                 <Codicon className="shrink-0 text-[0.6875rem] text-(--ui-text-quaternary)" name="pinned" />
@@ -335,20 +327,7 @@ export function BotRow({ bot, onDelete, onEdit, onGroup, onNewSection, showHandl
         <ContextMenuItem onSelect={() => openBotScreen(bot, meta)}>{b.screen.menu}</ContextMenuItem>
         <ContextMenuCheckboxItem
           checked={Boolean(meta?.screenAutoOpen)}
-          onSelect={() => {
-            void ensureBotMetadata(bot)
-              .then(current => {
-                const next = !current.screenAutoOpen
-                void saveBotMeta(bot, { screenAutoOpen: next })
-                host.notify({
-                  kind: 'info',
-                  message: next
-                    ? b.screen.autoOpenOnToast(displayName(bot, current))
-                    : b.screen.autoOpenOffToast(displayName(bot, current))
-                })
-              })
-              .catch(error => host.notifyError?.(error, b.bot.metadataLoadFailed))
-          }}
+          onSelect={() => void toggleBotScreenAutoOpen(bot)}
         >
           {b.screen.autoOpenMenu}
         </ContextMenuCheckboxItem>
@@ -547,13 +526,12 @@ export function GroupRow({ active, group, members, needsYou, onOpen, onDisband, 
   const row = (
     <RowButton
       aria-label={`${group}, ${b.group.memberCount(members.length)}, ${availabilityLabel}`}
-      data-bots-menu-row=""
       className={cn(
-        'relative flex w-full min-w-0 max-w-full items-center gap-2.5 overflow-hidden rounded-md px-2 py-2 text-left transition-colors',
+        'flex w-full min-w-0 max-w-full items-center gap-2.5 overflow-hidden rounded-md px-2 py-2 text-left transition-colors',
         'hover:bg-(--chrome-action-hover)',
+        active && 'bg-(--ui-row-active-background)',
         dragging && 'opacity-40'
       )}
-      data-roster-active={active ? '' : undefined}
       draggable
       onClick={() => {
         haptic('tap')
@@ -566,13 +544,12 @@ export function GroupRow({ active, group, members, needsYou, onOpen, onDisband, 
         $draggingBot.set(dragKey)
       }}
     >
-      <div className="relative flex w-[40px] shrink-0 items-center justify-center">
+      <div className="relative flex w-[34px] shrink-0 items-center justify-center">
         {room.image ? (
           <img
             alt=""
             className={cn(
-              // 头像统一圆形（2026-11-25 用户）——群聊行与机器人行同口径。
-              'size-10 rounded-full object-cover ring-1 ring-(--ui-stroke-tertiary)',
+              'size-8 rounded-md object-cover ring-1 ring-(--ui-stroke-tertiary)',
               availableMembers === 0 && 'grayscale opacity-60'
             )}
             src={room.image}
@@ -580,7 +557,7 @@ export function GroupRow({ active, group, members, needsYou, onOpen, onDisband, 
         ) : (
           <span
             className={cn(
-              'flex size-10 items-center justify-center rounded-full bg-(--chrome-action-hover) text-(--ui-text-tertiary)',
+              'flex size-8 items-center justify-center rounded-md bg-(--chrome-action-hover) text-(--ui-text-tertiary)',
               availableMembers === 0 && 'opacity-60'
             )}
           >

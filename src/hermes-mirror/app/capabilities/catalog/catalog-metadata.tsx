@@ -7,7 +7,7 @@ import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { CheckCircle2 } from '@/hermes-shim/lib/icons'
-import { fmtDateTime, relativeTime } from '@/hermes-shim/lib/time'
+import { fmtDateTime, relativeTime } from '@/hermes-mirror/lib/time'
 
 import { type CatalogEntry, catalogLabel } from './catalog-data'
 
@@ -44,6 +44,7 @@ export function CatalogHeaderMeta({ entry }: { entry: CatalogEntry }) {
           <span className="truncate">{catalogLabel(entry.source)}</span>
         </Badge>
       )}
+      {entry.updateAvailable && <CatalogUpdateBadge />}
       {entry.version && (
         <Badge size="xs" variant="muted">
           v{entry.version}
@@ -53,7 +54,28 @@ export function CatalogHeaderMeta({ entry }: { entry: CatalogEntry }) {
   )
 }
 
+function CatalogUpdateBadge() {
+  const { t } = useI18n()
+
+  return (
+    <Badge size="xs" variant="warn">
+      {t.catalog.updateAvailable}
+    </Badge>
+  )
+}
+
 export function CatalogRating({ entry }: { entry: CatalogEntry }) {
+  const { t } = useI18n()
+
+  if ((entry.usage ?? 0) > 0) {
+    return (
+      <span className="flex shrink-0 items-center gap-0.5 text-[0.65rem] text-(--ui-text-tertiary)" title={t.skills.usageCount(entry.usage!)}>
+        <Codicon name="pulse" size="0.65rem" />
+        {compactNumber(entry.usage!)}
+      </span>
+    )
+  }
+
   if (entry.stars === null || entry.stars <= 0) {return null}
 
   return (

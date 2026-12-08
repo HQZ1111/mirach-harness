@@ -6,7 +6,7 @@ import { LogTail } from '@/hermes-mirror/components/chat/log-tail'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { TextTab } from '@/hermes-mirror/components/ui/text-tab'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { notifyError } from '@/hermes-shim/store/notifications'
+import { notifyError } from '@/hermes-mirror/store/notifications'
 
 import { DetailPane } from '../../master-detail'
 
@@ -95,5 +95,16 @@ export function McpLogPane({ server }: McpLogPaneProps) {
     >
       <LogTail emptyLabel={m.noOutput} lines={lines} search={search} />
     </DetailPane>
+  )
+}
+
+export function McpEditorPane({ controller }: { controller: McpServersController }) {
+  const saved = controller.selected !== null && controller.servers[controller.selected] !== undefined
+
+  return (
+    <main className="flex min-h-0 flex-col overflow-hidden">
+      <McpJsonEditor controller={controller} />
+      <McpLogPane server={saved ? controller.selected : null} />
+    </main>
   )
 }

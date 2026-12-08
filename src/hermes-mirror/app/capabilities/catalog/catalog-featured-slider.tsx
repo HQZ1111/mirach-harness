@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
+import { usePaneVisible } from '@/hermes-mirror/components/pane-shell/pane-visibility'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { ChevronLeft, ChevronRight } from '@/hermes-shim/lib/icons'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 /** How long a slide holds before the hero advances on its own. */
 const SLIDE_MS = 7000
@@ -16,6 +17,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
  *  is hidden, or the user prefers reduced motion. One pick renders bare. */
 export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   const { t } = useI18n()
+  const visible = usePaneVisible()
   const c = t.catalog
   const track = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
@@ -40,14 +42,14 @@ export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   }
 
   useEffect(() => {
-    if (count < 2 || held || reducedMotion()) {return}
+    if (!visible || count < 2 || held || reducedMotion()) {return}
 
     const timer = window.setInterval(() => {
       if (!document.hidden) {go(index + 1)}
     }, SLIDE_MS)
 
     return () => window.clearInterval(timer)
-  })
+  }, [count, held, index, visible])
 
   if (count < 2) {return <>{slides[0]}</>}
 

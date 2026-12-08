@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger
 } from '@/hermes-mirror/components/ui/dropdown-menu'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import { openConnectorsAdmin } from './data/portal'
 

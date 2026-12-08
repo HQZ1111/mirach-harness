@@ -8,8 +8,8 @@ import type {
 } from '@hermes/shared'
 import { JsonRpcGatewayError } from '@hermes/shared'
 
-import type { ProfileScope } from '@/hermes-shim/hermes'
-import { requestGatewayForAgent } from '@/hermes-shim/store/gateway'
+import type { ProfileScope } from '@/hermes-mirror/hermes'
+import { requestGatewayForAgent } from '@/hermes-mirror/store/gateway'
 
 export type { ConnectorErrorReason }
 

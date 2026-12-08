@@ -3,7 +3,7 @@ import { SearchField } from '@/hermes-mirror/components/ui/search-field'
 import { Separator } from '@/hermes-mirror/components/ui/separator'
 import { useI18n } from '@/hermes-mirror/i18n'
 import type { Translations } from '@/hermes-mirror/i18n/types'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import { CategoryPicker } from './category-picker'
 import type { CountedValue } from './derive-tools'

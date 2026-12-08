@@ -1,13 +1,11 @@
 import { compactNumber } from '@hermes/shared'
 
-import { getUsageAnalytics, type McpTestResult, type ProfileScope } from '@/hermes-shim/hermes'
+import { getUsageAnalytics, type McpTestResult, type ProfileScope } from '@/hermes-mirror/hermes'
 import type { Translations } from '@/hermes-mirror/i18n'
 import { estimateServerTokens, serverUsageCount } from '@/hermes-mirror/lib/mcp-cost'
 import { NEEDS_AUTH_RE } from '@/hermes-mirror/lib/mcp-probe-cache'
 import { type McpServerEntry, serverEnabled } from '@/hermes-mirror/lib/mcp-servers'
 import { countEnabledTools } from '@/hermes-mirror/lib/mcp-tool-filter'
-
-export const MCP_CATALOG_KEY = ['mcp-catalog'] as const
 
 export type Probe = McpTestResult | 'probing'
 
@@ -15,6 +13,11 @@ export type ServerStatus = 'error' | 'needs-auth' | 'off' | 'ok' | 'probing' | '
 
 export const okProbe = (probe: Probe | undefined): McpTestResult | null =>
   probe && probe !== 'probing' && probe.ok ? probe : null
+
+// The probe's own connect-timeout sentence names `oauth.timeout` as one of its bounds
+// (hermes_cli/mcp_config.py::_probe_single_server): a server that never answered is
+// unreachable, not signed out, so that sentence must not read as an auth failure.
+const CONNECT_TIMEOUT_RE = /^Connecting to MCP server '.+' timed out after \d+s\b/
 
 export interface ServerCost {
   tokens: null | number
@@ -62,17 +65,100 @@ export function statusOf(server: McpServerEntry, probe: Probe | undefined): Serv
     return 'ok'
   }
 
-  return NEEDS_AUTH_RE.test(probe.error ?? '') ? 'needs-auth' : 'error'
+  const error = probe.error ?? ''
+
+  return !CONNECT_TIMEOUT_RE.test(error) && NEEDS_AUTH_RE.test(error) ? 'needs-auth' : 'error'
 }
-export function canAuthenticate(server: McpServerEntry, status: ServerStatus): boolean {
+
+export const STATUS_DOT = {
+  ok: 'bg-emerald-500',
+  error: 'bg-red-500',
+  'needs-auth': 'bg-amber-500',
+  probing: 'animate-pulse bg-foreground/40',
+  off: 'bg-foreground/20',
+  unknown: 'bg-foreground/20'
+} satisfies Record<ServerStatus, string>
+
+export function canReauthenticate(server: McpServerEntry | undefined): boolean {
+  if (!server) {
+    return false
+  }
+
   const hasHeaderAuth = server.headers instanceof Object
 
   return (
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- SAFETY: `server` is a hand-editable mcp.json entry; this is where its `url` becomes a string.
-    typeof server.url === 'string' &&
-    !hasHeaderAuth &&
-    (server.auth === 'oauth' ? status === 'needs-auth' || status === 'error' : !server.auth && status === 'needs-auth')
+    typeof server.url === 'string' && (server.auth === 'oauth' || (!server.auth && !hasHeaderAuth))
   )
+}
+
+export function canAuthenticate(server: McpServerEntry, status: ServerStatus): boolean {
+  // Static headers are the auth only when the entry doesn't ask for OAuth: a gateway
+  // can take an OAuth sign-in plus a provider key header on the same entry.
+  const hasHeaderAuth = server.headers instanceof Object
+
+  return (
+    typeof server.url === 'string' &&
+    (server.auth === 'oauth'
+      ? status === 'needs-auth' || status === 'error'
+      : !server.auth && !hasHeaderAuth && status === 'needs-auth')
+  )
+}
+
+export function capabilitySummary(
+  m: Translations['settings']['mcp'],
+  probe: McpTestResult,
+  server?: McpServerEntry,
+  cost?: ServerCost
+): string {
+  const toolCount = server
+    ? countEnabledTools(
+        server,
+        probe.tools.map(tool => tool.name)
+      )
+    : probe.tools.length
+
+  const parts = [m.capabilitySummary(toolCount, probe.prompts ?? 0, probe.resources ?? 0)]
+
+  if (cost && cost.tokens !== null && cost.tokens > 0) {
+    parts.push(m.costTokens(compactNumber(cost.tokens)))
+  }
+
+  if (cost && cost.uses !== null) {
+    parts.push(m.usage30d(compactNumber(cost.uses)))
+  }
+
+  return parts.join(', ')
+}
+
+export function statusLine(
+  m: Translations['settings']['mcp'],
+  status: ServerStatus,
+  probe: Probe | undefined,
+  server?: McpServerEntry,
+  cost?: ServerCost
+): string {
+  switch (status) {
+    case 'ok': {
+      const ok = okProbe(probe)
+
+      return ok ? capabilitySummary(m, ok, server, cost) : ''
+    }
+
+    case 'probing':
+      return m.statusConnecting
+
+    case 'needs-auth':
+      return m.statusNeedsAuth
+
+    case 'error':
+      return m.statusError
+
+    case 'off':
+      return m.statusOff
+
+    default:
+      return ''
+  }
 }
 
 export function serverCost(

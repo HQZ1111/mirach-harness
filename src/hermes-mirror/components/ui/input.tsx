@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import { cn } from '@/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import { type ControlVariantProps, controlVariants } from './control'
 
@@ -36,6 +36,7 @@ function Input({ className, containerClassName, prefix, suffix, size, type, ...p
         'selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-xs file:font-medium file:text-foreground',
         className
       )}
+      data-field={grouped ? 'bare' : undefined}
       data-slot="input"
       spellCheck={false}
       type={type}
