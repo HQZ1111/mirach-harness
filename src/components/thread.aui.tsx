@@ -916,9 +916,19 @@ const EngineAttachHint: FC = () => {
   const attaching = useEngineAttaching();
   const isRunning = useAuiState((s) => s.thread.isRunning);
   const empty = useAuiState((s) => s.thread.messages.length === 0);
-  // 预览尾部一到就有内容了——此时不再报「载入中」（发送仍会等 open，但
-  // 界面已经可读，和微信一样没有加载文案）。
-  if (!attaching || isRunning || !empty) return null;
+  const [visible, setVisible] = useState(false);
+  // 预览通常几十毫秒就把内容画出来了；立即显示会让「正在准备会话」在首帧
+  // 闪一下再消失（还带一行高度变化）。延迟 300ms：慢 open 才出现，快预览
+  // 完全不闪。
+  useEffect(() => {
+    if (!attaching || isRunning || !empty) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [attaching, isRunning, empty]);
+  if (!visible) return null;
   return (
     <div
       data-slot="aui_engine-attach-hint"
@@ -1637,9 +1647,8 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                 **输入框上方**，不在消息流里。全线程只有一个实例（gated by
                 thread.isRunning），轮内不再放第二个。 */}
                         <ThreadThinkingIndicator />
-            {/* 引擎装配在途（peek 已画但 pi_open_session 未返回）：如实提示，
-                避免用户对着可输入但发送要等的界面干等。 */}
-            <EngineAttachHint />
+            {/* 引擎装配提示挪到输入卡上方**绝对定位**（见统计组）：不再占
+                文档流，慢 open 出现/消失时不会把输入区和内容顶一下。 */}
             {/* 引擎工具审批：按会话内联（2026-12-02；scoped 分栏也要挂——
                 此前是全局模态，后台会话的审批会盖住前台）。 */}
             <ApprovalStack />
@@ -1677,7 +1686,10 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                 紧跟卡片，只有 4px 上距；外面 footer 的 `gap-4` 只在组与
                 上方内容之间生效，不得插进输入卡与统计条之间——2026-11-30
                 用户："这一条的位置也没在中间" = 16px 组内间隙把它压到栏底）。 */}
-            <div className="flex flex-col" data-slot="aui_composer-stats-group">
+            <div className="relative flex flex-col" data-slot="aui_composer-stats-group">
+              <div className="pointer-events-none absolute inset-x-0 -top-6 flex justify-center">
+                <EngineAttachHint />
+              </div>
               <ComposerWired />
               {/* 统计条（DSH StatsPills/ContextMeter 的宿主形态）：文档流里
                   composer 之下的一行（活动药丸 / token 药丸 / 上下文环 + %），
