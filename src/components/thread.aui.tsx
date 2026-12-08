@@ -1427,7 +1427,9 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
       if (hasContent || saved.mode === "bottom") {
         const top = threadScrollTargetTop(saved, elNow);
         const now = performance.now();
-        if (Math.abs(elNow.scrollTop - top) > 1 && now - lastAppliedAt >= 100) {
+        // 高度变了 = 刚插进一页（PREPEND/水合）：即使还在 100ms 节流窗内也
+        // 当场校正，否则这一帧会画在错位处（用户："内容会跳闪一下"）。
+        if (Math.abs(elNow.scrollTop - top) > 1 && (!heightSame || now - lastAppliedAt >= 100)) {
           lastAppliedAt = now;
           elNow.scrollTo({ top, behavior: "instant" });
         }
@@ -1544,7 +1546,9 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
             onScroll={onViewportScroll}
             data-slot="aui_thread-viewport"
             className={cn(
-              "relative flex flex-col overflow-x-auto overflow-y-scroll scroll-smooth",
+              // overflow-anchor: none —— 位置全由恢复循环控制；浏览器原生锚定会在
+              // PREPEND 后二次调整 scrollTop，和 layout effect 内的同步校正叠加 = 闪一下。
+              "relative flex flex-col overflow-x-auto overflow-y-scroll scroll-smooth [overflow-anchor:none]",
               // 空对话：viewport 只占开场标识自身高度（flex-none），footer
               // 紧跟上，二者由根节点的 justify-center 作为一组居中；有消息
               // 时 viewport 吃掉剩余高度、footer 贴底（既有布局不变）。

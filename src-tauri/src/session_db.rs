@@ -1252,6 +1252,18 @@ mod store_tests {
         assert_skeleton_and_pages("redb");
     }
 
+    /// 调试：清掉 sqlite/libSQL 库里的残留写租约（强制结束的进程不会走 Drop）。
+    /// `MIRACH_DEBUG_STORE=<…/.store.sqlite> cargo test clear_leases_sqlite`。
+    #[test]
+    fn clear_leases_sqlite() {
+        let Ok(path) = std::env::var("MIRACH_DEBUG_STORE") else {
+            return;
+        };
+        let conn = rpi_tools::sql::Connection::open(&path).unwrap();
+        let n = conn.execute("DELETE FROM leases", ()).unwrap();
+        eprintln!("cleared {n} leases");
+    }
+
     /// 尾窗定位：大库只回最后 want 行（reached_start=false），小库整段回。
     #[test]
     fn redb_store_tail_window_is_bounded() {

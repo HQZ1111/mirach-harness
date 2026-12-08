@@ -1757,9 +1757,13 @@ const ThreadListItemInner: FC = () => {
   const isRunning = useAuiState((s) => s.threadListItem.isRunning);
   const threadId = useAuiState((s) => s.threadListItem.id);
   const title = useAuiState((s) => s.threadListItem.title);
-  const isActive = useAuiState(
+  const auiActive = useAuiState(
     (s) => s.threads.mainThreadId === s.threadListItem.id,
   );
+  // 冷切换的对话区换线程被推迟到预览就绪（避免空白帧），高亮不能跟着晚：
+  // 目录 activeId 是点击即写的乐观选中，二者取或 = 点击立刻亮、内容稍后到。
+  const catalogActive = useStore(sessionCatalog, (s) => s.activeId === threadId);
+  const isActive = auiActive || catalogActive;
   const isPinned = useSessionManage((s) => s.pinned.includes(threadId));
   // fork 点清单（活动会话才谈得上「分支」——pi fork 作用于当前打开的会话
   // 文件；非活动行/无落盘 user 消息 → 该项禁用）。
@@ -1949,6 +1953,9 @@ const ThreadListItemInner: FC = () => {
       >
         <ThreadListItemPrimitive.Root
           ref={sortable?.ref}
+          // 选中态高亮跟着**点击**（catalogActive）跑：冷切换的换线程被推迟到
+          // 预览就绪，原语的 isActive 会晚 0.2–0.4s，高亮跟不上点击。
+          data-active={isActive ? "true" : undefined}
           className={cn(
             // hover 洗底已移除（v8.1 悬停滑动 pill 接管——行自身再画半透明底
             // 会与 pill 叠成双层，2026-10-14）；active 整行横条同样移除

@@ -9135,3 +9135,29 @@ trace（点击→内容可见）从 ~2100ms 降到 ~270–340ms，attaching 提�
 （发送/审批/事件要靠它）→ 水合补分页元数据（同上，不重渲染）→ 恢复滚动。
 **「正在加载会话」不是多余功能，只是以前被慢 peek + 隐形揭幕拖到可见；现在
 正常切换看不到，慢会话仍如实提示。**
+
+### 追加一：跳闪的剩余两源（空帧 + 重试回切）与修法
+
+用户："切换没打开过的会话，内容会跳闪一下"。逐帧录屏/trace 发现两段独立成因：
+
+1. **空白帧**：换线程与预览并行，线程先被换成空会话 → 旧内容瞬间消失、
+   白 ~0.2–0.5s 再出新内容。现在**对话区换线程推迟到预览落地**（`swapThread`，
+   apply 与 `setCurrentThreadId` 同 commit；400ms 超时兜底、被更新的点击取代
+   则让位）。侧栏高亮不跟着晚：行的 `data-active` 由 `catalogActive ||
+   auiActive` 直接写在 `ThreadListItemPrimitive.Root` 上（原语的 isActive 跟
+   线程，会晚）。
+2. **重试回切（active 来回跳）**：同一会话被**并发打开**时，构建中的句柄不在
+   live/mains/retired/side 任一表里，第二个调用再 build → 撞 writer lease
+   （"already held"）→ resume 重试反复回切该会话。StrictMode 双跑启动恢复
+   必现；生产里侧栏/机器人页同拍打开也会。修法 = `EngineShared.opening`
+   （路径 → 闸）在 `open_session` 入口串行化，拿闸后重查各表复用。
+- 另两条小项：恢复循环的 100ms 滚动节流遇高度变化（PREPEND/水合）**破例
+  立即校正**；viewport 加 `overflow-anchor: none`（浏览器原生锚定会和
+  layout effect 的同步 scrollTo 叠加成闪）。
+- 预览保底一屏：`finish_peek_chain` 裁轮首时至少留 `min(limit,24)` 条
+  （末轮过短会只画 1–2 条、随后水合前插又从顶部跳走）。
+
+**租约残留的正确清理口**：宿主实际用的是 libSQL 库（`<会话根>/.store.sqlite`
+的 `leases` 表），清 redb 无效。`MIRACH_DEBUG_STORE=<…/.store.sqlite> cargo
+test clear_leases_sqlite`（`session_db` 的调试用例）；`taskkill /F` 之后
+清一次再启动，否则启动恢复会进上面第 2 条的重试回切。

@@ -2769,43 +2769,62 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // 立即把选中态切过去，侧栏/页签不用干等 open_session + 全量水合。
       // 打开失败时下面 catch 会拉一次真值把选中态纠正回来。
       const prevThreadId = currentThreadIdRef.current
+      // 侧栏高亮立即切（乐观；hermes focusOpenSession 先前端面后等 RPC）——
+      // 但**对话区（消息列）等预览就绪再换**：冷会话先换会出现 0.2–0.5s 空白
+      // 帧，用户看到的是"旧内容瞬间消失 → 白 → 新内容"的跳闪。旧内容多留
+      // 到预览落地，apply 与换线程同一 commit，直接切到有内容的界面。
       sessionCatalog.getState().setActive(id)
-      setCurrentThreadId(id)
       mainViewStore.getState().showChat()
-      // 离开的空会话不落盘（2026-11-26）：走**投影判空的廉价版**——不再为
-      // 每次切换发 pi_get_state（引擎忙时 0.1–0.3s，且占引擎锁把紧随的预览
-      // IPC 压后）。
-      pruneEmptyWarmSession(prevThreadId)
-      // 离开的会话投影只留最近一页：12 个 actor 各自可能背 2000+ 条消息，
-      // 全量留着是 WebView 内存的主项。被裁掉的历史不丢——切回时尾部仍在、
-      // hasMore 不变，滚到顶能补页。
-      if (prevThreadId && prevThreadId !== id) {
-        const prevActor = actorRegistry.get(sessionThreadKey(prevThreadId))
-        const kept = prevActor?.getSnapshot().context.messages.length ?? 0
-        if (prevActor && kept > 160) {
-          prevActor.send({ type: 'TRIM_HISTORY', keep: 120 })
-        }
-      }
-      // 恢复请求在**切换同一拍**发出（thread.aui 用 layout effect 在绘制前
-      // 应用）。此前 warm 在 open 之后、cold 在 peek 与 hydrate 后各发一次：
-      // 每次都重新校正，内容高度变化时就是用户看到的"上下跳一下"。
-      threadScrollBridge.getState().requestRestore(id)
       const targetKey = sessionThreadKey(id)
       const warm = hydratedKeys.has(targetKey)
+      let swapped = false
+      const swapThread = () => {
+        if (swapped) return
+        swapped = true
+        // 期间又点了别的行：这次不再抢界面（新切换自己会换）。
+        if (sessionCatalog.getState().activeId !== id) return
+        setCurrentThreadId(id)
+        // 离开的空会话不落盘（2026-11-26）：投影判空的廉价版，不发
+        // pi_get_state（引擎忙时 0.1–0.3s，还会占引擎锁拖慢预览 IPC）。
+        pruneEmptyWarmSession(prevThreadId)
+        // 离开的会话投影只留最近一页：12 个 actor 各自可能背 2000+ 条消息，
+        // 全量留着是 WebView 内存的主项。被裁掉的历史不丢——切回时尾部仍在、
+        // hasMore 不变，滚到顶能补页。
+        if (prevThreadId && prevThreadId !== id) {
+          const prevActor = actorRegistry.get(sessionThreadKey(prevThreadId))
+          const kept = prevActor?.getSnapshot().context.messages.length ?? 0
+          if (prevActor && kept > 160) {
+            prevActor.send({ type: 'TRIM_HISTORY', keep: 120 })
+          }
+        }
+        // 恢复请求与换线程同一拍发出（thread.aui 用 layout effect 在绘制前
+        // 应用，同步 scrollTo）。
+        threadScrollBridge.getState().requestRestore(id)
+      }
       // **尾部预览立刻起飞**（2026-12-07）：不等 open/hydrate 这些引擎活。
       // 只读存储（库模式 = 尾部窗口一次查询，不抢引擎），内容先画，重活
       //（open 建 harness + 水合补页）照旧后台做。
       let previewPromise: Promise<unknown> | null = null
-      if (!warm) {
+      if (warm) {
+        swapThread()
+      } else {
         const previewActor = getOrCreateActor(targetKey, targetKey)
+        // 兜底：预览超时不来了也必须换（否则界面停在旧会话）。
+        const swapTimer = window.setTimeout(swapThread, 400)
         previewPromise = peekTranscriptTail(path, PEEK_PAGE_SIZE)
           .then((peek) => {
             if (peek && sessionCatalog.getState().activeId === id) {
               applyTranscriptPeek(previewActor, peek, id)
             }
+            window.clearTimeout(swapTimer)
+            swapThread()
             return peek
           })
-          .catch((e) => console.error('[pi] 会话尾部预览失败（等引擎水合）', e))
+          .catch((e) => {
+            console.error('[pi] 会话尾部预览失败（等引擎水合）', e)
+            window.clearTimeout(swapTimer)
+            swapThread()
+          })
       }
       // 冷切换的装配标记必须在第一个渲染帧之前立起来（同步写 store）：
       // 放到 debounce/peek 之后会让"消息为空 + 未 loading"的窗口露出空态

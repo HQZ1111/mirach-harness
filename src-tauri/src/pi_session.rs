@@ -631,13 +631,29 @@ fn finish_peek_chain(
             }
         }
     }
+    // 裁到最近的**轮首**（user），但至少留一屏：末尾轮很短时只回 1–2 条，
+    // 首屏不足一屏高 → 水合前插后内容从顶部跳到贴底（用户："内容会跳闪
+    // 一下"）。继续向前找更早的 user 边界凑够 `min_keep` 条。
+    let min_keep = limit.min(24);
     let first_user = messages
         .iter()
         .position(|m| m.get("role").and_then(|r| r.as_str()) == Some("user"));
-    if let Some(idx) = first_user {
-        if idx > 0 {
-            messages.drain(0..idx);
-            entry_ids.drain(0..idx);
+    if let Some(mut start) = first_user {
+        while messages.len().saturating_sub(start) < min_keep {
+            match messages[..start]
+                .iter()
+                .rposition(|m| m.get("role").and_then(|r| r.as_str()) == Some("user"))
+            {
+                Some(prev) => start = prev,
+                None => {
+                    start = 0;
+                    break;
+                }
+            }
+        }
+        if start > 0 {
+            messages.drain(0..start);
+            entry_ids.drain(0..start);
         }
     } else if messages.len() > limit {
         let keep = messages.len() - limit;
@@ -791,6 +807,13 @@ pub(crate) struct EngineShared {
     /// 窗格可以在同一进程内**并行收发**；与前台 `live` 互斥同一个会话文件
     /// （单写者约束，见 `side_open` 的占用检查）。
     side: Mutex<HashMap<String, Arc<HarnessLive>>>,
+    /// 正在**构建**的会话路径 → 门（同一路径并发 `open_session` 串行化）。
+    ///
+    /// 构建中的会话既不在 `live`/`mains`/`retired`/`side` 里，第二个调用
+    /// 查不到就会再 build 一次 → 撞 writer lease（"already held"）。实机：
+    /// StrictMode 双跑启动恢复、侧栏与机器人页同拍打开同一会话时必现；失败
+    /// 还会进 resume 重试，界面来回切（用户看到的"跳闪"）。
+    opening: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
     model_line: Mutex<String>,
     /// 活动会话消息历史缓存（键 = path + stat + leaf，见 `DerivedCache`）。
     messages_cache: Mutex<Option<DerivedCache>>,
@@ -1171,6 +1194,7 @@ impl PiEngine {
                 mains_order: Mutex::new(std::collections::VecDeque::new()),
                 focused_main: Mutex::new(None),
                 side: Mutex::new(HashMap::new()),
+                opening: Mutex::new(HashMap::new()),
                 model_line: Mutex::new("引擎待启动".into()),
                 messages_cache: Mutex::new(None),
                 markers_cache: Mutex::new(None),
@@ -2048,6 +2072,22 @@ impl PiEngine {
         path: &str,
         _ui_bridge: Option<UiBridgeHandle>,
     ) -> Result<String, String> {
+        // 同一路径的并发打开**串行化**（见 `opening` 字段注释）：等在前的
+        // 构建结束后重查 live/mains/side/retired，命中即复用，不再二次 build。
+        let target_key = session_cache_key(Path::new(path));
+        let gate = {
+            let mut opening = self
+                .shared
+                .opening
+                .lock()
+                .map_err(|_| "打开闸表锁中毒".to_string())?;
+            Arc::clone(
+                opening
+                    .entry(target_key.clone())
+                    .or_insert_with(|| Arc::new(Mutex::new(()))),
+            )
+        };
+        let _gate = gate.lock().unwrap_or_else(|poison| poison.into_inner());
         // 单写者租约守卫（与 agui 主柄同语义，但下沉到引擎层让所有调用方
         // 受益——IPC 的 pi_open_session / 前端切页签 / bot-launch 都走这里）：
         // 同一文件已是活动会话 = 直接复用；二次 build 必撞
@@ -2063,7 +2103,6 @@ impl PiEngine {
         }
         // 之前切走/丢弃的同一会话：重新激活缓存的在场态（lease 仍在我们
         // 手里，重建会撞 "writer lease is already held"——见 retired 注释）。
-        let target_key = session_cache_key(Path::new(path));
         // **主句柄表已有该路径**（后台会话/上一焦点，多会话并存 2026-11-28）：
         // 直接置焦点，不重建、不腾挪——它的 run 在自己的句柄上继续跑。
         let in_mains = {
