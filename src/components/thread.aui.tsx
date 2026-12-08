@@ -97,6 +97,7 @@ import {
 import {
   isEmptyLayout,
   showHistorySkeleton,
+  showWelcomeSuggestions,
 } from "@/components/assistant-ui/thread-empty-layout";
 import {
   groupMessagesIntoTurns,
@@ -1320,6 +1321,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   /** 引擎装配/水合在途（多会话并存的切换窗口；见下方开场闸门）。 */
   const engineAttaching = useEngineAttaching();
   const messageCount = useAuiState((s) => s.thread.messages.length);
+  const composerEmpty = useAuiState((s) => s.composer.isEmpty);
 
 
   // ── 滚动位置按会话持久化（hermes thread-scroll 对标，runtime 代理建店）──
@@ -1699,9 +1701,13 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
                   4px（DSH `.root:has([data-composer-stats])` 同规则）。 */}
               <ComposerStatsLine />
             </div>
-            <AuiIf condition={(s) => isNewChatView(s) && s.composer.isEmpty}>
-              <ThreadSuggestions />
-            </AuiIf>
+            {/* 开场建议只在**真正的空对话布局**里出现：装配窗口（冷切会话的
+                peek/水合期间）`isNewChatView` 也为真，建议容器会以 0 高度挂进
+                footer，吃掉与输入组之间的 `gap-4`（16px）——输入框整个被顶上去、
+                消息落地后再落回（用户 2026-12-08：「切会话的一瞬间，内容往上弹
+                一下，或者从上方落下来，输入框的位置」）。判据见
+                `showWelcomeSuggestions`（与开场标识同一闸）。 */}
+            {showWelcomeSuggestions(isEmpty, composerEmpty) && <ThreadSuggestions />}
             </div>
           </ThreadPrimitive.ViewportFooter>
           , footerHost) : null}

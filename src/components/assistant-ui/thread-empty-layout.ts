@@ -29,3 +29,14 @@ export const showHistorySkeleton = (attaching: boolean, historyLoading: boolean)
 /** 是否允许渲染开场标识（骨架在场时让位）。 */
 export const showWelcome = (attaching: boolean, historyLoading: boolean): boolean =>
   !attaching && !historyLoading;
+
+/**
+ * 开场建议容器是否渲染。只在**真正的空对话布局**里挂（与开场标识同一闸）：
+ * 装配窗口（冷切会话的 peek/水合前）`isNewChatView` 也为真，建议容器即使
+ * 0 高度也会作为 footer 的 flex 子项吃掉 `gap-4` 的 16px，输入区整个被顶上去
+ * 再落回（用户 2026-12-08：「切会话的一瞬间，内容往上弹一下」）。
+ */
+export const showWelcomeSuggestions = (
+  emptyLayout: boolean,
+  composerEmpty: boolean,
+): boolean => emptyLayout && composerEmpty;

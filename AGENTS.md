@@ -9075,3 +9075,24 @@ hydrate 一到内容高度大变而恢复已结束 → 内容从上/下弹。现
 消失，闪一下「正在准备会话」并带一行高度变化。现在延迟 300ms 才显示（快预览
 完全不出现），且绝对定位在输入卡上方（`-top-6`，pointer-events-none），出现/
 消失都不改文档流高度；footer 原位置删除。
+
+### 追加五：冷会话输入框上弹的真根因 = 开场建议容器吃掉 footer 间距
+
+用户补的"只有没切换过的会话"精确指向**装配窗口**（peek 之前消息为空）：
+`ThreadSuggestions` 的门控是 `isNewChatView && composer.isEmpty`，而
+`isNewChatView` 在装配窗口照样为真 → 建议容器（无建议时 h=0）挂进 footer，
+把 footer 的 `gap-4`（16px）变成一条空行，整段输入区被顶上去；消息落地/
+装配结束后容器卸载，输入区再落回。trace（footer top + 输入框 top）实锤：
+出现帧 composerTop −15、hostH +15，随后复原。
+
+- 门控改为 `isEmpty`（= 新对话 && 非装配 && 非历史加载，与开场标识、居中
+  布局同一闸）：真正的新建会话照常出建议（实机 `data-empty=true` 且容器在场），
+  冷切换不再挂 0 高度容器。**不要再按 `isNewChatView` 单独门控 footer 里的
+  开场件**。
+- 实机复测（重启后 16 个冷会话逐个切）：输入框 top 全程不变；剩下的位移只有
+  ①目标会话带草稿时输入卡经 150ms 过渡长高（预期）②状态面板数据到达后在
+  输入框上方占位（上缘变高，输入框不动）。
+- **调试副作用**：会话库是 redb（`E:\.store.redb`），写租约行带 10 分钟 TTL
+  （`LEASE_TTL_MS`），进程被 `taskkill /F` 时 `Drop` 不跑 → 该会话最长 10 分钟
+  报 `Failed to acquire writer lease`（打开失败会进 resume 重试，composer 的
+  草稿随之反复恢复/清空，别误判成草稿 bug）。正常退出不受影响。
