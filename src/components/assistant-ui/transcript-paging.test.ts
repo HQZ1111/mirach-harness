@@ -12,10 +12,31 @@ vi.mock('@tauri-apps/api/core', () => ({
 import {
   hydrateTranscriptTail,
   loadOlderTranscript,
+  previewCoverage,
   registerTranscriptActor,
   releaseTranscriptHistory,
   transcriptTailStore,
 } from './transcript-paging'
+
+describe('previewCoverage', () => {
+  const page = ['a', 'b', 'c', 'd']
+  it('none / empty / overlong preview → full hydrate', () => {
+    expect(previewCoverage(null, page)).toBeNull()
+    expect(previewCoverage([], page)).toBeNull()
+    expect(previewCoverage(['a', 'b', 'c', 'd', 'e'], page)).toBeNull()
+  })
+  it('identical ids → exact (no message work)', () => {
+    expect(previewCoverage(['a', 'b', 'c', 'd'], page)).toBe('exact')
+  })
+  it('matching tail → prepend only the missing head', () => {
+    expect(previewCoverage(['c', 'd'], page)).toBe(2)
+    expect(previewCoverage(['d'], page)).toBe(3)
+  })
+  it('non-suffix or divergent ids → full hydrate', () => {
+    expect(previewCoverage(['b', 'c'], page)).toBeNull()
+    expect(previewCoverage(['a', 'x', 'c', 'd'], page)).toBeNull()
+  })
+})
 
 const wirePage = (n: number, ids: string[], hasMore = true) => ({
   messages: Array.from({ length: n }, (_, i) => ({

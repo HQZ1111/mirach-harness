@@ -654,16 +654,17 @@ fn finish_peek_chain(
     }))
 }
 
-/// 库模式的尾部预览：骨架倒序取最后 `limit+32` 条 message，逐行分页取回，
-/// 再走与文件版共用的父链裁剪（见 [`finish_peek_chain`]）。
+/// 库模式的尾部预览：按 ord 探测定位尾部窗口，**一次**取回窗口内全部行
+/// （含 tool/custom——父链裁剪要跨过它们），再走与文件版共用的裁剪
+/// （见 [`finish_peek_chain`]）。
+///
+/// 旧实现按 message 逐条 `entry_page(ord,1)`：一页 128 条就是 128 次库事务
+/// （实测大会话尾页 ~420ms，切会话第一屏全靠它）。现在窗口定位 O(log n)
+/// 次单行探测，payload 一次取齐；骨架整表扫描也一并省掉。
 fn peek_session_tail_db(path: &str, limit: usize) -> Result<serde_json::Value, String> {
     let p = Path::new(path);
     let (len, _) = crate::session_db::file_meta_db(p)?;
-    let skeleton = crate::session_db::entry_skeleton_db(p)?;
-    let session_id = skeleton
-        .iter()
-        .find(|row| row.kind == "header")
-        .and_then(|row| row.id.clone());
+    let session_id = crate::session_db::header_id_db(p)?;
     if len == 0 {
         return Ok(serde_json::json!({
             "sessionId": session_id,
@@ -673,27 +674,14 @@ fn peek_session_tail_db(path: &str, limit: usize) -> Result<serde_json::Value, S
             "leafId": serde_json::Value::Null,
         }));
     }
+    // 窗口按**条目**取（不只是 message）：父链中间常夹着 tool/custom 条目，
+    // 只取 message 会在第一个工具条目处断链，尾部只剩最后一条 assistant。
     let want = limit.saturating_add(32);
-    let mut ords: Vec<u64> = Vec::new();
-    let mut message_total = 0usize;
-    for row in skeleton.iter().rev() {
-        if row.kind != "entry" || row.entry_type.as_deref() != Some("message") {
-            continue;
-        }
-        message_total += 1;
-        if ords.len() < want {
-            ords.push(row.ord);
-        }
-    }
-    let reached_start = message_total <= want;
-    ords.reverse();
-    let mut entries = Vec::with_capacity(ords.len());
-    for ord in ords {
-        let (rows, _) = crate::session_db::entry_page_db(p, ord, 1)?;
-        if let Some(row) = rows.first() {
-            if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&row.bytes) {
-                entries.push(value);
-            }
+    let (rows, reached_start) = crate::session_db::entry_tail_db(p, want)?;
+    let mut entries = Vec::with_capacity(rows.len());
+    for row in rows {
+        if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&row.bytes) {
+            entries.push(value);
         }
     }
     finish_peek_chain(entries, session_id, reached_start, limit)

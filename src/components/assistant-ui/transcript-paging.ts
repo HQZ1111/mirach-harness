@@ -110,6 +110,29 @@ let registeredActor: TranscriptHydrator | null = null
 let hydratingFor: { sessionId: string | null; seq: number } | null = null
 let hydrateSeq = 0
 
+/**
+ * 上一次预览**已经写进 actor** 的条目 id。引擎页与它逐条相同 = 预览就是最终
+ * 内容：跳过 HYDRATE 的整段替换（128 条消息的重建 + 重渲染实测 300ms+），
+ * 只更新分页元数据。不同（打开期间 run 追加过 / 分支变了）才重水合。
+ */
+let previewAppliedIds: string[] | null = null
+
+/**
+ * 预览对引擎页的覆盖程度：
+ *  - `'exact'`：逐条相同（屏幕已是最终内容，不做消息动作）；
+ *  - `n > 0`：已显示的是页尾，只缺头部 n 条（前插 n 条）；
+ *  - `null`：对不上（预览后有追加 / 分支变化 / 没有预览），整段重水合。
+ */
+export function previewCoverage(
+  preview: readonly string[] | null,
+  pageIds: readonly string[],
+): 'exact' | number | null {
+  if (preview === null || preview.length === 0 || preview.length > pageIds.length) return null
+  const offset = pageIds.length - preview.length
+  if (!preview.every((id, i) => id === pageIds[offset + i])) return null
+  return offset === 0 ? 'exact' : offset
+}
+
 export function registerTranscriptActor(actor: TranscriptHydrator): void {
   registeredActor = actor
 }
@@ -154,17 +177,39 @@ export async function hydrateTranscriptTail(
   }
   const wire = Array.isArray(page?.messages) ? page.messages : []
   const messages = hydratePiMessages(wire, page?.entryIds)
-  actor.send({
-    type: 'HYDRATE',
-    messages,
-    usage: usageFromPiMessages(wire),
-  })
+  const pageIds = page?.entryIds ?? []
+  // 预览已画在屏幕上：引擎页若只是「同一分支 + 更早的头部」，只前插缺失的
+  // 前缀（PREPEND），不动已显示的行；逐条相同则什么都不做。整段替换（重建
+  // 128 条消息 + 重渲染）是切会话里最大的一段主线程占用，只在真正不一致
+  //（预览后有追加 / 分支变了）时做。
+  const coverage = previewCoverage(previewAppliedIds, pageIds)
+  const prefixCount = typeof coverage === 'number' ? coverage : 0
+  previewAppliedIds = null
+  if (prefixCount > 0) {
+    actor.send({
+      type: 'PREPEND_HISTORY',
+      messages: messages.slice(0, prefixCount),
+    })
+  } else if (coverage !== 'exact') {
+    actor.send({
+      type: 'HYDRATE',
+      messages,
+      usage: usageFromPiMessages(wire),
+    })
+  }
+  const prevPages = transcriptTailStore.getState().pages
   transcriptTailStore.setState({
     sessionId,
     oldestEntryId: page?.entryIds?.[0] ?? null,
     hasMore: page?.hasMore === true && wire.length > 0,
     loading: false,
-    pages: [{ messages: messages.length, firstEntryId: page?.entryIds?.[0] ?? null }],
+    pages:
+      prefixCount > 0
+        ? [
+            { messages: prefixCount, firstEntryId: pageIds[0] ?? null },
+            ...prevPages,
+          ]
+        : [{ messages: messages.length, firstEntryId: page?.entryIds?.[0] ?? null }],
     engineAttaching: false,
   })
   return true
@@ -276,7 +321,7 @@ export async function ensureFullTranscript(): Promise<void> {
  * 读 JSONL 尾部一页，沿 parentId 回溯当前叶分支并裁到轮首。
  * 失败返回 null（等引擎打开后的正式水合兜底，错误已 console 可见）。
  */
-export async function peekTranscriptTail(path: string): Promise<{
+export async function peekTranscriptTail(path: string, limit = TRANSCRIPT_PAGE_SIZE): Promise<{
   messages: TurnMessage[]
   entryIds: string[]
   hasMore: boolean
@@ -286,7 +331,7 @@ export async function peekTranscriptTail(path: string): Promise<{
   try {
     page = await invoke<MessagesPageWire>('pi_peek_session_tail', {
       path,
-      limit: TRANSCRIPT_PAGE_SIZE,
+      limit,
     })
   } catch (e) {
     console.error('[transcript] 会话尾部预览失败（等引擎打开后水合）', e)
@@ -309,6 +354,8 @@ export function applyTranscriptPeek(
   sessionId: string | null,
 ): void {
   actor.send({ type: 'HYDRATE', messages: peek.messages, usage: null })
+  // 记下已应用的条目 id：引擎页若与之一致就跳过重水合（见 previewAppliedIds）。
+  previewAppliedIds = peek.entryIds.slice()
   transcriptTailStore.setState({
     sessionId,
     oldestEntryId: peek.entryIds[0] ?? null,
@@ -319,5 +366,6 @@ export function applyTranscriptPeek(
 
 /** 会话域重置（New Chat / 打开新会话前调用）：清空游标与在途态。 */
 export function resetTranscriptTail(): void {
+  previewAppliedIds = null
   transcriptTailStore.setState(emptyTail)
 }

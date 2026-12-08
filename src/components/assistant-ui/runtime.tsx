@@ -213,6 +213,10 @@ const resumeRetryTimers = new Map<string, number>()
 /** 会话内容加载防抖窗口（peek+open+hydrate 每次 300-500ms；连点只跑最后一次）。 */
 const SWITCH_DEBOUNCE_MS = 250
 
+/** 首屏预览条数：只够铺满一屏（比整页 128 小，首帧解码/渲染少 60%），
+ *  水合会把缺失的头部前插回来。 */
+const PEEK_PAGE_SIZE = 48
+
 /** titling.auto_title 配置门（pi Config TitlingSettings，config.rs:434-440；
  * settings.json 落盘 snake_case `auto_title`，读取侧 pi 另收 autoTitle/auto
  * 别名——门保持同款别名集）。显式 false = 用户关掉自动命名；缺省（无
@@ -385,6 +389,8 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
   }, [])
   /** 内容加载防抖（快速连点会话 → 取消上一次的 pending 加载，只执行最后一次） */
   const switchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** 上一次真正开跑的时间：单击走**前沿**（立即开跑，不再白等一个防抖窗）。 */
+  const switchStartedAtRef = useRef(0)
   // 转录补页通道（thread.aui 的「显示更早」→ PREPEND_HISTORY）：模块级注册，
   // actor 随 runtime 生命周期更替。
   useEffect(() => {
@@ -1626,24 +1632,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
    * 只在“离开当前会话”的入口调用（切会话 / New Chat / 切环境）；打开中的
    * 空会话不会凭空消失。
    */
-  const pruneEmptyCurrentSession = useCallback(
-    async (sessionId: string | null): Promise<void> => {
-      if (!sessionId) return
-      let path: string | undefined
-      let count: number | undefined
-      try {
-        const st = await invoke<{ messageCount?: unknown; sessionId?: null | string }>(
-          'pi_get_state',
-        )
-        if (st?.sessionId !== sessionId) return
-        if (typeof st.messageCount !== 'number' || st.messageCount !== 0) return
-        count = st.messageCount
-        path = sessionCatalog.getState().entries[sessionId]?.path
-      } catch (e) {
-        console.error('[pi] 读取空会话状态失败——不清理（避免误删有内容的会话）', e)
-        return
-      }
-      if (count !== 0) return
+  /** 删除已确认无消息的会话（discard + 删文件 + 清索引/滚动/双锚）。
+   *  调用方负责确认「确实 0 消息且当前 live 就是它」。 */
+  const discardPrunedSession = useCallback(
+    async (sessionId: string, path: string | undefined): Promise<void> => {
       try {
         await invoke('pi_discard_session')
       } catch (e) {
@@ -1678,6 +1670,46 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       }
     },
     [],
+  )
+
+  const pruneEmptyCurrentSession = useCallback(
+    async (sessionId: string | null): Promise<void> => {
+      if (!sessionId) return
+      let path: string | undefined
+      try {
+        const st = await invoke<{ messageCount?: unknown; sessionId?: null | string }>(
+          'pi_get_state',
+        )
+        if (st?.sessionId !== sessionId) return
+        if (typeof st.messageCount !== 'number' || st.messageCount !== 0) return
+        path = sessionCatalog.getState().entries[sessionId]?.path
+      } catch (e) {
+        console.error('[pi] 读取空会话状态失败——不清理（避免误删有内容的会话）', e)
+        return
+      }
+      await discardPrunedSession(sessionId, path)
+    },
+    [discardPrunedSession],
+  )
+
+  /**
+   * 切换路径的廉价版判空：用本端投影（`hydratedKeys` + actor 消息数）代替
+   * `pi_get_state`。后者在引擎忙时要 0.1–0.3s，且占着引擎锁，会把紧跟着的
+   * 尾部预览 IPC 一起压后（实测切会话第一屏多等 ~200ms）。
+   *
+   * 只剪**已热**会话：投影完整，0 条就是真空会话；在途水合的（冷切走）下次
+   * 离开再剪，宁可留个空壳也不误删。
+   */
+  const pruneEmptyWarmSession = useCallback(
+    (sessionId: string | null): void => {
+      if (!sessionId) return
+      const key = sessionThreadKey(sessionId)
+      if (!hydratedKeys.has(key)) return
+      const actor = actorRegistry.get(key)
+      if ((actor?.getSnapshot().context.messages.length ?? -1) !== 0) return
+      void discardPrunedSession(sessionId, sessionCatalog.getState().entries[sessionId]?.path)
+    },
+    [discardPrunedSession],
   )
 
   /**
@@ -2714,17 +2746,20 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // 环境跟随（2026-11-25）：打开哪个环境的会话就进入哪个环境——侧栏
       // 作用域/底栏/环境菜单/机器人页选中四处同源。**聚合视图（全部配置
       // 档案）下不跟随**：那是在浏览所有环境，点行不该把浏览态拆掉。
+      // **并行发起、不挡换屏**：open 之前 await（home 归属要定），内容预览
+      // 按路径行走、与 profile 无关。旧实现首次 await 在换屏之前，异环境
+      // 点击要多等一次 profile 切换的往返。
+      let followPromise: Promise<void> | null = null
       if (!sidebarViewStore.getState().showAllProfiles) {
         const targetProfile = profileForSession(id)
         if (targetProfile !== undefined && targetProfile !== profileStore.getState().profile) {
-          const followed = await followProfileBridge(targetProfile)
-          if (!followed) {
-            console.error(`[profile] 会话 ${id} 的环境跟随失败（继续打开，侧栏仍按原环境）`)
-          }
+          followPromise = followProfileBridge(targetProfile).then((followed) => {
+            if (!followed) {
+              console.error(`[profile] 会话 ${id} 的环境跟随失败（继续打开，侧栏仍按原环境）`)
+            }
+          })
         }
       }
-      // 离开的空会话不落盘（2026-11-26）：先清理当前 0 消息会话，再切目标。
-      await pruneEmptyCurrentSession(currentThreadIdRef.current)
       // **切换绝不打断在跑 run**（2026-11-28 用户："切换会话时要不中断对
       // 话，像 hermes 那样多标签并存、后台继续跑"）：引擎按会话路由事件
       // （POST 键 `main:<id>`），切走后 run 在 retired 句柄上继续跑、事件
@@ -2737,6 +2772,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       sessionCatalog.getState().setActive(id)
       setCurrentThreadId(id)
       mainViewStore.getState().showChat()
+      // 离开的空会话不落盘（2026-11-26）：走**投影判空的廉价版**——不再为
+      // 每次切换发 pi_get_state（引擎忙时 0.1–0.3s，且占引擎锁把紧随的预览
+      // IPC 压后）。
+      pruneEmptyWarmSession(prevThreadId)
       // 离开的会话投影只留最近一页：12 个 actor 各自可能背 2000+ 条消息，
       // 全量留着是 WebView 内存的主项。被裁掉的历史不丢——切回时尾部仍在、
       // hasMore 不变，滚到顶能补页。
@@ -2753,14 +2792,13 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       threadScrollBridge.getState().requestRestore(id)
       const targetKey = sessionThreadKey(id)
       const warm = hydratedKeys.has(targetKey)
-      // **尾部预览立刻起飞**（2026-12-07）：不等下面的切换防抖。防抖原本
-      // 只为连点节流 open/hydrate，但让单击也要先看 250ms 骨架；peek 只是
-      // 读文件尾（不抢引擎），先画内容，重活仍在防抖后做。内容一到骨架就
-      // 不再占位，切换观感接近本地缓存。
+      // **尾部预览立刻起飞**（2026-12-07）：不等 open/hydrate 这些引擎活。
+      // 只读存储（库模式 = 尾部窗口一次查询，不抢引擎），内容先画，重活
+      //（open 建 harness + 水合补页）照旧后台做。
       let previewPromise: Promise<unknown> | null = null
       if (!warm) {
         const previewActor = getOrCreateActor(targetKey, targetKey)
-        previewPromise = peekTranscriptTail(path)
+        previewPromise = peekTranscriptTail(path, PEEK_PAGE_SIZE)
           .then((peek) => {
             if (peek && sessionCatalog.getState().activeId === id) {
               applyTranscriptPeek(previewActor, peek, id)
@@ -2787,9 +2825,10 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // **2026-11-28 审查 P1**：旧实现 `setTimeout(fn)` 缺省延迟 = 0ms——只是
       // 换了一个宏任务，根本没有"等下一次点击"的窗口（连点两次仍会各跑一遍
       // open+hydrate）。这里给真实延迟。
-      if (switchDebounceRef.current) clearTimeout(switchDebounceRef.current)
-      switchDebounceRef.current = setTimeout(async () => {
-        switchDebounceRef.current = null
+      // **2026-12-08 前沿**：冷却窗只该约束连点，不该让单击每次先等 250ms
+      // （open 实测 ~0.8s，白等 1/3）。窗内再点 = 顺延到窗尾，窗空即开跑。
+      const runSwitch = async () => {
+        if (followPromise) await followPromise
         try {
           if (warm) {
             // **热会话**：投影已消费该会话全部流事件（比文件新，在跑 run 的
@@ -2941,9 +2980,22 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
           // 会在水合完成后才继续，不再撞"文件水合覆盖乐观消息"的窗口。
           settleDone()
         }
-        }, SWITCH_DEBOUNCE_MS)
+      }
+      const nowMs = Date.now()
+      const elapsed = nowMs - switchStartedAtRef.current
+      if (elapsed >= SWITCH_DEBOUNCE_MS) {
+        switchStartedAtRef.current = nowMs
+        void runSwitch()
+      } else {
+        if (switchDebounceRef.current) clearTimeout(switchDebounceRef.current)
+        switchDebounceRef.current = setTimeout(() => {
+          switchDebounceRef.current = null
+          switchStartedAtRef.current = Date.now()
+          void runSwitch()
+        }, SWITCH_DEBOUNCE_MS - elapsed)
+      }
     },
-    [hydrateTranscriptTail, pruneEmptyCurrentSession, refreshThreads, resetSessionScopedBridges],
+    [hydrateTranscriptTail, pruneEmptyWarmSession, refreshThreads, resetSessionScopedBridges],
   )
 
   switchToThreadPathRef.current = switchToThreadPath
@@ -3042,7 +3094,7 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
       // retired，run 后台继续；焦点换到全新哨兵 actor。
       try {
         // 旧会话如果是 0 消息空壳（bot 行刚铸出来的），直接删掉不留盘
-        await pruneEmptyCurrentSession(currentThreadIdRef.current)
+      await pruneEmptyCurrentSession(currentThreadIdRef.current)
         await invoke('pi_discard_session')
         dropActor(NEW_CHAT_THREAD_KEY)
         resetTranscriptTail()

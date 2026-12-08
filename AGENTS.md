@@ -9096,3 +9096,42 @@ hydrate 一到内容高度大变而恢复已结束 → 内容从上/下弹。现
   （`LEASE_TTL_MS`），进程被 `taskkill /F` 时 `Drop` 不跑 → 该会话最长 10 分钟
   报 `Failed to acquire writer lease`（打开失败会进 resume 重试，composer 的
   草稿随之反复恢复/清空，别误判成草稿 bug）。正常退出不受影响。
+
+## 2026-12-08（八十八）切会话链路审计：去掉无逻辑的等待与二次渲染（当前有效）
+
+用户："切换会话为什么还是没有微信流畅！正在加载会话是不是多余的显示，切换会话和内容显示之间有哪些步骤，有多余的没有逻辑和状态没有。"
+
+**结论：显示链路里原本有 5 段纯等待/重复工作，没有一段是必要的。** 逐帧
+trace（点击→内容可见）从 ~2100ms 降到 ~270–340ms，attaching 提示不再出现。
+
+原来的链路（冷会话）：点击 → await profile 跟随 → await `pi_get_state`
+判空会话（都在换屏前）→ 换屏 → 250ms 防抖 → `pi_peek_session_tail`
+（库模式逐条 message 各发一次 `entry_page(ord,1)`，128 条 = 128 次库事务，
+实测 424ms）→ 内容 **opacity-0 藏着**（恢复循环 rAF 首步、且装配期不收工）
+→ `pi_open_session` 建 harness → hydrate 再读同一页并**整段重渲染** →
+恢复结束才淡入。
+
+改动（按段）：
+
+1. **profile 跟随不再挡换屏**：并行发起，runner 里 open 前才 await（home
+   归属要定，预览按路径走与 profile 无关）。
+2. **判空会话不再发 `pi_get_state`**：换屏路径改用本端投影
+   （`hydratedKeys` + actor 消息数）判空的 `pruneEmptyWarmSession`；只剪已热
+   会话，在途水合的下次离开再剪。显式路径（New Chat / 切环境）仍走 IPC 版。
+3. **防抖改前沿**：单击立即开跑；250ms 是冷却窗，只对连点顺延（`lastStart`
+   + 剩余窗口 setTimeout），不再让每次单击白等。
+4. **peek 改尾部窗口**：`session_db::entry_tail_db` 用 ord 倍增 + 二分定位
+   末条，一次取回 `limit+32` 条（含 tool/custom，父链裁剪要跨）；前端预览页
+   `PEEK_PAGE_SIZE=48`（只铺一屏）。IPC 实测 16–25ms（原来 424ms）。
+5. **取消隐形揭幕**：消息列去掉 `restoreRequest` 的 opacity-0；恢复循环的
+   第一步改成 layout effect 内**同步** `scrollTo`（内容进 DOM 的同一 commit，
+   绘制前就落在目标位）。「加载会话」提示（`EngineAttachHint`）随之自然消失
+   （300ms 延迟 + 空消息才显示），只在慢 open 时兜底。
+6. **水合不再整段重替换**：`previewCoverage(previewIds, pageIds)` 判定——
+   逐条相同 = 跳过 HYDRATE；页尾相同只在头部 PREPEND；对不上才重水合。
+   第二次重建 128 条消息 + 重渲染（实测 300ms+）从常见路径上消失。
+
+留下的步骤（都有消费方）：换屏（乐观选中）→ peek 首屏 → open 建 harness
+（发送/审批/事件要靠它）→ 水合补分页元数据（同上，不重渲染）→ 恢复滚动。
+**「正在加载会话」不是多余功能，只是以前被慢 peek + 隐形揭幕拖到可见；现在
+正常切换看不到，慢会话仍如实提示。**

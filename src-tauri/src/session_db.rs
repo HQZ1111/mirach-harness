@@ -795,6 +795,73 @@ pub fn entry_page_db(
     store.entry_page(&key, after_ord, limit)
 }
 
+/// 库模式下 header 行的会话 id（只读前缀一行，不搬 payload）。
+pub fn header_id_db(path: &Path) -> Result<Option<String>, String> {
+    let root = session_root_of(path);
+    let store = ensure_store(&root)?;
+    let key = path.to_string_lossy().replace(char::from(92), "/");
+    let Some(bytes) = store.prefix(&key, 64 * 1024)? else {
+        return Ok(None);
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let first = text.lines().next().unwrap_or("");
+    let value: serde_json::Value =
+        serde_json::from_str(first).map_err(|e| format!("会话 header 解析失败: {e}"))?;
+    Ok(value
+        .get("id")
+        .and_then(|v| v.as_str())
+        .map(str::to_string))
+}
+
+/// 库模式的**尾部窗口**读取（含 payload，最多 `want` 行）：
+/// 返回 `(rows, reached_start)`。
+///
+/// 骨架 `entry_skeleton` 要整表扫一遍（40 万条会话是几十万行）；尾读只关心
+/// 最后 `want` 条，用 ord 倍增 + 二分定位末条再取一次即可（每步都是
+/// `entry_page` 的单行探测，约 O(log n) 次）。
+pub fn entry_tail_db(
+    path: &Path,
+    want: usize,
+) -> Result<(Vec<rpi_tools::jsonl_segment::EntryRow>, bool), String> {
+    let root = session_root_of(path);
+    let store = ensure_store(&root)?;
+    let key = path.to_string_lossy().replace(char::from(92), "/");
+    let probe = |ord: u64| -> Result<Option<u64>, String> {
+        // 返回 >= ord 的第一行的真实 ord（没有行 = None）。
+        let (rows, _) = store.entry_page(&key, ord, 1)?;
+        Ok(rows.first().map(|row| row.meta.ord))
+    };
+    // 1) 倍增找空探测点 `hi`（ord 的条目数目不会超过行数，字节数当不了上界，
+    //    所以纯倍增，上限 2^25）。
+    let Some(mut max_ord) = probe(0)? else {
+        return Ok((Vec::new(), true));
+    };
+    let mut hi: u64 = 256;
+    while let Some(ord) = probe(hi)? {
+        max_ord = ord;
+        hi = hi.saturating_mul(2);
+        if hi > (1 << 25) {
+            return Err(format!("会话条目数异常（>{hi}）"));
+        }
+    }
+    // 2) 二分 [max_ord+1, hi) 里的第一个空 ord。
+    let mut lo = max_ord.saturating_add(1);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        match probe(mid)? {
+            Some(ord) => {
+                max_ord = ord;
+                lo = mid + 1;
+            }
+            None => hi = mid,
+        }
+    }
+    // 3) 从窗口起点一次取回。
+    let start = max_ord.saturating_sub(want.saturating_sub(1) as u64);
+    let (rows, _) = store.entry_page(&key, start, (max_ord - start + 1) as usize)?;
+    Ok((rows, start == 0))
+}
+
 /// 一次读取取（名称, 主分支 message 数）——索引/列表的单一入口。
 /// 名称与计数同源同锁，不再分别调 skeleton + summarize（四次进出连接）。
 /// async 版（调用方已在引擎运行时里时用；内部 `await`，不嵌套执行器）。
@@ -1183,6 +1250,44 @@ mod store_tests {
     #[test]
     fn redb_store_skeleton_and_pages() {
         assert_skeleton_and_pages("redb");
+    }
+
+    /// 尾窗定位：大库只回最后 want 行（reached_start=false），小库整段回。
+    #[test]
+    fn redb_store_tail_window_is_bounded() {
+        let _guard = lock_backend();
+        std::env::set_var("MIRACH_SESSION_BACKEND", "redb");
+        test_mode_db(|| {
+            let root = std::env::temp_dir().join(format!("mirach-store-tail-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let dir = root.join("--C--tmp--");
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("tail.jsonl");
+            let key = path.to_string_lossy().replace(char::from(92), "/");
+            let mut body = String::from("{\"kind\":\"header\",\"version\":4,\"id\":\"s1\"}\n");
+            for seq in 1..=300 {
+                body.push_str(&format!(
+                    "{{\"kind\":\"entry\",\"seq\":{seq},\"type\":\"message\"}}\n"
+                ));
+            }
+            let store = ensure_store(&root).unwrap();
+            store.write(&key, body.as_bytes()).unwrap();
+
+            let (rows, reached_start) = entry_tail_db(&path, 40).unwrap();
+            assert!(!reached_start);
+            assert_eq!(rows.len(), 40);
+            assert_eq!(rows.last().unwrap().meta.seq, Some(300));
+            assert_eq!(rows.first().unwrap().meta.seq, Some(261));
+            assert_eq!(header_id_db(&path).unwrap().as_deref(), Some("s1"));
+
+            // 窗口大于整库：整段返回且 reached_start。
+            let (rows, reached_start) = entry_tail_db(&path, 10_000).unwrap();
+            assert!(reached_start);
+            assert_eq!(rows.len(), 301);
+
+            std::env::remove_var("MIRACH_SESSION_BACKEND");
+            let _ = std::fs::remove_dir_all(&root);
+        });
     }
 
     #[test]

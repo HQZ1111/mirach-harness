@@ -1323,7 +1323,6 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
   const messageCount = useAuiState((s) => s.thread.messages.length);
   const composerEmpty = useAuiState((s) => s.composer.isEmpty);
 
-
   // ── 滚动位置按会话持久化（hermes thread-scroll 对标，runtime 代理建店）──
   // 恢复：runtime 在水合/切会话成功后投递 restoreRequest（seq 版一次性），
   // 这里消费——用 'instant'（视口带 scroll-smooth，smooth 会横跨长会话做
@@ -1454,7 +1453,10 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
       }
       raf = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(step);
+    // **commit 内先滚一次**（绘制前）：内容在这个 commit 刚进 DOM，此时
+    // scrollHeight 已是最终高度，滚完再画 = 首帧就在落点。等下一帧才滚的
+    // 话首帧会画在顶部，只能靠外层 opacity-0 藏（已撤）。
+    step();
     return () => {
       cancelAnimationFrame(raf);
       if (el) {
@@ -1611,14 +1613,11 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
             // 三分之一，整段对话看起来"挤在一起"。
             className="mb-14 flex flex-col gap-y-[76px] empty:hidden"
           >
-            {/* 切换/水合期间旧滚动位置校正完成前先透明，落位后 150ms 淡入：
-                骨架撤了以后内容不会"突然闪现再挪"，而是直接出现在落点。 */}
-            <div
-              className={cn(
-                "flex flex-col gap-y-[76px] transition-opacity duration-150",
-                restoreRequest && "opacity-0",
-              )}
-            >
+            {/* 消息列不再按 restoreRequest 隐形：恢复的第一步改为 commit 内
+                同步 scrollTo（layout effect 里直接跑），绘制前就已落在目标位
+                ——旧实现等下一帧才滚，只能先藏起来再淡入，冷会话要等水合结束
+                才揭幕（实测内容 0.6s 就画好、2.1s 才可见）。 */}
+            <div className="flex flex-col gap-y-[76px]">
               <MessageTurnList />
             </div>
             {/* 错误与中断挂在**对话流末尾**（= 出问题那一轮的位置），
