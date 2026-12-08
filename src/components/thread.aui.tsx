@@ -1421,11 +1421,18 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
           elNow.scrollTo({ top, behavior: "instant" });
         }
         // 高度连续两帧不变 = 内容已落定（水合尾部/增量不再追加）。
-        // 单帧判定会在 peek 与 hydrate 之间的空档误收工，留下第二次校正。
-        stableFrames = heightSame ? stableFrames + 1 : 0;
-        if (stableFrames >= 2) {
-          threadScrollBridge.getState().consumeRestoreRequest(seq);
-          return;
+        // **装配结束前不收工**：冷会话先有 peek 短内容，随后 hydrate 会整段
+        // 替换并追加更早历史；若在装配期就按 peek 的高度收工，水合一来内容
+        // 高度大变而请求已消费，用户看到内容从上方弹/落。装配期继续按帧
+        // 校正，attaching 落下后再数两帧稳定才收工。
+        if (attachingRef.current) {
+          stableFrames = 0;
+        } else {
+          stableFrames = heightSame ? stableFrames + 1 : 0;
+          if (stableFrames >= 2) {
+            threadScrollBridge.getState().consumeRestoreRequest(seq);
+            return;
+          }
         }
       }
       if (performance.now() > deadline) {
