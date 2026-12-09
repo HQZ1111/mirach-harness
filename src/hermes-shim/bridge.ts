@@ -652,7 +652,7 @@ export function installHostBridge(): void {
     sshResolveHost: async () => ({ hostname: null, identityFile: null, port: null, user: null }),
 
     logLine: line => console.log(line)
-  })
+  } as unknown as NonNullable<Window["hermesDesktop"]>)
 }
 
 /** 未保存 draft 的探测 → hermes `DesktopConnectionProbeResult` 形状。 */

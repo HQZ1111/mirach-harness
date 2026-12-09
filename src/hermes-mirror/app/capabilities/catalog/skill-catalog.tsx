@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
-import { capabilityScoped } from '@/hermes-mirror/api/client'
+import { capabilityScoped } from '@/hermes-shim/api/client'
 import { Loader } from '@/hermes-mirror/components/ui/loader'
 import { getOfficialSkills, getSkillHubUpdates, type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'

@@ -43,13 +43,13 @@ import { agentOwner, type SimplifiedAgent } from '../use-simplified-agents'
 import { openAgentScreen, useScreenBot } from './portal-agent-screen'
 
 const LazyEditProfileDialog = lazy(async () => ({
-  default: (await import('@/plugins/hermes-bots/edit-profile-dialog')).EditProfileDialog
+  default: (await import('@/hermes-mirror/plugins/hermes-bots/edit-profile-dialog')).EditProfileDialog
 }))
 const LazyGroupDialog = lazy(async () => ({
-  default: (await import('@/plugins/hermes-bots/create-dialog')).GroupDialog
+  default: (await import('@/hermes-mirror/plugins/hermes-bots/create-dialog')).GroupDialog
 }))
 const LazySectionNameDialog = lazy(async () => ({
-  default: (await import('@/plugins/hermes-bots/user-sections-ui')).SectionNameDialog
+  default: (await import('@/hermes-mirror/plugins/hermes-bots/user-sections-ui')).SectionNameDialog
 }))
 
 const $portalEditBot = atom<RosterRow | null>(null)

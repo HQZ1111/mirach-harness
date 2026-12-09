@@ -2,7 +2,7 @@ import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { useMemo } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import type { DesktopConnectionsRegistry } from '@/hermes-mirror/global'
 import type { SessionInfo } from '@/hermes-shim/hermes'
 import { isBrowserHostedDesktop } from '@/hermes-mirror/lib/platform'

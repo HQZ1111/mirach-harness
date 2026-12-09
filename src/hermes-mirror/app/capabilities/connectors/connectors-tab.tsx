@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { capabilityScoped } from '@/hermes-mirror/api/client'
+import { capabilityScoped } from '@/hermes-shim/api/client'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import type { HermesGateway, ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'

@@ -35,7 +35,7 @@ import {
 // (identical URL/auth/test/save controls — no parallel form to drift). Lazy so
 // it stays out of the always-mounted overlay's bundle until opened.
 const GatewaySettings = lazy(() =>
-  import('@/app/settings/gateway-settings').then(module => ({ default: module.GatewaySettings }))
+  import('@/hermes-mirror/app/settings/gateway-settings').then(module => ({ default: module.GatewaySettings }))
 )
 
 type BusyAction = 'local' | 'repair' | 'retry' | 'signin' | null

@@ -5,7 +5,7 @@ import { translateNow } from '@/hermes-mirror/i18n'
 import { bootReadyCopy, bootStepCopy } from '@/hermes-mirror/lib/boot-copy'
 import { WEBAPP_LAUNCH_REQUIRED } from '@/hermes-mirror/lib/browser-launch-session'
 
-import { decodeSshGatewayAttachIpcMessage } from '../../../shared/src/ssh-gateway-attach-errors'
+import { decodeSshGatewayAttachIpcMessage } from '@/shared/ssh-gateway-attach-errors'
 
 export interface DesktopBootState extends DesktopBootProgress {
   visible: boolean

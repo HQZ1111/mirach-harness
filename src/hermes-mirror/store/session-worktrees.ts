@@ -1,7 +1,7 @@
 import type { SessionWorktree } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import { getApiRequestConnection } from '@/hermes-mirror/api/client'
+import { getApiRequestConnection } from '@/hermes-shim/api/client'
 import type { HermesBranchPullRequest } from '@/hermes-mirror/global'
 import type { GitOwnerRoute } from '@/hermes-mirror/lib/desktop-git'
 

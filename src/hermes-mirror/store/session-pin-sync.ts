@@ -23,7 +23,7 @@
 
 import { atom } from 'nanostores'
 
-import { ambientOwnerConnectionId } from '@/hermes-mirror/api/client'
+import { ambientOwnerConnectionId } from '@/hermes-shim/api/client'
 import { setSessionPinnedRemote } from '@/hermes-shim/hermes'
 import { onConnectionScopeChange } from '@/hermes-mirror/lib/connection-scoped'
 import { $primaryGatewayRoute } from '@/hermes-mirror/store/gateway-primary-route'

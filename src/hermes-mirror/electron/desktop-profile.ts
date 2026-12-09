@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { PROFILE_ID_ARG_RE } from '../../shared/src/profile-id'
+import { PROFILE_ID_ARG_RE } from '@/shared/profile-id'
 
 import { LOCAL_CONNECTION_ID } from './connection-registry'
 import { profileNameFromDeleteRequest } from './profile-delete-routing'

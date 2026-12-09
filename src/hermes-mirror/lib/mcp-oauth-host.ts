@@ -1,7 +1,7 @@
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 
-import { capabilityScoped } from '@/hermes-mirror/api/client'
-import { type McpOAuthFlow } from '@/hermes-mirror/api/mcp'
+import { capabilityScoped } from '@/hermes-shim/api/client'
+import { type McpOAuthFlow } from '@/hermes-shim/api/mcp'
 
 import {
   completeMcpDesktopOAuth,

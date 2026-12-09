@@ -5,7 +5,7 @@
  * `window.hermesDesktop.connections`, so a test rig stubs those bridge methods.
  */
 
-import { hermesApiAs } from '@/hermes-mirror/api/client'
+import { hermesApiAs } from '@/hermes-shim/api/client'
 import type { DesktopCloudAgent, DesktopCloudDiscoverResult, DesktopCloudStatus } from '@/hermes-mirror/global'
 import { runBackup, type TransferEndpoint, type TransferRequestFn } from '@/hermes-mirror/lib/agent-transfer'
 import { servedByHermesCloud } from '@/hermes-mirror/lib/hermes-cloud-host'

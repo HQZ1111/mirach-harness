@@ -1,6 +1,6 @@
 import { atom, computed, type ReadableAtom } from 'nanostores'
 
-import { type ProfileScope, profileScopeKey } from '@/hermes-mirror/api/client'
+import { type ProfileScope, profileScopeKey } from '@/hermes-shim/api/client'
 import { getSessionMessage } from '@/hermes-mirror/api/sessions'
 import { parseStoredToolResult } from '@/hermes-mirror/lib/chat-messages/tool-parts'
 

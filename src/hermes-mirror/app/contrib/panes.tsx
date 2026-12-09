@@ -137,7 +137,7 @@ export function FilesPane() {
 // ---------------------------------------------------------------------------
 
 const ChatItemsPaneBody = lazy(async () => ({
-  default: (await import('@/app/chat/items/chat-items-pane')).ChatItemsPane
+  default: (await import('@/hermes-mirror/app/chat/items/chat-items-pane')).ChatItemsPane
 }))
 
 export function ChatItemsPane() {

@@ -4,7 +4,7 @@ import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from '@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { ActionsMenu, renderActionItem } from '@/hermes-mirror/components/ui/actions-menu'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Checkbox } from '@/hermes-mirror/components/ui/checkbox'

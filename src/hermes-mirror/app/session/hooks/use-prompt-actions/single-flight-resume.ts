@@ -1,4 +1,4 @@
-import { ambientOwnerConnectionId, type ProfileScope } from '@/hermes-mirror/api/client'
+import { ambientOwnerConnectionId, type ProfileScope } from '@/hermes-shim/api/client'
 
 /**
  * Single-flight guard for `session.resume`, keyed by backend connection + STORED id.

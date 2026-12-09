@@ -1,4 +1,4 @@
-import { hermesApiAs } from '@/hermes-mirror/api/client'
+import { hermesApiAs } from '@/hermes-shim/api/client'
 import type {
   HermesGitBaseBranch,
   HermesGitBranch,

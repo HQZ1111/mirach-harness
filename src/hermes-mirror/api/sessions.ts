@@ -20,7 +20,7 @@ import {
   createSessionMutationClient,
   type SessionMutationIdentity,
   type SessionMutationSnapshot
-} from '../../../shared/src/session-http-mutations'
+} from '@/shared/session-http-mutations'
 
 import {
   ambientOwnerConnectionId,
@@ -974,7 +974,7 @@ export async function fetchStoredTranscriptAcrossBackends(id: string): Promise<S
     // Not on the ambient store — probe the registered backends below.
   }
 
-  const { $connectionsRegistry } = await import('@/store/connection-registry-state')
+  const { $connectionsRegistry } = await import('@/hermes-mirror/store/connection-registry-state')
 
   const connections = ($connectionsRegistry.get()?.connections ?? []) as Array<{ id?: string }>
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { ProfileScope } from '@/hermes-mirror/api/client'
+import type { ProfileScope } from '@/hermes-shim/api/client'
 import { ActionStatus } from '@/hermes-mirror/components/ui/action-status'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import {

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { getProfiles } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { queryClient } from '@/hermes-shim/lib/query-client'
@@ -26,10 +26,10 @@ import { agentMachine, forgetViewedAgent } from './landing'
 import { useOverviewActionsCopy } from './overview-actions-copy'
 import { useAgentOverviewCopy } from './overview-copy'
 const LazyCreateBotDialog = lazy(async () => ({
-  default: (await import('@/plugins/hermes-bots/create-dialog')).CreateAgentDialog
+  default: (await import('@/hermes-mirror/plugins/hermes-bots/create-dialog')).CreateAgentDialog
 }))
 const LazyEditBotDialog = lazy(async () => ({
-  default: (await import('@/plugins/hermes-bots/edit-profile-dialog')).EditProfileDialog
+  default: (await import('@/hermes-mirror/plugins/hermes-bots/edit-profile-dialog')).EditProfileDialog
 }))
 /** A create names only the machine (and, duplicating, the agent copied); a rename or delete names
  *  the agent it acts on. */

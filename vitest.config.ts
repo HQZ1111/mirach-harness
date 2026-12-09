@@ -10,6 +10,7 @@ export default defineConfig({
       '@hermes/plugin-sdk': path.resolve(__dirname, 'src/sdk/index.ts'),
       // 子路径放前面：字符串 alias 是前缀匹配，'@hermes/shared' 会先吃掉
       // '@hermes/shared/i18n'（2026-12-02 实测的解析失败根因）。
+      '@hermes/shared/billing': path.resolve(__dirname, 'src/shared/billing-types.ts'),
       '@hermes/shared/': path.resolve(__dirname, 'src/shared') + '/',
       '@hermes/shared': path.resolve(__dirname, 'src/shared/index.ts'),
       'react-router': path.resolve(__dirname, 'src/hermes-shim/react-router.ts'),

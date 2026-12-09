@@ -563,7 +563,7 @@ async function openSecondary(entry: Secondary): Promise<void> {
     if (reopening) {
       try {
         const { reconcileBusyStatesOnReconnect, resetRouteOwnedTileRuntimeBindings, resetTileRuntimeBindings } =
-          await import('@/store/session-states')
+          await import('@/hermes-mirror/store/session-states')
 
         const scope = { connectionId: entry.connectionId || 'local', profile: entry.profile }
 

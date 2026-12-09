@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { KbdCombo } from '@/hermes-mirror/components/ui/kbd'

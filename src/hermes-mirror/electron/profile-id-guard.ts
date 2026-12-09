@@ -8,7 +8,7 @@
 // into the pure spawn-arg builders that need it.
 
 // Relative, not `@hermes/shared/profile-id`: esbuild bundles electron/ without tsconfig paths.
-import { PROFILE_ID_ARG_RE } from '../../shared/src/profile-id'
+import { PROFILE_ID_ARG_RE } from '@/shared/profile-id'
 
 /**
  * A profile value safe to pin via `--profile <name>`, normalized the way the

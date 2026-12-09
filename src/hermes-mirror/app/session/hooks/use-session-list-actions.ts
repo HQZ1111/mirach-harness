@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
-import { ambientOwnerConnectionId } from '@/hermes-mirror/api/client'
+import { ambientOwnerConnectionId } from '@/hermes-shim/api/client'
 import { getApiRequestConnection, listAllProfileSessions, listSidebarSessions, type SessionInfo } from '@/hermes-shim/hermes'
 import { sameCronSignature } from '@/hermes-mirror/lib/session-signatures'
 import {

@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { ambientOwnerConnectionId, getApiRequestProfile, type ProfileScope } from '@/hermes-mirror/api/client'
+import { ambientOwnerConnectionId, getApiRequestProfile, type ProfileScope } from '@/hermes-shim/api/client'
 import { dismissNotification } from '@/hermes-shim/store/notifications'
 import { $gatewayState } from '@/hermes-mirror/store/session'
 

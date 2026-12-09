@@ -28,7 +28,7 @@ import { agentKey, type SimplifiedAgent, type useSimplifiedAgents } from './use-
 import { RevealRowContext } from './windowed-rows'
 
 // Loaded when first opened: the dialog belongs to the Agents page's chunk.
-const NewAgentDialog = lazy(() => import('@/app/agent-settings/new-agent-dialog'))
+const NewAgentDialog = lazy(() => import('@/hermes-mirror/app/agent-settings/new-agent-dialog'))
 
 interface SimplifiedAgentListProps {
   query: string

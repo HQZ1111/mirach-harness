@@ -2,7 +2,7 @@ import { fileUrlToNativePath } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react'
 
-import { sessionFileOwnerScope } from '@/hermes-mirror/api/client'
+import { sessionFileOwnerScope } from '@/hermes-shim/api/client'
 import type { Translations } from '@/hermes-mirror/i18n'
 import { desktopFsCacheKey, isDesktopFsRemoteMode, isReadFileErrorResult, readDesktopFileDataUrl } from '@/hermes-mirror/lib/desktop-fs'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'

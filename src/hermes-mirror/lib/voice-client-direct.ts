@@ -1,4 +1,4 @@
-import { hermesApiAs, type OwnerScope, ownerScoped, type ResolvedOwner } from '@/hermes-mirror/api/client'
+import { hermesApiAs, type OwnerScope, ownerScoped, type ResolvedOwner } from '@/hermes-shim/api/client'
 import { getApiRequestConnection, getApiRequestProfile, hermesApi } from '@/hermes-shim/hermes'
 
 /**

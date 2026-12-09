@@ -115,3 +115,17 @@ export interface AgoLabels {
   ageHours: (hours: number) => string
   ageDays: (days: number) => string
 }
+
+/* 上游 time.ts 2026-12-09 新增/改名的助手：镜像已有，直接转出。 */
+export {
+  calendarBucket,
+  formatAgo,
+  formatClock,
+  formatDate,
+  formatDateTime,
+  formatDayTime,
+  formatDayTimeWithYear,
+  formatFullDateTime,
+  sessionBucketLabel,
+  startOfLocalDay,
+} from '@/hermes-mirror/lib/time'

@@ -1,4 +1,4 @@
-import { ambientOwnerConnectionId } from '@/hermes-mirror/api/client'
+import { ambientOwnerConnectionId } from '@/hermes-shim/api/client'
 import { activeGatewayConnectionId } from '@/hermes-mirror/store/gateway'
 import { $pinnedSessionIds } from '@/hermes-mirror/store/pinned-sessions'
 import { $connection } from '@/hermes-mirror/store/session'

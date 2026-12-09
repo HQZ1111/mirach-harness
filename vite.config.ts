@@ -20,6 +20,7 @@ export default defineConfig({
     // 必须用**锚定正则**区分，null 见下。
     alias: [
       { find: '@hermes/plugin-sdk', replacement: fileURLToPath(new URL('./src/sdk/index.ts', import.meta.url)) },
+      { find: /^@hermes\/shared\/billing$/, replacement: fileURLToPath(new URL('./src/shared/billing-types.ts', import.meta.url)) },
       { find: /^@hermes\/shared$/, replacement: fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)) },
       { find: /^@hermes\/shared\/(.*)$/, replacement: fileURLToPath(new URL('./src/shared/', import.meta.url)) + '$1' },
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },

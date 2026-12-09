@@ -7,7 +7,7 @@ import { updateDebt } from '@hermes/shared'
 import { atom } from 'nanostores'
 
 import { CANONICAL_GATEWAY_PROTOCOL } from '@/hermes-mirror/api/canonical-protocol'
-import { $apiRequestScope, connectionScoped, profileScoped, type ResolvedOwner, resolveOwnerNow } from '@/hermes-mirror/api/client'
+import { $apiRequestScope, connectionScoped, profileScoped, type ResolvedOwner, resolveOwnerNow } from '@/hermes-shim/api/client'
 import type {
   DesktopUpdateApplyOptions,
   DesktopUpdateApplyResult,

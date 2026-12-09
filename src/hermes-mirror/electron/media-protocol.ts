@@ -1,4 +1,4 @@
-import { fileUrlToNativePath } from '../../shared/src/file-url'
+import { fileUrlToNativePath } from '@/shared/file-url'
 
 import { httpStatusError, readStatusCode } from './api-transport'
 import { requestWithOauthFallback } from './oauth-rest-request'

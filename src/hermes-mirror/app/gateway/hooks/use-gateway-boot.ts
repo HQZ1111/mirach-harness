@@ -123,7 +123,7 @@ import {
 import { warnIfTerminalBackendUnavailable } from '@/hermes-mirror/store/terminal-backend-warning'
 import { isPeerInstanceWindow, secondaryWindowOwnerRoute, windowProfileOverride } from '@/hermes-mirror/store/windows'
 
-import { sshGatewayAttachErrorKind } from '../../../../../shared/src/ssh-gateway-attach-errors'
+import { sshGatewayAttachErrorKind } from '@/shared/ssh-gateway-attach-errors'
 
 import { stashGatewaySurvivor, survivorIsStale, takeGatewaySurvivor } from './gateway-hmr-survivor'
 import { createPrimaryReauthState } from './primary-reauth-notice'

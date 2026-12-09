@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useMemo } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { useGatewayRequest } from '@/hermes-mirror/app/gateway/hooks/use-gateway-request'
 import { $activeConnectionId } from '@/hermes-mirror/store/connections'
 import { requestGatewayForAgent } from '@/hermes-mirror/store/gateway'

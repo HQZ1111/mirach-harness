@@ -5,7 +5,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { requestComposerFocus } from '@/hermes-mirror/app/chat/composer/focus'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { EmptyState } from '@/hermes-mirror/components/ui/empty-state'

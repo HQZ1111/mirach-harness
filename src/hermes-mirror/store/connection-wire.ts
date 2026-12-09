@@ -1,7 +1,7 @@
 import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 import { map } from 'nanostores'
 
-import type { GatewaySessionWire } from '@/hermes-mirror/api/client'
+import type { GatewaySessionWire } from '@/hermes-shim/api/client'
 import type { HermesConnection } from '@/hermes-mirror/global'
 import type { PrimaryGatewayRoute } from '@/hermes-mirror/store/gateway-primary-route'
 

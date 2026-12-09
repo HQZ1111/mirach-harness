@@ -18,7 +18,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { INSTALL_ORIGIN, PACKAGE_MARKER } from '../../shared/src/desktop-plugin-files'
+import { INSTALL_ORIGIN, PACKAGE_MARKER } from '@/shared/desktop-plugin-files'
 
 export { INSTALL_ORIGIN, PACKAGE_MARKER }
 

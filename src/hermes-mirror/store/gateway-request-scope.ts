@@ -1,6 +1,6 @@
 import { batch } from 'nanostores'
 
-import { getApiRequestConnection, setApiRequestProfile } from '@/hermes-mirror/api/client'
+import { getApiRequestConnection, setApiRequestProfile } from '@/hermes-shim/api/client'
 import { setApiRequestConnection } from '@/hermes-shim/hermes'
 
 /**

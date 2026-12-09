@@ -2,7 +2,7 @@ import type { DesktopAuthProvider, DesktopConnectionConfig } from '@/hermes-mirr
 import { deriveRemoteAuthProviderShape } from '@/hermes-mirror/lib/desktop-remote-auth'
 import { shellCopy } from '@/hermes-mirror/lib/shell-copy'
 
-import { isSshGatewayAttachErrorKind } from '../../../shared/src/ssh-gateway-attach-errors'
+import { isSshGatewayAttachErrorKind } from '@/shared/ssh-gateway-attach-errors'
 
 // Pure helpers for the boot-failure overlay's remote-reauth branch. Kept out
 // of the .tsx so they can be unit-tested without a React/jsdom render (the

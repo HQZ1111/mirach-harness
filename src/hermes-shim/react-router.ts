@@ -23,7 +23,7 @@
  * genuinely needs back/forward would need a real history, and none does today.
  */
 
-import { useSyncExternalStore } from 'react'
+import { createElement, useEffect, useSyncExternalStore, type AnchorHTMLAttributes } from 'react'
 
 export interface ShimLocation {
   hash: string
@@ -142,3 +142,56 @@ export function useSearchParams(): [URLSearchParams, SetSearchParams] {
   return [params, setParams]
 }
 
+
+/** react-router 的 NavigationType 枚举形状（宿主不保留历史栈，恒 Replace）。 */
+export enum NavigationType {
+  Pop = 'POP',
+  Push = 'PUSH',
+  Replace = 'REPLACE'
+}
+
+export function useNavigationType(): NavigationType {
+  return NavigationType.Replace
+}
+
+export function useInRouterContext(): boolean {
+  return true
+}
+
+type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
+  to: NavigateTarget
+  replace?: boolean
+  state?: unknown
+}
+
+/** `<Link>` 的宿主实现：真 <a href>（复制链接/中键可用），点击走 navigate。 */
+export function Link({ to, replace, state, onClick, ...rest }: LinkProps) {
+  const href =
+    typeof to === 'string'
+      ? to
+      : `${to.pathname ?? location.pathname}${to.search ?? ''}${to.hash ?? ''}`
+  return createElement('a', {
+    ...rest,
+    href: '#' + href,
+    onClick: (event: MouseEvent) => {
+      onClick?.(event as never)
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      // replace 与 push 同义（无历史栈，见文件头）。
+      void replace
+      void state
+      navigateTo(to)
+    }
+  })
+}
+
+type NavigateProps = { to: NavigateTarget; replace?: boolean; state?: unknown }
+
+/** `<Navigate>`:渲染期声明式跳转(挂载即导航,本身不渲染)。 */
+export function Navigate({ to }: NavigateProps) {
+  useEffect(() => {
+    navigateTo(to)
+    // 只认目标：每次渲染出的 to 变了就再跳一次。
+  }, [typeof to === 'string' ? to : JSON.stringify(to)])
+  return null
+}

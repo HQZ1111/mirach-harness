@@ -295,7 +295,7 @@ export function AgentDirectory({ onClose }: { onClose: () => void }) {
     <div className="flex items-center gap-3">
       <NewSectionButton />
       <Button
-        onClick={() => void import('@/store/profile-share').then(mod => mod.runImportProfileFlow())}
+        onClick={() => void import('@/hermes-mirror/store/profile-share').then(mod => mod.runImportProfileFlow())}
         variant="secondary"
       >
         <Codicon name="cloud-download" />

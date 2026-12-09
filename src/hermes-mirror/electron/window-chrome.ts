@@ -5,7 +5,7 @@
 // (ui-preferences.ts) — read at window creation so the first paint is right,
 // and re-applied when the choice changes.
 
-import { PORTAL_SHELL_RELEASE_ENABLED } from '../../shared/src/portal-shell-flag'
+import { PORTAL_SHELL_RELEASE_ENABLED } from '@/shared/portal-shell-flag'
 
 /** Shared-preferences key of the redesign opt-out (src/store/shell-variant.ts). */
 export const SHELL_CHOICE_KEY = 'hermes.desktop.agentShell.v1'

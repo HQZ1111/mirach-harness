@@ -8,7 +8,7 @@ import { isTimeoutError } from '@/hermes-mirror/lib/with-timeout'
 import { type ErrorToastCategory, recordFriction } from '@/hermes-mirror/store/desktop-metrics'
 import { requestBackendRestart, requestRoute } from '@/hermes-mirror/store/recovery-requests'
 
-import { decodeSshGatewayAttachIpcMessage, sshGatewayAttachErrorKind } from '../../../shared/src/ssh-gateway-attach-errors'
+import { decodeSshGatewayAttachIpcMessage, sshGatewayAttachErrorKind } from '@/shared/ssh-gateway-attach-errors'
 
 export type NotificationKind = 'error' | 'warning' | 'info' | 'success'
 
@@ -128,7 +128,7 @@ const MAINTENANCE_ROUTE = '/command-center?section=maintenance'
 export const RECOVERY_ACTIONS = {
   openUpdates: (): NotificationAction => ({
     label: translateNow('notifications.updateHermes'),
-    onClick: () => void import('@/store/updates').then(({ openUpdatesWindow }) => openUpdatesWindow())
+    onClick: () => void import('@/hermes-mirror/store/updates').then(({ openUpdatesWindow }) => openUpdatesWindow())
   }),
   reload: (): NotificationAction => ({
     label: translateNow('commandCenter.reloadWindow'),
@@ -309,7 +309,7 @@ export function readableError(
       message: translateNow('assistant.thread.errorCodes.launch_credentials_unavailable.body'),
       action: {
         label: translateNow('assistant.thread.errorStartNewSession'),
-        onClick: () => void import('@/store/profile').then(({ requestFreshSession }) => requestFreshSession())
+        onClick: () => void import('@/hermes-shim/store/profile').then(({ requestFreshSession }) => requestFreshSession())
       },
       category: 'other'
     }

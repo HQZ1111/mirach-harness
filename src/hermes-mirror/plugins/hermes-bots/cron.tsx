@@ -649,7 +649,7 @@ function weekdays(): Array<{ id: string; label: string }> {
 }
 
 const TIMES = (() => {
-  const out = []
+  const out: { h: number; id: string; m: number }[] = []
 
   for (let h = 0; h < 24; h++) {
     for (const m of [0, 30]) {

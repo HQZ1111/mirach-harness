@@ -15,7 +15,7 @@
 
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
 
-import { externalUrlTarget } from '../../shared/src/external-url'
+import { externalUrlTarget } from '@/shared/external-url'
 
 import { absolutizeProtocolRelativeUrl, looksLikeLocalFilesystemPath } from './local-filesystem-path'
 

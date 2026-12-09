@@ -38,7 +38,7 @@ const RAIL_PAGE_PRELOADS: Record<string, (() => Promise<unknown>)[]> = {
     CapabilitiesView.preload,
     async () => (await import('./capabilities/prefetch')).prefetchCapabilitiesInventory()
   ],
-  artifacts: [ArtifactsView.preload, async () => (await import('@/store/item-index')).refreshItemIndex()],
+  artifacts: [ArtifactsView.preload, async () => (await import('@/hermes-mirror/store/item-index')).refreshItemIndex()],
   cron: [
     CronView.preload,
     // A delete a closed or crashed window was holding (Routines' Undo) is finished on the next launch.

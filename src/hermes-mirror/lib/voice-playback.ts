@@ -1,7 +1,7 @@
 import { resolveGatewayWsUrl } from '@hermes/shared'
 
 import { openGatewaySocket } from '@/hermes-mirror/api/canonical-protocol'
-import type { OwnerScope } from '@/hermes-mirror/api/client'
+import type { OwnerScope } from '@/hermes-shim/api/client'
 import { getApiRequestConnection, getApiRequestProfile, speakText } from '@/hermes-shim/hermes'
 import { directTtsConfig, type DirectTtsConfig, synthesizeSpeechClientDirect } from '@/hermes-mirror/lib/voice-client-direct'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/hermes-mirror/lib/with-timeout'

@@ -1,6 +1,6 @@
 import type { ReadableAtom } from 'nanostores'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 
 import { $desktopMetricsGate, type DesktopActionVia, desktopMetricsEnabled, recordAction } from './desktop-metrics'
 import type { IaAction } from './ia-metrics-contract'

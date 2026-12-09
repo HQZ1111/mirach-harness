@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { capabilityScoped, hermesApi, type ProfileScope, sessionReadOwnerPin } from '@/hermes-mirror/api/client'
+import { capabilityScoped, hermesApi, type ProfileScope, sessionReadOwnerPin } from '@/hermes-shim/api/client'
 import { TOOL_OUTPUT_PREVIEW_CHARS } from '@/hermes-mirror/api/sessions'
 import {
   cachedTimelineIndex,

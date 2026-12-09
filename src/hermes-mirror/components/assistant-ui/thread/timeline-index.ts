@@ -1,4 +1,4 @@
-import { capabilityScoped, hermesApi, type ProfileScope, sessionReadOwnerPin } from '@/hermes-mirror/api/client'
+import { capabilityScoped, hermesApi, type ProfileScope, sessionReadOwnerPin } from '@/hermes-shim/api/client'
 
 import type { TimelineEntry } from './timeline-data'
 

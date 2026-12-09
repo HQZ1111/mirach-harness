@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import type { ResolvedOwner } from '@/hermes-mirror/api/client'
+import type { ResolvedOwner } from '@/hermes-shim/api/client'
 import { openSession } from '@/hermes-mirror/app/open-session'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'

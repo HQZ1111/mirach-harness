@@ -26,7 +26,7 @@
  * lifetime — retrying either every enumeration is a request storm the backend
  * will keep refusing.
  */
-import { getApiRequestConnection, hermesApi } from '@/hermes-mirror/api/client'
+import { getApiRequestConnection, hermesApi } from '@/hermes-shim/api/client'
 import { isMissingRestEndpoint, isOfflineMaintenance } from '@/hermes-mirror/lib/gateway-rpc'
 import { resolveLegacyOwnerBackfillScope } from '@/hermes-mirror/lib/session-owner-stamp'
 import { $connectionsRegistry, hasRegistryTopology } from '@/hermes-mirror/store/connection-registry-state'

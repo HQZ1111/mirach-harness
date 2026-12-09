@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import type { ProfileScope } from '@/hermes-mirror/api/client'
+import type { ProfileScope } from '@/hermes-shim/api/client'
 import { getActionStatus, getStatus, hermesApi, restartGateway } from '@/hermes-shim/hermes'
 import { translateNow } from '@/hermes-mirror/i18n'
 import { sharedGatewayProfiles } from '@/hermes-mirror/lib/shared-gateway-restart'

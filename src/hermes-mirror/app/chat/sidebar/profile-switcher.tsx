@@ -23,7 +23,7 @@ import { useStore } from '@nanostores/react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import type { ProfileScope } from '@/hermes-mirror/api/client'
+import type { ProfileScope } from '@/hermes-shim/api/client'
 import { CodeEditor } from '@/hermes-mirror/components/chat/code-editor'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'

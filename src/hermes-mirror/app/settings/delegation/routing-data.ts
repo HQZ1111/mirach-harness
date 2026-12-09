@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 
-import { getApiRequestConnection, getApiRequestProfile, type ProfileScope, profileScopeKey } from '@/hermes-mirror/api/client'
+import { getApiRequestConnection, getApiRequestProfile, type ProfileScope, profileScopeKey } from '@/hermes-shim/api/client'
 import {
   type DelegationMode,
   type DelegationModelMap,

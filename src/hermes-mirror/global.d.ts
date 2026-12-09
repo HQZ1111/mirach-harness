@@ -154,6 +154,8 @@ export interface HermesReviewShipInfo {
 }
 export interface DesktopBootProgress {
     error: string | null;
+    /** 主进程报错的类别（SSH 网关附着失败等，连接浮层据此给指引）。 */
+    errorKind?: string | null;
     fakeMode: boolean;
     /** True when the boot failure is a Nous Cloud agent that is down (HTTP 502/503/504). */
     isCloudBackendDown?: boolean;
@@ -268,6 +270,8 @@ export interface DesktopUpdateStatus {
      *  unknowable (shallow clone without a merge-base) — never render it as a
      *  literal number. */
     behind?: number | null;
+    /** 已预下载、等待重启应用的版本（预置安装）。 */
+    preparedVersion?: string;
     currentSha?: string;
     /** Backend only: the version string the backend reports for itself. */
     currentVersion?: string;
@@ -547,3 +551,208 @@ export interface DesktopCloudOrg {
 }
 export type UpdateRunOutcome = 'success' | 'failed' | 'noop' | 'refused';
 export type UpdateFailedStage = 'download' | 'verify' | 'apply' | 'restart' | 'other';
+
+
+/* 上游 global 类型（镜像 api/ 依赖，2026-12-09）*/
+export interface HermesConnection {
+  baseUrl: string
+  customWindowControls?: boolean
+  darwinMajor?: number
+  isFullscreen: boolean
+  isMaximized?: boolean
+  // The live, RESOLVED connection mode. Only ever 'local' or 'remote' — a
+  // 'cloud' saved-config entry resolves to a 'remote' connection under the hood
+  // (cloud-auto-discovery Q3/Q6), so this never carries 'cloud'.
+  mode?: 'local' | 'remote'
+  // 'native': this machine's gateway; no static token, per-call private grants.
+  authMode?: 'native' | 'oauth' | 'token'
+  remoteHost?: string
+  remoteIdentity?: string
+  remoteKind?: 'cloud' | 'ssh' | 'url'
+  remoteHermesVersion?: string
+  nativeChrome?: { start: number; top: number; end: number }
+  nativeOverlayWidth: number
+  source?: 'env' | 'local' | 'settings'
+  token: string
+  wsUrl: string
+  logs: string[]
+  // Set for pool (non-primary) backends so the renderer knows which profile a
+  // connection belongs to.
+  profile?: string
+  // The registry connection this descriptor resolves to. Registry-scoped
+  // secondaries carry it directly; legacy primary remotes preserve it from
+  // their selected stored route before dialing.
+  connectionId?: string
+  // A desktop plugin runs this profile's backend on this computer
+  // (host.setProfileBackend). It lists this host's profiles, not its own.
+  launcher?: { plugin: string }
+  // True only when getConnectionFor explicitly resolved a v2 registry route.
+  // An inferred connectionId identifies the visible source but its v1 profile
+  // name may still be a client-side routing alias rather than a backend profile.
+  registryScoped?: boolean
+  // True only when `profile` is a request scope on the shared primary backend.
+  // A pooled backend also carries `profile`, so presence alone cannot identify
+  // the shared-primary routing case.
+  sharedPrimary?: boolean
+  // True when `profile` is a request scope on a SHARED registry remote/cloud
+  // backend (one host, many profiles) — the registry analogue of sharedPrimary.
+  sharedRemote?: boolean
+  windowButtonPosition: { x: number; y: number } | null
+}
+
+export interface HermesApiRequest {
+  path: string
+  method?: string
+  body?: unknown
+  // Single-file multipart upload (FastAPI UploadFile endpoints). Mutually
+  // exclusive with `body`; bytes transfer over IPC as a structured-clone
+  // ArrayBuffer. Token-mode backends only.
+  upload?: { filename: string; contentType?: string; bytes: ArrayBuffer }
+  timeoutMs?: number
+  // Route this REST call to a specific profile's backend. Omit for the primary
+  // (window) backend. Read-only cross-profile data is served by the primary, so
+  // this is only needed for profile-scoped live/settings calls.
+  profile?: string | null
+  // Route this REST call to a specific REGISTERED gateway connection (v2
+  // registry). Data owned by a remote gateway — cron jobs and their run
+  // sessions — lives in that host's state.db, so requests for it must resolve
+  // through the owning connection, not the local profile pool. Omit / '' to
+  // keep the legacy profile-routed path; explicit 'local' forces this device.
+  connectionId?: string | null
+  // Passive background read that must never cold-start a pooled backend (#103375).
+  // When true and the target profile has no warm pool entry, the main process
+  // fails fast without spawning a child or consuming a pool slot, so background
+  // tile reconciles cannot starve interactive opens.
+  passive?: boolean
+  // An interactive Settings scope selection may cold-start a profile backend.
+  // Keep that intent separate from passive hydration so the pool can reserve a
+  // slot for the user's visible request.
+  priority?: 'foreground'
+}
+
+
+/* 上游 global 类型（镜像 api/ 依赖，2026-12-09）*/
+export interface DesktopCloudStatus {
+  // The portal base URL the desktop talks to (default or env-overridden).
+  portalBaseUrl: string
+  // Whether the OAuth partition holds portal access or renewal credentials
+  // (Privy or NAS). Discovery validates them with the portal.
+  signedIn: boolean
+}
+
+export interface DesktopManagedConnectionUpdateResult {
+  connectionId: string
+  correlationId: string
+  ok: boolean
+  updateOk: boolean
+  restoreOk: boolean
+  outcome: DesktopManagedConnectionUpdateOutcome
+  exitCode: number | null
+  receipt: DesktopManagedUpdateReceipt | null
+  scopes: Array<{ profile: string; restored: boolean; error?: string }>
+  /** Post-commit steps a successful update still owes (named in `message`). */
+  owed?: Array<{ step: string; reason: string }>
+  error?: string
+  message?: string
+}
+
+export interface DesktopManagedUpdateReceipt {
+  correlationId: string
+  // Additive receipt outcomes remain forward-compatible with newer updater
+  // kernels instead of making an older renderer reject their proof.
+  outcome: string
+  startedAt?: string
+  finishedAt?: string
+  preSha?: string
+  postSha?: string
+  preVersion?: string
+  postVersion?: string
+  stopReason?: string
+  followups?: Array<{ step: string; reason: string }>
+  userAction?: { step: string; reason: string } | null
+}
+
+export interface DesktopMarketplaceSearchItem {
+  extensionId: string
+  displayName: string
+  publisher: string
+  description: string
+  installs: number
+}
+
+export interface DesktopMarketplaceThemeResult {
+  extensionId: string
+  displayName: string
+  themes: DesktopMarketplaceThemeFile[]
+}
+
+export interface DesktopRegistryConnectionInput {
+  // Present for edits; omitted on create (the main process mints the id).
+  id?: string
+  kind: DesktopConnectionKind
+  label: string
+  url?: string
+  authMode?: 'oauth' | 'token'
+  // Plaintext token to store (encrypted at rest); omit to keep the saved one.
+  token?: string
+  allowPlainTextToken?: boolean
+  // Extra gateway headers for remote/cloud entries (access proxies such as
+  // Cloudflare Access). The map is authoritative when present: name → new
+  // plaintext value (encrypted at rest), or null to keep the stored secret
+  // for that name. Omit the field entirely to keep the saved set unchanged.
+  headers?: Record<string, null | string>
+  org?: string
+  host?: string
+  user?: string
+  port?: null | number
+  keyPath?: string
+  remoteHermesPath?: string
+  remoteProfile?: string
+}
+
+export interface DesktopUninstallResult {
+  ok: boolean
+  mode?: DesktopUninstallMode
+  willRemoveAppBundle?: boolean
+  scriptPath?: string
+  error?: string
+  message?: string
+}
+
+export interface DesktopUninstallSummary {
+  /** Local package ownership, resolved by Electron before offering removal. */
+  code_removal_allowed: boolean
+  /** Native removal steps when the OS or a package manager owns removal. */
+  native_removal_instructions: null | string
+  hermes_home: string
+  agent_installed: boolean
+  gui_installed: boolean
+  source_built_artifacts: string[]
+  packaged_app_paths: string[]
+  userdata_dir: string
+  userdata_exists: boolean
+  platform: string
+  running_app_path?: null | string
+  probe?: string
+}
+
+export interface DesktopUpdatePrestagePreference {
+  enabled: boolean
+  supported: boolean
+}
+
+export interface DesktopUpdateStatusPatch {
+  preparedVersion?: string
+  prestageStatus: DesktopUpdatePrestageState
+  prestageSupported: boolean
+}
+
+export interface PreviewSigninsResult {
+  status: 'cleared' | 'disabled' | 'error' | 'imported' | 'remote'
+  imported: number
+  skipped: number
+  failed: number
+  cleared: number
+  error?: string
+}
+export type DesktopUninstallMode = 'full' | 'gui' | 'lite'

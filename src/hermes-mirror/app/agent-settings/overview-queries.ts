@@ -1,4 +1,4 @@
-import { $apiRequestScope, resolveOwnerNow } from '@/hermes-mirror/api/client'
+import { $apiRequestScope, resolveOwnerNow } from '@/hermes-shim/api/client'
 import { getHermesConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/hermes-shim/hermes'
 import { queryClient } from '@/hermes-shim/lib/query-client'
 import { $activeConnectionId } from '@/hermes-mirror/store/connections'

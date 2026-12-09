@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { hermesApi } from '@/hermes-mirror/api/client'
+import { hermesApi } from '@/hermes-shim/api/client'
 
 export interface RemoteFsRenameTarget {
   cacheKey: string

@@ -1,5 +1,5 @@
-import { capabilityScoped, type ProfileScope } from '@/hermes-mirror/api/client'
-import { type McpOAuthFlow, mcpOAuthRpc } from '@/hermes-mirror/api/mcp'
+import { capabilityScoped, type ProfileScope } from '@/hermes-shim/api/client'
+import { type McpOAuthFlow, mcpOAuthRpc } from '@/hermes-shim/api/mcp'
 
 import { isMissingRpcMethod } from './gateway-rpc'
 import { hostHas } from './host-capabilities'

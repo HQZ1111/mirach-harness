@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { ProfileScope } from '@/hermes-mirror/api/client'
+import type { ProfileScope } from '@/hermes-shim/api/client'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { getTerminalBackends, selectTerminalBackend } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'

@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { formatElapsed, useElapsedSeconds } from '@/hermes-mirror/components/chat/activity-timer'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Input } from '@/hermes-mirror/components/ui/input'

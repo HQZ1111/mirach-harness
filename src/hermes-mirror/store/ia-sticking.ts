@@ -8,7 +8,7 @@
  * that finish while a read is out share its answer, so two first skills made together count once.
  */
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { getSkills } from '@/hermes-shim/hermes'
 import { recordOf } from '@/hermes-mirror/lib/connector-tools'
 

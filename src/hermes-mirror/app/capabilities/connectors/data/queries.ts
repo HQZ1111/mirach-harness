@@ -2,7 +2,7 @@ import type { ConnectorAccountRow, ConnectorToolsResult } from '@hermes/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo } from 'react'
 
-import { GATEWAY_NOT_CONNECTED_MESSAGE } from '@/hermes-mirror/api/client'
+import { GATEWAY_NOT_CONNECTED_MESSAGE } from '@/hermes-shim/api/client'
 import type { ProfileScope } from '@/hermes-shim/hermes'
 import { translateNow } from '@/hermes-mirror/i18n'
 import { isMissingRpcMethod, isOutOfSyncRpcParams } from '@/hermes-mirror/lib/gateway-rpc'

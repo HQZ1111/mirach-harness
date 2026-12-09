@@ -21,7 +21,7 @@
 
 import type { McpServersStatusResult } from '@hermes/shared'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { getHermesConfigRecord, setMcpServerEnabled } from '@/hermes-shim/hermes'
 import { translateNow } from '@/hermes-mirror/i18n'
 import { isLoopbackPreviewUrl } from '@/hermes-mirror/lib/local-preview'

@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import { getApiRequestConnection, getApiRequestProfile } from '@/hermes-mirror/api/client'
+import { getApiRequestConnection, getApiRequestProfile } from '@/hermes-shim/api/client'
 
 export interface ConfirmRequest {
   title: string

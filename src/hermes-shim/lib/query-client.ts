@@ -76,3 +76,5 @@ const PROFILE_INDEPENDENT_QUERY_ROOTS = new Set<string>([
   'onboarding-model-options',
   'contrib-logs-tail'
 ])
+
+export { invalidateProfileScopedQueries } from '@/hermes-mirror/lib/query-client'

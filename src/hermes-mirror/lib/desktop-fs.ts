@@ -1,4 +1,4 @@
-import { getApiRequestConnection, hermesApi, sessionFileOwnerScope } from '@/hermes-mirror/api/client'
+import { getApiRequestConnection, hermesApi, sessionFileOwnerScope } from '@/hermes-shim/api/client'
 import type {
   HermesConnection,
   HermesReadDirResult,

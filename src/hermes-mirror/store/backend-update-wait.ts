@@ -8,7 +8,7 @@
 
 import { atom } from 'nanostores'
 
-import { type ResolvedOwner, resolveOwnerNow } from '@/hermes-mirror/api/client'
+import { type ResolvedOwner, resolveOwnerNow } from '@/hermes-shim/api/client'
 import { cancelHermesUpdate, getUpdateActiveWork } from '@/hermes-shim/hermes'
 import { isMissingRestEndpoint } from '@/hermes-mirror/lib/gateway-rpc'
 import { $connection } from '@/hermes-mirror/store/session'

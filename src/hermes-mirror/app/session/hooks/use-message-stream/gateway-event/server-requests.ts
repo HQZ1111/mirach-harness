@@ -57,7 +57,7 @@ import {
  *  off the boot path (dev: a fresh copy per action so edits reach the guest — see
  *  the previous home of this loader in desktop-bridge.ts for the full story). */
 const loadPreviewEngine = () => {
-  const stable = () => import('@/app/chat/right-rail/preview-act')
+  const stable = () => import('@/hermes-mirror/app/chat/right-rail/preview-act')
 
   if (!import.meta.hot) {
     return stable().then(mod => mod.actOnActivePreview)
@@ -71,7 +71,7 @@ const loadPreviewEngine = () => {
 // This module owns short-lived bindings shared across open/evaluate/close
 // requests. Keep its module instance stable even in dev HMR; the page script
 // itself remains request data and is never cached here.
-const loadPreviewVault = () => import('@/app/chat/right-rail/preview-vault')
+const loadPreviewVault = () => import('@/hermes-mirror/app/chat/right-rail/preview-vault')
 
 /** Whose preview tabs a scoped agent request may see: the requesting
  *  runtime's stored id plus the tabs that runtime opened before the id bound,
@@ -717,10 +717,10 @@ const tour: Handler = ({ deps, isActiveSession, request, sessionId }) => {
   // The backend validated `preset`; absent means full.
   const run =
     kind === 'start' && !Array.isArray(p.steps)
-      ? import('@/app/chat/built-in-tour').then(({ runBuiltInTour }) =>
+      ? import('@/hermes-mirror/app/chat/built-in-tour').then(({ runBuiltInTour }) =>
           runBuiltInTour(p.preset === 'quick' ? 'quick' : 'full', stillActive, NOT_ACTIVE_TOUR_ERROR)
         )
-      : import('@/lib/tour').then(({ runTour }) =>
+      : import('@/hermes-mirror/lib/tour').then(({ runTour }) =>
           runTour(
             {
               kind,

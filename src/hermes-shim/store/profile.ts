@@ -126,3 +126,18 @@ export {
   sidebarProfileForScope,
   sortByProfileOrder,
 } from '@/hermes-mirror/store/profile'
+
+export {
+  $freshSessionRequest,
+  $newChatConnectionId,
+  $newChatProfile,
+  $newChatRoute,
+} from '@/hermes-mirror/store/profile'
+
+export {
+  captureNewChatSource,
+  currentNewChatIntent,
+  isLegacyNewChatProfile,
+  openGatewayAgent,
+  pinLegacyNewChatProfile,
+} from '@/hermes-mirror/store/profile'

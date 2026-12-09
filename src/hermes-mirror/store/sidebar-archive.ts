@@ -1,7 +1,7 @@
 import { backendScopeKey } from '@hermes/shared'
 import { atom, computed } from 'nanostores'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { listAllProfileSessions } from '@/hermes-mirror/api/sessions'
 import type { SessionInfo } from '@/hermes-mirror/types/hermes'
 

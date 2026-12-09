@@ -3,7 +3,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { useStore } from '@nanostores/react'
 import { Fragment, type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { sessionDotLabel } from '@/hermes-mirror/app/chat/session-status-dot'
 import { openSession } from '@/hermes-mirror/app/open-session'
 import { useStableNavigate } from '@/hermes-mirror/app/stable-navigate'

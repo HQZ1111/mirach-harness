@@ -1,4 +1,4 @@
-import { $apiRequestScope, ambientOwnerConnectionId } from '@/hermes-mirror/api/client'
+import { $apiRequestScope, ambientOwnerConnectionId } from '@/hermes-shim/api/client'
 import type { SidebarSessionsResponse } from '@/hermes-mirror/api/sessions'
 
 import { $desktopMetricsGate } from './desktop-metrics'

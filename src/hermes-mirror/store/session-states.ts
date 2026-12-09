@@ -19,7 +19,7 @@
 import { backendScopeKey, type GatewayEvent, LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@hermes/shared'
 import { atom, computed } from 'nanostores'
 
-import { ambientOwnerConnectionId, setSessionOwnerResolver } from '@/hermes-mirror/api/client'
+import { ambientOwnerConnectionId, setSessionOwnerResolver } from '@/hermes-shim/api/client'
 import { routeSessionId } from '@/hermes-mirror/app/routes'
 import type { ClientSessionState } from '@/hermes-mirror/app/types'
 import { findGroupOfPane } from '@/hermes-mirror/components/pane-shell/tree/model'

@@ -39,7 +39,7 @@
 import { randomUuid } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { $workspaceMode } from '@/hermes-mirror/components/pane-shell/workspace-scope'
 import { KEYBIND_ACTION_IDS, KEYBIND_READONLY } from '@/hermes-mirror/lib/keybinds/actions'
 import { readJson, writeJson } from '@/hermes-mirror/lib/storage'

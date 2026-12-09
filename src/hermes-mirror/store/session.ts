@@ -1,7 +1,7 @@
 import type { ConnectionState } from '@hermes/shared'
 import { atom, computed } from 'nanostores'
 
-import { setApiRequestLocalMode } from '@/hermes-mirror/api/client'
+import { setApiRequestLocalMode } from '@/hermes-shim/api/client'
 import { lastVisibleMessageIsUser } from '@/hermes-mirror/app/chat/thread-loading'
 import type { ContextSuggestion } from '@/hermes-mirror/app/types'
 import type { HermesConnection } from '@/hermes-mirror/global'

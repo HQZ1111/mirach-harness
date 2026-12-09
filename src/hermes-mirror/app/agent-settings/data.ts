@@ -1,4 +1,4 @@
-import { capabilityScoped, hermesApi } from '@/hermes-mirror/api/client'
+import { capabilityScoped, hermesApi } from '@/hermes-shim/api/client'
 import type {
   CronJob,
   CronJobCreatePayload,

@@ -18,7 +18,7 @@
  *     this via the public `/api/status` field `auth_required: true`.
  */
 
-import { PROFILE_ID_ARG_RE } from '../../shared/src/profile-id'
+import { PROFILE_ID_ARG_RE } from '@/shared/profile-id'
 
 // Bare + prefixed variants of the session cookies the gateway may set,
 // depending on its deploy shape (HTTPS direct → __Host-, behind a path prefix

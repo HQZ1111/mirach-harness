@@ -292,7 +292,7 @@ export async function openSessionInNewWindow(
     // The resolver imports session-states, whose initialization reads this
     // window store. Keep that cycle lazy; an explicit owner needs no resolver.
     const owner = opts?.ownerRoute ??
-      await (await import('@/app/session/hooks/use-session-actions/utils')).resolveSessionOwner(opts?.parentSessionId || sessionId)
+      await (await import('@/hermes-mirror/app/session/hooks/use-session-actions/utils')).resolveSessionOwner(opts?.parentSessionId || sessionId)
 
     const profile = normalizeProfileKey(
       isSessionOwnerRoute(owner) ? owner.profile : (owner ?? $activeGatewayProfile.get())

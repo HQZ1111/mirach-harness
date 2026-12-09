@@ -135,19 +135,19 @@ export interface HermesDesktopBridge {
      * 时安装）；真实 IPC（读 `.mirach-setup.json` / 跑 seed_home stage）是下一步。
      * 浮层对缺失成员是静默不渲染的（上游同样如此）。
      */
-    getBootstrapState?: () => Promise<DesktopBootstrapState>;
-    onBootstrapEvent?: (cb: (ev: DesktopBootstrapEvent) => void) => (() => void) | undefined;
-    continueBootstrapLocal?: () => Promise<{
+    getBootstrapState: () => Promise<DesktopBootstrapState>;
+    onBootstrapEvent: (cb: (ev: DesktopBootstrapEvent) => void) => (() => void) | undefined;
+    continueBootstrapLocal: () => Promise<{
         ok: boolean;
     }>;
-    cancelBootstrap?: () => Promise<{
+    cancelBootstrap: () => Promise<{
         ok: boolean;
         cancelled: boolean;
     }>;
-    resetBootstrap?: () => Promise<{
+    resetBootstrap: () => Promise<{
         ok: boolean;
     }>;
-    repairBootstrap?: () => Promise<{
+    repairBootstrap: () => Promise<{
         ok: boolean;
         bundled?: boolean;
         error?: string;
@@ -172,11 +172,11 @@ export interface HermesDesktopBridge {
     oauthLoginConnectionConfig: (url: string, options?: DesktopOauthLoginOptions) => Promise<DesktopOauthLoginResult>;
     oauthLogoutConnectionConfig: (url: string) => Promise<DesktopOauthLogoutResult>;
     /** 单连接配置读取/保存（「核心连接」页；宿主 = 注册表 primary 的投影）。 */
-    getConnectionConfig?: (profile?: null | string) => Promise<DesktopConnectionConfig>;
-    saveConnectionConfig?: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionConfig>;
+    getConnectionConfig: (profile?: null | string) => Promise<DesktopConnectionConfig>;
+    saveConnectionConfig: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionConfig>;
     /** SSH 建议与解析：宿主暂未解析 ~/.ssh/config，返回空表（UI 自动回落手填）。 */
-    sshConfigHosts?: () => Promise<DesktopSshHostsResult>;
-    sshResolveHost?: (host: string) => Promise<DesktopSshResolveResult>;
+    sshConfigHosts: () => Promise<DesktopSshHostsResult>;
+    sshResolveHost: (host: string) => Promise<DesktopSshResolveResult>;
     /**
      * 连接注册表（宿主对应 `pi_connections_*`）。
      *
@@ -186,7 +186,7 @@ export interface HermesDesktopBridge {
      *
      * 宿主 `onChanged` 实现见 `bridge.ts`（订阅 `mirach:connections-changed` 事件）。
      */
-    connections?: {
+    connections: {
         list: () => Promise<DesktopConnectionsRegistry>;
         /** 保存（新增/编辑）→ 返回整份注册表。宿主实现：`pi_connections_save`。 */
         save: (payload: DesktopRegistryConnectionInput) => Promise<{
@@ -226,14 +226,14 @@ export interface HermesDesktopBridge {
             reason?: string;
         }) => void) => () => void;
     };
-    desktopPluginsRoot?: () => Promise<string>;
-    getAgentRoster?: () => Promise<DesktopAgentRoster>;
+    desktopPluginsRoot: () => Promise<string>;
+    getAgentRoster: () => Promise<DesktopAgentRoster>;
     getConnection: (profile?: null | string) => Promise<MirachConnection>;
-    getConnectionFor?: (payload: {
+    getConnectionFor: (payload: {
         connectionId?: null | string;
         profile?: null | string;
     }) => Promise<MirachConnection>;
-    cloud?: {
+    cloud: {
         status: () => Promise<DesktopCloudStatus>;
         login: () => Promise<DesktopCloudStatus & {
             ok: boolean;
@@ -244,15 +244,15 @@ export interface HermesDesktopBridge {
         discover: (org?: string) => Promise<DesktopCloudDiscoverResult>;
         agentSignIn: (dashboardUrl: string) => Promise<DesktopCloudAgentSignInResult>;
     };
-    fetchLinkTitle?: (url: string) => Promise<string>;
-    getMachineProfile?: () => Promise<DesktopMachineProfile>;
-    glassSupported?: () => boolean;
-    localSkin?: {
+    fetchLinkTitle: (url: string) => Promise<string>;
+    getMachineProfile: () => Promise<DesktopMachineProfile>;
+    glassSupported: () => boolean;
+    localSkin: {
         profile: string;
         skin: HermesSkin;
     } | null;
-    logLine?: (line: string) => void;
-    mcpOauth?: {
+    logLine: (line: string) => void;
+    mcpOauth: {
         cancel: (id: string) => Promise<boolean>;
         listen: () => Promise<{
             id: string;
@@ -266,18 +266,18 @@ export interface HermesDesktopBridge {
             state: null | string;
         }>;
     };
-    openBrowserWindow?: (tabId: string) => Promise<{
+    openBrowserWindow: (tabId: string) => Promise<{
         ok: boolean;
         error?: string;
     }>;
-    openSessionInTerminal?: (sessionId: string, opts?: {
+    openSessionInTerminal: (sessionId: string, opts?: {
         cwd?: string;
         profile?: string;
     }) => Promise<{
         ok: boolean;
         error?: string;
     }>;
-    openSessionWindow?: (sessionId: string, opts?: {
+    openSessionWindow: (sessionId: string, opts?: {
         connectionId?: null | string;
         profile?: null | string;
         watch?: boolean;
@@ -285,24 +285,24 @@ export interface HermesDesktopBridge {
         ok: boolean;
         error?: string;
     }>;
-    openWindow?: (options?: DesktopProfileRoute) => Promise<{
+    openWindow: (options?: DesktopProfileRoute) => Promise<{
         ok: boolean;
         error?: string;
     }>;
-    resolveFavicon?: (url: string) => Promise<string>;
-    revealLogs?: () => Promise<{
+    resolveFavicon: (url: string) => Promise<string>;
+    revealLogs: () => Promise<{
         ok: boolean;
         path: string;
         error?: string;
     }>;
-    saveImageFromUrl?: (url: string, name?: string) => Promise<{
+    saveImageFromUrl: (url: string, name?: string) => Promise<{
         error?: string;
         ok: boolean;
     }>;
-    setNativeTheme?: (theme: 'dark' | 'light' | 'system') => void;
-    setTitleBarTheme?: (payload: HermesTitleBarTheme) => void;
-    setTranslucency?: (payload: TranslucencyState) => void;
-    settings?: {
+    setNativeTheme: (theme: 'dark' | 'light' | 'system') => void;
+    setTitleBarTheme: (payload: HermesTitleBarTheme) => void;
+    setTranslucency: (payload: TranslucencyState) => void;
+    settings: {
         getDefaultProjectDir: () => Promise<{
             defaultLabel: string;
             dir: null | string;
@@ -316,15 +316,18 @@ export interface HermesDesktopBridge {
             dir: null | string;
         }>;
     };
-    stopPreviewFileWatch?: (id: string) => Promise<boolean>;
-    translucencySupported?: () => boolean;
-    updates?: {
+    stopPreviewFileWatch: (id: string) => Promise<boolean>;
+    translucencySupported: () => boolean;
+    updates: {
         check: (opts?: {
             force?: boolean;
         }) => Promise<DesktopUpdateStatus>;
         apply: (opts?: DesktopUpdateApplyOptions) => Promise<DesktopUpdateApplyResult>;
         /** Persist this source install's update channel and return the fresh check. */
-        setChannel?: (name: 'main' | 'stable') => Promise<DesktopUpdateStatus>;
+        setChannel: (name: 'main' | 'stable') => Promise<DesktopUpdateStatus>;
+        getPrestage: () => Promise<DesktopUpdatePrestagePreference>;
+        setPrestage: (enabled: boolean) => Promise<DesktopUpdatePrestagePreference>;
+        onStatus?: (callback: (patch: DesktopUpdateStatusPatch) => void) => () => void;
         onProgress: (callback: (payload: DesktopUpdateProgress) => void) => () => void;
         /** Claim the pending packaged self-update run (null when none or already claimed). */
         takePendingRun?: () => Promise<UpdateRunReport | null>;
@@ -333,15 +336,15 @@ export interface HermesDesktopBridge {
         onPendingRun?: (callback: () => void) => () => void;
     };
     writeClipboard: (text: string) => Promise<boolean>;
-    openDir?: (path: string) => Promise<{
+    openDir: (path: string) => Promise<{
         error?: string;
         ok: boolean;
     }>;
     openExternal: (url: string) => Promise<void>;
-    reconcileDesktopPlugins?: () => Promise<string[]>;
+    reconcileDesktopPlugins: () => Promise<string[]>;
     /** 本地 <rpi home>/logs 目录（错误卡「打开日志」用）。运行时缺席：宿主日志面在引擎侧。 */
     /** 弹出生动的宠物浮窗（上游主进程 IPC）：宿主无独立宠物窗口，运行时不实现。 */
-    petOverlay?: {
+    petOverlay: {
         open: (request: PetOverlayOpenRequest) => Promise<{
             ok: boolean;
             bounds?: PetOverlayBounds;
@@ -358,21 +361,21 @@ export interface HermesDesktopBridge {
         onControl: (callback: (payload: PetOverlayControl) => void) => () => void;
     };
     /** 聊天首启引导（上游 chatOnboarding IPC）：宿主直接进聊天，运行时缺席。 */
-    chatOnboarding?: {
+    chatOnboarding: {
         size: (mode: WindowSizeMode) => void;
     };
     /** 连接应用事件（跨窗口通知）：宿主无该广播面，运行时缺席。 */
-    onConnectionApplied?: (callback: (detail?: {
+    onConnectionApplied: (callback: (detail?: {
         profile?: string;
     }) => void) => () => void;
     /** 系统电源恢复事件（终端断线重连用）：宿主监听面未建，运行时缺席。 */
-    onPowerResume?: (callback: () => void) => () => void;
+    onPowerResume: (callback: () => void) => () => void;
     /** 麦克风权限请求（上游 Electron 主进程）：宿主 = WebView2 getUserMedia 真请求。 */
     requestMicrophoneAccess: () => Promise<boolean>;
     /** 嵌入内容的宿主 origin（YouTube 等）：宿主无不透明嵌入面，运行时缺席。 */
-    getEmbedHostOrigin?: () => Promise<string>;
+    getEmbedHostOrigin: () => Promise<string>;
     /** 「另存为」文本文件（上游主进程 dialog）。宿主暂未接，调用点 feature-detect。 */
-    saveTextFileAs?: (request: {
+    saveTextFileAs: (request: {
         content: string;
         defaultPath?: string;
         filters?: Array<{
@@ -386,30 +389,30 @@ export interface HermesDesktopBridge {
         saved: boolean;
     }>;
     /** 本地后端探测（上游主进程）：宿主引擎常驻，返回 bootstrapNeeded:false。 */
-    probeLocalBackend?: () => Promise<{
+    probeLocalBackend: () => Promise<{
         bootstrapNeeded: boolean;
     }>;
     /** 首次安装假设（上游 preload 布尔）：宿主恒 false（正常启动）。 */
-    assumeFreshInstall?: boolean;
+    assumeFreshInstall: boolean;
     /** 连接重新校验（上游主进程）：宿主无重建路径，运行时缺席。 */
-    revalidateConnection?: () => Promise<{
+    revalidateConnection: () => Promise<{
         ok: boolean;
         rebuilt: boolean;
     }>;
     /** 环境提示（ambient cue）认领：宿主无该提示面，运行时缺席。 */
-    claimAmbientCue?: (key: string) => Promise<boolean>;
+    claimAmbientCue: (key: string) => Promise<boolean>;
     /** 窗口状态变化（聚焦/最小化，上游主进程广播）：宿主监听面未建，运行时缺席。 */
-    onWindowStateChanged?: (callback: (payload: HermesWindowState) => void) => () => void;
+    onWindowStateChanged: (callback: (payload: HermesWindowState) => void) => () => void;
     /** 唤醒指示器（上游主进程）：宿主无该徽标，运行时缺席。 */
-    wakeIndicator?: {
+    wakeIndicator: {
         getState: () => Promise<WakeIndicatorState>;
         setState: (state: WakeIndicatorState) => void;
         onState: (callback: (state: WakeIndicatorState) => void) => () => void;
     };
     /** macOS 原生截图手势（上游主进程 IPC）：宿主无该手势，运行时缺席。 */
-    screenshot?: ScreenshotApi;
+    screenshot: ScreenshotApi;
     /** 终端 PTY 桥（上游主进程 node-pty）。宿主终端走自身 Rust PTY，此成员不实现。 */
-    terminal?: {
+    terminal: {
         attach: (id: string) => Promise<boolean>;
         cwd: (id: string) => Promise<string | null>;
         dispose: (id: string) => Promise<boolean>;
@@ -440,27 +443,27 @@ export interface HermesDesktopBridge {
         write: (id: string, data: string) => Promise<boolean>;
     };
     /** Plugin SDK host.setProfileBackend / clearProfileBackend（主进程原生确认）。 */
-    setProfileBackend?: (payload: DesktopProfileBackendInput) => Promise<{
+    setProfileBackend: (payload: DesktopProfileBackendInput) => Promise<{
         applied: boolean;
     }>;
-    confirmSetProfileBackend?: (payload: DesktopProfileBackendTarget) => Promise<DesktopProfileBackendConfirm>;
-    clearProfileBackend?: (payload: DesktopProfileBackendTarget & {
+    confirmSetProfileBackend: (payload: DesktopProfileBackendTarget) => Promise<DesktopProfileBackendConfirm>;
+    clearProfileBackend: (payload: DesktopProfileBackendTarget & {
         grant?: string;
     }) => Promise<{
         applied: boolean;
     }>;
-    confirmClearProfileBackend?: (payload: DesktopProfileBackendTarget) => Promise<DesktopProfileBackendConfirm>;
-    logsRoot?: (profile?: string) => Promise<string>;
-    removeDesktopPlugin?: (id: string) => Promise<{
+    confirmClearProfileBackend: (payload: DesktopProfileBackendTarget) => Promise<DesktopProfileBackendConfirm>;
+    logsRoot: (profile?: string) => Promise<string>;
+    removeDesktopPlugin: (id: string) => Promise<{
         error?: string;
         ok: boolean;
     }>;
-    revealPath?: (path: string) => Promise<boolean>;
-    sanitizeWorkspaceCwd?: (cwd?: null | string) => Promise<{
+    revealPath: (path: string) => Promise<boolean>;
+    sanitizeWorkspaceCwd: (cwd?: null | string) => Promise<{
         cwd: string;
         sanitized: boolean;
     }>;
-    freeTierChallenge?: {
+    freeTierChallenge: {
         run: (request: {
             url: string;
             required: boolean;
@@ -468,26 +471,26 @@ export interface HermesDesktopBridge {
             attempt?: number;
         }) => Promise<ChallengeOutcome>;
     };
-    getRecentLogs?: () => Promise<{
+    getRecentLogs: () => Promise<{
         lines: string[];
         path: string;
     }>;
-    git?: HermesDesktopGit;
-    gitRoot?: (path: string) => Promise<null | string>;
+    git: HermesDesktopGit;
+    gitRoot: (path: string) => Promise<null | string>;
     readDir: (path: string) => Promise<HermesReadDirResult>;
-    readFileDataUrl?: (filePath: string) => Promise<string | HermesReadFileErrorResult>;
-    readFileDataUrlForAttach?: (filePath: string) => Promise<string | HermesReadFileErrorResult>;
-    readFileText?: (filePath: string) => Promise<HermesReadFileTextResult | HermesReadFileErrorResult>;
-    renamePath?: (path: string, newName: string) => Promise<{
+    readFileDataUrl: (filePath: string) => Promise<string | HermesReadFileErrorResult>;
+    readFileDataUrlForAttach: (filePath: string) => Promise<string | HermesReadFileErrorResult>;
+    readFileText: (filePath: string) => Promise<HermesReadFileTextResult | HermesReadFileErrorResult>;
+    renamePath: (path: string, newName: string) => Promise<{
         path: string;
     }>;
-    reportRendererError?: (report: {
+    reportRendererError: (report: {
         boundary: string;
         componentStack: string;
         label: string;
         message: string;
     }) => void;
-    saveGatewayFile?: (payload: {
+    saveGatewayFile: (payload: {
         connectionId?: null | string;
         /** A route that serves this file from the host that wrote it (an allow-listed
          *  `/api/ops/...` download), read instead of the workspace's `/api/fs/download`. */
@@ -501,30 +504,30 @@ export interface HermesDesktopBridge {
         path?: string;
         saved: boolean;
     }>;
-    selectPaths?: (options?: HermesSelectPathsOptions) => Promise<string[]>;
-    trashPath?: (path: string) => Promise<boolean>;
-    windowRelay?: {
+    selectPaths: (options?: HermesSelectPathsOptions) => Promise<string[]>;
+    trashPath: (path: string) => Promise<boolean>;
+    windowRelay: {
         send: (payload: unknown) => void;
         onMessage: (callback: (payload: unknown) => void) => () => void;
     };
-    writeTextFile?: (path: string, content: string) => Promise<{
+    writeTextFile: (path: string, content: string) => Promise<{
         path: string;
     }>;
     /** 上游 electron/feature-flags.ts 判"本平台是否带本地模型运行时"；宿主没有
      *  hermes 的本地模型栈（引擎走云端 provider）→ false 是事实。 */
-    localModelsEnabled?: boolean;
+    localModelsEnabled: boolean;
     /** 是否在用电池：上游主进程读 powerMonitor，宿主用渲染进程 Battery Status
      *  API（WebView2 = Chromium）取同一事实；API 不可用抛错，不假装"否"。 */
-    getOnBattery?: () => Promise<boolean>;
-    onBatteryChanged?: (callback: (onBattery: boolean) => void) => () => void;
+    getOnBattery: () => Promise<boolean>;
+    onBatteryChanged: (callback: (onBattery: boolean) => void) => () => void;
     /** 系统/应用内通知（上游主进程 `hermes:notify` → Electron `Notification`；
      *  返回"是否已展示"）。宿主真实现 = 通知 store（应用内 toast + 权限允许时
      *  系统通知），kind 词表经 bridge 映射到宿主四档。 */
     notify: (payload: HermesNotification) => Promise<boolean>;
-    notifySupported?: () => Promise<boolean>;
+    notifySupported: () => Promise<boolean>;
     /** 群聊发送日志：上游主进程原子读改写（多窗口排序的唯一串行点）。宿主对偶 =
      *  Rust `pi_journal.rs`（进程级 Mutex + 临时文件 rename），语义一致。 */
-    preparedSubmissions?: {
+    preparedSubmissions: {
         read: () => Promise<string>;
         update: (key: string, entry: null | string) => Promise<void>;
         compareAndSet?: (key: string, expected: null | string, entry: null | string) => Promise<{
@@ -532,7 +535,7 @@ export interface HermesDesktopBridge {
             current: null | string;
         }>;
     };
-    desktopMetrics?: {
+    desktopMetrics: {
         /** Mirror this window's focused profile and its opt-in; false deletes that profile's pending crashes. */
         setEnabled?: (on: boolean, profile: string) => Promise<void>;
         /** Claim this window's profile's pending renderer-crash reasons (null when off, none, or claimed). */
@@ -542,20 +545,20 @@ export interface HermesDesktopBridge {
         /** `sent` drops the claimed reasons; false keeps them for the next attach. */
         ackRendererCrashes?: (sent: boolean) => Promise<void>;
     };
-    dropPreviewSigninsForProfile?: (request: {
+    dropPreviewSigninsForProfile: (request: {
         profile: string;
     }) => Promise<{
         ok: boolean;
     }>;
-    getGatewayFileStreamUrl?: (payload: {
+    getGatewayFileStreamUrl: (payload: {
         connectionId?: null | string;
         path: string;
         profile?: null | string;
         /** The chat the clip belongs to: its `/workspace` is that session's sandbox. */
         sessionId?: string;
     }) => Promise<string>;
-    getPathForFile?: (file: File) => string;
-    getPluginWsUrl?: (payload: {
+    getPathForFile: (file: File) => string;
+    getPluginWsUrl: (payload: {
         connectionId?: null | string;
         path: string;
         pluginId: string;
@@ -563,14 +566,14 @@ export interface HermesDesktopBridge {
     }) => Promise<null | string | {
         refused: 'permission';
     }>;
-    getProfileRoutes?: (profiles: string[]) => Promise<DesktopPluginProfileRoute[]>;
-    getStagedFileDisplayName?: (path: string) => string | undefined;
-    getStagedFileForAttach?: (path: string) => HermesStagedUpload | undefined;
-    getVersion?: (scope?: {
+    getProfileRoutes: (profiles: string[]) => Promise<DesktopPluginProfileRoute[]>;
+    getStagedFileDisplayName: (path: string) => string | undefined;
+    getStagedFileForAttach: (path: string) => HermesStagedUpload | undefined;
+    getVersion: (scope?: {
         connectionId?: string;
         profile?: string;
     }) => Promise<DesktopVersionInfo>;
-    hud?: {
+    hud: {
         nativeDrag: boolean;
         windowing?: {
             clientPlacement: boolean;
@@ -623,14 +626,14 @@ export interface HermesDesktopBridge {
             app: string;
         }) => void) => () => void;
     };
-    migratePreviewSigninsForProfile?: (request: {
+    migratePreviewSigninsForProfile: (request: {
         oldProfile: string;
         newProfile: string;
     }) => Promise<{
         ok: boolean;
     }>;
-    normalizePreviewTarget?: (target: string, baseDir?: string) => Promise<HermesPreviewTarget | null>;
-    pluginFiles?: {
+    normalizePreviewTarget: (target: string, baseDir?: string) => Promise<HermesPreviewTarget | null>;
+    pluginFiles: {
         request: (pluginId: string, labels: {
             buttonLabel: string;
             title: string;
@@ -648,12 +651,12 @@ export interface HermesDesktopBridge {
             pluginId: string;
         }) => void) => () => void;
     };
-    refreshServedProfile?: (profile: string) => Promise<void>;
-    saveClipboardImage?: () => Promise<string>;
-    saveImageBuffer?: (data: ArrayBuffer | Uint8Array, ext: string, name?: string) => Promise<string>;
-    savePastedText?: (text: string) => Promise<string>;
-    stageFileForAttach?: (file: File) => Promise<string>;
-    selectSavePath?: (options?: {
+    refreshServedProfile: (profile: string) => Promise<void>;
+    saveClipboardImage: () => Promise<string>;
+    saveImageBuffer: (data: ArrayBuffer | Uint8Array, ext: string, name?: string) => Promise<string>;
+    savePastedText: (text: string) => Promise<string>;
+    stageFileForAttach: (file: File) => Promise<string>;
+    selectSavePath: (options?: {
         defaultPath?: string;
         filters?: Array<{
             extensions: string[];
@@ -661,17 +664,17 @@ export interface HermesDesktopBridge {
         }>;
         title?: string;
     }) => Promise<null | string>;
-    getGatewayWsUrl?: (profile?: null | string, options?: {
+    getGatewayWsUrl: (profile?: null | string, options?: {
         signal?: AbortSignal;
     }) => Promise<GatewayWsUrlResult>;
-    getGatewayWsUrlFor?: (payload: {
+    getGatewayWsUrlFor: (payload: {
         connectionId?: null | string;
         profile?: null | string;
     }, options?: {
         signal?: AbortSignal;
     }) => Promise<GatewayWsUrlResult>;
-    openPreviewInBrowser?: (url: string) => Promise<void>;
-    getAudioWsUrl?: (payload: {
+    openPreviewInBrowser: (url: string) => Promise<void>;
+    getAudioWsUrl: (payload: {
         connectionId?: null | string;
         path: '/api/audio/speak-stream' | '/api/audio/transcribe-stream';
         profile?: null | string;
@@ -679,7 +682,7 @@ export interface HermesDesktopBridge {
     /** 上游 global.d.ts 的默认档案 IPC 块（宿主无此面：运行时成员缺席，
      *  调用点全部 `?.` feature-detect——default-profile.ts / connections.ts /
      *  profile.ts 的镜像消费方按"本宿主不实现"走诚实分支）。 */
-    profile?: {
+    profile: {
         getDefault: () => Promise<DesktopProfileRoute | null>;
         setDefault: (route: DesktopProfileRoute) => Promise<DesktopProfileRoute>;
         onDefaultChanged: (callback: (route: DesktopProfileRoute | null) => void) => () => void;
@@ -689,7 +692,7 @@ export interface HermesDesktopBridge {
         rememberConnection?: (connectionId: string, profile: string) => Promise<void>;
         set: (name: string | null) => Promise<DesktopActiveProfile>;
     };
-    spellcheckDictionary?: (op: 'add' | 'remove', word: string) => Promise<boolean>;
+    spellcheckDictionary: (op: 'add' | 'remove', word: string) => Promise<boolean>;
 }
 declare global {
     interface Window {

@@ -1,4 +1,4 @@
-import { hermesApi } from '@/hermes-mirror/api/client'
+import { hermesApi } from '@/hermes-shim/api/client'
 import { getSession, mutateSessionHttp } from '@/hermes-mirror/api/sessions'
 import { LOCAL_SESSION_SOURCE_IDS, normalizeSessionSource } from '@/hermes-mirror/lib/session-source'
 import { DAY, formatDate, formatDateTime, relativeTime } from '@/hermes-shim/lib/time'

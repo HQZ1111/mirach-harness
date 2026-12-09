@@ -27,8 +27,8 @@ import type {
   CronJob,
   CronJobCreatePayload,
   CronJobUpdates,
-  SessionInfo,
-} from '@/hermes-mirror/types/hermes'
+} from '@/hermes-mirror/types/cron'
+import type { SessionInfo } from '@/hermes-mirror/types/hermes'
 
 /** `pi_cron_jobs` 的返回形状（`src-tauri/src/pi_cron.rs::pi_cron_jobs`）。 */
 interface JobsSnapshot {

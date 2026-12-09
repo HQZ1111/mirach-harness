@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useMemo } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import type { DesktopConnectionKind } from '@/hermes-mirror/global'
 import type { SessionInfo } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'

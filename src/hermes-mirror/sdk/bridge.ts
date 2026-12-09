@@ -18,10 +18,10 @@
  */
 import type { ReadableAtom } from 'nanostores'
 
-import type { ProfileScope } from '@/hermes-mirror/api/client'
+import type { ProfileScope } from '@/hermes-shim/api/client'
 import { getProfiles } from '@/hermes-mirror/api/profiles'
 import { getSkills, setSkillEnabled } from '@/hermes-mirror/api/skills'
-import { getToolsets, setToolsetEnabled } from '@/hermes-mirror/api/toolsets'
+import { getToolsets, setToolsetEnabled } from '@/hermes-shim/api/toolsets'
 import { $pluginDecisions } from '@/hermes-mirror/contrib/plugins-store'
 
 /** Skills for a profile scope — omit `profile` for the app-wide active one. */

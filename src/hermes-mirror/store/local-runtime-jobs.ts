@@ -14,7 +14,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 
-import { $apiRequestScope, getApiRequestConnection, getApiRequestProfile } from '@/hermes-mirror/api/client'
+import { $apiRequestScope, getApiRequestConnection, getApiRequestProfile } from '@/hermes-shim/api/client'
 import type { LocalModelsScope } from '@/hermes-mirror/api/local-models'
 import {
   getLocalCatalog,

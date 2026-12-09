@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useRef } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { $desktopMetricsGate } from '@/hermes-mirror/store/desktop-metrics'
 import { captureIaRecorder } from '@/hermes-mirror/store/ia-metrics'
 import { IA_AREAS, type IaArea } from '@/hermes-mirror/store/ia-metrics-contract'

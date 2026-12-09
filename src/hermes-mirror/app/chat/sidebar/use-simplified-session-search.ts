@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import { capabilityScoped, hermesApi } from '@/hermes-mirror/api/client'
+import { capabilityScoped, hermesApi } from '@/hermes-shim/api/client'
 import type { SessionInfo, SessionSearchResponse } from '@/hermes-shim/hermes'
 import { CANONICAL_CHAT_TITLE } from '@/hermes-mirror/plugins/hermes-bots/canonical-chat'
 import { $fleetRoster } from '@/hermes-mirror/store/fleet-roster'

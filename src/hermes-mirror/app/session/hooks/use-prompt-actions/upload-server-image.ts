@@ -1,4 +1,4 @@
-import { hermesApi } from '@/hermes-mirror/api/client'
+import { hermesApi } from '@/hermes-shim/api/client'
 import type { ComposerAttachment } from '@/hermes-mirror/store/composer'
 import { $activeGatewayProfile } from '@/hermes-shim/store/profile'
 import { $connection } from '@/hermes-mirror/store/session'

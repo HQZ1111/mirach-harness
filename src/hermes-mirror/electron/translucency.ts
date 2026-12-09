@@ -19,7 +19,7 @@ import {
   type TranslucencyState,
   windowOpacityFor,
   type WindowsBackgroundMaterial
-} from '../../shared/src/translucency'
+} from '@/shared/translucency'
 
 /**
  * Electron 40.10.2's material setter also replaces the backing colour: white
@@ -75,7 +75,7 @@ export {
   WINDOWS_BACKGROUND_MATERIALS,
   WINDOWS_GLASS_MIN_BUILD,
   type WindowsBackgroundMaterial
-} from '../../shared/src/translucency'
+} from '@/shared/translucency'
 
 /**
  * BrowserWindow constructor options for a chat window's backing, given the

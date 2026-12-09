@@ -1,4 +1,4 @@
-import { hermesApi } from '@/hermes-mirror/api/client'
+import { hermesApi } from '@/hermes-shim/api/client'
 import { $profileRemoteOverrides } from '@/hermes-mirror/store/profile-remote-override'
 
 import {

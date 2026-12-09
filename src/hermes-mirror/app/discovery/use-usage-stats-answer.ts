@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useMemo, useState } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { requestGatewayForAgent } from '@/hermes-mirror/store/gateway'
 import { notifyError } from '@/hermes-shim/store/notifications'

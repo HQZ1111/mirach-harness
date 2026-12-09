@@ -39,7 +39,7 @@ import path from 'node:path'
 
 // Relative, not `@hermes/shared/ansi`: the electron bundle is built by esbuild
 // with no tsconfig path resolution (see scripts/bundle-electron-main.mjs).
-import { stripAnsi } from '../../shared/src/ansi'
+import { stripAnsi } from '@/shared/ansi'
 
 import { pathEnvKey, storeFirstPath } from './backend-env'
 import { hiddenWindowsChildOptions } from './windows-child-options'

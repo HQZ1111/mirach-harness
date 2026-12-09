@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useId, useMemo, useState } from 'react'
 
-import { $apiRequestScope } from '@/hermes-mirror/api/client'
+import { $apiRequestScope } from '@/hermes-shim/api/client'
 import { UsageStatsDialog } from '@/hermes-mirror/app/discovery/usage-stats-dialog'
 import { DocsLink } from '@/hermes-mirror/components/onboarding/flow'
 import { Button } from '@/hermes-mirror/components/ui/button'

@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
-import { getToolsets, setToolsetEnabled } from '@/hermes-mirror/api/toolsets'
+import { getToolsets, setToolsetEnabled } from '@/hermes-shim/api/toolsets'
 import { settingsOwnerElsewhere } from '@/hermes-mirror/app/settings/profile-scope'
 import { Alert, AlertDescription } from '@/hermes-mirror/components/ui/alert'
 import { Button } from '@/hermes-mirror/components/ui/button'

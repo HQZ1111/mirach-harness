@@ -8,6 +8,9 @@
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "strict": true,
+    // 兼容层（hermes 镜像对齐期）：占位 shim 返回 any，回调参数无法上下文推断。
+    // 逐个补齐后可以再收紧。
+    "noImplicitAny": false,
     "forceConsistentCasingInFileNames": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
@@ -20,7 +23,8 @@
       "react-router": ["./src/hermes-shim/react-router.ts"],
       "@hermes/plugin-sdk": ["./src/sdk/index.ts"],
       "@hermes/shared": ["./src/shared/index.ts"],
-      "@hermes/shared/*": ["./src/shared/*"]
+      "@hermes/shared/*": ["./src/shared/*"],
+      "@hermes/shared/billing": ["./src/shared/billing-types.ts"]
     }
   },
   "include": ["src"],

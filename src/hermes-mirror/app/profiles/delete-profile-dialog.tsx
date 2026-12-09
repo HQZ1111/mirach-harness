@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { ProfileScope } from '@/hermes-mirror/api/client'
+import type { ProfileScope } from '@/hermes-shim/api/client'
 import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import { PathText } from '@/hermes-mirror/components/ui/path-text'
 import { deleteProfile } from '@/hermes-shim/hermes'

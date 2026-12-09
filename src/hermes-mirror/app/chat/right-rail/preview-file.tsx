@@ -11,7 +11,7 @@ import type {
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultRehypePlugins, defaultRemarkPlugins, Streamdown } from 'streamdown'
 
-import { getApiRequestConnection } from '@/hermes-mirror/api/client'
+import { getApiRequestConnection } from '@/hermes-shim/api/client'
 import { requestComposerFocus, requestComposerInsertRefs } from '@/hermes-mirror/app/chat/composer/focus'
 import { droppedFileInlineRef } from '@/hermes-mirror/app/chat/composer/inline-refs'
 import { HERMES_PATHS_MIME } from '@/hermes-mirror/app/chat/hooks/use-composer-actions'

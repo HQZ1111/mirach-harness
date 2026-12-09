@@ -1,6 +1,6 @@
 // Relative, not `@hermes/shared`: esbuild bundles electron/ without tsconfig paths.
-import { BACKEND_BOOT_WAIT_TIMEOUT_MS } from '../../shared/src/desktop-wait-budgets'
-import { isHermesCloudUrl } from '../../shared/src/hermes-cloud'
+import { BACKEND_BOOT_WAIT_TIMEOUT_MS } from '@/shared/desktop-wait-budgets'
+import { isHermesCloudUrl } from '@/shared/hermes-cloud'
 
 import { shellMessages } from './shell-wording'
 

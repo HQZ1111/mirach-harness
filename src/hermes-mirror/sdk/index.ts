@@ -19,7 +19,7 @@
  */
 import { computed, type ReadableAtom } from 'nanostores'
 
-import { capabilityScoped, getApiRequestConnection } from '@/hermes-mirror/api/client'
+import { capabilityScoped, getApiRequestConnection } from '@/hermes-shim/api/client'
 import { mutateSessionFenced } from '@/hermes-mirror/api/sessions'
 import { PRIMARY_SESSION_VIEW } from '@/hermes-mirror/app/chat/session-view'
 import { openSession, type OpenSessionIntent } from '@/hermes-mirror/app/open-session'
@@ -99,7 +99,7 @@ import {
 import { runGatewayRestart } from '@/hermes-mirror/store/system-actions'
 import type { PaginatedSessions, UsageStats } from '@/hermes-mirror/types/hermes'
 
-import type { SessionMutationSnapshot } from '../../../shared/src/session-http-mutations'
+import type { SessionMutationSnapshot } from '@/shared/session-http-mutations'
 
 import { logBotWake } from './bot-wake-log'
 import { pluginDecisions, profiles, skills, toolsets } from './bridge'

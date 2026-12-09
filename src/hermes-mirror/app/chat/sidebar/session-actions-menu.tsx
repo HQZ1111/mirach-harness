@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import type * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 
-import { $apiRequestScope, ambientOwnerConnectionId } from '@/hermes-mirror/api/client'
+import { $apiRequestScope, ambientOwnerConnectionId } from '@/hermes-shim/api/client'
 import { mutateSessionHttp } from '@/hermes-mirror/api/sessions'
 import { openSession } from '@/hermes-mirror/app/open-session'
 import {

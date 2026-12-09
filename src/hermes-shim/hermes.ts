@@ -190,7 +190,6 @@ function profileScopeName(scope?: ProfileScope): string {
  *  unreachable code with an implicit-any payload (which is what tsc reported).
  *  **指向 api/client 的类本体**：镜像的 `@/hermes` barrel 与这里的类型必须解析
  *  到同一个类的标识——若在这边别名 base 类，两侧会因私有成员被判为不等价。 */
-export type { MirachGateway } from '@/hermes-mirror/api/client'
 
 /** Upstream `api/toolsets.ts` declares this response inline (it is not part of
  *  the shared type contract); aliased here for the same reason as McpTestResult. */
@@ -944,8 +943,6 @@ export type DelegationProfileRoutes = any
 export type DelegationRouting = any
 export type HFFileGroup = any
 export type HFSearchHit = any
-export type HermesGateway = any
-export type McpCatalogEntry = any
 export type McpCatalogResponse = any
 export type McpToolAnnotations = any
 export type MessagingPlatformUpdateResponse = any
@@ -1063,7 +1060,7 @@ export const setSttLease = async (..._args: any[]): Promise<any> => undefined as
 export const setTtsLease = async (..._args: any[]): Promise<any> => undefined as any
 export const setWebhookEnabled = async (..._args: any[]): Promise<any> => undefined as any
 export const sideloadLocalModel = async (..._args: any[]): Promise<any> => undefined as any
-export const speakText = async (..._args: any[]): Promise<any> => undefined as any
+export const speakText = (..._args: any[]): any => undefined
 export const startMemoryProviderOAuth = async (..._args: any[]): Promise<any> => undefined as any
 export const startTelegramOnboarding = async (..._args: any[]): Promise<any> => undefined as any
 export const startWebAccess = async (..._args: any[]): Promise<any> => undefined as any
