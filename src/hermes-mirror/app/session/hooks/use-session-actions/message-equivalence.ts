@@ -2,6 +2,84 @@ import type { ChatMessage } from '@/hermes-mirror/lib/chat-messages'
 
 import { persistedTurnsEquivalent } from './pending-turn-identity'
 
+// Compile-time exhaustiveness guards. If a new field is added to ChatMessage
+// or a new part type appears in the ChatMessagePart union (e.g. @assistant-ui
+// ships one), these fail tsc until someone explicitly classifies it.
+//
+// COMPARED: fields whose change must trigger a re-render (setMessages).
+// Durable identity changes must publish too: view-side refresh reconciliation
+// must see an acknowledgement even when its visible text is unchanged.
+// IGNORED:  fields that are intentionally not compared — display-only metadata
+//           or reference identity the runtime already guarantees.
+//   attachmentRefs — composer-side metadata; already reconciled in reconcileResumeMessages
+//   serverRowSpan — backend rows the folded message covers; the older-page offset
+//                   accounting reads it, the transcript never paints it
+//   submissionId — a stored prompt's send id; hydration sets it with the compared rowId
+//
+// If your new field affects what the user sees in the transcript, add it to
+// COMPARED. If it's metadata that shouldn't trigger a re-render, add it to
+// IGNORED.
+const _chatMessageFieldsExhaustive: {
+  [K in Exclude<keyof ChatMessage, (typeof COMPARED_FIELDS)[number] | (typeof IGNORED_FIELDS)[number]>]: never
+} = {}
+
+const COMPARED_FIELDS = [
+  'rowId',
+  'persistedTurn',
+  'durableComplete',
+  'recovered',
+  'asyncResult',
+  'asyncResultKind',
+  'pluginCard',
+  'id',
+  'role',
+  'pending',
+  'error',
+  // Structured failure layer — drives the error card's title and action row,
+  // so a change (e.g. resume replay attaching the descriptor) must repaint.
+  'errorSurface',
+  // Safety-refused display block — drives the greyed notice, so attaching or
+  // changing it (resume replay) must repaint, like errorSurface.
+  'contentRefused',
+  'hidden',
+  'branchGroupId',
+  'interim',
+  'interrupted',
+  // Hides the stopped mark of a reply the next turn went on with.
+  'continued',
+  // Not painted, but the view's copy can seed session state again (resume
+  // reads $messages), so a started queued turn must reach it.
+  'queuedTurnStarted',
+  'reactions',
+  'timestamp',
+  'completedAt',
+  // Turn wall-clock duration — stamps the visible "⏱ 38s" badge, so a change
+  // must re-render (set once at completion; stable afterwards).
+  'durationS'
+] as const
+
+const IGNORED_FIELDS = ['attachmentRefs', 'parts', 'serverRowSpan', 'submissionId'] as const
+
+// Compile-time check: every ChatMessagePart discriminant must be handled by
+// chatPartsEquivalent. If @assistant-ui adds a new part type, this fails tsc.
+//   text, reasoning      → compared by .text
+//   tool-call             → compared by toolCallId/toolName, argsText, clarifyRequestId + result presence
+//   source, image, file, data, generative-ui, audio, data-* → shallow primitive compare
+const _chatMessagePartTypesExhaustive: {
+  [T in Exclude<ChatMessage['parts'][number]['type'], (typeof HANDLED_PART_TYPES)[number]>]: never
+} = {}
+
+const HANDLED_PART_TYPES = [
+  'text',
+  'reasoning',
+  'tool-call',
+  'source',
+  'image',
+  'file',
+  'data',
+  'generative-ui',
+  'audio'
+] as const
 
 // Structural compare WITHOUT JSON.stringify — the only consumer asks "did
 // the transcript change, should I call setMessages?", so a slightly

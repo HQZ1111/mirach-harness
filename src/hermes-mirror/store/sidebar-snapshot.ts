@@ -28,7 +28,7 @@ import { atom } from 'nanostores'
 
 import type { HermesConnection } from '@/hermes-mirror/global'
 import { readKey, writeKey } from '@/hermes-mirror/lib/storage'
-import { $sessionListProfileScope, ALL_PROFILES, normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { $sessionListProfileScope, ALL_PROFILES, normalizeProfileKey } from '@/hermes-shim/store/profile'
 import { $connection, $sessions, setSessions, setSessionsLoading } from '@/hermes-mirror/store/session'
 import type { SessionInfo } from '@/hermes-mirror/types/hermes'
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 
-import type { ProfileScope } from '@/hermes-mirror/hermes'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
+import type { ProfileScope } from '@/hermes-shim/hermes'
+import { queryClient } from '@/hermes-shim/lib/query-client'
 
 import type { ConnectorCardModel } from '../types'
 

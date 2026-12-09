@@ -2,6 +2,13 @@ import { LOCAL_CONNECTION_ID, normalizeBasePath } from '@hermes/shared'
 
 import { type BrowserHostGlobals, browserLaunchProfileOrDefault } from './platform'
 import { readKey, writeKey } from './storage'
+
+interface BrowserSettingsOptions {
+  /** The gateway the folder is chosen on: read for each call, as the window moves between gateways. */
+  basePath: () => string
+  currentProfile: () => null | string
+}
+
 /** This page's hosted gateway, the same scope `createBrowserSettings` keys on. */
 export function browserPageBasePath(): string {
   return normalizeBasePath((window as Window & BrowserHostGlobals).__HERMES_BASE_PATH__)
@@ -67,6 +74,12 @@ function folderKey(basePath: string, profile: string): string {
 
   return browserDefaultProjectDirKey(basePath, profile)
 }
+
+/** The profile's own default folder, or '' when it never chose one. */
+export function readBrowserDefaultProjectDir(basePath: string, profile: string): string {
+  return readKey(folderKey(basePath, profile))?.trim() || ''
+}
+
 /** Rename moves the folder with the profile, or the lack of one. */
 export function migrateBrowserFolderPref(basePath: string, from: string, to: string): void {
   const sourceKey = folderKey(basePath, from)
@@ -82,4 +95,41 @@ export function migrateBrowserFolderPref(basePath: string, from: string, to: str
 
 export function dropBrowserFolderPref(basePath: string, profile: string): void {
   writeKey(folderKey(basePath, profile), null)
+}
+
+/**
+ * The default project folder for new chats, kept in this origin's storage.
+ *
+ * Electron keeps it in userData; a browser tab has only localStorage. The
+ * folder names a path on the machine the profile's workspace browses (this
+ * host, or an SSH machine), so the key is scoped to the hosted gateway and the
+ * profile. A write that storage refuses rejects, so Settings reports the
+ * failure instead of a choice that is gone on the next load.
+ */
+export function createBrowserSettings({
+  basePath,
+  currentProfile
+}: BrowserSettingsOptions): Window['hermesDesktop']['settings'] {
+  const key = () => folderKey(basePath(), currentProfile() ?? '')
+
+  return {
+    getDefaultProjectDir: async () => ({
+      defaultLabel: 'Server workspace',
+      dir: readKey(key())?.trim() || null,
+      resolvedCwd: ''
+    }),
+    // The browser picks through the server folder browser (sessions-settings.tsx).
+    pickDefaultProjectDir: async () => ({ canceled: true, dir: null }),
+    setDefaultProjectDir: async (dir: null | string) => {
+      const next = dir?.trim() || null
+
+      if (next) {
+        window.localStorage.setItem(key(), next)
+      } else {
+        window.localStorage.removeItem(key())
+      }
+
+      return { dir: next }
+    }
+  }
 }

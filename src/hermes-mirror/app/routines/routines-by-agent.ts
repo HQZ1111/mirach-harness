@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 
-import type { CronJob } from '@/hermes-mirror/hermes'
+import type { CronJob } from '@/hermes-shim/hermes'
 import { agentSidebarKey } from '@/hermes-mirror/store/agent-sidebar-preferences'
 import { $cronJobs, getCronJobsSnapshotScope } from '@/hermes-mirror/store/cron'
 

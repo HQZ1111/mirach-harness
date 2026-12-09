@@ -6,11 +6,11 @@ import type {
 } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import type { ProfileScope } from '@/hermes-mirror/hermes'
-import { type ConnectionTarget, parseConnectionTarget } from '@/hermes-shim/store/connection-request'
-import { noteFreeTierAppConnected } from '@/hermes-shim/store/free-tier-sign-in'
+import type { ProfileScope } from '@/hermes-shim/hermes'
+import { type ConnectionTarget, parseConnectionTarget } from '@/hermes-mirror/store/connection-request'
+import { noteFreeTierAppConnected } from '@/hermes-mirror/store/free-tier-sign-in'
 import { activeGatewayConnectionId } from '@/hermes-mirror/store/gateway'
-import { normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { normalizeProfileKey } from '@/hermes-shim/store/profile'
 
 import { invalidateConnectors } from './keys'
 import { accountOperationStatus } from './rpc'

@@ -1,7 +1,7 @@
-import { type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
+import { type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
+import { queryClient } from '@/hermes-shim/lib/query-client'
 import { readJson, writeJson } from '@/hermes-mirror/lib/storage'
-import { $freeTierStatus } from '@/hermes-shim/store/free-tier'
+import { $freeTierStatus } from '@/hermes-mirror/store/free-tier'
 
 import type { LocalServerInput } from '../types'
 

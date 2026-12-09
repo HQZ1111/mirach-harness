@@ -15,7 +15,7 @@ import {
 import { EmptyState } from '@/hermes-mirror/components/ui/empty-state'
 import { Switch } from '@/hermes-mirror/components/ui/switch'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 
 import { PageBreadcrumb } from '../../../redesign/page-breadcrumb'

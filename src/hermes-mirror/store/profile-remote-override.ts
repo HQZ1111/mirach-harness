@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
-import { translateNow } from '@/i18n'
-import { notify } from '@/hermes-mirror/store/notifications'
+import { translateNow } from '@/hermes-mirror/i18n'
+import { notify } from '@/hermes-shim/store/notifications'
 
 // ── Per-profile remote overrides (connection.json `profiles.<name>`) ────────
 // The Electron main already routes a profile with a remote entry to its own

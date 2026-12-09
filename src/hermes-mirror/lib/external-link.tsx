@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
-import { ArrowUpRight } from '@/lib/icons'
+import { ArrowUpRight } from '@/hermes-shim/lib/icons'
 import { IS_MAC } from '@/hermes-mirror/lib/keybinds/combo'
 import { $alwaysExternalLinks } from '@/hermes-mirror/store/external-links'
 
@@ -12,6 +12,16 @@ import { cn } from './utils'
 const titleCache = new Map<string, string>()
 const titleInflight = new Map<string, Promise<string>>()
 const titleSubs = new Map<string, Set<(value: string) => void>>()
+
+const URL_RE =
+  /(?:https?:\/\/|www\.)[^\s<>"'`]+[^\s<>"'`.,;:!?)]|[a-z0-9](?:[a-z0-9-]*\.)+[a-z]{2,}(?:\/[^\s<>"'`.,;:!?)]*)?/gi
+
+// Explicit-scheme / www. URLs only — no bare-domain matching. Used where the
+// surrounding text is full of filename-shaped tokens (e.g. `agent.log`,
+// `errors.log` in a /debug report) that the bare-domain branch of URL_RE would
+// otherwise mistake for domains and linkify. A `www.` match must not continue a
+// path or word (`/tmp/www.config`, `C:\…\www.config` stay literal).
+const EXPLICIT_URL_RE = /(?:https?:\/\/|(?<![\w.\-/\\@])www\.)[^\s<>"'`]+[^\s<>"'`.,;:!?)]/gi
 
 const DOMAIN_RE = /^(?:www\.)?[a-z0-9](?:[a-z0-9-]*\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s]*)?$/i
 const SKIP_PROTO_RE = /^(?:file|data|mailto|javascript|blob|chrome|about|hermes):/i
@@ -275,7 +285,7 @@ export function openLink(href: string, options: { native?: boolean } = {}): void
   // pulls the layout/session graph behind it. A static edge would make one
   // link helper drag that whole tree into anything that renders a link. The
   // tab lands a microtask later, which is invisible.
-  void import('@/hermes-mirror/store/preview').then(({ openPreview }) =>
+  void import('@/store/preview').then(({ openPreview }) =>
     openPreview({ kind: 'url', label: hostPathLabel(target), source: target, url: target })
   )
 }
@@ -381,3 +391,91 @@ export function PrettyLink({ className, fallbackLabel, href, label, ...rest }: P
   )
 }
 
+interface LinkifiedTextProps {
+  className?: string
+  text: string
+  pretty?: boolean
+  explicitOnly?: boolean
+}
+
+export function LinkifiedText({ className, explicitOnly = false, pretty = true, text }: LinkifiedTextProps) {
+  const nodes: ReactNode[] = []
+  let cursor = 0
+
+  for (const match of text.matchAll(explicitOnly ? EXPLICIT_URL_RE : URL_RE)) {
+    const raw = match[0]
+    const url = normalizeExternalUrl(raw)
+    const index = match.index ?? 0
+
+    if (index > cursor) {
+      nodes.push(text.slice(cursor, index))
+    }
+
+    nodes.push(
+      pretty ? (
+        <PrettyLink href={url} key={`${url}-${index}`} />
+      ) : (
+        <ExternalLink href={url} key={`${url}-${index}`}>
+          {raw}
+        </ExternalLink>
+      )
+    )
+
+    cursor = index + raw.length
+  }
+
+  if (cursor < text.length) {
+    nodes.push(text.slice(cursor))
+  }
+
+  return <span className={className}>{nodes.length ? nodes : text}</span>
+}
+
+const MD_LINK_RE = /\[([^\]]+)]\((https?:\/\/[^\s)]+)\)/g
+
+/**
+ * Inline `[label](url)` and nothing else.
+ *
+ * For short authored strings — a catalog entry's setup steps — where the
+ * label carries the meaning ("enable the Docs API") and the URL is a console
+ * page whose own title is useless or, behind a login wall, actively wrong.
+ * `LinkifiedText` can't serve this: it finds bare URLs and guesses a label.
+ * Full markdown is the other extreme, a block renderer inside a card row.
+ *
+ * These open in the real browser. The destination is a console the user is
+ * already signed into there, and the work is a form to fill in and a secret to
+ * copy back — none of which the in-app pane is for.
+ */
+export function MarkdownLinkText({ className, text }: { className?: string; text: string }) {
+  const nodes: ReactNode[] = []
+  let cursor = 0
+
+  for (const match of text.matchAll(MD_LINK_RE)) {
+    const [raw, label, href] = match
+    const index = match.index ?? 0
+
+    if (index > cursor) {
+      nodes.push(text.slice(cursor, index))
+    }
+
+    nodes.push(
+      <ExternalLink href={href} key={`${href}-${index}`} native title={href}>
+        {label}
+      </ExternalLink>
+    )
+
+    cursor = index + raw.length
+  }
+
+  if (cursor < text.length) {
+    nodes.push(text.slice(cursor))
+  }
+
+  return <span className={className}>{nodes.length ? nodes : text}</span>
+}
+
+export function __resetLinkTitleCache(): void {
+  titleCache.clear()
+  titleInflight.clear()
+  titleSubs.clear()
+}

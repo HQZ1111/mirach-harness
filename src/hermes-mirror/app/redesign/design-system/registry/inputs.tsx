@@ -19,11 +19,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/hermes-mirror/components/ui/select'
-import { SetupFieldList } from '@/hermes-shim/components/ui/setup-field-list'
-import { Slider } from '@/components/ui/slider'
+import { SetupFieldList } from '@/hermes-mirror/components/ui/setup-field-list'
+import { Slider } from '@/hermes-mirror/components/ui/slider'
 import { Switch } from '@/hermes-mirror/components/ui/switch'
 import { Textarea } from '@/hermes-mirror/components/ui/textarea'
-import { PROFILE_SWATCHES } from '@/lib/profile-color'
+import { PROFILE_SWATCHES } from '@/hermes-mirror/lib/profile-color'
 
 import { everyOf, type GalleryEntry } from './types'
 

@@ -16,14 +16,14 @@ import {
   type WebAccessMode,
   type WebAccessStartProgress,
   type WebAccessStatus
-} from '@/hermes-mirror/hermes'
+} from '@/hermes-shim/hermes'
 import { useViewedInterval } from '@/hermes-mirror/hooks/use-viewed-interval'
 import { useI18n } from '@/hermes-mirror/i18n'
 import type { WebAccessTranslations } from '@/hermes-mirror/i18n/types_gateway_host'
 import { ExternalLink } from '@/hermes-mirror/lib/external-link'
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { AlertTriangle, Globe, Loader2, Network } from '@/hermes-shim/lib/icons'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 import { $connection } from '@/hermes-mirror/store/session'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 

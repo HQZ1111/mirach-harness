@@ -9,16 +9,16 @@ import {
   saveMcpServerEnabled,
   saveMcpServers,
   saveMcpServerTools
-} from '@/hermes-mirror/hermes'
+} from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { completeMcpOAuth } from '@/hermes-mirror/lib/mcp-oauth-host'
 import { probeCache, probeKey } from '@/hermes-mirror/lib/mcp-probe-cache'
 import { announceMcpReload, reloadMcp } from '@/hermes-mirror/lib/mcp-reload'
 import { getServers, type McpServerEntry, type McpServers } from '@/hermes-mirror/lib/mcp-servers'
 import { type McpToolsFilter, readToolsFilter, setDisabledTools, toggleToolInServer } from '@/hermes-mirror/lib/mcp-tool-filter'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { queryClient } from '@/hermes-shim/lib/query-client'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
+import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-shim/store/profile'
 import { $activeSessionId } from '@/hermes-mirror/store/session'
 import type { HermesConfigRecord } from '@/hermes-mirror/types/hermes'
 

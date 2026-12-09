@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { CountSkeleton } from '@/hermes-mirror/components/ui/skeleton'
-import { previewSkillHub, type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
+import { previewSkillHub, type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { Loader2 } from '@/hermes-shim/lib/icons'
 import type { OfficialSkillInfo } from '@/hermes-mirror/types/hermes'

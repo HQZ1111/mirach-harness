@@ -7,8 +7,8 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { useI18n } from '@/hermes-mirror/i18n'
 import { Plus, X } from '@/hermes-shim/lib/icons'
 import { isSubmitEnter } from '@/hermes-mirror/lib/ime'
-import { cn } from '@/hermes-shim/lib/utils'
-import { addCustomModel, customModelSlug } from '@/hermes-shim/store/custom-models'
+import { cn } from '@/hermes-mirror/lib/utils'
+import { addCustomModel, customModelSlug } from '@/hermes-mirror/store/custom-models'
 
 import { CONTROL_TEXT } from './constants'
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { BrandMark } from '@/components/brand-mark'
+import { BrandMark } from '@/hermes-mirror/components/brand-mark'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { Loader2 } from '@/hermes-shim/lib/icons'

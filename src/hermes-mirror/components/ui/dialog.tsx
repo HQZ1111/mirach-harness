@@ -4,7 +4,7 @@ import * as React from 'react'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { DialogPortalContainerContext } from '@/hermes-mirror/components/ui/dialog-portal-context'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { X } from '@/hermes-mirror/lib/icons'
+import { X } from '@/hermes-shim/lib/icons'
 import { cn } from '@/hermes-mirror/lib/utils'
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {

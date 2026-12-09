@@ -2,8 +2,8 @@ import { atom } from 'nanostores'
 
 import { Codecs, persistentAtom } from '@/hermes-mirror/lib/persisted'
 import { portalAgentSwatch, type PortalAgentSwatch } from '@/hermes-mirror/lib/portal-profile-color'
-import { resolveProfileColor } from '@/lib/profile-color'
-import { normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { resolveProfileColor } from '@/hermes-mirror/lib/profile-color'
+import { normalizeProfileKey } from '@/hermes-shim/store/profile'
 /** Total avatars in the Figma Artwork sheet (DUK4TVmEOoIrej6IJVq6uc, node 17030:3: 16×16). */
 export const PORTAL_AVATAR_COUNT = 256
 export const PORTAL_AVATAR_GRID = 16

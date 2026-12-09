@@ -367,6 +367,156 @@ export function movePane(
 
   return shapeSignature(next) === shapeSignature(root) ? root : next
 }
+
+/**
+ * Move a SELECTION of panes together (multi-tab drag), preserving their strip
+ * order. The lead pane lands exactly like a single `movePane` (center joins at
+ * `before`, an edge opens the split); the rest stack in behind it. `activeId`
+ * (the pressed tab) fronts in the landing group. Same no-op guard as
+ * `movePane`: a drop that rebuilds the visible arrangement returns `root`.
+ */
+export function movePanes(
+  root: LayoutNode,
+  paneIds: readonly string[],
+  target: { groupId: string; pos: DropPosition; before?: null | string },
+  activeId: string = paneIds[0] ?? ''
+): LayoutNode {
+  if (paneIds.length <= 1) {
+    return paneIds.length === 1 ? movePane(root, paneIds[0], target) : root
+  }
+
+  let without: LayoutNode | null = root
+
+  for (const id of paneIds) {
+    without = without && removePane(without, id)
+  }
+
+  // The selection was the whole tree, or removal dissolved the target zone
+  // (the selection was its only occupancy) — nowhere left to land.
+  if (!without || !findGroup(without, target.groupId)) {
+    return root
+  }
+
+  // The lead insert decides geometry; the rest stack into the lead's group at
+  // the same slot (each lands before `before`, so the block keeps its order).
+  // Only the lead activates — `insertAtGroup(activate)` would otherwise front
+  // each follower in turn.
+  const lead = paneIds[0]
+  let next: LayoutNode | null = insertAtGroup(without, target.groupId, lead, target.pos, target.before)
+
+  for (let i = 1; next && i < paneIds.length; i++) {
+    const leadGroup = findGroupOfPane(next, lead)
+
+    if (!leadGroup) {
+      return root
+    }
+
+    const before = target.pos === 'center' ? (target.before ?? null) : null
+    next = insertAtGroup(next, leadGroup.id, paneIds[i], 'center', before, false)
+  }
+
+  if (!next) {
+    return root
+  }
+
+  const landed = findGroupOfPane(next, lead)
+
+  if (landed && landed.panes.includes(activeId)) {
+    next = setActivePane(next, landed.id, activeId)
+  }
+
+  return shapeSignature(next) === shapeSignature(root) ? root : next
+}
+
+/** Group ids of every leaf under a node, in tree order. */
+export function groupLeafIds(node: LayoutNode): string[] {
+  return node.type === 'group' ? [node.id] : node.children.flatMap(groupLeafIds)
+}
+
+function sameSet(ids: string[], set: Set<string>): boolean {
+  return ids.length === set.size && ids.every(id => set.has(id))
+}
+
+/** The node whose complete leaf set equals `set` (a rectangular region in a
+ *  guillotine tree is always exactly one subtree), or null. */
+function findCover(node: LayoutNode, set: Set<string>): LayoutNode | null {
+  if (sameSet(groupLeafIds(node), set)) {
+    return node
+  }
+
+  if (node.type === 'split') {
+    for (const child of node.children) {
+      const hit = findCover(child, set)
+
+      if (hit) {
+        return hit
+      }
+    }
+  }
+
+  return null
+}
+
+/**
+ * FancyZones span: merge the highlighted zones into ONE group holding the
+ * dragged pane block (one pane, or a multi-tab selection in strip order),
+ * absorbing any panes that lived in those zones as tabs. Only works when the
+ * highlighted set forms a rectangular subtree (it always does for a combined
+ * zone range on a guillotine tree); returns null otherwise so the caller can
+ * fall back to a single-zone drop.
+ */
+export function mergeZonesWithPane(
+  root: LayoutNode,
+  groupIds: string[],
+  paneId: string | readonly string[]
+): LayoutNode | null {
+  const paneIds = typeof paneId === 'string' ? [paneId] : [...paneId]
+  const set = new Set(groupIds)
+
+  if (set.size <= 1 || !findCover(root, set)) {
+    return null
+  }
+
+  // Panes from the merged zones (tree order), minus the dragged block.
+  const panesInSet: string[] = []
+
+  const collect = (n: LayoutNode) => {
+    if (n.type === 'group') {
+      if (set.has(n.id)) {
+        panesInSet.push(...n.panes.filter(p => !paneIds.includes(p)))
+      }
+    } else {
+      n.children.forEach(collect)
+    }
+  }
+
+  collect(root)
+
+  // Any dragged pane living OUTSIDE the merged set is pulled from its origin
+  // first (leaving that origin an empty zone). Inside the set it's absorbed.
+  let working = root
+
+  for (const id of paneIds) {
+    const origin = findGroupOfPane(working, id)
+
+    if (origin && !set.has(origin.id)) {
+      working = removePane(working, id) ?? working
+    }
+  }
+
+  const merged = group([...paneIds, ...panesInSet])
+
+  const replace = (n: LayoutNode): LayoutNode => {
+    if (sameSet(groupLeafIds(n), set)) {
+      return merged
+    }
+
+    return n.type === 'split' ? { ...n, children: n.children.map(replace) } : n
+  }
+
+  return normalize(replace(working))
+}
+
 // ---------------------------------------------------------------------------
 // Attribute edits
 // ---------------------------------------------------------------------------
@@ -378,10 +528,76 @@ function mapGroups(node: LayoutNode, fn: (g: GroupNode) => GroupNode): LayoutNod
 export function setActivePane(root: LayoutNode, groupId: string, paneId: string): LayoutNode {
   return mapGroups(root, g => (g.id === groupId && g.panes.includes(paneId) ? { ...g, active: paneId } : g))
 }
+
+/** Reorder a block of panes within a group as one unit (browser-tab drag
+ *  semantics; a single-tab drag is a one-id block): the block lands at
+ *  `toIndex` among the remaining tabs, keeping its own order. */
+export function reorderPanesInGroup(
+  root: LayoutNode,
+  groupId: string,
+  paneIds: readonly string[],
+  toIndex: number
+): LayoutNode {
+  return mapGroups(root, g => {
+    if (g.id !== groupId || !paneIds.every(p => g.panes.includes(p))) {
+      return g
+    }
+
+    const without = g.panes.filter(p => !paneIds.includes(p))
+    const index = Math.max(0, Math.min(without.length, toIndex))
+    const panes = [...without.slice(0, index), ...paneIds, ...without.slice(index)]
+
+    return { ...g, panes }
+  })
+}
+
 export function setGroupMinimized(root: LayoutNode, groupId: string, minimized: boolean): LayoutNode {
   return mapGroups(root, g => (g.id === groupId ? { ...g, minimized } : g))
 }
 
+/** Write a zone's standing strip choice; `undefined` returns it to auto. */
+export function setGroupTabStrip(root: LayoutNode, groupId: string, tabStrip: TabStripMode | undefined): LayoutNode {
+  return mapGroups(root, g => (g.id === groupId ? { ...g, tabStrip } : g))
+}
+
+function replaceNode(node: LayoutNode, id: string, make: (g: GroupNode) => LayoutNode): LayoutNode {
+  if (node.type === 'group') {
+    return node.id === id ? make(node) : node
+  }
+
+  return { ...node, children: node.children.map(c => replaceNode(c, id, make)) }
+}
+
+/** Mirror the layout HORIZONTALLY (the titlebar flip toggle / ⌘\): reverse
+ *  every ROW split's child order at EVERY depth, so left↔right flips
+ *  everywhere. A right rail lands on the left with its OWN internal order
+ *  mirrored too — so preview stays directly beside the file tree instead of
+ *  jumping to the far edge (a shallow root-only reverse left nested rails in
+ *  place). COLUMN splits keep their top↔bottom order (the terminal stays at
+ *  the bottom). Its own involution: flipping twice is the identity. */
+export function mirrorTreeHorizontal(root: LayoutNode): LayoutNode {
+  if (root.type === 'group') {
+    return root
+  }
+
+  const children = root.children.map(mirrorTreeHorizontal)
+
+  return root.orientation === 'row'
+    ? { ...root, children: children.reverse(), weights: [...root.weights].reverse() }
+    : { ...root, children }
+}
+
+export function setSplitWeights(root: LayoutNode, splitId: string, weights: number[]): LayoutNode {
+  if (root.type === 'split') {
+    if (root.id === splitId) {
+      return { ...root, weights }
+    }
+
+    return { ...root, children: root.children.map(c => setSplitWeights(c, splitId, weights)) }
+  }
+
+  return root
+}
 
 // ---------------------------------------------------------------------------
 // Validation (persisted trees are untrusted)

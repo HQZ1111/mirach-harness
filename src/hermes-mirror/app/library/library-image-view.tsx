@@ -6,7 +6,7 @@ import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'
 import { PathText } from '@/hermes-mirror/components/ui/path-text'
 import { PixelIcon } from '@/hermes-mirror/components/ui/pixel-icon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
-import { fmtDateTime } from '@/hermes-mirror/lib/time'
+import { fmtDateTime } from '@/hermes-shim/lib/time'
 
 import type { ArtifactRecord } from '../artifacts/artifact-utils'
 import type { IndexedChat } from '../artifacts/item-index-snapshot'

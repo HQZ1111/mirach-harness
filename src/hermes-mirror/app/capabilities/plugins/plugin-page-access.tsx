@@ -4,7 +4,7 @@ import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { PREVIEW_SCRIPT_CAPABILITY } from '@/hermes-mirror/contrib/plugin-preview'
 import type { PluginRecord } from '@/hermes-mirror/contrib/plugins-store'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { notify } from '@/hermes-mirror/store/notifications'
+import { notify } from '@/hermes-shim/store/notifications'
 import { $previewScriptGrants, revokePreviewScript } from '@/hermes-mirror/store/plugin-preview-grants'
 
 import { Pill } from '../../settings/primitives'

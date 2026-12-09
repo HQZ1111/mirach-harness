@@ -1,6 +1,6 @@
 import { Input } from '@/hermes-mirror/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/hermes-mirror/components/ui/select'
-import type { AutomationBlueprint, AutomationBlueprintField } from '@/hermes-mirror/hermes'
+import type { AutomationBlueprint, AutomationBlueprintField } from '@/hermes-shim/hermes'
 
 // The blueprint catalog is shared with the dashboard, so its deliver slot
 // defaults to "origin" (the chat/home-channel a dashboard or gateway job was

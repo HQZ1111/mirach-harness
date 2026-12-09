@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
-import type { CronJob } from '@/hermes-mirror/hermes'
+import type { CronJob } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { firstRunText, nextFirstRun } from '@/hermes-mirror/lib/routine-first-run'
 import { useToastFloor } from '@/hermes-mirror/lib/toast-floor'

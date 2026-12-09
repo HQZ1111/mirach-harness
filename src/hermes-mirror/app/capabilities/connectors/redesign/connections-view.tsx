@@ -4,7 +4,7 @@ import { useStore } from '@nanostores/react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { useSheetExitPayload } from '@/hermes-mirror/components/ui/sheet'
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { $interfaceMode } from '@/hermes-mirror/store/interface-mode'
 
 import type { McpServersController } from '../../mcp/use-mcp-servers'

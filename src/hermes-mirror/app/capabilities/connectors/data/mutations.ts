@@ -1,10 +1,10 @@
 import type { ConnectionAnswer, ConnectorAccountsResult, ConnectorPolicyGetResult } from '@hermes/shared'
 import { useCallback, useRef, useState } from 'react'
 
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { translateNow } from '@/hermes-mirror/i18n'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { queryClient } from '@/hermes-shim/lib/query-client'
+import { notifyError } from '@/hermes-shim/store/notifications'
 
 import type { SaveResult } from '../use-tools-editor'
 

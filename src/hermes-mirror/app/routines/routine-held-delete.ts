@@ -1,7 +1,7 @@
 import { randomUuid } from '@hermes/shared'
 import { atom } from 'nanostores'
 
-import { type CronOwnerScope, deleteCronJob, pauseCronJob, resumeCronJob } from '@/hermes-mirror/hermes'
+import { type CronOwnerScope, deleteCronJob, pauseCronJob, resumeCronJob } from '@/hermes-shim/hermes'
 import { readJson, writeJson } from '@/hermes-mirror/lib/storage'
 
 // Delete with Undo. A real delete destroys the routine's run history, so Delete only HOLDS it while the

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { Check, Loader2 } from '@/hermes-shim/lib/icons'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { notifyError } from '@/hermes-shim/store/notifications'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 import { clearAllSidebarSnapshots } from '@/hermes-mirror/store/sidebar-snapshot'
 

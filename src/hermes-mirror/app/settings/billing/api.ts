@@ -1,6 +1,7 @@
+import { randomUuid } from '@hermes/shared'
 import { createContext, useContext, useMemo } from 'react'
 
-import { useGatewayRequest } from '@/hermes-shim/app/gateway/hooks/use-gateway-request'
+import { useGatewayRequest } from '@/hermes-mirror/app/gateway/hooks/use-gateway-request'
 
 import type {
   BillingChargeResponse,
@@ -145,8 +146,8 @@ const callBilling = async <T>(
   }
 }
 
-const createBillingApi = (requestGateway: BillingRequestGateway): BillingApi => ({
-  charge: async (amountUsd, idempotencyKey = crypto.randomUUID()) => {
+export const createBillingApi = (requestGateway: BillingRequestGateway): BillingApi => ({
+  charge: async (amountUsd, idempotencyKey = randomUuid()) => {
     const result = await callBilling<BillingChargeResponse>(requestGateway, 'billing.charge', {
       amount_usd: amountUsd,
       idempotency_key: idempotencyKey
@@ -185,6 +186,9 @@ const createBillingApi = (requestGateway: BillingRequestGateway): BillingApi => 
 // implementation here so every consumer (hooks, rows) transparently runs against it
 // with no fixture awareness of their own. `null` (the default) = the real gateway api.
 const BillingApiContext = createContext<BillingApi | null>(null)
+
+export const BillingApiProvider = BillingApiContext.Provider
+
 export function useBillingApi(): BillingApi {
   const override = useContext(BillingApiContext)
   const { requestGateway } = useGatewayRequest()

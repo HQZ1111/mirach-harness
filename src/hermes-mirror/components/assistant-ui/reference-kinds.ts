@@ -129,6 +129,14 @@ export function referenceKind(type: string | undefined): ReferenceKind {
 export function referenceStyle(type: string | undefined): ReferenceStyle {
   return REFERENCE_STYLES[referenceKind(type)]
 }
+
+/**
+ * The kinds that travel in message text as `@kind:value`. A subset of the table
+ * above: `command`/`skill`/`theme` arrive via `/`, and `diff`/`staged`/`emoji`
+ * have no value to carry.
+ */
+export const WIRE_REFERENCE_KINDS = ['file', 'folder', 'url', 'image', 'tool', 'line', 'terminal', 'session'] as const
+
 /**
  * The one pattern that recognises a reference in text.
  *
@@ -165,7 +173,7 @@ export function textWithoutReferenceLines(text: string): string {
 }
 
 /** A composer attachment ref (`@file:`/`@folder:`), which renders as a chip, not a thumbnail. */
-const isAttachmentRef = (ref: string): boolean => /^@(?:file|folder):/.test(ref)
+export const isAttachmentRef = (ref: string): boolean => /^@(?:file|folder):/.test(ref)
 
 /**
  * Peel the attachment block off the top of a stored user prompt.
@@ -189,7 +197,7 @@ export function splitLeadingAttachmentRefs(text: string): { refs: string[]; text
 }
 
 /** Remove optional wire-format quotes while preserving every character in the value. */
-function unquoteReferenceValue(raw: string): string {
+export function unquoteReferenceValue(raw: string): string {
   if (raw.length < 2) {
     return raw
   }

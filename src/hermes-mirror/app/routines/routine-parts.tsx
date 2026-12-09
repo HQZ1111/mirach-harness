@@ -1,9 +1,9 @@
 import { useStore } from '@nanostores/react'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
-import type { CronJob } from '@/hermes-mirror/hermes'
+import type { CronJob } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { $profiles, profileLabel } from '@/hermes-mirror/store/profile'
+import { $profiles, profileLabel } from '@/hermes-shim/store/profile'
 
 import { StatusLabel, type StatusLabelTone } from '../redesign/status-label'
 

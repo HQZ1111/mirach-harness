@@ -4,7 +4,7 @@ import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { openExternalLink } from '@/hermes-mirror/lib/external-link'
-import { PLUGIN_CATALOG_DOCS_URL, SKILLS_DOCS_URL, SUBMIT_MOD_URL } from '@/hermes-shim/lib/plugin-catalog'
+import { PLUGIN_CATALOG_DOCS_URL, SKILLS_DOCS_URL, SUBMIT_MOD_URL } from '@/hermes-mirror/lib/plugin-catalog'
 
 import type { CatalogKind } from './catalog-data'
 

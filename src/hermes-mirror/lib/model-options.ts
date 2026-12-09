@@ -1,6 +1,6 @@
 import type { ModelCapabilities, ModelOptionProvider, ModelOptionsResult } from '@hermes/shared'
 
-import { getGlobalModelOptions, type HermesGateway } from '@/hermes-mirror/hermes'
+import { getGlobalModelOptions, type HermesGateway } from '@/hermes-shim/hermes'
 
 type CatalogProviderIdentity = Partial<Pick<ModelOptionProvider, 'aliases' | 'name'>> &
   Pick<ModelOptionProvider, 'slug'>

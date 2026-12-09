@@ -5,7 +5,7 @@ import { Button } from '@/hermes-mirror/components/ui/button'
 import type { DesktopRegistryConnection } from '@/hermes-mirror/global'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { Download, Loader2 } from '@/hermes-shim/lib/icons'
-import { $connectionsRegistry } from '@/hermes-shim/store/connections'
+import { $connectionsRegistry } from '@/hermes-mirror/store/connections'
 import {
   $managedUpdates,
   managedUpdatesSupported,

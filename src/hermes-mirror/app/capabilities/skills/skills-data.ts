@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { getSkills, type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
+import { getSkills, type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
 import { normalize } from '@/hermes-mirror/lib/text'
 import type { OfficialSkillInfo, SkillInfo } from '@/hermes-mirror/types/hermes'
 

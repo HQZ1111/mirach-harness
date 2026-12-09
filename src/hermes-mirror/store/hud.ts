@@ -16,7 +16,7 @@
 import { atom } from 'nanostores'
 
 import { requestComposerDraftSync } from '@/hermes-mirror/store/composer'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-shim/store/profile'
 import { ownerLookupSessionRows, rememberedSessionProfile } from '@/hermes-mirror/store/session'
 import { isHudWindow } from '@/hermes-mirror/store/windows'
 

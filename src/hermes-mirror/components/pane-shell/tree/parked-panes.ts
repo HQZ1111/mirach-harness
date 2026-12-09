@@ -18,3 +18,19 @@ export const $parkedTreePanes = atom<ReadonlySet<string>>(new Set())
 export function isTreePaneParked(paneId: string): boolean {
   return $parkedTreePanes.get().has(paneId)
 }
+
+export function setTreePaneParked(paneId: string, isParked: boolean): void {
+  if (isTreePaneParked(paneId) === isParked) {
+    return
+  }
+
+  const next = new Set($parkedTreePanes.get())
+
+  if (isParked) {
+    next.add(paneId)
+  } else {
+    next.delete(paneId)
+  }
+
+  $parkedTreePanes.set(next)
+}

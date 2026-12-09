@@ -29,7 +29,7 @@ import { readKey, writeKey } from './storage'
 // profile keys). Backend-mirrored lists (pins) self-heal from the gateway's
 // own rows instead.
 
-/** Minimal slice of MirachConnection this module keys on. */
+/** Minimal slice of HermesConnection this module keys on. */
 export interface ConnectionScopeDescriptor {
   baseUrl?: string
   mode?: 'local' | 'remote'
@@ -95,6 +95,16 @@ function suffixFor(entry: Pick<ScopedEntry<unknown>, 'includeProfile'>): string 
 export function activeConnectionScopeSuffix(): string {
   return activeSuffix
 }
+
+/** Observe gateway-identity changes (fires BEFORE scoped atoms that
+ *  follow the connection reload, so pin-sync bookkeeping can reset).
+ *  Profile-only switches do not fire: pin state is gateway-wide. */
+export function onConnectionScopeChange(listener: () => void): () => void {
+  scopeListeners.add(listener)
+
+  return () => void scopeListeners.delete(listener)
+}
+
 function loadEntry<T>(entry: ScopedEntry<T>): T {
   const raw = readKey(entry.key + suffixFor(entry))
 

@@ -14,13 +14,13 @@ import {
   useSheetExitPayload
 } from '@/hermes-mirror/components/ui/sheet'
 import { Textarea } from '@/hermes-mirror/components/ui/textarea'
-import { type AutomationBlueprint, createCronJob, type CronJob, getAutomationBlueprints, updateCronJob } from '@/hermes-mirror/hermes'
+import { type AutomationBlueprint, createCronJob, type CronJob, getAutomationBlueprints, updateCronJob } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { firstRunText, nextFirstRun } from '@/hermes-mirror/lib/routine-first-run'
 import { captureIaRecorder } from '@/hermes-mirror/store/ia-metrics'
 import { $interfaceMode } from '@/hermes-mirror/store/interface-mode'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
-import { $activeGatewayProfile } from '@/hermes-mirror/store/profile'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
+import { $activeGatewayProfile } from '@/hermes-shim/store/profile'
 
 import { jobIsScriptOnly } from '../cron/cron-job-model'
 

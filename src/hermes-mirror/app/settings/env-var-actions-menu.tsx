@@ -10,10 +10,10 @@ import {
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { openExternalLink } from '@/hermes-shim/lib/external-link'
+import { openExternalLink } from '@/hermes-mirror/lib/external-link'
 import { triggerHaptic } from '@/hermes-shim/lib/haptics'
 import { ExternalLink, Eye, EyeOff, KeyRound, Trash2 } from '@/hermes-shim/lib/icons'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 interface EnvVarActions {
   clearDisabled?: boolean

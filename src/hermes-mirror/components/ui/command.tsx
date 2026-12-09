@@ -1,11 +1,11 @@
 import { Command as CommandPrimitive } from 'cmdk'
 import * as React from 'react'
 
-import { Codicon } from './codicon'
-import { usePointerQuiet } from './keyboard-first'
-import { menuItemClass } from './menu'
-import { SearchIcon } from '@/lib/icons'
-import { cn } from '@/lib/utils'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { usePointerQuiet } from '@/hermes-mirror/components/ui/keyboard-first'
+import { menuItemClass } from '@/hermes-mirror/components/ui/menu'
+import { SearchIcon } from '@/hermes-shim/lib/icons'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 type CommandVariant = 'default' | 'menu'
 
@@ -139,6 +139,19 @@ function CommandGroup({ className, ...props }: React.ComponentProps<typeof Comma
     />
   )
 }
+
+function CommandSeparator({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Separator>) {
+  const variant = React.useContext(CommandVariantContext)
+
+  return (
+    <CommandPrimitive.Separator
+      className={cn('-mx-1 h-px', variant === 'menu' ? 'my-1 bg-(--ui-stroke-tertiary)' : 'bg-border', className)}
+      data-slot="command-separator"
+      {...props}
+    />
+  )
+}
+
 function CommandItem({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
   const variant = React.useContext(CommandVariantContext)
 
@@ -164,6 +177,17 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
 function CommandItemCheck({ checked }: { checked: boolean }) {
   return checked ? <Codicon className="ml-auto pl-2 text-foreground" name="check" size="0.75rem" /> : null
 }
+
+function CommandShortcut({ className, ...props }: React.ComponentProps<'span'>) {
+  return (
+    <span
+      className={cn('ml-auto text-xs tracking-widest text-muted-foreground', className)}
+      data-slot="command-shortcut"
+      {...props}
+    />
+  )
+}
+
 export {
   Command,
   CommandEmpty,
@@ -172,4 +196,6 @@ export {
   CommandItem,
   CommandItemCheck,
   CommandList,
+  CommandSeparator,
+  CommandShortcut
 }

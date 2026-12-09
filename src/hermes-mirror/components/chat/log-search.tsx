@@ -7,7 +7,7 @@ import { useI18n } from '@/hermes-mirror/i18n'
 import { findBarKeyAction, formatMatchLabel } from '@/hermes-mirror/lib/find-in-page'
 import { ChevronDown, ChevronUp } from '@/hermes-shim/lib/icons'
 import { findLogSearchHits, type LogSearchHit } from '@/hermes-mirror/lib/log-search'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 export interface LogSearch {
   /** Index into `hits` of the match the view is parked on; -1 with no hits. */

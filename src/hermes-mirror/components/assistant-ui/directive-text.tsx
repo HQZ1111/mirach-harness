@@ -7,23 +7,28 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 
 import { isPastedContentPath } from '@/hermes-mirror/app/chat/composer/large-paste'
 import { ZoomableImage } from '@/hermes-mirror/components/chat/zoomable-image'
-import { type I18nContextValue, useI18n } from '@/i18n'
+import { type I18nContextValue, useI18n } from '@/hermes-mirror/i18n'
 import { isReadFileErrorResult } from '@/hermes-mirror/lib/desktop-fs'
 import { extractEmbeddedImages } from '@/hermes-mirror/lib/embedded-images'
 import { ExternalLink, openLink } from '@/hermes-mirror/lib/external-link'
-import { triggerHaptic } from '@/lib/haptics'
+import { triggerHaptic } from '@/hermes-shim/lib/haptics'
 import { downscaleDataUrlForPreview, FALLBACK_PLACEHOLDER } from '@/hermes-mirror/lib/image-resize'
 import { gatewayMediaDataUrl, isRemoteGateway } from '@/hermes-mirror/lib/media'
 import { useSessionLinkTitle } from '@/hermes-mirror/lib/session-link-title'
 import { parseSessionRefValue, sessionRefFallbackLabel } from '@/hermes-mirror/lib/session-refs'
-import { cn } from '@/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import {
   referenceKind,
   referenceRe,
   referenceStyle,
   unwrapReferenceValue,
+  WIRE_REFERENCE_KINDS
 } from './reference-kinds'
+
+const HERMES_REF_TYPES = WIRE_REFERENCE_KINDS
+type HermesRefType = (typeof HERMES_REF_TYPES)[number]
+
 /** Icon glyphs come from the shared reference vocabulary, so the popover row
  *  and the chip can never drift apart. */
 const iconPathsFor = (type: string) => referenceStyle(type).paths
@@ -424,7 +429,7 @@ const DirectiveImage: FC<{ id: string; label: string }> = ({ id, label }) => {
     // Remote gateway: the image lives on the gateway's disk, not ours — fetch
     // it over the authenticated API. Local: read it straight off this disk.
     const load =
-      window.hermesDesktop && isRemoteGateway() ? gatewayMediaDataUrl(id) : window.hermesDesktop?.readFileDataUrl?.(id)
+      window.hermesDesktop && isRemoteGateway() ? gatewayMediaDataUrl(id) : window.hermesDesktop?.readFileDataUrl(id)
 
     void Promise.resolve(load)
       .then(async url => {
@@ -493,7 +498,7 @@ export function openSessionRef(value: string) {
 
   triggerHaptic('selection')
   // navigate is unused for the `tab` intent (focus-or-tile only).
-  void import('@/hermes-mirror/app/open-session').then(({ openSession }) => openSession(sessionId, () => undefined, 'tab'))
+  void import('@/app/open-session').then(({ openSession }) => openSession(sessionId, () => undefined, 'tab'))
 }
 
 /** What activating a directive of a given kind does. The single source of truth

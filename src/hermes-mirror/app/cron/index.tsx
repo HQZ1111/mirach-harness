@@ -42,15 +42,15 @@ import {
   resumeCronJob,
   type SessionInfo,
   updateCronJob
-} from '@/hermes-mirror/hermes'
+} from '@/hermes-shim/hermes'
 import { type Translations, useI18n } from '@/hermes-mirror/i18n'
 import { AlertTriangle } from '@/hermes-shim/lib/icons'
 import { requestModelOptions } from '@/hermes-mirror/lib/model-options'
 import { asText } from '@/hermes-mirror/lib/text'
 import { $cronJobs, invalidateCronJobsRequests } from '@/hermes-mirror/store/cron'
 import { $changeEventsAvailable, $cronChangeTick } from '@/hermes-mirror/store/live-sync'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
-import { $profileScope, ALL_PROFILES } from '@/hermes-mirror/store/profile'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
+import { $profileScope, ALL_PROFILES } from '@/hermes-shim/store/profile'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'

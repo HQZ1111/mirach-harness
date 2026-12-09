@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 
 import { tileOwnerRoute } from '@/hermes-mirror/app/chat/session-tile-owner'
 import { $primaryGatewayRoute } from '@/hermes-mirror/store/gateway-primary-route'
-import { $activeGatewayProfile, $newChatRoute } from '@/hermes-mirror/store/profile'
+import { $activeGatewayProfile, $newChatRoute } from '@/hermes-shim/store/profile'
 import {
   $cronSessions,
   $messagingSessions,

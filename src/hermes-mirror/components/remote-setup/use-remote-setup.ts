@@ -2,9 +2,9 @@ import { useRef, useState } from 'react'
 
 import type { DesktopConnectionConfigInput, DesktopConnectionProbeResult, DesktopOauthLoginOptions } from '@/hermes-mirror/global'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { deriveRemoteAuthProviderShape } from '@/lib/desktop-remote-auth'
-import { coerceRemoteUrlScheme } from '@/lib/remote-url'
-import type { NotificationInput } from '@/hermes-mirror/store/notifications'
+import { deriveRemoteAuthProviderShape } from '@/hermes-mirror/lib/desktop-remote-auth'
+import { coerceRemoteUrlScheme } from '@/hermes-mirror/lib/remote-url'
+import type { NotificationInput } from '@/hermes-shim/store/notifications'
 
 import { type RemoteConnectionTest, useRemoteConnectionTest } from './use-remote-connection-test'
 import { type RemoteOAuth, useRemoteOAuth } from './use-remote-oauth'

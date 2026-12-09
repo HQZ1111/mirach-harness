@@ -7,7 +7,7 @@ import { Dialog, DialogContent } from '@/hermes-mirror/components/ui/dialog'
 import { useZoomPan } from '@/hermes-mirror/components/ui/use-zoom-pan'
 import { useImageDownload } from '@/hermes-mirror/hooks/use-image-download'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { Download, ZoomIn, ZoomOut } from '@/hermes-mirror/lib/icons'
+import { Download, ZoomIn, ZoomOut } from '@/hermes-shim/lib/icons'
 import { cn } from '@/hermes-mirror/lib/utils'
 import { $transcriptLightbox, closeTranscriptLightbox, openTranscriptLightbox } from '@/hermes-mirror/store/transcript-lightbox'
 

@@ -18,3 +18,10 @@ if (typeof window !== 'undefined') {
   })
 }
 
+export function setHapticsMuted(muted: boolean) {
+  $hapticsMuted.set(muted)
+}
+
+export function toggleHapticsMuted() {
+  $hapticsMuted.set(!$hapticsMuted.get())
+}

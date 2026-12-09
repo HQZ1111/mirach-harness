@@ -1,4 +1,4 @@
-import type { AutomationBlueprint, CronJob, CronJobCreatePayload, CronJobUpdates } from '@/hermes-mirror/hermes'
+import type { AutomationBlueprint, CronJob, CronJobCreatePayload, CronJobUpdates } from '@/hermes-shim/hermes'
 
 import {
   cronEditorUpdates,

@@ -1,4 +1,4 @@
-import { type CronJob, getApiRequestConnection, getCronJobs, triggerCronJob } from '@/hermes-mirror/hermes'
+import { type CronJob, getApiRequestConnection, getCronJobs, triggerCronJob } from '@/hermes-shim/hermes'
 import {
   beginCronJobsAction,
   beginCronJobsRequest,

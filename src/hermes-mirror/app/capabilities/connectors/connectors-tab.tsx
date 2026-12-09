@@ -4,10 +4,10 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { capabilityScoped } from '@/hermes-mirror/api/client'
 import { Button } from '@/hermes-mirror/components/ui/button'
-import type { HermesGateway, ProfileScope } from '@/hermes-mirror/hermes'
+import type { HermesGateway, ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { $freeTierStatus } from '@/hermes-shim/store/free-tier'
-import { $freeTierSignIn, $openAppWindows } from '@/hermes-shim/store/free-tier-sign-in'
+import { $freeTierStatus } from '@/hermes-mirror/store/free-tier'
+import { $freeTierSignIn, $openAppWindows } from '@/hermes-mirror/store/free-tier-sign-in'
 
 import { useMcpServers } from '../mcp/use-mcp-servers'
 import { AgentCapabilityBanner } from '../ui/agent-capability'

@@ -3,8 +3,8 @@ import { atom } from 'nanostores'
 
 import type { HermesStagedUpload } from '@/hermes-mirror/global'
 import { deriveDraftTitle } from '@/hermes-mirror/lib/draft-title'
-import { triggerHaptic } from '@/lib/haptics'
-import { storedString } from '@/hermes-mirror/lib/storage'
+import { triggerHaptic } from '@/hermes-shim/lib/haptics'
+import { persistString, storedString } from '@/hermes-mirror/lib/storage'
 
 import {
   adoptLegacyEdits,
@@ -20,6 +20,8 @@ import {
   type StashEntry,
   writeDraftStash
 } from './composer-draft-stash'
+import { recordDislike, recordFriction } from './desktop-metrics'
+
 /** Release blob: chip previews created for OS image drops (see #63682). */
 export function revokeAttachmentPreviewUrl(url?: string | null) {
   if (url?.startsWith('blob:')) {
@@ -37,6 +39,28 @@ export function revokeAttachmentPreviewUrls(attachments: readonly ComposerAttach
     revokeAttachmentPreviewUrl(attachment.previewUrl)
   }
 }
+
+/**
+ * Revoke blob: previews from `previous` that are not retained by `next`.
+ * Used when a queued/optimistic snapshot is replaced or dropped.
+ */
+export function revokeDiscardedAttachmentPreviews(
+  previous: readonly ComposerAttachment[],
+  next: readonly ComposerAttachment[] = []
+) {
+  const retained = new Set(
+    next.map(attachment => attachment.previewUrl).filter((url): url is string => !!url?.startsWith('blob:'))
+  )
+
+  for (const attachment of previous) {
+    const url = attachment.previewUrl
+
+    if (url?.startsWith('blob:') && !retained.has(url)) {
+      revokeAttachmentPreviewUrl(url)
+    }
+  }
+}
+
 export interface ClearAttachmentsOptions {
   /**
    * When true, leave blob: preview URLs alive for a submitted/queued snapshot
@@ -76,8 +100,30 @@ export interface ComposerAttachment {
 }
 
 export type ComposerAttachmentPatch = Partial<Omit<ComposerAttachment, 'id' | 'occurrenceId'>>
+
+export const $composerDraft = atom('')
 export const $composerAttachments = atom<ComposerAttachment[]>([])
-const $composerTerminalSelections = atom<Record<string, string>>({})
+export const $composerTerminalSelections = atom<Record<string, string>>({})
+
+// Latched because opening a fresh session may remount the main composer before
+// it can start voice. Session-tile composers deliberately never consume this.
+export const $voiceConversationStartRequest = atom(0)
+let nextVoiceStartRequest = 0
+let handledVoiceStartRequest = 0
+export const createComposerAttachmentOccurrenceId = (): string => randomUuid()
+
+export const requestVoiceConversationStart = (): void => $voiceConversationStartRequest.set(++nextVoiceStartRequest)
+
+export const takeVoiceConversationStart = (current: number): boolean => {
+  if (current <= handledVoiceStartRequest) {
+    return false
+  }
+
+  handledVoiceStartRequest = current
+
+  return true
+}
+
 // ---------------------------------------------------------------------------
 // Composer scopes — one live attachment set PER MOUNTED COMPOSER. The main
 // chat's scope wraps the module-level atom above (all existing readers keep
@@ -213,6 +259,8 @@ export const SESSION_DRAFTS_STORAGE_KEY = 'hermes:composer-drafts:v3'
 
 export const NEW_SESSION_DRAFT_KEY = '__new__'
 const MAX_PERSISTED_DRAFTS = 50
+const EMPTY_SESSION_DRAFT: SessionDraft = { attachments: [], text: '' }
+
 export interface SessionDraft {
   attachments: ComposerAttachment[]
   text: string
@@ -228,12 +276,21 @@ const FRESH_DRAFT_STORAGE_KEY = 'hermes.desktop.freshDraftKey'
 
 const createFreshDraftKey = (): string => `__new__:${randomUuid()}`
 
-const $freshDraftKey = atom<string>(storedString(FRESH_DRAFT_STORAGE_KEY) ?? NEW_SESSION_DRAFT_KEY)
+export const $freshDraftKey = atom<string>(storedString(FRESH_DRAFT_STORAGE_KEY) ?? NEW_SESSION_DRAFT_KEY)
 
-const freshDraftScope = (): string => $freshDraftKey.get()
+export const freshDraftScope = (): string => $freshDraftKey.get()
+
+export const rotateFreshDraftKey = (): string => {
+  const key = createFreshDraftKey()
+  $freshDraftKey.set(key)
+  persistString(FRESH_DRAFT_STORAGE_KEY, key)
+
+  return key
+}
+
 // A draft key belongs to a fresh-chat lifecycle when it is the legacy shared
 // bucket or one of its per-instance successors (`__new__:<uuid>`, #66662).
-const isFreshDraftScope = (key: string | null | undefined): boolean =>
+export const isFreshDraftScope = (key: string | null | undefined): boolean =>
   typeof key === 'string' &&
   (key === NEW_SESSION_DRAFT_KEY ||
     (key.startsWith(NEW_SESSION_DRAFT_KEY) && key.length > NEW_SESSION_DRAFT_KEY.length))
@@ -241,7 +298,7 @@ const isFreshDraftScope = (key: string | null | undefined): boolean =>
 // A null/empty scope IS the current fresh-chat lifecycle — resolve it to that
 // lifecycle's own key so every stash/read/migrate consumer below addresses the
 // active fresh bucket instead of the shared legacy one.
-const draftKey = (scope: string | null | undefined) => scope?.trim() || freshDraftScope()
+export const draftKey = (scope: string | null | undefined) => scope?.trim() || freshDraftScope()
 
 /** Inline "Restored your unsent message" notice for the fresh draft (see
  *  `adoptGoneSessionDraft`). `null` = nothing to show. */
@@ -252,7 +309,7 @@ export interface RestoredDraftNotice {
   text: string
 }
 
-const $restoredDraftNotice = atom<RestoredDraftNotice | null>(null)
+export const $restoredDraftNotice = atom<RestoredDraftNotice | null>(null)
 
 const cloneDraft = (draft: SessionDraft): SessionDraft => ({
   attachments: draft.attachments.map(attachment => ({ ...attachment })),
@@ -283,6 +340,36 @@ const draftsBySession = new Map<string, SessionDraft>(
     .filter((entry): entry is [string, StashEntry & { text: string }] => entry[1].text !== null)
     .map(([key, { text }]) => [key, { attachments: [], text }])
 )
+
+/**
+ * Patch one asynchronous attachment occurrence wherever the main composer owns
+ * it. During a session switch the occurrence moves from the live atom into the
+ * per-session in-memory draft stash; a preview may finish on either side of
+ * that handoff. Updating both stores is safe because occurrence ids are unique,
+ * and merging into the latest object preserves concurrent staging metadata.
+ */
+export function patchMainComposerAttachmentOccurrence(
+  expected: ComposerAttachment,
+  patch: ComposerAttachmentPatch
+): boolean {
+  let updated = mainComposerScope.updateIfCurrent(expected, patch)
+
+  for (const [key, draft] of draftsBySession) {
+    const index = attachmentOccurrenceIndex(draft.attachments, expected)
+
+    if (index < 0) {
+      continue
+    }
+
+    const attachments = [...draft.attachments]
+    attachments[index] = { ...attachments[index]!, ...patch }
+    draftsBySession.set(key, { ...draft, attachments })
+    updated = true
+  }
+
+  return updated
+}
+
 /**
  * What each unsent draft would be called, keyed the same way its text is.
  *
@@ -302,6 +389,13 @@ export const $draftTitles = atom<Record<string, string>>(
   )
 )
 
+/** Read one draft's title out of the map — for a `useStoreSelector`, so a tab
+ *  repaints on its OWN rename rather than on every draft's. */
+export const draftTitleIn = (titles: Record<string, string>, scope: string | null | undefined): string =>
+  titles[draftKey(scope)] ?? ''
+
+export const draftTitleFor = (scope: string | null | undefined): string => draftTitleIn($draftTitles.get(), scope)
+
 function publishDraftTitle(key: string, title: string): void {
   const current = $draftTitles.get()
 
@@ -319,6 +413,26 @@ function publishDraftTitle(key: string, title: string): void {
 
   $draftTitles.set(next)
 }
+
+/**
+ * Re-read the persisted drafts written by ANOTHER window into this one's map.
+ *
+ * Drafts are per-renderer state backed by shared localStorage, and the map
+ * above is read exactly once at module load. Two windows on the same session
+ * (HUD mode ⇄ the app window) therefore diverge the moment either one types:
+ * whichever window mounted first keeps its stale copy forever, so text typed
+ * in the HUD is simply gone when you return to the app.
+ *
+ * Merge, don't clobber: only entries saved after this window's own copy move,
+ * and attachments (memory-only, so no other window can have seen or sent them)
+ * stay put. An image-only draft is still a draft. An entry this window saved
+ * later than storage now shows was overwritten from another window's stale
+ * copy, so it is written back rather than taken as sent elsewhere.
+ */
+export function reloadPersistedDrafts(): void {
+  syncPersistedDrafts()
+}
+
 function applyStoredDraft(key: string, entry: StashEntry): void {
   const attachments = draftsBySession.get(key)?.attachments ?? []
 
@@ -379,8 +493,395 @@ if (typeof window !== 'undefined') {
     }
   })
 }
+
+/**
+ * Push a composer's live text into the shared stash (`flush`), or repaint it
+ * from the stash (`reload`).
+ *
+ * Both halves of the HUD handoff need this. The stash is the only draft state
+ * two windows share, but a mounted composer only consults it when its session
+ * scope changes — so entering HUD mode has to flush the app window's in-editor
+ * text down to the stash before the HUD boots and reads it, and leaving has to
+ * repaint the app's editor from whatever the HUD left behind (usually empty,
+ * because the HUD sent it).
+ *
+ * Dispatched synchronously, unlike the focus bus: the flush must complete
+ * before the HUD window is created.
+ */
+const DRAFT_SYNC_EVENT = 'hermes:composer-draft-sync'
+
 export type ComposerDraftSyncMode = 'flush' | 'reload'
 
+interface ComposerDraftSyncDetail {
+  mode: ComposerDraftSyncMode
+  target: string
+}
+
+export function requestComposerDraftSync(mode: ComposerDraftSyncMode, target = 'main'): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<ComposerDraftSyncDetail>(DRAFT_SYNC_EVENT, { detail: { mode, target } }))
+  }
+}
+
+export function onComposerDraftSyncRequest(handler: (detail: ComposerDraftSyncDetail) => void): () => void {
+  if (typeof window === 'undefined') {
+    return () => undefined
+  }
+
+  const listener = (event: Event) => handler((event as CustomEvent<ComposerDraftSyncDetail>).detail)
+  window.addEventListener(DRAFT_SYNC_EVENT, listener)
+
+  return () => window.removeEventListener(DRAFT_SYNC_EVENT, listener)
+}
+
+export function stashSessionDraft(scope: string | null | undefined, text: string, attachments: ComposerAttachment[]) {
+  const key = draftKey(scope)
+
+  draftsBySession.delete(key)
+
+  if (text.trim() || attachments.length > 0) {
+    draftsBySession.set(key, cloneDraft({ attachments, text }))
+  } else if (isFreshDraftScope(key)) {
+    // The fresh draft was sent or emptied — a restore notice has nothing left
+    // to undo.
+    $restoredDraftNotice.set(null)
+  }
+
+  const saved = draftsBySession.get(key)?.text || null
+  const previous = persistedDrafts.get(key)
+
+  // Clearing a draft this window never saw saved has nothing to clear.
+  if (saved !== null || previous?.text) {
+    syncPersistedDrafts({ key, text: saved })
+  }
+
+  publishDraftTitle(key, deriveDraftTitle(text))
+}
+
+export function takeSessionDraft(scope: string | null | undefined): SessionDraft {
+  const stashed = draftsBySession.get(draftKey(scope))
+
+  return stashed ? cloneDraft(stashed) : EMPTY_SESSION_DRAFT
+}
+
+/** When `scope`'s saved draft was last written (ms; 0 for one carried over from the unstamped v3
+ *  list), or undefined when none is saved. */
+export const savedDraftAt = (scope: string | null | undefined): number | undefined =>
+  persistedDrafts.get(draftKey(scope))?.at
+
+export const clearSessionDraft = (scope: string | null | undefined) => stashSessionDraft(scope, '', [])
+
+/**
+ * Stored draft scopes that hold content, excluding any fresh new-chat draft scope (`__new__` or
+ * `__new__:<uuid>`). The dead-session prune sweeps these to discard drafts whose sessions no longer
+ * exist on the backend; a fresh new-chat draft is never a session reference (HADESK-214).
+ */
+export function stashedDraftScopes(): string[] {
+  return [...draftsBySession.keys()].filter(key => !isFreshDraftScope(key))
+}
+
+/**
+ * Move a stashed composer draft from one session key onto another.
+ *
+ * Auto-compression rotates the live stored tip id (root → continuation) while
+ * the user may still be typing. Drafts keyed on the obsolete tip would otherwise
+ * vanish from the composer when selection follows the new tip. A new chat is
+ * stored under the pre-session key until its first session id arrives. No-op
+ * unless the destination resolves, the keys differ, and the source has content. Does not overwrite a
+ * non-empty destination draft.
+ */
+export function migrateSessionDraft(fromKey: string | null | undefined, toKey: string | null | undefined): boolean {
+  const from = draftKey(fromKey)
+  const to = draftKey(toKey)
+
+  if (!toKey?.trim() || from === to) {
+    return false
+  }
+
+  const source = draftsBySession.get(from)
+
+  if (!source || (!source.text.trim() && source.attachments.length === 0)) {
+    return false
+  }
+
+  const dest = draftsBySession.get(to)
+
+  if (dest && (dest.text.trim() || dest.attachments.length > 0)) {
+    return false
+  }
+
+  stashSessionDraft(toKey, source.text, source.attachments)
+  clearSessionDraft(fromKey)
+
+  return true
+}
+
+/**
+ * The stored id the pre-session chat is about to be re-homed onto, announced
+ * by the site that assigns it (first-send `session.create`, cold-start
+ * resume-last-session) and consumed by the composer's scope swap.
+ *
+ * The swap cannot tell an assignment apart from the user opening another
+ * session from a new chat — both flip the scope from the `__new__` bucket to
+ * a concrete id — and only the assignment may carry the draft along: a
+ * sidebar click keeps per-scope drafts where they were typed.
+ */
+let announcedNewSessionDraftKey: string | null = null
+
+export function announceNewSessionDraftKey(toKey: string | null | undefined): void {
+  announcedNewSessionDraftKey = toKey?.trim() || null
+}
+
+/** Whether the pending announcement names `toKey` (does not consume it). */
+export const newSessionDraftAnnouncedFor = (toKey: string | null | undefined): boolean =>
+  !!announcedNewSessionDraftKey && announcedNewSessionDraftKey === toKey?.trim()
+
+/** The session a fresh chat's draft is waiting to be adopted by, if any. */
+export const pendingNewSessionDraftKey = (): string | null => announcedNewSessionDraftKey
+
+/** Consume the announcement; move the `__new__` draft when it names `toKey`.
+ *  True when the announcement named `toKey` (the caller hands the rest of the
+ *  pre-session chat over), even if there was no draft text to move. */
+export function adoptNewSessionDraft(toKey: string | null | undefined): boolean {
+  const announced = announcedNewSessionDraftKey
+  announcedNewSessionDraftKey = null
+
+  if (!announced || announced !== toKey?.trim()) {
+    return false
+  }
+
+  migrateSessionDraft(null, toKey)
+
+  return true
+}
+
+/**
+ * Recovery for the unsent text of a session that turned out to be GONE
+ * (#111868): deleted, or a stale id from a wiped / renamed backend.
+ *
+ * The resume path already drops such a window to a fresh draft without
+ * toasting or looping (62af32efe7c, bounded by `goneSessionVerdict`). The
+ * composer's draft stash is keyed per stored session, so the text the user
+ * typed into the dead id is not lost — but nothing will ever open that key
+ * again, so it is invisible. The gone verdict announces the dead key here;
+ * the composer's scope swap (concrete id → the `__new__` bucket) consumes
+ * it AFTER the outgoing cleanup stashed the live editor text, so even
+ * keystrokes still inside the persist debounce ride along.
+ *
+ * Offer, don't hijack: the fresh draft is seeded and an inline notice with
+ * Undo is published — no navigation, no focus steal, no toast. Fires once:
+ * the source key is cleared by the move, so re-opening the dead id later
+ * finds nothing to restore.
+ */
+let announcedGoneSessionDraftKey: string | null = null
+
+export function announceGoneSessionDraft(fromKey: string | null | undefined): void {
+  announcedGoneSessionDraftKey = fromKey?.trim() || null
+}
+
+/**
+ * Consume the announcement when a composer enters the fresh-draft scope.
+ * Moves the dead key's draft into the `__new__` bucket and publishes the
+ * notice. Declines (no notice) when nothing was announced, the key holds no
+ * text, or the user is already composing a new chat — never clobber what
+ * they are typing. Keyed on the announcement, not on the composer observing
+ * an id → fresh transition: the composer can remount across the drop (a
+ * loading route mounts no composer), so the dead scope may never have been
+ * this instance's previous scope.
+ */
+export function adoptGoneSessionDraft(): boolean {
+  const announced = announcedGoneSessionDraftKey
+  announcedGoneSessionDraftKey = null
+
+  if (!announced) {
+    return false
+  }
+
+  const source = draftsBySession.get(draftKey(announced))
+
+  if (!source?.text.trim()) {
+    return false
+  }
+
+  const dest = draftsBySession.get(freshDraftScope())
+
+  if (dest && (dest.text.trim() || dest.attachments.length > 0)) {
+    return false
+  }
+
+  const { attachments, text } = source
+  stashSessionDraft(null, text, attachments)
+  clearSessionDraft(announced)
+  $restoredDraftNotice.set({ fromKey: announced, text })
+
+  return true
+}
+
+export function dismissRestoredDraftNotice(): void {
+  recordFriction('notice_dismissed', 'restored_draft')
+  $restoredDraftNotice.set(null)
+}
+
+/**
+ * Undo the restore: put the text back under the dead key (where it was,
+ * still recoverable by the same path) and empty the fresh draft. Only while
+ * the live text is still exactly what was restored — once the user has
+ * edited it, Undo would destroy their work, so it only dismisses the notice.
+ * Returns whether the fresh draft was emptied (the caller repaints).
+ */
+export function undoRestoredDraft(liveText: string): boolean {
+  const notice = $restoredDraftNotice.get()
+  $restoredDraftNotice.set(null)
+
+  if (!notice || liveText !== notice.text) {
+    return false
+  }
+
+  const current = draftsBySession.get(freshDraftScope())
+  stashSessionDraft(notice.fromKey, notice.text, current?.attachments ?? [])
+  clearSessionDraft(null)
+  recordDislike('undo', 'restored_draft')
+
+  return true
+}
+
+export function setComposerDraft(value: string) {
+  $composerDraft.set(value)
+}
+
+export function appendComposerDraft(value: string) {
+  const text = value.trim()
+
+  if (!text) {
+    return
+  }
+
+  const current = $composerDraft.get()
+  const separator = current && !current.endsWith('\n') ? '\n\n' : ''
+
+  $composerDraft.set(`${current}${separator}${text}`)
+}
+
+export function appendComposerInline(value: string) {
+  const text = value.trim()
+
+  if (!text) {
+    return
+  }
+
+  const current = $composerDraft.get().trimEnd()
+  const separator = current ? ' ' : ''
+
+  $composerDraft.set(`${current}${separator}${text}`)
+}
+
+export function clearComposerDraft() {
+  $composerDraft.set('')
+}
+
+// Main-scope conveniences — the names the app has always used.
+export const addComposerAttachment = (attachment: ComposerAttachment) => mainComposerScope.add(attachment)
+export const removeComposerAttachment = (id: string) => mainComposerScope.remove(id)
+
+/** Replace an existing attachment in place by id. No-op (returns false) when the
+ * id is gone — e.g. the user removed the chip while an eager upload was still in
+ * flight, so a late success must NOT resurrect it. Use this instead of
+ * addComposerAttachment for async results that may land after a removal. */
+export const updateComposerAttachment = (attachment: ComposerAttachment) => mainComposerScope.update(attachment)
+
+export const clearComposerAttachments = () => mainComposerScope.clear()
+
+/** Update only the upload state of an existing attachment (no-op if it's gone,
+ * e.g. the user removed it mid-upload). Pass `undefined` to clear it. */
+export const setComposerAttachmentUploadState = (id: string, uploadState?: ComposerAttachment['uploadState']) =>
+  mainComposerScope.setUploadState(id, uploadState)
+
+const TERMINAL_REF_RE = /@terminal:(`[^`\n]+`|"[^"\n]+"|'[^'\n]+'|\S+)/g
+
+function unquoteRefValue(raw: string) {
+  const head = raw[0]
+  const tail = raw[raw.length - 1]
+  const quoted = (head === '`' && tail === '`') || (head === '"' && tail === '"') || (head === "'" && tail === "'")
+
+  return (quoted ? raw.slice(1, -1) : raw).replace(/[,.;!?]+$/, '').trim()
+}
+
+function terminalLabelsFromDraft(draft: string) {
+  const labels: string[] = []
+  const seen = new Set<string>()
+
+  for (const match of draft.matchAll(TERMINAL_REF_RE)) {
+    const label = unquoteRefValue(match[1] || '')
+
+    if (!label || seen.has(label)) {
+      continue
+    }
+
+    seen.add(label)
+    labels.push(label)
+  }
+
+  return labels
+}
+
+/** True when the draft still carries `@terminal:` chips (not already-frozen transport). */
+export function draftHasTerminalChips(draft: string): boolean {
+  return terminalLabelsFromDraft(draft).length > 0
+}
+
+export function setComposerTerminalSelection(label: string, text: string) {
+  const nextLabel = label.trim()
+  const nextText = text.trim()
+
+  if (!nextLabel || !nextText) {
+    return
+  }
+
+  const current = $composerTerminalSelections.get()
+
+  if (current[nextLabel] === nextText) {
+    return
+  }
+
+  $composerTerminalSelections.set({
+    ...current,
+    [nextLabel]: nextText
+  })
+}
+
+export function reconcileComposerTerminalSelections(draft: string) {
+  const current = $composerTerminalSelections.get()
+  const labels = new Set(terminalLabelsFromDraft(draft))
+  let changed = false
+  const next: Record<string, string> = {}
+
+  for (const [label, text] of Object.entries(current)) {
+    if (!labels.has(label)) {
+      changed = true
+
+      continue
+    }
+
+    next[label] = text
+  }
+
+  if (changed) {
+    $composerTerminalSelections.set(next)
+  }
+}
+
+function terminalFence(text: string) {
+  return `\`\`\`terminal\n${text}\n\`\`\``
+}
+
+function stripTerminalRefTokens(draft: string) {
+  return draft
+    .replace(new RegExp(TERMINAL_REF_RE.source, 'g'), '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .trim()
+}
 
 export interface ComposerTransportPayload {
   /** Model-facing text: fenced selection blocks with `@terminal:` chips stripped. */
@@ -391,6 +892,81 @@ export interface ComposerTransportPayload {
   missingLabels: string[]
 }
 
+/**
+ * Freeze `@terminal:` chips into transport text at the moment a message
+ * crosses a send/steer/enqueue boundary. The selection map is memory-only and
+ * label-colliding — later resolve against it can inject a different pane's
+ * output (#77078). Callers that cannot resolve every chip must fail closed.
+ *
+ * Idempotent: already-frozen transport (no chips) is returned unchanged.
+ */
+export function freezeComposerTransportPayload(
+  draft: string,
+  selections: Record<string, string> = $composerTerminalSelections.get()
+): ComposerTransportPayload {
+  const labels = terminalLabelsFromDraft(draft)
+
+  if (labels.length === 0) {
+    return { transportText: draft, displayText: draft, missingLabels: [] }
+  }
+
+  const missingLabels = labels.filter(label => !selections[label]?.trim())
+
+  if (missingLabels.length > 0) {
+    return { transportText: draft, displayText: draft, missingLabels }
+  }
+
+  const existingFences = new Set(draft.match(/```terminal\n[\s\S]*?\n```/g) ?? [])
+  const fences: string[] = []
+
+  for (const label of labels) {
+    const text = selections[label]?.trim()
+
+    if (!text) {
+      continue
+    }
+
+    const fence = terminalFence(text)
+
+    if (!existingFences.has(fence)) {
+      fences.push(fence)
+      existingFences.add(fence)
+    }
+  }
+
+  const remainder = stripTerminalRefTokens(draft)
+  const transportText = [...fences, remainder].filter(Boolean).join('\n\n')
+
+  return { transportText, displayText: draft, missingLabels: [] }
+}
+
+export function terminalContextBlocksFromDraft(draft: string) {
+  const labels = terminalLabelsFromDraft(draft)
+
+  if (labels.length === 0) {
+    return []
+  }
+
+  const selections = $composerTerminalSelections.get()
+
+  return labels.flatMap(label => {
+    const text = selections[label]?.trim()
+
+    if (!text) {
+      return []
+    }
+
+    return terminalFence(text)
+  })
+}
+
+export function clearComposerTerminalSelections() {
+  if (Object.keys($composerTerminalSelections.get()).length === 0) {
+    return
+  }
+
+  $composerTerminalSelections.set({})
+}
 
 function upsertAttachment(attachments: ComposerAttachment[], attachment: ComposerAttachment) {
   const index = attachments.findIndex(item => item.id === attachment.id)

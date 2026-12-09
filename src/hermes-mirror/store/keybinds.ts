@@ -1,11 +1,20 @@
-import { atom } from 'nanostores'
+import { atom, computed } from 'nanostores'
 
 import { $registryVersion } from '@/hermes-mirror/contrib/registry'
-import { allKeybindActions, defaultBindings, keybindAction, type KeybindBindings } from '@/hermes-mirror/lib/keybinds/actions'
+import {
+  declareKeybindAvailability,
+  defaultBindings,
+  keybindAction,
+  keybindActionCatalog,
+  type KeybindBindings
+} from '@/hermes-mirror/lib/keybinds/actions'
 import { followBrowserWindowKind } from '@/hermes-mirror/lib/keybinds/app-window'
 import { canonicalizeCombo } from '@/hermes-mirror/lib/keybinds/combo'
 import { persistStore } from '@/hermes-mirror/lib/persist-store'
 import { arraysEqual, persistString, storedString, type WriteOptions } from '@/hermes-mirror/lib/storage'
+
+import { $portalPreferred, $portalShell } from './shell-variant'
+import { $profileRailAvailable } from './statusbar-strip'
 
 const STORAGE_KEY = 'hermes.desktop.keybinds'
 
@@ -69,7 +78,7 @@ function persistBindings(bindings: KeybindBindings, options: WriteOptions): void
   const defaults = defaultBindings()
   const diff: KeybindBindings = {}
 
-  for (const action of allKeybindActions()) {
+  for (const action of keybindActionCatalog()) {
     const current = bindings[action.id] ?? []
 
     if (explicitIds.has(action.id) || !arraysEqual(current, defaults[action.id] ?? [])) {
@@ -117,20 +126,90 @@ function keepOffUserChords(id: string, combos: string[]): boolean {
 // "Open in Chrome" turns an app window into a tab without a reload.
 followBrowserWindowKind($bindings, defaultBindings, keepOffUserChords)
 
+// Window-dependent actions, declared beside the bindings every keybind surface (panel, dispatcher,
+// hints) already reads, so none of them depends on which store happened to load first.
+declareKeybindAvailability('view.toggleProfileRail', $profileRailAvailable)
+// Back/Forward live in the redesign's band; the classic shell has no history controls.
+declareKeybindAvailability('nav.back', $portalPreferred)
+declareKeybindAvailability('nav.forward', $portalPreferred)
+// "New agent" is the redesign's Agents-page button; classic has no such action, so ⌘N stays New chat.
+declareKeybindAvailability('agents.new', $portalPreferred)
+// The redesigned shell has no Command Center overlay; its chord would open nothing.
+declareKeybindAvailability('nav.commandCenter', computed([$portalShell], portal => !portal))
+
 /** Live combos for an action: explicit binding → stored override → default. */
 export function bindingsFor(id: string, bindings: KeybindBindings = $bindings.get()): string[] {
   return bindings[id] ?? storedOverrides[id] ?? [...(keybindAction(id)?.defaults ?? [])]
 }
 
+// Reverse lookup combo → action ids for dispatch, in KEYBIND_ACTIONS order.
+// The first action runs; a `passthrough` action that declines hands the chord
+// to the next one. Keys go through `canonicalizeCombo` so a `ctrl+…` binding
+// resolves everywhere. Recomputes on registry mutations so contributed
+// actions dispatch live.
+export const $comboIndex = computed([$bindings, $registryVersion], bindings => {
+  const index = new Map<string, string[]>()
 
+  for (const action of keybindActionCatalog()) {
+    for (const combo of bindingsFor(action.id, bindings)) {
+      const key = canonicalizeCombo(combo)
+      const ids = index.get(key)
 
+      if (ids) {
+        ids.push(action.id)
+      } else {
+        index.set(key, [action.id])
+      }
+    }
+  }
+
+  return index
+})
+
+export function setBinding(actionId: string, combos: string[]): void {
+  const action = keybindAction(actionId)
+
+  if (!action) {
+    return
+  }
+
+  // Picking the current default again is a reset, not a pin.
+  if (arraysEqual(combos, [...action.defaults])) {
+    explicitIds.delete(actionId)
+  } else {
+    explicitIds.add(actionId)
+  }
+
+  $bindings.set({ ...$bindings.get(), [actionId]: [...combos] })
+}
+
+/** Drop every combo. Empty is persisted, so a shipped default stays unbound. */
+export function clearBinding(actionId: string): void {
+  setBinding(actionId, [])
+}
+
+export function resetBinding(actionId: string): void {
+  const action = keybindAction(actionId)
+
+  if (!action) {
+    return
+  }
+
+  explicitIds.delete(actionId)
+  $bindings.set({ ...$bindings.get(), [actionId]: [...action.defaults] })
+}
+
+export function resetAllBindings(): void {
+  explicitIds.clear()
+  $bindings.set(defaultBindings())
+}
 
 // Other actions that already use `combo` (excluding `actionId` itself). A
 // `passthrough` action layered over a later one shares the chord by design,
 // so that pair is not reported from either side. Combos compare the way
 // dispatch keys them, so `mod+tab` meets an app window's `ctrl+tab`.
 export function conflictsFor(actionId: string, combo: string, bindings = $bindings.get()): string[] {
-  const actions = allKeybindActions()
+  const actions = keybindActionCatalog()
   const self = actions.findIndex(action => action.id === actionId)
   const key = canonicalizeCombo(combo)
   // Two shipped defaults spelled differently (`ctrl+1` vs `mod+1`) overlap by
@@ -157,5 +236,37 @@ export function conflictsFor(actionId: string, combo: string, bindings = $bindin
     .map(action => action.id)
 }
 
+// ── Capture ─────────────────────────────────────────────────────────────────
+// `$capture` is the action currently listening for its next keypress (a panel
+// row armed for rebinding). Session-only — never persisted.
+
+export const $capture = atom<string | null>(null)
+
+export function beginCapture(actionId: string): void {
+  $capture.set(actionId)
+}
+
+export function endCapture(): void {
+  $capture.set(null)
+}
 
 export type CaptureStep = { type: 'cancel' } | { type: 'set'; combos: string[] } | { type: 'wait' }
+
+// Capture-mode keydown. Backspace/Delete record an empty combo so a shipped
+// chord (sidebar mod+b) can be unbound. Escape cancels. A modifier-only press
+// (`combo == null`) keeps waiting for a real key.
+export function captureStep(key: string, combo: string | null): CaptureStep {
+  if (key === 'Escape') {
+    return { type: 'cancel' }
+  }
+
+  if (key === 'Backspace' || key === 'Delete') {
+    return { type: 'set', combos: [] }
+  }
+
+  if (!combo) {
+    return { type: 'wait' }
+  }
+
+  return { type: 'set', combos: [combo] }
+}

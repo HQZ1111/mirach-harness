@@ -1,7 +1,7 @@
 import { compactNumber } from '@hermes/shared'
 import { useLocation, useNavigate } from 'react-router'
 
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 
 import type { McpServersController } from '../mcp/use-mcp-servers'
 

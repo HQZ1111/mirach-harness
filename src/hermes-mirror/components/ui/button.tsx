@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 import * as React from 'react'
 
-import { Loader2 } from '@/hermes-mirror/lib/icons'
+import { Loader2 } from '@/hermes-shim/lib/icons'
 import { cn } from '@/hermes-mirror/lib/utils'
 
 // Text+icon actions underline the label on hover, not the glyph.

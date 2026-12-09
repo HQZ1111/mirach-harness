@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { Button, type buttonVariants } from '@/hermes-mirror/components/ui/button'
 import { CopyButton } from '@/hermes-mirror/components/ui/copy-button'
-import { GenerateButton } from '@/components/ui/generate-button'
+import { GenerateButton } from '@/hermes-mirror/components/ui/generate-button'
 import { SplitButton } from '@/hermes-mirror/components/ui/split-button'
 import { TitleMenuTrigger } from '@/hermes-mirror/components/ui/title-menu-trigger'
 import { Plus } from '@/hermes-shim/lib/icons'

@@ -7,7 +7,7 @@
 // "Manual" on a profile that auto-approves, or the reverse.
 import { reconcileApprovalModeForProfile } from '@/hermes-mirror/store/approval-mode'
 import { activeGatewayConnectionId, isActivePrimary } from '@/hermes-mirror/store/gateway'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-shim/store/profile'
 import type { SessionOwnerRoute, SessionOwnerScope } from '@/hermes-mirror/store/session-request-router'
 import type { SessionRuntimeInfo } from '@/hermes-mirror/types/hermes'
 

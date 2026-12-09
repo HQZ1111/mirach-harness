@@ -4,7 +4,7 @@ import { atom } from 'nanostores'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useI18n } from '@/hermes-mirror/i18n'
-import { $gateway } from '@/hermes-shim/store/gateway'
+import { $gateway } from '@/hermes-mirror/store/gateway'
 
 import type { BillingRefusal } from './api'
 import { useBillingApi } from './api'

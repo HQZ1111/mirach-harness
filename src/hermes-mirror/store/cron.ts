@@ -1,6 +1,6 @@
 import { atom } from 'nanostores'
 
-import type { CronJob } from '@/hermes-mirror/types/hermes'
+import type { CronJob } from '@/hermes-mirror/types/cron'
 
 // Cron *jobs* (not run sessions) power the sidebar "Cron jobs" section. Listing
 // the job — schedule, state, live next-run countdown — makes the job the
@@ -20,6 +20,13 @@ export interface CronJobsScopeToken {
 let cronJobsRequestGeneration = 0
 let cronJobsRequestScope = ''
 let cronJobsScopeGeneration = 0
+// The backend scope (connection + profile) the published list was fetched from; '' once a
+// connection switch wiped it. A cleared cache is not evidence about any backend's jobs.
+let cronJobsSnapshotScope = ''
+
+export function getCronJobsSnapshotScope(): string {
+  return cronJobsSnapshotScope
+}
 
 function activateCronJobsScope(scope: string): void {
   if (scope === cronJobsRequestScope) {
@@ -65,10 +72,18 @@ export function commitCronJobsRequest(request: CronJobsRequest, jobs: CronJob[])
   // Consume the token so neither a duplicate completion nor any older request
   // can publish after this authoritative snapshot.
   cronJobsRequestGeneration += 1
+  cronJobsSnapshotScope = request.scope
   $cronJobs.set(jobs)
 
   return true
 }
+
+export const setCronJobs = (jobs: CronJob[]) => {
+  cronJobsRequestGeneration += 1
+  cronJobsSnapshotScope = ''
+  $cronJobs.set(jobs)
+}
+
 // In-place edit so the cron overlay's mutations (create/edit/delete/pause/…)
 // land in the same atom the sidebar renders — no stale list until the next poll.
 export const updateCronJobs = (fn: (jobs: CronJob[]) => CronJob[]) => {
@@ -82,3 +97,7 @@ export const updateCronJobs = (fn: (jobs: CronJob[]) => CronJob[]) => {
 export const $cronFocusJobId = atom<null | string>(null)
 export const setCronFocusJobId = (id: null | string) => $cronFocusJobId.set(id)
 
+// Shell-owned one-shot intent for stores without router context. Do not set a
+// focus id here: the cron overlay's first fetch may not have loaded that row.
+export const $cronReviewRequest = atom(0)
+export const requestCronReview = () => $cronReviewRequest.set($cronReviewRequest.get() + 1)

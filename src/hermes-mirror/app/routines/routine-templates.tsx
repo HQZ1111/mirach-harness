@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { SearchField } from '@/hermes-mirror/components/ui/search-field'
 import { Skeleton } from '@/hermes-mirror/components/ui/skeleton'
-import type { AutomationBlueprint } from '@/hermes-mirror/hermes'
+import type { AutomationBlueprint } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 
 import { capitalized } from './routine-schedule'

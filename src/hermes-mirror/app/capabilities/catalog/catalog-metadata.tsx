@@ -7,7 +7,7 @@ import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { CheckCircle2 } from '@/hermes-shim/lib/icons'
-import { fmtDateTime, relativeTime } from '@/hermes-mirror/lib/time'
+import { fmtDateTime, relativeTime } from '@/hermes-shim/lib/time'
 
 import { type CatalogEntry, catalogLabel } from './catalog-data'
 

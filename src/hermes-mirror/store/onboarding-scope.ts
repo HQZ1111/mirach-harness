@@ -1,4 +1,4 @@
-import { getApiRequestConnection, getApiRequestProfile, type ProfileScope } from '@/hermes-mirror/hermes'
+import { getApiRequestConnection, getApiRequestProfile, type ProfileScope } from '@/hermes-shim/hermes'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/hermes-mirror/lib/with-timeout'
 import { requestGatewayForAgent } from '@/hermes-mirror/store/gateway'
 

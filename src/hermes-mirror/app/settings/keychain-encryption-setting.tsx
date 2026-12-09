@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { useI18n } from '@/hermes-mirror/i18n'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { notifyError } from '@/hermes-shim/store/notifications'
 
 import { ToggleRow } from './primitives'
 import { SETTING_IDS, settingElementId } from './settings-manifest'

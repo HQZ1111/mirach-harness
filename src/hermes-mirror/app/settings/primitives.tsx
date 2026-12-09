@@ -7,7 +7,7 @@ import { Skeleton } from '@/hermes-mirror/components/ui/skeleton'
 import { Switch } from '@/hermes-mirror/components/ui/switch'
 import { triggerHaptic } from '@/hermes-shim/lib/haptics'
 import type { IconComponent } from '@/hermes-shim/lib/icons'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import { PAGE_INSET_X } from '../layout-constants'
 
@@ -16,35 +16,9 @@ export const SettingsBreadcrumbContext = createContext(false)
 
 // `bare` drops the page gutters + tall bottom pad for embedding in a tighter
 // surface (e.g. the boot-failure recovery card owns its own padding).
-//
-// 宿主适配（2026-11-29 用户："设置 →「核心连接」里现在有两个页面叠加"）：
-// 上游的 embedded 用法是塞进**定高**的恢复卡片，`h-full` + 内滚动正好；
-// 宿主的「核心连接」把这一页嵌进设置页的**流式滚动列**，父级没有确定高度，
-// `h-full` 塌成 35px、内容被 `overflow-hidden` 裁掉，后面的 AG-UI / 引擎网络
-// 卡片紧接着画上来 —— 观感就是"两个页面叠在一起"。
-// `flow`：无定高父级的嵌入形态 = 自然高度、不内滚。
-export function SettingsContent({
-  children,
-  bare = false,
-  flow = false,
-}: {
-  children: ReactNode
-  bare?: boolean
-  flow?: boolean
-}) {
-  if (flow) {
-    // 宿主适配（2026-11-29）：flow 形态现在由宿主套进 `.set-section` 岛卡
-    // （卡片自带 16px 内距与描边），这里不再自己加 20px 内距——两份叠加会
-    // 变成 36px 的"卡里再缩一圈"（用户报"没有做岛屿卡片的样式"）。
-    return (
-      <section>
-        <div>{children}</div>
-      </section>
-    )
-  }
-
+export function SettingsContent({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
   return (
-    <section className="min-h-0 overflow-hidden">
+    <section className="min-h-0 overflow-hidden" data-slot={bare ? undefined : 'settings-content'}>
       <div className={cn('h-full min-h-0 overflow-y-auto', bare ? 'px-5 pb-6' : cn('pb-20', PAGE_INSET_X))}>
         {children}
       </div>
@@ -112,6 +86,60 @@ export function SectionHeading({
   )
 }
 
+// A titled section: heading + body with the shared vertical rhythm. Keeps the
+// heading and its content welded together so pages stop hand-rolling
+// `<div className="mb-…"><SectionHeading/>…</div>` at every call site.
+export function SettingsSection({
+  aside,
+  children,
+  icon,
+  meta,
+  title
+}: {
+  aside?: ReactNode
+  children: ReactNode
+  icon: IconComponent
+  meta?: string
+  title: string
+}) {
+  return (
+    <section className="mb-6">
+      <SectionHeading aside={aside} icon={icon} meta={meta} title={title} />
+      {children}
+    </section>
+  )
+}
+
+export function NavLink({
+  icon: Icon,
+  label,
+  active,
+  onClick
+}: {
+  icon: IconComponent
+  label: string
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      className={cn(
+        'flex min-h-7 w-full justify-start gap-2 rounded-md px-2 text-left text-[length:var(--conversation-text-font-size)] transition',
+        active
+          ? 'bg-(--ui-bg-tertiary) text-foreground'
+          : 'text-(--ui-text-secondary) hover:bg-(--chrome-action-hover) hover:text-foreground'
+      )}
+      onClick={onClick}
+      size="sm"
+      type="button"
+      variant="ghost"
+    >
+      <Icon className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </Button>
+  )
+}
+
 // The label/control split every settings-style row keys on. Rows that cannot
 // be a ListRow (expandable credential cards, the billing plan card with its
 // tier art) still lay out on these exact columns so their controls line up.
@@ -148,7 +176,15 @@ export function ListRow({
     // Container-queried, not viewport-queried: the label/control split keys on
     // the row's own pane width, so a narrow detail column (messaging, split
     // views) stacks instead of squishing the label against minmax(15rem,…).
-    <div className={cn('@container', className)} data-tour={dataTour} id={id}>
+    <div
+      className={cn('@container', className)}
+      // One setting, for the Advanced disclosure's count (settings-card.tsx).
+      data-setting=""
+      data-slot="settings-row"
+      data-tour={dataTour}
+      data-wide={wide || undefined}
+      id={id}
+    >
       <div className={cn('grid gap-3 py-3', !wide && [LIST_ROW_COLUMNS, '@2xl:items-center'])}>
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-3 text-[length:var(--conversation-text-font-size)] font-medium text-foreground">
@@ -160,7 +196,7 @@ export function ListRow({
               {description}
             </div>
           )}
-          {hint && <div className="mt-1 block font-mono text-[0.68rem] text-muted-foreground/45">{hint}</div>}
+          {hint && <div className="mt-1 block font-mono text-xs text-muted-foreground">{hint}</div>}
           {below}
         </div>
         {!wide && action && (
@@ -221,6 +257,27 @@ export function ToggleRow({
     />
   )
 }
+
+// A quiet follow-up under a row's description ("Show 9 tips again", "Reset")
+// — the one place a row's secondary action lives, so it never floats beside
+// or under the control.
+export function RowFootnoteAction({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <div className="mt-1.5">
+      <Button
+        onClick={() => {
+          triggerHaptic('selection')
+          onClick()
+        }}
+        size="inline"
+        variant="text"
+      >
+        {children}
+      </Button>
+    </div>
+  )
+}
+
 // Skeleton primitives mirroring the settings layout rhythm — a loading page keeps
 // its shape (like ModelSettings) instead of collapsing to a centered spinner.
 export function SectionHeadingSkeleton() {

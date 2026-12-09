@@ -177,6 +177,26 @@ export function oklchToHex(color: Oklch): string {
 
   return toHex(oklchToRgbRaw({ ...color, c: lo }).map(c => delinearize01(c) * 255) as [number, number, number])
 }
+
+/**
+ * OKLCH → 0–255 sRGB, or `null` when the color is outside the display's gamut.
+ *
+ * The picker draws its field with this: a hue slice of OKLCH is a curved wedge
+ * in sRGB, not a rectangle, so plotting lightness against chroma needs to know
+ * where the wedge ENDS. Rendering the boundary honestly is the difference
+ * between a picker where every pixel is a real color and one where a third of
+ * the area silently clamps to the same few hexes.
+ */
+export function oklchToSrgb255(color: Oklch): [number, number, number] | null {
+  const raw = oklchToRgbRaw(color)
+
+  if (!inSrgbGamut(raw)) {
+    return null
+  }
+
+  return raw.map(c => Math.round(Math.min(1, Math.max(0, delinearize01(c))) * 255)) as [number, number, number]
+}
+
 /** Largest in-gamut chroma for a lightness+hue, for scaling the picker's axis. */
 export function maxChroma(l: number, h: number): number {
   let lo = 0
@@ -257,6 +277,14 @@ export function mixOklab(a: string, b: string, amount: number): string {
 
   return oklabToHex([la[0] + (lb[0] - la[0]) * t, la[1] + (lb[1] - la[1]) * t, la[2] + (lb[2] - la[2]) * t])
 }
+
+/** Re-hue a color, holding its perceived lightness and colorfulness. */
+export function withHue(hex: string, hue: number): string {
+  const lch = hexToOklch(hex)
+
+  return lch ? oklchToHex({ ...lch, h: ((hue % 360) + 360) % 360 }) : hex
+}
+
 /**
  * Make `hex` clear `min` contrast against `bg` by moving its LIGHTNESS only.
  *

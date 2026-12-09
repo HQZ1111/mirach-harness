@@ -2,9 +2,9 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import * as React from 'react'
 
-import { usePopoverPortalContainer } from './dialog-portal-context'
-import { menuSurfaceClass } from './menu'
-import { cn } from '@/lib/utils'
+import { usePopoverPortalContainer } from '@/hermes-mirror/components/ui/dialog-portal-context'
+import { menuSurfaceClass } from '@/hermes-mirror/components/ui/menu'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />
@@ -76,6 +76,7 @@ function PopoverContent({
         className={cn(popoverContentVariants({ variant }), className)}
         collisionPadding={collisionPadding}
         data-slot="popover-content"
+        data-variant={variant ?? 'default'}
         sideOffset={sideOffset}
         {...props}
       >
@@ -96,6 +97,7 @@ function PopoverContent({
                       'rounded-[1px]'
                     : 'border-r border-b border-(--ui-stroke-secondary) backdrop-blur-md'
                 )}
+                data-slot="popover-arrow"
               />
             </span>
           </PopoverPrimitive.Arrow>

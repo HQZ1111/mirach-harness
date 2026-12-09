@@ -1,8 +1,8 @@
 import { useStore } from '@nanostores/react'
 
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { notifyError } from '@/hermes-shim/store/notifications'
 
 import type { AccountRow, ConnectorCardModel } from '../types'
 

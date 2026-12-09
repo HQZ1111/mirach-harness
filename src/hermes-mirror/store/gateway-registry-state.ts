@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
-import type { MirachGateway } from '@/hermes-mirror/hermes'
-import { initialGatewayProfile } from '@/lib/platform'
+import type { HermesGateway } from '@/hermes-shim/hermes'
+import { initialGatewayProfile } from '@/hermes-mirror/lib/platform'
 import type { RegistryConfig } from '@/hermes-mirror/store/gateway-registry-config'
 import type { Secondary } from '@/hermes-mirror/store/gateway-socket-entry'
 
@@ -18,7 +18,7 @@ import type { Secondary } from '@/hermes-mirror/store/gateway-socket-entry'
 // runtime behavior is identical to plain module state.
 export interface GatewayRegistryState {
   config: RegistryConfig | null
-  primaryGateway: MirachGateway | null
+  primaryGateway: HermesGateway | null
   primaryProfile: string
   activeKey: string
   secondaries: Map<string, Secondary>
@@ -35,7 +35,7 @@ export interface GatewayRegistryState {
   turnLeases: Map<string, () => void>
   /** Debounced releases so an immediate chained turn can reuse its lease. */
   turnLeaseReleaseTimers: Map<string, ReturnType<typeof setTimeout>>
-  $gateway: ReturnType<typeof atom<MirachGateway | null>>
+  $gateway: ReturnType<typeof atom<HermesGateway | null>>
   $activeProfile: ReturnType<typeof atom<string>>
 }
 
@@ -57,7 +57,7 @@ function createRegistryState(): GatewayRegistryState {
     // The active gateway instance, exposed for inline message-stream
     // components (inline ClarifyTool, model overlays) that call gateway
     // methods without the instance threaded down through props.
-    $gateway: atom<MirachGateway | null>(null),
+    $gateway: atom<HermesGateway | null>(null),
     // The PROFILE the active gateway is routed to (bare profile name, never a
     // composite registry scope). Owned exclusively by applyActive() so the
     // published profile can never diverge from the socket actually selected —

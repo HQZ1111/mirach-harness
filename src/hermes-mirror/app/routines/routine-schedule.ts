@@ -1,5 +1,5 @@
-import type { CronJobSchedule } from '@/hermes-mirror/hermes'
-import { formatClock as formatClockOf, formatDate, formatDayTime, formatDayTimeWithYear } from '@/hermes-mirror/lib/time'
+import type { CronJobSchedule } from '@/hermes-shim/hermes'
+import { formatClock as formatClockOf, formatDate, formatDayTime, formatDayTimeWithYear } from '@/hermes-shim/lib/time'
 
 import type { RoutinesCopy } from './routines-copy'
 

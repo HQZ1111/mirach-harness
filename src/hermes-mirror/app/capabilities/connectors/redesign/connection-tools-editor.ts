@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useI18n } from '@/hermes-mirror/i18n'
-import { dismissNotification, notify } from '@/hermes-mirror/store/notifications'
+import { dismissNotification, notify } from '@/hermes-shim/store/notifications'
 
 import { sameSet } from '../derive-tools'
 import type { ToolRowModel, ToolsEditorStatus } from '../types'

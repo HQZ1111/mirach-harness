@@ -21,3 +21,11 @@ function epochAtom() {
  *  beginGatewayActivation is its only writer; read it imperatively with
  *  `gatewayActivationEpoch()`. */
 export const $gatewayActivationEpoch = epochAtom()
+
+/** `gatewayActivationEpoch()` for a component. A render that keys on the epoch
+ *  MUST read it here: a plain getter call is a read nothing subscribes to, so a
+ *  memoized render (the React Compiler) keeps the epoch it first saw while an
+ *  activation moves it underneath without touching connection/profile/gateway. */
+export function useGatewayActivationEpoch(): number {
+  return useStore($gatewayActivationEpoch)
+}

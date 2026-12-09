@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from 'react'
 
-import { WIDGET_SHELL_CLASS } from '@/components/chat/widget-shell'
+import { WIDGET_SHELL_CLASS } from '@/hermes-mirror/components/chat/widget-shell'
 import { ImageLightbox } from '@/hermes-mirror/components/chat/zoomable-image'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useImageDownload } from '@/hermes-mirror/hooks/use-image-download'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/hermes-mirror/i18n'
 import { ExternalLink } from '@/hermes-mirror/lib/external-link'
 import { type Listing, parseListings, specLine } from '@/hermes-mirror/lib/listing-embed'
-import { cn } from '@/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import type { RichFenceProps } from './types'
 

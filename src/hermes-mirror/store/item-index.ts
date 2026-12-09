@@ -41,7 +41,7 @@ import {
   mergeSnapshots,
   sessionMarker
 } from '@/hermes-mirror/app/artifacts/item-index-snapshot'
-import { getSessionMessages, listAllProfileSessions } from '@/hermes-mirror/hermes'
+import { getSessionMessages, listAllProfileSessions } from '@/hermes-shim/hermes'
 import { readJson, readKey, writeJson, writeKey } from '@/hermes-mirror/lib/storage'
 import type { SessionInfo, SessionMessage } from '@/hermes-mirror/types/hermes'
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
-import { cancelCronJobRun, type CronJob, pauseCronJob, resumeCronJob, triggerCronJob } from '@/hermes-mirror/hermes'
+import { cancelCronJobRun, type CronJob, pauseCronJob, resumeCronJob, triggerCronJob } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 
 import { truncateText } from '../cron/job-state'
 import { jobRunInFlight } from '../cron/run-control'

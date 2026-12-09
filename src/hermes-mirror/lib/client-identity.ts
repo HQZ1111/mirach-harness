@@ -1,6 +1,6 @@
 import type { CanonicalClientIdentity } from '@hermes/shared'
 
-import { isBrowserHostedDesktop } from '@/lib/platform'
+import { isBrowserHostedDesktop } from '@/hermes-mirror/lib/platform'
 
 // The backend's rule for a label's version: 1-64 printable ASCII, no whitespace.
 const VERSION = /^[!-~]{1,64}$/

@@ -1,5 +1,5 @@
-import { type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
+import { type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
+import { queryClient } from '@/hermes-shim/lib/query-client'
 
 export type ConnectorRead = 'accounts' | 'catalog' | 'list' | 'policy' | 'tools'
 

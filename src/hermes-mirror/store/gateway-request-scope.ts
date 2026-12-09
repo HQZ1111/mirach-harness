@@ -1,7 +1,7 @@
 import { batch } from 'nanostores'
 
 import { getApiRequestConnection, setApiRequestProfile } from '@/hermes-mirror/api/client'
-import { setApiRequestConnection } from '@/hermes-mirror/hermes'
+import { setApiRequestConnection } from '@/hermes-shim/hermes'
 
 /**
  * Point the ambient REST scope at `connectionId`, served by `profile`, in ONE

@@ -27,16 +27,16 @@ import {
   LogIn,
   RefreshCw
 } from '@/hermes-shim/lib/icons'
-import { coerceRemoteUrlScheme } from '@/lib/remote-url'
+import { coerceRemoteUrlScheme } from '@/hermes-mirror/lib/remote-url'
 import { cn } from '@/hermes-mirror/lib/utils'
 import {
   $activeConnectionId,
   $connectionsRegistry,
   refreshConnectionsRegistry,
   selectConnection
-} from '@/hermes-shim/store/connections'
+} from '@/hermes-mirror/store/connections'
 import { managedUpdatesSupported } from '@/hermes-mirror/store/managed-updates'
-import { notify, notifyError, readableError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError, readableError } from '@/hermes-shim/store/notifications'
 import { requestRoute } from '@/hermes-mirror/store/recovery-requests'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 import { clearAllSidebarSnapshots } from '@/hermes-mirror/store/sidebar-snapshot'

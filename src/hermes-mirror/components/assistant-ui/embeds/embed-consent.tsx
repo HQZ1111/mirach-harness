@@ -3,7 +3,7 @@
 import { type CSSProperties, useState } from 'react'
 
 import { SplitButton } from '@/hermes-mirror/components/ui/split-button'
-import { Play } from '@/lib/icons'
+import { Play } from '@/hermes-shim/lib/icons'
 import { allowProvider } from '@/hermes-mirror/store/embed-consent'
 
 import { EMBED_DEFAULT_H } from './embed-size'

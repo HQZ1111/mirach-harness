@@ -2,13 +2,14 @@ import { resolveGatewayWsUrl } from '@hermes/shared'
 
 import { openGatewaySocket } from '@/hermes-mirror/api/canonical-protocol'
 import type { OwnerScope } from '@/hermes-mirror/api/client'
-import { getApiRequestConnection, getApiRequestProfile, speakText } from '@/hermes-mirror/hermes'
+import { getApiRequestConnection, getApiRequestProfile, speakText } from '@/hermes-shim/hermes'
 import { directTtsConfig, type DirectTtsConfig, synthesizeSpeechClientDirect } from '@/hermes-mirror/lib/voice-client-direct'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/hermes-mirror/lib/with-timeout'
 import {
+  $voicePlayback,
   setVoicePlaybackState,
   type VoicePlaybackSource,
-  type VoicePlaybackState,
+  type VoicePlaybackState
 } from '@/hermes-mirror/store/voice-playback'
 
 import { cutSentences, sanitizeTextForSpeech } from './speech-text'
@@ -829,6 +830,11 @@ async function startSpeechText(text: string, options: VoicePlaybackOptions): Pro
     throw error
   }
 }
+
+export function isVoicePlaybackActive() {
+  return $voicePlayback.get().status !== 'idle'
+}
+
 // ---------------------------------------------------------------------------
 // Interruption latch — the next prompt.submit carries `interrupted: true` so
 // the model knows its spoken reply was cut off (it can react: "rude!").

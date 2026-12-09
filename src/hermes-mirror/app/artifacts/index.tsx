@@ -18,7 +18,7 @@ import {
 } from '@/hermes-mirror/components/ui/pagination'
 import { RowButton } from '@/hermes-mirror/components/ui/row-button'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
-import { getSessionMessages, listAllProfileSessions } from '@/hermes-mirror/hermes'
+import { getSessionMessages, listAllProfileSessions } from '@/hermes-shim/hermes'
 import { type Translations, useI18n } from '@/hermes-mirror/i18n'
 import { resolveBrandIcon } from '@/hermes-mirror/lib/brand-icon'
 import {
@@ -31,9 +31,9 @@ import {
 } from '@/hermes-mirror/lib/external-link'
 import { FileImage, FileText, FolderOpen, Link2 } from '@/hermes-shim/lib/icons'
 import { normalize } from '@/hermes-mirror/lib/text'
-import { fmtDayTime } from '@/hermes-mirror/lib/time'
+import { fmtDayTime } from '@/hermes-shim/lib/time'
 import { cn } from '@/hermes-mirror/lib/utils'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'

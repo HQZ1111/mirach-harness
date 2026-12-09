@@ -1,6 +1,6 @@
-import { getProfiles, getSkills, getToolsets } from '@/hermes-mirror/hermes'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
-import { $activeGatewayProfile } from '@/hermes-mirror/store/profile'
+import { getProfiles, getSkills, getToolsets } from '@/hermes-shim/hermes'
+import { queryClient } from '@/hermes-shim/lib/query-client'
+import { $activeGatewayProfile } from '@/hermes-shim/store/profile'
 
 import { CAPABILITY_PROFILES_KEY } from './scope-selector'
 import { skillsQueryKey } from './skills/skills-data'

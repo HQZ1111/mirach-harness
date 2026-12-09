@@ -8,12 +8,13 @@ export {
   getApiRequestConnection,
   getApiRequestProfile,
   hermesApi,
-  MirachGateway,
+  HermesGateway,
   profileScopeKey,
+  PROMPT_SUBMIT_REQUEST_TIMEOUT_MS,
   resolveOwnerNow,
   setApiRequestConnection,
   setApiRequestProfile,
-  STARTUP_REQUEST_TIMEOUT_MS,
+  STARTUP_REQUEST_TIMEOUT_MS
 } from './api/client'
 export type { ProfileScope, ResolvedOwner } from './api/client'
 export * from './api/config'
@@ -32,6 +33,17 @@ export * from './api/toolsets'
 export * from './api/webapp-access'
 
 export type {
+  AutomationBlueprint,
+  AutomationBlueprintField,
+  AutomationBlueprintPrefill,
+  CronDeliveryTarget,
+  CronJob,
+  CronJobCreatePayload,
+  CronJobSchedule,
+  CronJobUpdates
+} from '@/hermes-mirror/types/cron'
+
+export type {
   ActionResponse,
   ActionStatusResponse,
   AnalyticsDailyEntry,
@@ -43,21 +55,15 @@ export type {
   AudioSpeakResponse,
   AudioTranscriptionResponse,
   AudioTtsLeaseResponse,
-  AutomationBlueprint,
-  AutomationBlueprintField,
   AuxiliaryModelsResponse,
   AuxiliaryTaskAssignment,
   BackendUpdateCheckResponse,
+  CancelUpdateResponse,
   ComputerUseCheck,
   ComputerUsePermissionSource,
   ComputerUseStatus,
   ConfigFieldSchema,
   ConfigSchemaResponse,
-  CronDeliveryTarget,
-  CronJob,
-  CronJobCreatePayload,
-  CronJobSchedule,
-  CronJobUpdates,
   CuratorStatusResponse,
   CustomEndpoint,
   CustomEndpointsResponse,
@@ -70,8 +76,6 @@ export type {
   HermesConfig,
   HermesConfigRecord,
   LogsResponse,
-  McpCatalogEntry,
-  McpCatalogResponse,
   McpServerSummary,
   McpServerTestResponse,
   MemoryProviderConfig,
@@ -101,6 +105,7 @@ export type {
   ProfilesResponse,
   ProjectFolder,
   ProjectInfo,
+  ProjectMembershipEdit,
   ProjectsPayload,
   RelayLinkCode,
   RelayLinkCodeState,
@@ -131,7 +136,9 @@ export type {
   ToolsetConfig,
   ToolsetInfo,
   ToolsetModel,
-  ToolsetModelsResponse
+  ToolsetModelsResponse,
+  UpdateActiveWorkResponse,
+  UpdateActiveWorkUnit
 } from '@/hermes-mirror/types/hermes'
 export type {
   WebhookCreatePayload,

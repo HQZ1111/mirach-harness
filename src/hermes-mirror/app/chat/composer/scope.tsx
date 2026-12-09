@@ -46,6 +46,9 @@ export const MAIN_COMPOSER_SCOPE: ComposerScope = {
 }
 
 const ComposerScopeContext = createContext<ComposerScope>(MAIN_COMPOSER_SCOPE)
+
+export const ComposerScopeProvider = ComposerScopeContext.Provider
+
 export const useComposerScope = (): ComposerScope => useContext(ComposerScopeContext)
 
 /**
@@ -55,6 +58,10 @@ export const useComposerScope = (): ComposerScope => useContext(ComposerScopeCon
  * surface id at click time so exactly one composer can claim the task.
  */
 const ComposerSurfaceContext = createContext<string | null>(null)
+
+export const ComposerSurfaceProvider = ComposerSurfaceContext.Provider
+
+export const useComposerSurfaceId = (): string | null => useContext(ComposerSurfaceContext)
 
 /** The session a composer belongs to, as its `composer.top` contributions see it. */
 export interface ComposerSessionInfo {
@@ -66,3 +73,9 @@ export interface ComposerSessionInfo {
 
 const ComposerSessionContext = createContext<ComposerSessionInfo>({ sessionId: null, storedSessionId: null })
 
+export const ComposerSessionProvider = ComposerSessionContext.Provider
+
+/** Which session this composer is for, read from inside a `composer.top` contribution. A tile's
+ *  composer and the main one answer for their OWN session, so a plugin banner never shows one
+ *  chat's state above another chat's input. */
+export const useComposerSession = (): ComposerSessionInfo => useContext(ComposerSessionContext)

@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react'
 
 import { useSessionView } from '@/hermes-mirror/app/chat/session-view'
 import { CodeCardIcon } from '@/hermes-mirror/components/chat/code-card'
-import { WIDGET_SHELL_CLASS } from '@/components/chat/widget-shell'
+import { WIDGET_SHELL_CLASS } from '@/hermes-mirror/components/chat/widget-shell'
 import { useI18n } from '@/hermes-mirror/i18n'
 import type { ArtifactDetection } from '@/hermes-mirror/lib/artifact-detect'
 import { codiconForLanguage } from '@/hermes-mirror/lib/markdown-code'

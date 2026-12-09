@@ -39,24 +39,15 @@ export type {
   ActionStatusResponse,
   AnalyticsResponse,
   AnalyticsToolEntry,
-  AutomationBlueprint,
-  AutomationBlueprintField,
   ComputerUseCheck,
   ComputerUsePermissionSource,
   ComputerUseStatus,
   ConfigSchemaResponse,
-  CronDeliveryTarget,
-  CronJob,
-  CronJobCreatePayload,
-  CronJobSchedule,
-  CronJobUpdates,
   ElevenLabsVoice,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
   HermesConfigRecord,
   LogsResponse,
-  McpCatalogEntry,
-  McpCatalogResponse,
   McpServerSummary,
   McpServerTestResponse,
   OfficialSkillInfo,
@@ -83,6 +74,19 @@ export type {
   ToolsetModel,
   ToolsetModelsResponse
 } from '@/hermes-mirror/types/hermes'
+export type {
+  AutomationBlueprint,
+  AutomationBlueprintField,
+  CronDeliveryTarget,
+  CronJob,
+  CronJobCreatePayload,
+  CronJobSchedule,
+  CronJobUpdates
+} from '@/hermes-mirror/types/cron'
+export type { CronOwnerScope } from '@/hermes-mirror/api/cron'
+/** 旧契约里的 MCP 目录行（上游迁到别处后本地保留）。 */
+export type McpCatalogEntry = any
+export type McpCatalogResponse = any
 
 /** Upstream api/skills.ts declares LearningNodeDetail inline (not part of the
  *  shared contract); the mirrored skills editor reads it via @/hermes. */
@@ -139,7 +143,6 @@ import type {
   ComputerUseStatus,
   HermesConfigRecord,
   LogsResponse,
-  McpCatalogResponse,
   McpServerTestResponse,
   OfficialSkillInfo,
   ProfileInfo,
@@ -903,3 +906,177 @@ export async function pollOAuthSession(
   throw new Error(`提供方登录请到设置页「提供方凭据」完成（pi_login）；没有 ${sessionId} 这样的会话轮询`)
 }
 export { getApiRequestConnection } from '@/hermes-shim/api/client'
+
+/* ── 2026-12-09 对齐上游：缺失成员的兼容层 ────────────────────────────
+ * 类型能对上 mirror 契约的就重导出；上游有、宿主没有对应数据面的函数先给
+ * 空实现（真值落地时逐个替换）。`any` 只出现在这些占位签名里。 */
+export { HermesGateway, HermesGateway as MirachGateway, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/hermes-mirror/api/client'
+export type {
+  AuxiliaryModelsResponse,
+  AuxiliaryTaskAssignment,
+  CuratorStatusResponse,
+  DebugShareResponse,
+  MemoryStatusResponse,
+  MessagingCatalogPlatform,
+  MessagingEnvVarInfo,
+  MessagingPlatformInfo,
+  MessagingPlatformUpdate,
+  MessagingPlatformsResponse,
+  MoaConfigResponse,
+  MoaModelSlot,
+  ModelAssignmentRequest,
+  PaginatedSessions,
+  PairingUser,
+  ProjectInfo,
+  ProjectMembershipEdit,
+  RelayLinkCode,
+  RelayLinkedAccount,
+  SessionMessage,
+  SessionSearchResult,
+  StaleAuxAssignment,
+  StatusResponse,
+  TelegramOnboardingApplyResponse,
+  TelegramOnboardingStartResponse,
+} from '@/hermes-mirror/types/hermes'
+export type DelegationModelMap = any
+export type DelegationModelRoute = any
+export type DelegationProfileRoutes = any
+export type DelegationRouting = any
+export type HFFileGroup = any
+export type HFSearchHit = any
+export type HermesGateway = any
+export type McpCatalogEntry = any
+export type McpCatalogResponse = any
+export type McpToolAnnotations = any
+export type MessagingPlatformUpdateResponse = any
+export type OAUTH_LONG_POLL_SECONDS = any
+export type PROMPT_SUBMIT_REQUEST_TIMEOUT_MS = any
+export type PluginRestOptions = any
+export type ResolvedOwner = any
+export type WebAccessChange = any
+export type WebAccessMode = any
+export type WebAccessStartProgress = any
+export type WebAccessStatus = any
+export type WebhookRoute = any
+export type WebhookSignature = any
+export type WebhooksResponse = any
+export const activateCustomEndpoint = async (..._args: any[]): Promise<any> => undefined as any
+export const activateLocalModel = async (..._args: any[]): Promise<any> => undefined as any
+export const applyTelegramOnboarding = async (..._args: any[]): Promise<any> => undefined as any
+export const approvePairing = async (..._args: any[]): Promise<any> => undefined as any
+export const cancelCronJobRun = async (..._args: any[]): Promise<any> => undefined as any
+export const cancelHermesUpdate = async (..._args: any[]): Promise<any> => undefined as any
+export const cancelOAuthSession = async (..._args: any[]): Promise<any> => undefined as any
+export const cancelTelegramOnboarding = async (..._args: any[]): Promise<any> => undefined as any
+export const checkHermesUpdate = async (..._args: any[]): Promise<any> => undefined as any
+export const createProfile = async (..._args: any[]): Promise<any> => undefined as any
+export const createWebhook = async (..._args: any[]): Promise<any> => undefined as any
+export const deleteCustomEndpoint = async (..._args: any[]): Promise<any> => undefined as any
+export const deleteLocalModel = async (..._args: any[]): Promise<any> => undefined as any
+export const deleteProfile = async (..._args: any[]): Promise<any> => undefined as any
+export const deleteSession = async (..._args: any[]): Promise<any> => undefined as any
+export const deleteWebhook = async (..._args: any[]): Promise<any> => undefined as any
+export const disconnectOAuthProvider = async (..._args: any[]): Promise<any> => undefined as any
+export const downloadBrowsedModel = async (..._args: any[]): Promise<any> => undefined as any
+export const downloadLocalModel = async (..._args: any[]): Promise<any> => undefined as any
+export const ejectLocalModel = async (..._args: any[]): Promise<any> => undefined as any
+export const enableWebhooks = async (..._args: any[]): Promise<any> => undefined as any
+export const exportProfileArchive = async (..._args: any[]): Promise<any> => undefined as any
+export const getAllSessionMessages = async (..._args: any[]): Promise<any> => undefined as any
+export const getApiRequestProfile = async (..._args: any[]): Promise<any> => undefined as any
+export const getAuxiliaryModels = async (..._args: any[]): Promise<any> => undefined as any
+export const getCuratorStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getCustomEndpoints = async (..._args: any[]): Promise<any> => undefined as any
+export const getEnvVars = async (..._args: any[]): Promise<any> => undefined as any
+export const getGlobalModelInfo = async (..._args: any[]): Promise<any> => undefined as any
+export const getHermesConfig = async (..._args: any[]): Promise<any> => undefined as any
+export const getHermesConfigDefaults = async (..._args: any[]): Promise<any> => undefined as any
+export const getLatestSessionMessages = async (..._args: any[]): Promise<any> => undefined as any
+export const getLocalCatalog = async (..._args: any[]): Promise<any> => undefined as any
+export const getLocalHardware = async (..._args: any[]): Promise<any> => undefined as any
+export const getLocalModelsJobs = async (..._args: any[]): Promise<any> => undefined as any
+export const getLocalModelsStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getMemoryProviderConfig = async (..._args: any[]): Promise<any> => undefined as any
+export const getMemoryProviderOAuthStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getMemoryStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getMessagingPlatforms = async (..._args: any[]): Promise<any> => undefined as any
+export const getMoaModels = async (..._args: any[]): Promise<any> => undefined as any
+export const getNousHandoffStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getOlderSessionMessages = async (..._args: any[]): Promise<any> => undefined as any
+export const getOwnerCronDeliveryTargets = async (..._args: any[]): Promise<any> => undefined as any
+export const getPairing = async (..._args: any[]): Promise<any> => undefined as any
+export const getProfileSoul = async (..._args: any[]): Promise<any> => undefined as any
+export const getRecommendedDefaultModel = async (..._args: any[]): Promise<any> => undefined as any
+export const getRelayLinkState = async (..._args: any[]): Promise<any> => undefined as any
+export const getRelayLinks = async (..._args: any[]): Promise<any> => undefined as any
+export const getSession = async (..._args: any[]): Promise<any> => undefined as any
+export const getSessionMessages = async (..._args: any[]): Promise<any> => undefined as any
+export const getSkillHubUpdates = async (..._args: any[]): Promise<any> => undefined as any
+export const getStarmapGraph = async (..._args: any[]): Promise<any> => undefined as any
+export const getStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getTelegramOnboardingStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getUpdateActiveWork = async (..._args: any[]): Promise<any> => undefined as any
+export const getWebAccessStatus = async (..._args: any[]): Promise<any> => undefined as any
+export const getWebhooks = async (..._args: any[]): Promise<any> => undefined as any
+export const importProfileArchive = async (..._args: any[]): Promise<any> => undefined as any
+export const installLocalRuntime = async (..._args: any[]): Promise<any> => undefined as any
+export const installMessagingCatalogPlatform = async (..._args: any[]): Promise<any> => undefined as any
+export const listAllProfileSessions = async (..._args: any[]): Promise<any> => undefined as any
+export const listHFRepoFiles = async (..._args: any[]): Promise<any> => undefined as any
+export const listOAuthProviders = async (..._args: any[]): Promise<any> => undefined as any
+export const pauseLocalDownload = async (..._args: any[]): Promise<any> => undefined as any
+export const pluginRest = async (..._args: any[]): Promise<any> => undefined as any
+export const pluginSocket = async (..._args: any[]): Promise<any> => undefined as any
+export const quickstartLocalModels = async (..._args: any[]): Promise<any> => undefined as any
+export const renameProfile = async (..._args: any[]): Promise<any> => undefined as any
+export const renameSession = async (..._args: any[]): Promise<any> => undefined as any
+export const requestRelayLink = async (..._args: any[]): Promise<any> => undefined as any
+export const resetMemory = async (..._args: any[]): Promise<any> => undefined as any
+export const resetSidebarBatchCapability = async (..._args: any[]): Promise<any> => undefined as any
+export const resolveOwnerNow = async (..._args: any[]): Promise<any> => undefined as any
+export const restartGateway = async (..._args: any[]): Promise<any> => undefined as any
+export const restartWebAccess = async (..._args: any[]): Promise<any> => undefined as any
+export const resumeLocalDownload = async (..._args: any[]): Promise<any> => undefined as any
+export const revokePairing = async (..._args: any[]): Promise<any> => undefined as any
+export const runBackup = async (..._args: any[]): Promise<any> => undefined as any
+export const runCurator = async (..._args: any[]): Promise<any> => undefined as any
+export const runDebugShare = async (..._args: any[]): Promise<any> => undefined as any
+export const runDoctor = async (..._args: any[]): Promise<any> => undefined as any
+export const runSecurityAudit = async (..._args: any[]): Promise<any> => undefined as any
+export const saveCustomEndpoint = async (..._args: any[]): Promise<any> => undefined as any
+export const saveMcpServerEnabled = async (..._args: any[]): Promise<any> => undefined as any
+export const saveMcpServerTools = async (..._args: any[]): Promise<any> => undefined as any
+export const saveMemoryProviderConfig = async (..._args: any[]): Promise<any> => undefined as any
+export const saveMoaModels = async (..._args: any[]): Promise<any> => undefined as any
+export const scanSessionPullRequests = async (..._args: any[]): Promise<any> => undefined as any
+export const searchHFModels = async (..._args: any[]): Promise<any> => undefined as any
+export const searchSessions = async (..._args: any[]): Promise<any> => undefined as any
+export const setApiRequestConnection = async (..._args: any[]): Promise<any> => undefined as any
+export const setCuratorPaused = async (..._args: any[]): Promise<any> => undefined as any
+export const setLocalServer = async (..._args: any[]): Promise<any> => undefined as any
+export const setModelAssignment = async (..._args: any[]): Promise<any> => undefined as any
+export const setSessionArchived = async (..._args: any[]): Promise<any> => undefined as any
+export const setSessionPinnedRemote = async (..._args: any[]): Promise<any> => undefined as any
+export const setSessionUnreadRemote = async (..._args: any[]): Promise<any> => undefined as any
+export const setSkillLocked = async (..._args: any[]): Promise<any> => undefined as any
+export const setSttLease = async (..._args: any[]): Promise<any> => undefined as any
+export const setTtsLease = async (..._args: any[]): Promise<any> => undefined as any
+export const setWebhookEnabled = async (..._args: any[]): Promise<any> => undefined as any
+export const sideloadLocalModel = async (..._args: any[]): Promise<any> => undefined as any
+export const speakText = async (..._args: any[]): Promise<any> => undefined as any
+export const startMemoryProviderOAuth = async (..._args: any[]): Promise<any> => undefined as any
+export const startTelegramOnboarding = async (..._args: any[]): Promise<any> => undefined as any
+export const startWebAccess = async (..._args: any[]): Promise<any> => undefined as any
+export const stopWebAccess = async (..._args: any[]): Promise<any> => undefined as any
+export const submitOAuthCode = async (..._args: any[]): Promise<any> => undefined as any
+export const transcribeAudio = async (..._args: any[]): Promise<any> => undefined as any
+export const uninstallSkillFromHub = async (..._args: any[]): Promise<any> => undefined as any
+export const unlinkRelayAccount = async (..._args: any[]): Promise<any> => undefined as any
+export const updateHermes = async (..._args: any[]): Promise<any> => undefined as any
+export const updateMessagingPlatform = async (..._args: any[]): Promise<any> => undefined as any
+export const updateProfileSoul = async (..._args: any[]): Promise<any> => undefined as any
+export const validateCustomEndpoint = async (..._args: any[]): Promise<any> => undefined as any
+export const validateProviderCredential = async (..._args: any[]): Promise<any> => undefined as any
+/** 上游 hermesApi：宿主对偶 = bridge 的 api 通道。 */
+export const hermesApi = <T = unknown>(request: any): Promise<T> =>
+  (window as any).hermesDesktop.api(request) as Promise<T>

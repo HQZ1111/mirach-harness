@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { getToolsets, type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
-import { isDesktopToolsetVisible } from '@/hermes-shim/lib/desktop-toolsets'
+import { getToolsets, type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
+import { isDesktopToolsetVisible } from '@/hermes-mirror/lib/desktop-toolsets'
 import { normalize } from '@/hermes-mirror/lib/text'
 import type { EnvVarInfo, ToolsetInfo } from '@/hermes-mirror/types/hermes'
 

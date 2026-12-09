@@ -8,7 +8,7 @@ import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { ArrowBarToDown, ArrowBarToUp } from '@/hermes-shim/lib/icons'
 import { logLineSegments, logLineSeverity, type LogSearchHit, type LogSeverity } from '@/hermes-mirror/lib/log-search'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 interface LogTailProps {
   /** null = still loading (shows the loading glyph); [] = loaded-but-empty

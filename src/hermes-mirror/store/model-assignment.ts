@@ -1,6 +1,6 @@
-import { type ProfileScope, setModelAssignment } from '@/hermes-mirror/hermes'
-import { translateNow } from '@/i18n'
-import { dismissNotification, notify } from '@/hermes-mirror/store/notifications'
+import { type ProfileScope, setModelAssignment } from '@/hermes-shim/hermes'
+import { translateNow } from '@/hermes-mirror/i18n'
+import { dismissNotification, notify } from '@/hermes-shim/store/notifications'
 import type { ModelAssignmentRequest, ModelAssignmentResponse } from '@/hermes-mirror/types/hermes'
 
 /**

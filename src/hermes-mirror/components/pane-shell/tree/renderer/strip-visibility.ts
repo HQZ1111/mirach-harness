@@ -9,8 +9,8 @@
  * a function of what it currently holds plus one deliberate choice.
  */
 
-import type { Contribution } from '@/hermes-shim/contrib/types'
-import { effectiveTabStripMode } from '@/hermes-shim/store/tabstrip-prefs'
+import type { Contribution } from '@/hermes-mirror/contrib/types'
+import { effectiveTabStripMode } from '@/hermes-mirror/store/tabstrip-prefs'
 
 import type { TabStripMode } from '../model'
 

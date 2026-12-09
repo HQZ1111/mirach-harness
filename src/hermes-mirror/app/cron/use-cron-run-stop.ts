@@ -1,11 +1,11 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { cancelCronJobRun, type CronJob } from '@/hermes-mirror/hermes'
+import { cancelCronJobRun, type CronJob } from '@/hermes-shim/hermes'
 import type { Translations } from '@/hermes-mirror/i18n'
 import { getCronJobsSnapshotScope } from '@/hermes-mirror/store/cron'
 import { $cronChangeTick } from '@/hermes-mirror/store/live-sync'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 
 import { cronRequestScope, mutateAndRefreshCronJobs, refreshCronJobs } from './cron-actions'
 import { jobTitle, truncateText } from './job-state'

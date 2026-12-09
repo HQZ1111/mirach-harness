@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { type ResolvedOwner, resolveOwnerNow } from '@/hermes-mirror/hermes'
-import { useI18n } from '@/i18n'
-import { IncrementalSpeechSentenceBuffer } from '@/lib/speech-text'
+import { type ResolvedOwner, resolveOwnerNow } from '@/hermes-shim/hermes'
+import { useI18n } from '@/hermes-mirror/i18n'
+import { IncrementalSpeechSentenceBuffer } from '@/hermes-mirror/lib/speech-text'
 import { syncSttLease, VOICE_INPUT_LEASE } from '@/hermes-mirror/lib/stt-lease'
 import { startThinkingSound, stopThinkingSound } from '@/hermes-mirror/lib/thinking-sound'
 import { monitorSpeechDuringPlayback } from '@/hermes-mirror/lib/voice-barge-in'
@@ -16,7 +16,7 @@ import {
 } from '@/hermes-mirror/lib/voice-playback'
 import { isVoiceStopCommand } from '@/hermes-mirror/lib/voice-stop-word'
 import { isTtsEcho } from '@/hermes-mirror/lib/voice-tts-echo'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 import { $voicePlayback } from '@/hermes-mirror/store/voice-playback'
 import { $autoSpeakReplies, $bargeInEnabled, $bargeInThresholdMultiplier, $voiceSilenceMs } from '@/hermes-mirror/store/voice-prefs'
 
@@ -132,44 +132,44 @@ export function useVoiceConversation({
   // latest callback at call time, mirroring `onInterruptRef` (#123357).
   const onSubmitRef = useRef(onSubmit)
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     onInterruptRef.current = onInterrupt
   }, [onInterrupt])
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     onSubmitRef.current = onSubmit
   }, [onSubmit])
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     onStopWordRef.current = onStopWord
   }, [onStopWord])
 
   const beforeMicOpenRef = useRef(beforeMicOpen)
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     beforeMicOpenRef.current = beforeMicOpen
   }, [beforeMicOpen])
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     enabledRef.current = enabled
   }, [enabled])
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     mutedRef.current = muted
   }, [muted])
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     busyRef.current = busy
   }, [busy])
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     statusRef.current = status
   }, [status])
@@ -652,7 +652,7 @@ export function useVoiceConversation({
   // keeps interrupting on speech while the pref says off. A capture that was
   // mid-flight is dropped (the pref changed under it) and the loop resumes
   // normal listening the way a failed capture does.
-  // eslint-disable-next-line no-restricted-syntax -- atom-edge CLEANUP of the live monitor handle, not a mirror: nothing copies atom state into a ref
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- atom-edge CLEANUP of the live monitor handle, not a mirror: nothing copies atom state into a ref
   useEffect(() => {
     const unsubscribe = $bargeInEnabled.subscribe(enabled => {
       if (enabled) {
@@ -1048,7 +1048,7 @@ export function useVoiceConversation({
   // Drive the loop: when a voice-submitted reply appears, open a live speech
   // session (which feeds itself from then on). Otherwise start listening when
   // idle between turns.
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     if (!enabled || muted) {
       return
@@ -1104,7 +1104,7 @@ export function useVoiceConversation({
     }
   }, [busy, enabled, muted, ensureBargeMonitor, openLiveSpeech, pendingResponse, startListening, status])
 
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     if (enabled && !wasEnabledRef.current) {
       void start()

@@ -1,11 +1,14 @@
 import { atom } from 'nanostores'
 
-import { translateNow } from '@/i18n'
-import { isOutOfSyncRpcParams } from '@/hermes-mirror/lib/gateway-rpc'
+import { translateNow } from '@/hermes-mirror/i18n'
+import { errorPageText } from '@/hermes-mirror/lib/error-page-text'
+import { gatewayRefusalDetail, isOutOfSyncRpcParams } from '@/hermes-mirror/lib/gateway-rpc'
 import { servedByHermesCloud } from '@/hermes-mirror/lib/hermes-cloud-host'
 import { isTimeoutError } from '@/hermes-mirror/lib/with-timeout'
 import { type ErrorToastCategory, recordFriction } from '@/hermes-mirror/store/desktop-metrics'
 import { requestBackendRestart, requestRoute } from '@/hermes-mirror/store/recovery-requests'
+
+import { decodeSshGatewayAttachIpcMessage, sshGatewayAttachErrorKind } from '../../../shared/src/ssh-gateway-attach-errors'
 
 export type NotificationKind = 'error' | 'warning' | 'info' | 'success'
 
@@ -125,7 +128,7 @@ const MAINTENANCE_ROUTE = '/command-center?section=maintenance'
 export const RECOVERY_ACTIONS = {
   openUpdates: (): NotificationAction => ({
     label: translateNow('notifications.updateHermes'),
-    onClick: () => void import('@/hermes-mirror/store/updates').then(({ openUpdatesWindow }) => openUpdatesWindow())
+    onClick: () => void import('@/store/updates').then(({ openUpdatesWindow }) => openUpdatesWindow())
   }),
   reload: (): NotificationAction => ({
     label: translateNow('commandCenter.reloadWindow'),
@@ -306,13 +309,31 @@ export function readableError(
       message: translateNow('assistant.thread.errorCodes.launch_credentials_unavailable.body'),
       action: {
         label: translateNow('assistant.thread.errorStartNewSession'),
-        onClick: () => void import('@/hermes-mirror/store/profile').then(({ requestFreshSession }) => requestFreshSession())
+        onClick: () => void import('@/store/profile').then(({ requestFreshSession }) => requestFreshSession())
       },
       category: 'other'
     }
   }
 
+  // The page's markup is no detail a person can read; the sentence names its status.
+  const errorPage = errorPageText(error)
+
+  if (errorPage) {
+    return { message: errorPage, category: 'unclassified' }
+  }
+
   const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : fallback
+  // An SSH gateway attach failure is the host gateway's own reason plus the way out: shown whole,
+  // never summarized, shortened or replaced by a generic SSH sentence.
+  if (sshGatewayAttachErrorKind(error)) {
+    const message =
+      decodeSshGatewayAttachIpcMessage(raw)?.message ??
+      raw.match(/Error invoking remote method '[^']+': Error: (.+)$/s)?.[1] ??
+      raw
+
+    return { message, category: 'other' }
+  }
+
   const unwrapped = raw.match(/Error invoking remote method '[^']+': Error: (.+)$/)?.[1] ?? raw
   const cleaned = cleanErrorText(unwrapped)
   const rawDetail = cleaned.match(/"detail"\s*:\s*"([^"]+)"/)?.[1] ?? cleaned
@@ -321,9 +342,12 @@ export function readableError(
   const detail = plain ?? rawDetail
   const summary = plain ? summarizeErrorMessage(plain, fallback) : classified
 
+  // A refused RPC's message is only its reason code; the gateway names what blocked it in data.detail.
+  const shownDetail = detail === summary.message ? gatewayRefusalDetail(error) || undefined : detail
+
   return {
     message: summary.message,
-    detail: detail === summary.message ? undefined : detail,
+    detail: shownDetail,
     action: summary.action,
     category: summary.category
   }
@@ -421,4 +445,16 @@ export function dismissNotification(id: string) {
   const dismissed = $notifications.get().find(item => item.id === id)
   $notifications.set($notifications.get().filter(item => item.id !== id))
   dismissed?.onDismiss?.()
+}
+
+export function clearNotifications() {
+  const all = $notifications.get()
+  const cleared = all.filter(item => !item.persistent)
+  $notifications.set(all.filter(item => item.persistent))
+
+  for (const item of cleared) {
+    window.clearTimeout(timers.get(item.id))
+    timers.delete(item.id)
+    item.onDismiss?.()
+  }
 }

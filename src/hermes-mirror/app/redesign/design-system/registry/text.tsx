@@ -1,7 +1,7 @@
 import type { VariantProps } from 'class-variance-authority'
 
 import { DecodeText } from '@/hermes-mirror/components/ui/decode-text'
-import { DiffCount } from '@/components/ui/diff-count'
+import { DiffCount } from '@/hermes-mirror/components/ui/diff-count'
 import { FadeText } from '@/hermes-mirror/components/ui/fade-text'
 import { HighlightMatches } from '@/hermes-mirror/components/ui/highlight-matches'
 import { Kbd, KbdCombo, KbdGroup, type kbdVariants } from '@/hermes-mirror/components/ui/kbd'

@@ -1,11 +1,11 @@
 import { atom, computed } from 'nanostores'
 
-import { translateNow } from '@/i18n'
+import { translateNow } from '@/hermes-mirror/i18n'
 
 import { $gateway } from './gateway'
 import { notifyError } from './notifications'
 import { registerParkedCardAnswer } from './parked-card-answers'
-import { forgetServerRequest, hasOpenServerRequest } from './server-requests'
+import { forgetServerRequest, hasOpenServerRequest, respondToServerRequest } from './server-requests'
 import { $activeSessionId } from './session'
 import { requestForOwnedSession } from './session-states'
 
@@ -37,6 +37,75 @@ export const RECOMMENDED_LABEL = '(Recommended)'
 export const bareChoice = (choice: string): string =>
   choice.endsWith(RECOMMENDED_LABEL) ? choice.slice(0, -RECOMMENDED_LABEL.length).trim() : choice
 
+/**
+ * Per-choice display cap. The clarify tool enforces the same limit at the
+ * source (`tools/clarify_tool.py::MAX_CHOICE_CHARS`) and declares it in the
+ * schema, so an over-limit choice is rejected before any surface renders;
+ * this filter is the last line of defence against a stale/other producer.
+ * Not a one-line label limit — long option text wraps (`wrap-anywhere`),
+ * newlines are kept so option reasons can read as multiple lines.
+ */
+export const MAX_CHOICE_CHARS = 8000
+
+/**
+ * Validate and normalize a choices array.
+ *
+ * Keeps non-blank strings (newlines allowed) whose bare text is within
+ * MAX_CHOICE_CHARS; drops everything else and returns an empty array when
+ * nothing usable survives — the caller then falls back to a free-text
+ * answer instead of dead buttons.
+ */
+export function normalizeChoices(choices: unknown): string[] {
+  if (!Array.isArray(choices)) {
+    return []
+  }
+
+  return choices.filter(
+    (c): c is string => typeof c === 'string' && c.trim().length > 0 && bareChoice(c).length <= MAX_CHOICE_CHARS
+  )
+}
+
+/**
+ * Validate and normalize a batch clarify payload's `questions` array.
+ *
+ * Keeps entries with a non-blank string `qid` and `question`; per-question
+ * choices go through `normalizeChoices` (all-blank → open-ended) and
+ * multi_select is only honored alongside surviving choices. Returns an empty
+ * array when nothing usable remains — the caller treats that as "not a
+ * batch" instead of rendering an unanswerable form.
+ */
+export function normalizeQuestions(questions: unknown): ClarifyQuestion[] {
+  if (!Array.isArray(questions)) {
+    return []
+  }
+
+  const normalized: ClarifyQuestion[] = []
+
+  for (const entry of questions) {
+    if (typeof entry !== 'object' || entry === null) {
+      continue
+    }
+
+    const row = entry as Record<string, unknown>
+    const qid = typeof row.qid === 'string' ? row.qid.trim() : ''
+    const question = typeof row.question === 'string' ? row.question.trim() : ''
+
+    if (!qid || !question) {
+      continue
+    }
+
+    const choices = normalizeChoices(row.choices)
+
+    normalized.push({
+      choices: choices.length > 0 ? choices : null,
+      multiSelect: row.multi_select === true && choices.length > 0,
+      qid,
+      question
+    })
+  }
+
+  return normalized
+}
 
 // Pending clarify requests keyed by the runtime session id that raised them.
 // Storing per-session (instead of one shared slot) lets a *background* session
@@ -54,6 +123,12 @@ export const $clarifyRequest = computed(
   [$clarifyRequests, $activeSessionId],
   (requests, activeId) => requests[keyFor(activeId)] ?? null
 )
+
+/** The clarify request for one specific session — the tile counterpart of the
+ *  active-session `$clarifyRequest` view (same map, fixed key). */
+export const sessionClarifyRequest = (sessionId: string | null) =>
+  computed($clarifyRequests, requests => requests[keyFor(sessionId)] ?? null)
+
 export function setClarifyRequest(request: ClarifyRequest): void {
   $clarifyRequests.set({ ...$clarifyRequests.get(), [keyFor(request.sessionId)]: request })
   forgetSettledClarify(request.requestId)
@@ -123,6 +198,16 @@ export function clearClarifyRequest(requestId?: string, sessionId?: string | nul
  *  the composer checks this on Enter, not on every render). */
 export const hasClarifyRequest = (sessionId: string | null | undefined): boolean =>
   Boolean($clarifyRequests.get()[keyFor(sessionId)])
+
+/** Clear a stale card at a turn boundary, but keep it while its backend request is still waiting. */
+export function clearSettledClarifyRequest(sessionId: string | null): void {
+  const request = $clarifyRequests.get()[keyFor(sessionId)]
+
+  if (request && !hasOpenServerRequest(request.requestId)) {
+    clearClarifyRequest(request.requestId, sessionId)
+  }
+}
+
 /** A locked answer as the server's result carries it: a multi-select answer is stored as a JSON list. */
 function lockedAnswer(question: ClarifyQuestion, raw: string): string | string[] {
   if (!question.multiSelect) {
@@ -138,7 +223,117 @@ function lockedAnswer(question: ClarifyQuestion, raw: string): string | string[]
   }
 }
 
-/** Answer the clarify parked on `sessionId` with composer text: the answer to its first question not yet locked. */
+/**
+ * Skip a parked card: clear it, answer its request with no pick, and settle it
+ * as skipped. The card's Skip button uses this, and so does the composer for a
+ * message that cannot be an answer (a slash command, attachments).
+ */
+export function skipClarify(request: ClarifyRequest): void {
+  // Clear first: the answer is already decided, and an in-flight RPC must not
+  // leave a live card the user can answer a second time.
+  clearClarifyRequest(request.requestId, request.sessionId)
+
+  respondToServerRequest(request.requestId, {})
+
+  settleClarify(request, {
+    outcome: 'cancelled',
+    // Answers locked server-side before a reconnect stand: the server merges them into its result too.
+    responses: request.questions.map(question => {
+      const locked = request.lockedAnswers?.[question.qid]
+
+      return locked
+        ? { question: question.question, status: 'answered', user_response: lockedAnswer(question, locked) }
+        : { question: question.question, status: 'unanswered', user_response: null }
+    })
+  })
+}
+
+export async function skipClarifyRequest(sessionId: string | null | undefined): Promise<boolean> {
+  const request = $clarifyRequests.get()[keyFor(sessionId)]
+
+  if (!request) {
+    return false
+  }
+
+  skipClarify(request)
+
+  return true
+}
+
+/**
+ * The question whose "Other" answer the main composer is typing, per session. Picking Other on a card
+ * hands the keyboard to the composer instead of an inline field; the composer's next answer goes to
+ * this question (not the first one still open), its placeholder asks for the answer, and Esc gives the
+ * keyboard back to the card. `choices` are the multi-select picks the typed answer joins.
+ */
+export interface ClarifyOtherTarget {
+  choices: string[]
+  qid: string
+  requestId: string
+}
+
+export const $clarifyOtherTargets = atom<Record<string, ClarifyOtherTarget>>({})
+
+/** The live Other target on `sessionId`: null once its card is gone or asks something else. */
+function liveOtherTarget(
+  requests: Record<string, ClarifyRequest>,
+  targets: Record<string, ClarifyOtherTarget>,
+  sessionId: string | null | undefined
+): ClarifyOtherTarget | null {
+  const target = targets[keyFor(sessionId)]
+  const request = requests[keyFor(sessionId)]
+
+  return target && request?.requestId === target.requestId ? target : null
+}
+
+/** The live Other target on one session, as a store (the composer placeholder and the card read it). */
+export const sessionClarifyOther = (sessionId: string | null | undefined) =>
+  computed([$clarifyRequests, $clarifyOtherTargets], (requests, targets) =>
+    liveOtherTarget(requests, targets, sessionId)
+  )
+
+const otherReturnListeners = new Set<(target: ClarifyOtherTarget) => void>()
+
+/** Called when the composer gives the keyboard back to the card (Esc, or an answer that left questions open). */
+export function onClarifyOtherReturn(listener: (target: ClarifyOtherTarget) => void): () => void {
+  otherReturnListeners.add(listener)
+
+  return () => otherReturnListeners.delete(listener)
+}
+
+/** Whether the composer is typing an Other answer on `sessionId`: its text is then that answer, never a
+ *  slash command or side question (imperative read — the composer checks this on Enter). */
+export const hasClarifyOther = (sessionId: string | null | undefined): boolean =>
+  liveOtherTarget($clarifyRequests.get(), $clarifyOtherTargets.get(), sessionId) !== null
+
+// Bumped on every Other pick or exit per session, so a late failed send can tell whether the user moved on.
+const otherTargetVersions = new Map<string, number>()
+
+/** Point the composer's typing at one question's Other answer, or (null) at nothing. */
+export function setClarifyOther(sessionId: string | null | undefined, target: ClarifyOtherTarget | null): void {
+  const { [keyFor(sessionId)]: _previous, ...rest } = $clarifyOtherTargets.get()
+
+  otherTargetVersions.set(keyFor(sessionId), (otherTargetVersions.get(keyFor(sessionId)) ?? 0) + 1)
+
+  $clarifyOtherTargets.set(target ? { ...rest, [keyFor(sessionId)]: target } : rest)
+}
+
+/** Esc in the composer while it types an Other answer: hand the keyboard back to the card. True when it did. */
+export function leaveClarifyOther(sessionId: string | null | undefined): boolean {
+  const target = liveOtherTarget($clarifyRequests.get(), $clarifyOtherTargets.get(), sessionId)
+
+  if (!target) {
+    return false
+  }
+
+  setClarifyOther(sessionId, null)
+  otherReturnListeners.forEach(listener => listener(target))
+
+  return true
+}
+
+/** Answer the clarify parked on `sessionId` with composer text: the Other question the user picked, else
+ *  the first question not yet locked. */
 function answerClarifyText(sessionId: string, text: string): null | Promise<boolean> {
   const request = $clarifyRequests.get()[keyFor(sessionId)]
 
@@ -146,7 +341,37 @@ function answerClarifyText(sessionId: string, text: string): null | Promise<bool
     return null
   }
 
-  return lockTypedAnswer(request, text)
+  const other = liveOtherTarget($clarifyRequests.get(), $clarifyOtherTargets.get(), sessionId)
+
+  if (!other) {
+    return lockTypedAnswer(request, text)
+  }
+
+  const sent = lockTypedAnswer(request, text, other)
+
+  if (!sent) {
+    return null
+  }
+
+  setClarifyOther(sessionId, null)
+  const version = otherTargetVersions.get(keyFor(sessionId))
+
+  // Questions are still open on the card: give it the keyboard back for them.
+  if ($clarifyRequests.get()[keyFor(sessionId)]?.requestId === request.requestId) {
+    otherReturnListeners.forEach(listener => listener(other))
+  }
+
+  // The composer gives a failed answer's words back: a retry of them must answer the same question, so
+  // the target returns with them, unless the user picked or left an Other since.
+  void sent.then(delivered => {
+    const open = $clarifyRequests.get()[keyFor(sessionId)]?.requestId === other.requestId
+
+    if (!delivered && open && otherTargetVersions.get(keyFor(sessionId)) === version) {
+      setClarifyOther(sessionId, other)
+    }
+  })
+
+  return sent
 }
 
 registerParkedCardAnswer('clarify', {
@@ -155,12 +380,62 @@ registerParkedCardAnswer('clarify', {
   waiting: hasClarifyRequest
 })
 
-/** The choice typed text names (any case, as the messaging path matches labels), else the words themselves. */
-function typedAnswer(question: ClarifyQuestion, text: string): string {
+/** The choice typed text names (any case, as the messaging path matches labels), else the words themselves.
+ *  A multi-select answer joins the choices already picked on the card (`picked`). */
+function typedAnswer(question: ClarifyQuestion, text: string, picked: string[] = []): string {
   const typed = text.toLowerCase()
   const answer = question.choices?.map(bareChoice).find(choice => choice.toLowerCase() === typed) ?? text
 
-  return question.multiSelect ? JSON.stringify([answer]) : answer
+  return question.multiSelect ? JSON.stringify([...new Set([...picked.map(bareChoice), answer])]) : answer
+}
+
+type Gateway = NonNullable<ReturnType<typeof $gateway.get>>
+
+/** The answers a mounted card stages for a request: card edits the server may not hold yet. */
+const cardStages = new Map<string, () => Record<string, null | string>>()
+
+/** A live card publishes its staged answers (qid → answer, null = cleared) for the composer's last answer. */
+export function registerClarifyStage(requestId: string, read: () => Record<string, null | string>): () => void {
+  cardStages.set(requestId, read)
+
+  return () => {
+    if (cardStages.get(requestId) === read) {
+      cardStages.delete(requestId)
+    }
+  }
+}
+
+/**
+ * Complete a clarify request: lock every question's answer (null = skipped) in one ordered run. Questions
+ * the server already holds an answer for go first, so a card edit to one lands before the last open
+ * question's lock closes the request. The card's Confirm and a composer answer that leaves nothing open
+ * both end here, so neither drops an answer the other staged. Rejects when a lock fails.
+ */
+export async function finalizeClarify(
+  gateway: Gateway,
+  request: ClarifyRequest,
+  answers: Record<string, null | string>
+): Promise<{ status?: string }> {
+  const locked = request.lockedAnswers ?? {}
+  const held = request.questions.filter(question => locked[question.qid] !== undefined)
+  const open = request.questions.filter(question => locked[question.qid] === undefined)
+  let reply: { status?: string } = {}
+
+  // Sequential, not Promise.all: a reordered burst could close the batch with a missing answer. Each lock
+  // rides the session's OWNER socket (a profile / Bot Chat switch re-points ambient elsewhere).
+  for (const question of [...held, ...open]) {
+    reply = await requestForOwnedSession<{ status?: string }>(
+      request.sessionId,
+      <R>(...args: Parameters<Gateway['request']>) => gateway.request<R>(...args),
+      'clarify.lock',
+      { answer: answers[question.qid] ?? null, question_id: question.qid, request_id: request.requestId }
+    )
+  }
+
+  // The last lock resolved the batch server-side (or its wait already ended), so no response frame is owed.
+  forgetServerRequest(request.requestId)
+
+  return reply
 }
 
 /**
@@ -169,17 +444,24 @@ function typedAnswer(question: ClarifyQuestion, text: string): string {
  */
 const lockChains = new Map<string, Promise<boolean>>()
 
-function lockTypedAnswer(request: ClarifyRequest, text: string): null | Promise<boolean> {
+function lockTypedAnswer(request: ClarifyRequest, text: string, other?: ClarifyOtherTarget): null | Promise<boolean> {
   const gateway = $gateway.get()
-  const question = request.questions.find(entry => request.lockedAnswers?.[entry.qid] === undefined)
+
+  const question = other
+    ? request.questions.find(entry => entry.qid === other.qid)
+    : request.questions.find(entry => request.lockedAnswers?.[entry.qid] === undefined)
 
   if (!gateway || !question) {
     return null
   }
 
-  const answer = typedAnswer(question, text)
+  const answer = typedAnswer(question, text, other?.choices)
   const lockedAnswers = { ...request.lockedAnswers, [question.qid]: answer }
   const last = request.questions.every(entry => lockedAnswers[entry.qid] !== undefined)
+  // The answer that leaves nothing open completes the request with the card's edits to earlier answers.
+  const finalAnswers = last
+    ? { ...request.lockedAnswers, ...cardStages.get(request.requestId)?.(), [question.qid]: answer }
+    : {}
 
   // The store changes before the RPC returns, so a second Enter locks the next question, not this one again.
   if (last) {
@@ -187,10 +469,10 @@ function lockTypedAnswer(request: ClarifyRequest, text: string): null | Promise<
     settleClarify(request, {
       outcome: 'submitted',
       responses: request.questions.map(entry => {
-        const locked = lockedAnswers[entry.qid]
+        const final = finalAnswers[entry.qid]
 
-        return locked
-          ? { question: entry.question, status: 'answered', user_response: lockedAnswer(entry, locked) }
+        return final
+          ? { question: entry.question, status: 'answered', user_response: lockedAnswer(entry, final) }
           : { question: entry.question, status: 'skipped', user_response: null }
       })
     })
@@ -203,19 +485,18 @@ function lockTypedAnswer(request: ClarifyRequest, text: string): null | Promise<
   const sent = previous.then(async earlierSaved => {
     if (earlierSaved) {
       try {
-        const reply = await requestForOwnedSession<{ status?: string }>(
-          request.sessionId,
-          <R>(...args: Parameters<typeof gateway.request>) => gateway.request<R>(...args),
-          'clarify.lock',
-          { answer, question_id: question.qid, request_id: request.requestId }
-        )
+        const reply = last
+          ? await finalizeClarify(gateway, request, finalAnswers)
+          : await requestForOwnedSession<{ status?: string }>(
+              request.sessionId,
+              <R>(...args: Parameters<Gateway['request']>) => gateway.request<R>(...args),
+              'clarify.lock',
+              { answer, question_id: question.qid, request_id: request.requestId }
+            )
 
         if (reply.status === 'expired') {
           // The wait already ended; the tool's own result says how.
           forgetSettledClarify(request.requestId)
-        } else if (last) {
-          // The last lock resolved the batch server-side, so no response frame is owed.
-          forgetServerRequest(request.requestId)
         }
 
         return true
@@ -225,7 +506,9 @@ function lockTypedAnswer(request: ClarifyRequest, text: string): null | Promise<
     }
 
     forgetSettledClarify(request.requestId)
-    rollBackTypedAnswer(request, lockedAnswers, question.qid, answer)
+    // A failed final run brings the card back with the edits it carried (the card that staged them is
+    // gone), so a retry sends them again rather than the older locks.
+    rollBackTypedAnswer(request, last ? finalAnswers : lockedAnswers, question.qid, answer)
 
     return false
   })

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
-import type { CronJob } from '@/hermes-mirror/hermes'
+import type { CronJob } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 
 import type { AgentSettingsOwner } from '../agent-settings/data'

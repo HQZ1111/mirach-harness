@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
 import type { ProfileScope } from '@/hermes-mirror/api/client'
-import { getActionStatus, getStatus, hermesApi, restartGateway } from '@/hermes-mirror/hermes'
+import { getActionStatus, getStatus, hermesApi, restartGateway } from '@/hermes-shim/hermes'
 import { translateNow } from '@/hermes-mirror/i18n'
 import { sharedGatewayProfiles } from '@/hermes-mirror/lib/shared-gateway-restart'
 import { isSignedOutStatus } from '@/hermes-mirror/lib/signed-out-status'
@@ -10,11 +10,11 @@ import {
   agentPluginRestartTarget,
   clearAgentPluginRestartAfterGatewayRestart
 } from '@/hermes-mirror/store/agent-plugin-restart'
-import { confirm, type ConfirmRequest } from '@/hermes-shim/store/confirm'
+import { confirm, type ConfirmRequest } from '@/hermes-mirror/store/confirm'
 import { $connectionsRegistry } from '@/hermes-mirror/store/connection-registry-state'
-import { $activeConnectionId } from '@/hermes-shim/store/connections'
+import { $activeConnectionId } from '@/hermes-mirror/store/connections'
 import { reconnectGateway } from '@/hermes-mirror/store/gateway-reconnect'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 import type { ActionResponse } from '@/hermes-mirror/types/hermes'
 
 import { connectionTargetKey } from '@/hermes-mirror/electron/connection-target'

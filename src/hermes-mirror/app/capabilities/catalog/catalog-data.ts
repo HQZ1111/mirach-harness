@@ -1,8 +1,8 @@
 import { skillCatalogInstallIdentifier } from '@hermes/shared'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-import { CATALOG_ORIGIN } from '@/hermes-shim/lib/plugin-catalog'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
+import { CATALOG_ORIGIN } from '@/hermes-mirror/lib/plugin-catalog'
+import { queryClient } from '@/hermes-shim/lib/query-client'
 
 import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
 

@@ -7,7 +7,7 @@
 
 import { isHermesCloudUrl } from '@hermes/shared'
 
-import { isBrowserHostedDesktop } from '@/lib/platform'
+import { isBrowserHostedDesktop } from '@/hermes-mirror/lib/platform'
 
 export function servedByHermesCloud(): boolean {
   return typeof window !== 'undefined' && isBrowserHostedDesktop() && isHermesCloudUrl(window.location.origin)

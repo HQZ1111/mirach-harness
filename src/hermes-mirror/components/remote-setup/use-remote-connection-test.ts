@@ -2,7 +2,7 @@ import { type RefObject, useRef, useState } from 'react'
 
 import type { DesktopConnectionConfigInput, DesktopConnectionProbeResult } from '@/hermes-mirror/global'
 import { useI18n } from '@/hermes-mirror/i18n'
-import type { NotificationInput } from '@/hermes-mirror/store/notifications'
+import type { NotificationInput } from '@/hermes-shim/store/notifications'
 
 import type { RemoteSetupHost } from './use-remote-setup'
 

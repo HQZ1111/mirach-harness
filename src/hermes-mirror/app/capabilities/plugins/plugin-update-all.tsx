@@ -6,7 +6,7 @@ import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { Loader2, RefreshCw } from '@/hermes-shim/lib/icons'
 import { checkAgentPlugins } from '@/hermes-mirror/store/agent-plugins'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 import {
   $pluginAutoUpdate,
   $pluginUpdateAllRunning,

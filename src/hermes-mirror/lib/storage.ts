@@ -17,9 +17,21 @@ export interface PersistenceEvent {
 // A write's or removal's value before it, beside the event rather than in it
 // so every observer keeps the event shape it matches on.
 const previousValues = new WeakMap<PersistenceEvent, null | string>()
+
+/** The stored value a write or removal replaced (undefined for a read). */
+export const previousValueOf = (event: PersistenceEvent) => previousValues.get(event)
+
 type PersistenceListener = (event: PersistenceEvent) => void
 
 const persistenceListeners = new Set<PersistenceListener>()
+
+/** Observe every persisted get/set (e.g. pipe into telemetry/sync). */
+export function onPersistenceEvent(listener: PersistenceListener): () => void {
+  persistenceListeners.add(listener)
+
+  return () => void persistenceListeners.delete(listener)
+}
+
 function emitPersistence(event: PersistenceEvent) {
   for (const listener of persistenceListeners) {
     listener(event)
@@ -235,4 +247,12 @@ export function persistStringRecord(key: string, value: Record<string, string>, 
 
 export function arraysEqual(left: string[], right: string[]) {
   return left.length === right.length && left.every((item, index) => item === right[index])
+}
+
+export function insertUniqueId(ids: string[], id: string, index: number) {
+  const next = ids.filter(item => item !== id)
+  const boundedIndex = Math.min(Math.max(index, 0), next.length)
+  next.splice(boundedIndex, 0, id)
+
+  return next
 }

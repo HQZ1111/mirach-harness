@@ -1,8 +1,8 @@
 import type { VariantProps } from 'class-variance-authority'
 import type { ReactNode } from 'react'
 
-import { Codicon } from './codicon'
-import { cn } from '@/lib/utils'
+import { Codicon } from '@/hermes-mirror/components/ui/codicon'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 import type { buttonVariants } from './button'
 import { Button } from './button'

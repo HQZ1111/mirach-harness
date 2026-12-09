@@ -5,7 +5,7 @@ import { PathText } from '@/hermes-mirror/components/ui/path-text'
 import { PixelIcon } from '@/hermes-mirror/components/ui/pixel-icon'
 import { ExternalLink, hostPathLabel, urlSlugTitleLabel, useLinkTitle } from '@/hermes-mirror/lib/external-link'
 import { resolveMediaDisplaySrc } from '@/hermes-mirror/lib/media'
-import { fmtDayTime } from '@/hermes-mirror/lib/time'
+import { fmtDayTime } from '@/hermes-shim/lib/time'
 
 import { type ArtifactFilter, type ArtifactRecord, paginationItems } from '../artifacts/artifact-utils'
 import type { IndexedChat } from '../artifacts/item-index-snapshot'

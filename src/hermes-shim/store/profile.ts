@@ -44,3 +44,85 @@ export const $profileScope = atom<string>('default')
 /** 上游「全部 profile」的哨兵值。宿主的 `$profileScope` 永不为它，
  *  但镜像来的比较表达式需要这个常量存在（否则 tsc 报未导出）。 */
 export const ALL_PROFILES = 'all'
+
+/* ── 上游 profile 存储的宿主投影（对齐 2026-12-09）───────────────────────
+ * 上游把这些原语做成 `/api/profiles` 的客户端；宿主里「agent / profile」
+ * 就是机器人（bot = 具名 profile home），所以列表从 botsStore 投影，
+ * 预热/新会话走宿主 IPC。只补镜像新代码需要的名字，不发明行为。 */
+import type { ProfileInfo } from '@/hermes-mirror/types/hermes'
+import { invoke } from '@tauri-apps/api/core'
+import { botsStore } from '@/components/panes/hub/bots-store'
+import { switchProfileBridge } from '@/components/panes/session-manage/active-profile-bridge'
+
+/** 具名 profile 名册（`default` 不列——本体由常量表示）。 */
+export const $profiles = computed<ProfileInfo[]>($profileScope, () => {
+  const bots = botsStore.getState().bots
+  return bots.map((bot) => ({ name: bot.name, display_name: bot.displayName ?? bot.name }) as ProfileInfo)
+})
+
+/** 上游「下一次转场目标」（列头/侧栏的过渡态）；宿主没有档位动画，保留即可。 */
+export const $gatewaySwapTarget = atom<null | string>(null)
+
+/** 水合期间要保持的 profile（上游 agent-settings 的加载闸）。 */
+export const $hydrationSyncProfile = atom<null | string>(null)
+
+/** 预热一个 profile 的 home（宿主对偶 = `pi_profile_ensure`）。 */
+export async function prewarmProfileBackend(profile: null | string | undefined): Promise<void> {
+  const name = normalizeProfileKey(profile)
+  if (name === 'default') return
+  await invoke('pi_profile_ensure', { name })
+}
+
+export const ensureGatewayProfile = prewarmProfileBackend
+
+/** agent = 该 bot 的 profile。 */
+export async function ensureGatewayAgent(agentId: null | string | undefined): Promise<void> {
+  await prewarmProfileBackend(agentId)
+}
+
+/** 在某 profile 里开新会话（cwd 由调用方给；宿主 pi_new_session 落该 home）。 */
+export async function newSessionInProfile(profile: null | string, cwd?: string): Promise<void> {
+  await prewarmProfileBackend(profile)
+  await invoke('pi_new_session', cwd ? { cwd } : {})
+}
+
+export async function newSessionInAgent(agentId: null | string, cwd?: string): Promise<void> {
+  await newSessionInProfile(agentId, cwd)
+}
+
+/** 切档：宿主走 active-profile-bridge（runtime 注册的显式切换器）。 */
+export function selectProfile(profile: string): void {
+  void switchProfileBridge(profile === 'default' ? null : profile)
+}
+
+export function setActiveProfile(profile: string): void {
+  void switchProfileBridge(profile === 'default' ? null : profile)
+}
+
+export function refreshProfiles(): Promise<ProfileInfo[]> {
+  return Promise.resolve($profiles.get())
+}
+
+/** 上游侧栏「全部配置档案」开关（宿主对偶在 sidebar-view，这里只留签名）。
+ *  真正的过滤由宿主侧栏自己做；镜像页只读。 */
+export const $showAllProfiles = atom<boolean>(false)
+export function setShowAllProfiles(value: boolean): void {
+  $showAllProfiles.set(value)
+}
+
+/* 上游实现里的通用字符串/排序工具：镜像 profile 已同步上游，直接转出。 */
+export {
+  $profileColors,
+  $profileCreateRequest,
+  $profileOrder,
+  defaultAgentDisplayName,
+  messagingTotalsKey,
+  prewarmProfilePick,
+  profileLabel,
+  refreshActiveProfile,
+  requestFreshSession,
+  setProfileColor,
+  setProfileOrder,
+  sidebarProfileForScope,
+  sortByProfileOrder,
+} from '@/hermes-mirror/store/profile'

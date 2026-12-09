@@ -11,7 +11,7 @@ import {
   PORTAL_AVATAR_GRID,
   resolvePortalAgentAvatar
 } from '@/hermes-mirror/store/portal-agent-avatar'
-import { $profileColors } from '@/hermes-mirror/store/profile'
+import { $profileColors } from '@/hermes-shim/store/profile'
 
 export interface AgentOrbProps {
   /** Agent/profile name used to resolve stored artwork, invert flag, and mask color. */

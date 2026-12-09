@@ -1,6 +1,6 @@
 import { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { readableError } from '@/hermes-mirror/store/notifications'
+import { readableError } from '@/hermes-shim/store/notifications'
 
 import { accountName, pickAccount } from './data/join'
 import type { WriteOutcome } from './data/mutations'

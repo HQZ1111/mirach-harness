@@ -20,10 +20,10 @@ import {
 } from '@/hermes-mirror/lib/connection-display'
 import { triggerHaptic } from '@/hermes-shim/lib/haptics'
 import { Globe, Loader2, Plus, RefreshCw, SearchIcon } from '@/hermes-shim/lib/icons'
-import { confirm } from '@/hermes-shim/store/confirm'
-import { $activeConnectionId, setConnectionsRegistry } from '@/hermes-shim/store/connections'
+import { confirm } from '@/hermes-mirror/store/confirm'
+import { $activeConnectionId, setConnectionsRegistry } from '@/hermes-mirror/store/connections'
 import { refreshFleetRoster } from '@/hermes-mirror/store/fleet-roster'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 
 import { connectionTargetKey } from '@/hermes-mirror/electron/connection-target'

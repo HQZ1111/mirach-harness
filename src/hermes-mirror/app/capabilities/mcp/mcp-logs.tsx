@@ -1,9 +1,9 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import { getLogs } from '@/hermes-mirror/hermes'
-import { startCompletionPoll } from '@/hermes-shim/lib/completion-poll'
-import { $activeGatewayProfile } from '@/hermes-mirror/store/profile'
+import { getLogs } from '@/hermes-shim/hermes'
+import { startCompletionPoll } from '@/hermes-mirror/lib/completion-poll'
+import { $activeGatewayProfile } from '@/hermes-shim/store/profile'
 
 import { useSettingsOwner } from '../../settings/profile-scope'
 

@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 
-import { getSession } from '@/hermes-mirror/hermes'
+import { getSession } from '@/hermes-shim/hermes'
 import { parseSessionRefValue, sessionRefCacheKey, sessionRefFallbackLabel } from '@/hermes-mirror/lib/session-refs'
 import { $sessions, sessionMatchesStoredId } from '@/hermes-mirror/store/session'
 import type { SessionInfo } from '@/hermes-mirror/types/hermes'

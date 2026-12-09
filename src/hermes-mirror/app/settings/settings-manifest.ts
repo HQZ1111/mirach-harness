@@ -6,7 +6,7 @@ import { isBrowserHostedDesktop } from '@/hermes-mirror/lib/platform'
 import { NATIVE_NOTIFICATION_KINDS } from '@/hermes-mirror/store/native-notifications'
 import { canUseQuickEntry } from '@/hermes-mirror/store/quick-entry'
 import { $portalShell, PORTAL_SHELL_RELEASE_ENABLED } from '@/hermes-mirror/store/shell-variant'
-import { TRANSLUCENCY_SUPPORTED } from '@/hermes-shim/store/translucency'
+import { TRANSLUCENCY_SUPPORTED } from '@/hermes-mirror/store/translucency'
 
 import { appearanceAdvancedCopy, type AppearanceAdvancedCopy } from './appearance-advanced-copy'
 import { appearanceOverviewCopy } from './appearance-overview-copy'

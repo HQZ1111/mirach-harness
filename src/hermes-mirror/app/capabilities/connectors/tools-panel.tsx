@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { isToolEnabled } from '@/hermes-mirror/lib/mcp-tool-filter'
 
 import { okProbe } from '../mcp/mcp-status'

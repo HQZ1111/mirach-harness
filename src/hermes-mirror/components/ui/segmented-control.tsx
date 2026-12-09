@@ -1,5 +1,5 @@
-import type { IconComponent } from '@/lib/icons'
-import { cn } from '@/lib/utils'
+import type { IconComponent } from '@/hermes-shim/lib/icons'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 export interface SegmentedControlOption<T extends string> {
   id: T
@@ -40,6 +40,7 @@ export function SegmentedControl<T extends string>({
         disabled && 'opacity-50',
         className
       )}
+      data-slot="segmented-control"
     >
       {options.map(({ id, label, icon: Icon }) => {
         const active = value === id

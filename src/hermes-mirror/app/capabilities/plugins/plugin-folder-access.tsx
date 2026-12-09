@@ -6,8 +6,8 @@ import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { PLUGIN_FOLDER_GRANTS_KEY } from '@/hermes-mirror/contrib/plugin-files'
 import type { PluginRecord } from '@/hermes-mirror/contrib/plugins-store'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { queryClient } from '@/hermes-shim/lib/query-client'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 
 interface PluginFolderAccessProps {
   /** The package's desktop half; a package without one has no grants. */

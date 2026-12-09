@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-import type { CronJob } from '@/hermes-mirror/hermes'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import type { CronJob } from '@/hermes-shim/hermes'
+import { notifyError } from '@/hermes-shim/store/notifications'
 
 import {
   $heldRoutine,

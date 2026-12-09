@@ -6,7 +6,7 @@ import { Input } from '@/hermes-mirror/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/hermes-mirror/components/ui/popover'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { isSubmitEnter } from '@/hermes-mirror/lib/ime'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 // cmdk highlights its first row whenever nothing is selected, which would make
 // Enter swap free text for that row. A value no row carries keeps the list

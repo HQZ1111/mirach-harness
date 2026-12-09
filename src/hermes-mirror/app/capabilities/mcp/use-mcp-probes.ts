@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
-import { type ProfileScope, testMcpServer } from '@/hermes-mirror/hermes'
+import { type ProfileScope, testMcpServer } from '@/hermes-shim/hermes'
 import { freshProbe, probeCache, probeKey, serverFingerprint } from '@/hermes-mirror/lib/mcp-probe-cache'
 import { type McpServerEntry, type McpServers, serverEnabled } from '@/hermes-mirror/lib/mcp-servers'
 import { countEnabledTools } from '@/hermes-mirror/lib/mcp-tool-filter'

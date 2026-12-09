@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { cn } from '@/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 /** Block wheel until ⌘/Ctrl so map embeds don't hijack transcript scroll. */
 export function ScrollGate() {

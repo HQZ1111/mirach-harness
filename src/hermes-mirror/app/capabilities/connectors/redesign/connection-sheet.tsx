@@ -4,10 +4,10 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Sheet, SheetContent } from '@/hermes-mirror/components/ui/sheet'
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { useRootAttribute } from '@/hermes-mirror/lib/root-attribute'
-import { notify, readableError } from '@/hermes-mirror/store/notifications'
+import { notify, readableError } from '@/hermes-shim/store/notifications'
 
 import type { McpServersController } from '../../mcp/use-mcp-servers'
 import { $accountOperations, accountOperationFor } from '../data/account-operations'

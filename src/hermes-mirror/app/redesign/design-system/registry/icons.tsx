@@ -10,7 +10,7 @@ import { ProfileGlyph } from '@/hermes-mirror/components/ui/profile-glyph'
 import { ToolIcon } from '@/hermes-mirror/components/ui/tool-icon'
 import { PIXEL_ICONS, type PixelIconName } from '@/hermes-mirror/lib/pixel-icon-registry'
 import { PORTAL_AGENT_MASKS } from '@/hermes-mirror/lib/portal-profile-color'
-import { profileColor } from '@/lib/profile-color'
+import { profileColor } from '@/hermes-mirror/lib/profile-color'
 
 import type { GalleryEntry } from './types'
 

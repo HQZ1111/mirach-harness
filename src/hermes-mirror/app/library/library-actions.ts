@@ -4,7 +4,7 @@ import { type ArtifactRecord, openArtifactRecord } from '@/hermes-mirror/app/art
 import type { IndexedChat } from '@/hermes-mirror/app/artifacts/item-index-snapshot'
 import { translateNow } from '@/hermes-mirror/i18n'
 import { downloadGatewayFileWithFeedback, isArtifactFilePath } from '@/hermes-mirror/lib/media'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { notifyError } from '@/hermes-shim/store/notifications'
 import { setSessionOwnerHint } from '@/hermes-mirror/store/session'
 
 import { openSessionFromPicker } from '../open-session'

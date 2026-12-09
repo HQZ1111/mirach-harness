@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { SearchField } from '@/hermes-mirror/components/ui/search-field'
 import { Skeleton } from '@/hermes-mirror/components/ui/skeleton'
-import type { CronJob } from '@/hermes-mirror/hermes'
+import type { CronJob } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 
 import { PageCard, PageSection } from '../redesign/page-section'

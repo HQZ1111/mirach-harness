@@ -1,13 +1,13 @@
 import { foldPersonalityName } from '@/hermes-mirror/lib/personalities'
-import { asText, normalize } from '@/hermes-shim/lib/text'
-import { localShowReasoning } from '@/hermes-shim/store/reasoning-disclosure'
-import type { ConfigFieldSchema, HermesConfigRecord, ToolsetInfo } from '@/hermes-mirror/types/hermes'
+import { asText, normalize } from '@/hermes-mirror/lib/text'
+import { localShowReasoning } from '@/hermes-mirror/store/reasoning-disclosure'
+import type { ConfigFieldSchema, HermesConfig, HermesConfigRecord, ToolsetInfo } from '@/hermes-mirror/types/hermes'
 
-import { BUILTIN_PERSONALITIES, ENUM_OPTIONS } from './constants'
+import { BUILTIN_PERSONALITIES, ENUM_OPTIONS, PROVIDER_GROUPS, SECTIONS } from './constants'
 
 // Canonical implementations live in @/lib/text; re-exported here so the many
 // settings/capabilities call sites keep their import path.
-export { asText, includesQuery, prettyName } from '@/hermes-shim/lib/text'
+export { asText, includesQuery, prettyName } from '@/hermes-mirror/lib/text'
 
 /** Strip leading emoji from toolset titles (CLI registry prefixes labels with icons). */
 export const stripToolsetLabel = (label: string): string =>
@@ -18,9 +18,52 @@ export const toolsetDisplayLabel = (toolset: Pick<ToolsetInfo, 'label' | 'name'>
 
 export const toolNames = (t: ToolsetInfo) => (Array.isArray(t.tools) ? t.tools.map(asText).filter(Boolean) : [])
 
+export const withoutKey = <T>(record: Record<string, T>, key: string) => {
+  const next = { ...record }
+  delete next[key]
 
+  return next
+}
 
+export const redactedValue = (v: string) => (v.length <= 8 ? '••••' : `${v.slice(0, 4)}...${v.slice(-4)}`)
 
+// The backend wraps stored-key previews in a write-guard sentinel
+// (hermes_cli/web_routers/_common.redacted_credential_preview): show the inner
+// preview, and a plain mask for the label-less forms.
+export const credentialPreview = (value: null | string | undefined): null | string => {
+  if (!value?.startsWith('«redacted')) {
+    return value || null
+  }
+
+  const inner = /^«redacted:(.+)»$/.exec(value)?.[1]?.trim()
+
+  return inner || '••••••••'
+}
+
+// Longest-prefix match so a more specific group like ``MINIMAX_CN_`` is
+// chosen over its shorter parent ``MINIMAX_``. Falls back to the bucket
+// "Other" used by the Keys settings view for un-grouped env vars.
+export const providerGroup = (key: string) => {
+  let best: (typeof PROVIDER_GROUPS)[number] | undefined
+
+  for (const candidate of PROVIDER_GROUPS) {
+    if (!key.startsWith(candidate.prefix)) {
+      continue
+    }
+
+    if (!best || candidate.prefix.length > best.prefix.length) {
+      best = candidate
+    }
+  }
+
+  return best?.name ?? 'Other'
+}
+
+export const providerMeta = (name: string) =>
+  PROVIDER_GROUPS.find(g => g.name === name && (g.description || g.docsUrl)) ??
+  PROVIDER_GROUPS.find(g => g.name === name)
+
+export const providerPriority = (name: string) => providerMeta(name)?.priority ?? 99
 
 const POLLUTING_PATH_PARTS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -106,6 +149,54 @@ export function diffConfig(base: HermesConfigRecord, next: HermesConfigRecord): 
   return patch
 }
 
+/**
+ * True when an edit clears the entire "Enabled Toolsets" list — i.e. the
+ * previous config had a non-empty toolsets array and the next one is an
+ * explicit empty array.
+ *
+ * A *missing* toolsets key is deliberately NOT a clear: `PUT /api/config`
+ * deep-merges the override onto the stored config (`_deep_merge` preserves base
+ * keys absent from the override), so an import that omits `toolsets` leaves the
+ * existing toolsets intact. Prompting there would warn about a wipe that never
+ * happens. Only an explicit `[]` actually empties the list.
+ *
+ * Clearing every toolset silently disables memory, terminal, web search,
+ * delegation, and most tools, and config auto-saves with no undo, so callers
+ * use this to confirm the destructive transition before applying it. Any edit
+ * that keeps at least one toolset — or that never had one — returns false.
+ */
+export function clearsEnabledToolsets(prev: HermesConfigRecord, next: HermesConfigRecord): boolean {
+  const prevToolsets = getNested(prev, 'toolsets')
+  const nextToolsets = getNested(next, 'toolsets')
+  const hadToolsets = Array.isArray(prevToolsets) && prevToolsets.length > 0
+  const clearsToolsets = Array.isArray(nextToolsets) && nextToolsets.length === 0
+
+  return hadToolsets && clearsToolsets
+}
+
+// Voice renders only fields for the selected TTS/STT provider. Search and the
+// page share this rule so every indexed field can actually mount when opened.
+export function voiceFieldVisible(key: string, config: HermesConfigRecord): boolean {
+  const match = /^(tts|stt)\.([^.]+)\./.exec(key)
+
+  if (!match) {
+    return true
+  }
+
+  const [, domain, provider] = match
+
+  if (domain === 'stt' && !getNested(config, 'stt.enabled')) {
+    return false
+  }
+
+  const selected = String(getNested(config, `${domain}.provider`) ?? '')
+  // Backend defaults when the key is unset: TTS → edge, STT → local.
+  // An empty string used to hide every nested model field.
+  const fallback = domain === 'tts' ? 'edge' : 'local'
+
+  return provider === (selected || fallback)
+}
+
 export function inferFieldSchema(value: unknown): ConfigFieldSchema {
   if (typeof value === 'boolean') {
     return { type: 'boolean' }
@@ -121,6 +212,25 @@ export function inferFieldSchema(value: unknown): ConfigFieldSchema {
 
   return { type: 'string' }
 }
+
+// Backend schema omits some declared keys; config presence is the availability signal.
+export function sectionFieldEntries(
+  schema: Record<string, ConfigFieldSchema>,
+  config: HermesConfigRecord
+): Map<string, [string, ConfigFieldSchema][]> {
+  return new Map(
+    SECTIONS.map(s => [
+      s.id,
+      s.keys.flatMap(k => {
+        const value = getNested(config, k)
+        const field = schema[k] ?? (value === undefined ? undefined : inferFieldSchema(value))
+
+        return field ? [[k, field] as [string, ConfigFieldSchema]] : []
+      })
+    ])
+  )
+}
+
 export function setNested(obj: HermesConfigRecord, path: string, value: unknown): HermesConfigRecord {
   const clone = structuredClone(obj)
   const parts = configPathParts(path)
@@ -146,7 +256,33 @@ export function setNested(obj: HermesConfigRecord, path: string, value: unknown)
 
   return clone
 }
+
+// Reasoning Blocks edits what local surfaces show, and they read the local key a local
+// `/reasoning show|hide` saves (`display.platforms.cli.show_reasoning`) before the global one.
+// The schema has no entry for that per-platform key, so the field stays on the global key and
+// shows the local value, and a change writes both.
+const LOCAL_SHOW_REASONING = 'display.platforms.cli.show_reasoning'
+
+/** The value a Settings field shows. A quoted Reasoning Blocks value reads as the gateway's `_norm_bool`. */
+export function configFieldValue(config: HermesConfigRecord, key: string): unknown {
+  if (key !== 'display.show_reasoning') {
+    return getNested(config, key)
+  }
+
+  const value = localShowReasoning((config as HermesConfig).display)
+
+  return typeof value === 'string' ? GATEWAY_TRUTHY.has(value.trim().toLowerCase()) : value
+}
+
 const GATEWAY_TRUTHY = new Set(['true', '1', 'yes', 'on', 'raw', 'verbose'])
+
+/** The config after a Settings field edit. */
+export function setConfigField(config: HermesConfigRecord, key: string, value: unknown): HermesConfigRecord {
+  const next = setNested(config, key, value)
+
+  return key === 'display.show_reasoning' ? setNested(next, LOCAL_SHOW_REASONING, value) : next
+}
+
 function personalityOptions(config: HermesConfigRecord): string[] {
   // The Python runtime (`hermes_cli.personality.available_personalities`) honours both
   // the root-level `personalities` block and `agent.personalities` (agent wins on a name
@@ -312,4 +448,14 @@ export function enumOptionsFor(
   const current = asText(value)
 
   return current && !opts.includes(current) ? [...opts, current] : opts
+}
+
+// Built-in memory (MEMORY.md/USER.md) is controlled by memory_enabled, not
+// memory.provider — only a real external plugin name gets provider-shaped
+// affordances (config panel, OAuth connect). See #49513. Mirrors
+// CORE_MEMORY_PROVIDER_SENTINELS in agent/memory_provider.py.
+const CORE_MEMORY_PROVIDER_SENTINELS = new Set(['', 'default', 'builtin', 'built-in', 'none'])
+
+export function isExternalMemoryProvider(value: unknown): value is string {
+  return typeof value === 'string' && !CORE_MEMORY_PROVIDER_SENTINELS.has(value.trim().toLowerCase())
 }

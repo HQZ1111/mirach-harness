@@ -1,4 +1,4 @@
-import { JSON_RPC_METHOD_NOT_FOUND } from '@hermes/shared'
+import { JSON_RPC_METHOD_NOT_FOUND, JsonRpcGatewayError } from '@hermes/shared'
 
 /** True when a JSON-RPC call failed because the backend predates the method.
  *  The gateway answers -32601 (`tui_gateway/server.py::dispatch`) and the
@@ -68,3 +68,35 @@ export function isOfflineMaintenance(error: unknown): boolean {
   return /(?:^\s*|error:\s*)409:/i.test(message)
 }
 
+/** True when a prompt response raced a backend-side timeout / completion. */
+export function isMissingPendingPromptRequest(error: unknown, key: string): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+
+  return message.toLowerCase().includes(`no pending ${key.toLowerCase()} request`)
+}
+
+/** True when a pre-deferral backend refused a mid-turn model switch (4009).
+ *  Current gateways park the pick and answer `scope: "pending"` instead. */
+export function isBusySessionModelSwitch(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+
+  return /session busy/i.test(message) && /switching models/i.test(message)
+}
+
+interface GatewayRefusalData {
+  detail?: unknown
+}
+
+/** The human reason of a gateway refusal (`gateway/session_controls.py::_refusal_data`), or ''.
+ *  A refusal carries its reason code as the message (`mcp_servers_unavailable`) and what blocked it
+ *  as `data.detail` (`did not connect: <server>`); a toast built from the message alone drops it. */
+export function gatewayRefusalDetail(error: unknown): string {
+  if (!(error instanceof JsonRpcGatewayError)) {
+    return ''
+  }
+
+  // SAFETY: `error.data` is the gateway's own refusal data; an absent or non-string detail reads as empty.
+  const detail = ((error.data ?? {}) as GatewayRefusalData).detail
+
+  return typeof detail === 'string' ? detail : ''
+}

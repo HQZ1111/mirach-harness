@@ -6,7 +6,7 @@ import { LogTail } from '@/hermes-mirror/components/chat/log-tail'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { TextTab } from '@/hermes-mirror/components/ui/text-tab'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { notifyError } from '@/hermes-shim/store/notifications'
 
 import { DetailPane } from '../../master-detail'
 

@@ -5,7 +5,7 @@ import * as React from 'react'
 
 import { usePopoverPortalContainer } from '@/hermes-mirror/components/ui/dialog-portal-context'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { type InputModality, lastInputModality } from '@/lib/input-modality'
+import { type InputModality, lastInputModality } from '@/hermes-mirror/lib/input-modality'
 import { useKeybindHint } from '@/hermes-mirror/lib/keybinds/use-keybind-hint'
 import { cn } from '@/hermes-mirror/lib/utils'
 

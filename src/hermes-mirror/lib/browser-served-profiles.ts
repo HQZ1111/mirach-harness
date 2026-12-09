@@ -1,5 +1,6 @@
-import type { MirachApiRequest } from '@/hermes-mirror/global'
-import { browserLaunchProfileOrDefault } from '@/lib/platform'
+import type { HermesApiRequest } from '@/hermes-mirror/global'
+import { browserLaunchProfileOrDefault } from '@/hermes-mirror/lib/platform'
+import { shellCopy } from '@/hermes-mirror/lib/shell-copy'
 import { isSignedOutStatus } from '@/hermes-mirror/lib/signed-out-status'
 
 // The multiplexer applies a park, unpark or standalone change on its 30 s profile rescan, and none
@@ -8,7 +9,7 @@ const SERVED_SET_TTL_MS = 30_000
 // An inventory read waits at most this long for the set, then answers with the set it already has.
 // A pick's refresh of the set is capped at the same 5 s, well under the store's 20 s budget for a
 // dial's URL, so a profile that stays unserved is still refused and parked rather than timed out.
-const SERVED_SET_READ_TIMEOUT_MS = 5_000
+export const SERVED_SET_READ_TIMEOUT_MS = 5_000
 
 const profileKey = (profile?: null | string) => profile?.trim() || 'default'
 
@@ -19,7 +20,12 @@ const profileKey = (profile?: null | string) => profile?.trim() || 'default'
  */
 export class UnservedProfileError extends Error {
   constructor(readonly profile: string) {
-    super(`This gateway does not serve profile "${profile}", so this tab cannot open it.`)
+    super(
+      shellCopy({
+        classic: `This gateway does not serve profile "${profile}", so this tab cannot open it.`,
+        redesign: `This machine does not serve agent "${profile}", so this tab cannot open it.`
+      })
+    )
     this.name = 'UnservedProfileError'
   }
 }
@@ -37,8 +43,8 @@ export class UnservedProfileError extends Error {
  * `ownProfile` names the profile the gateway runs as: this tab's launch profile on the serving
  * gateway, the active one a relayed gateway reports (browser-saved-connections.ts).
  */
-function createServedProfiles(
-  api: <T>(request: MirachApiRequest) => Promise<T>,
+export function createServedProfiles(
+  api: <T>(request: HermesApiRequest) => Promise<T>,
   ownProfile: () => null | Promise<null | string | undefined> | string = browserLaunchProfileOrDefault
 ) {
   let served: null | Set<string> = null

@@ -1,4 +1,4 @@
-import { type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
+import { type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
 import { activeGatewayConnectionId } from '@/hermes-mirror/store/gateway'
 
 import { CAPABILITIES_ROUTE } from '../../../routes'

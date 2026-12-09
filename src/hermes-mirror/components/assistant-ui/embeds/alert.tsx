@@ -1,7 +1,7 @@
 import { cloneElement, isValidElement, type ReactNode } from 'react'
 
-import { AlertCircle, AlertTriangle, type IconComponent, Info, Zap } from '@/lib/icons'
-import { cn } from '@/lib/utils'
+import { AlertCircle, AlertTriangle, type IconComponent, Info, Zap } from '@/hermes-shim/lib/icons'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 export type AlertType = 'caution' | 'important' | 'note' | 'tip' | 'warning'
 

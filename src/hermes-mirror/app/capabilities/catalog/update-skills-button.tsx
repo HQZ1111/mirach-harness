@@ -1,9 +1,9 @@
 import { Button } from '@/hermes-mirror/components/ui/button'
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { useStoreSelector } from '@/hermes-shim/lib/use-session-slice'
-import { $hubActions, UPDATE_ALL_KEY, updateHubSkills } from '@/hermes-shim/store/hub-actions'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { useStoreSelector } from '@/hermes-mirror/lib/use-session-slice'
+import { $hubActions, UPDATE_ALL_KEY, updateHubSkills } from '@/hermes-mirror/store/hub-actions'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 
 export function UpdateSkillsButton({ profile }: { profile?: ProfileScope }) {
   const { t } = useI18n()

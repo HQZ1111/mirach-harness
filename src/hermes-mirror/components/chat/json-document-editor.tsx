@@ -6,7 +6,7 @@ import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 // Kept a string (not a shared CSS utility): the `size-5` prefix lets
 // tailwind-merge override <Button size="icon">'s larger built-in size.

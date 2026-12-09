@@ -122,6 +122,10 @@ export interface MirachApiRequest {
  *  absence is a real state (this host does not implement the Electron main), and
  *  every copied call site guards with `?.`. */
 export interface HermesDesktopBridge {
+    /** 兜底：上游 main 新增的成员宿主 bridge.ts 还没实现（本进程没有 Electron
+     *  主进程），复制回来的调用点都用 `?.` 守卫，缺成员 = 静默。具名成员仍按
+     *  真实签名走类型检查。 */
+    [key: string]: any;
     api: <T>(request: MirachApiRequest) => Promise<T>;
     /**
      * 首次安装（bootstrap）事件面 —— 应用内安装浮层（hermes

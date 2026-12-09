@@ -12,7 +12,7 @@ import {
 } from '@/hermes-mirror/components/ui/command'
 import { controlVariants } from '@/hermes-mirror/components/ui/control'
 import { Popover, PopoverContent, PopoverTrigger } from '@/hermes-mirror/components/ui/popover'
-import { cn } from '@/hermes-shim/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 /**
  * cmdk filter score for one option. Case-insensitive substring match, with

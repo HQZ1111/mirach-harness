@@ -2,7 +2,7 @@ import { compactNumber } from '@hermes/shared'
 import { useNavigate } from 'react-router'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
-import { type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
+import { type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 import type { ToolsetInfo } from '@/hermes-mirror/types/hermes'

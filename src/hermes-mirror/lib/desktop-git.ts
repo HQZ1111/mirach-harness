@@ -8,7 +8,7 @@ import type {
   HermesReviewList,
   HermesReviewShipInfo
 } from '@/hermes-mirror/global'
-import { hermesApi } from '@/hermes-mirror/hermes'
+import { hermesApi } from '@/hermes-shim/hermes'
 
 import { desktopFsProfile, isDesktopFsRemoteMode } from './desktop-fs'
 

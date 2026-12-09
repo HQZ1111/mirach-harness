@@ -1,12 +1,12 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import type { CronJob, CronOwnerScope } from '@/hermes-mirror/hermes'
+import type { CronJob, CronOwnerScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { $cronJobs, getCronJobsSnapshotScope, invalidateCronJobsRequests } from '@/hermes-mirror/store/cron'
 import { activeGatewayConnectionId } from '@/hermes-mirror/store/gateway'
-import { notifyError } from '@/hermes-mirror/store/notifications'
-import { $sessionListProfileScope, sidebarProfileForScope } from '@/hermes-mirror/store/profile'
+import { notifyError } from '@/hermes-shim/store/notifications'
+import { $sessionListProfileScope, sidebarProfileForScope } from '@/hermes-shim/store/profile'
 
 import { cronRequestScope, mutateAndRefreshCronJobs, refreshCronJobs } from '../cron/cron-actions'
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'

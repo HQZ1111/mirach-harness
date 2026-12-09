@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 
 import { comboTokens } from '@/hermes-mirror/lib/keybinds/combo'
-import { cn } from '@/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
 const COMPACT_KEY = /^[\p{L}\p{N}⌘⌥⇧⌃↵⇥⌫↑↓←→@/?]$/u
 
@@ -75,4 +75,34 @@ function Kbd({ children, className, size, variant, ...props }: KbdProps) {
     </kbd>
   )
 }
-export { Kbd, kbdVariants }
+
+interface KbdGroupProps extends Omit<React.ComponentProps<'span'>, 'children'>, VariantProps<typeof kbdVariants> {
+  keys: string[]
+}
+
+function KbdGroup({ className, keys, size, variant, ...props }: KbdGroupProps) {
+  return (
+    <span
+      aria-label={keys.join(' ')}
+      className={cn('inline-flex shrink-0 items-center gap-1', className)}
+      data-slot="kbd-group"
+      {...props}
+    >
+      {keys.map((key, index) => (
+        <Kbd key={`${key}-${index}`} size={size} variant={variant}>
+          {key}
+        </Kbd>
+      ))}
+    </span>
+  )
+}
+
+interface KbdComboProps extends Omit<KbdGroupProps, 'keys'> {
+  combo: string
+}
+
+function KbdCombo({ combo, ...props }: KbdComboProps) {
+  return <KbdGroup keys={comboTokens(combo)} {...props} />
+}
+
+export { Kbd, KbdCombo, KbdGroup, kbdVariants }

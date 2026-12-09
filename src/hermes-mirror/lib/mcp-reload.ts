@@ -2,8 +2,9 @@ import type { ReloadMcpResult } from '@hermes/shared'
 
 import { translateNow } from '@/hermes-mirror/i18n'
 import { notify } from '@/hermes-shim/store/notifications'
-import { ambientRequestFor } from '@/hermes-shim/store/session-gone-latch'
-import { requestForOwnedSession } from '@/hermes-shim/store/session-states'
+import { ambientRequestFor } from '@/hermes-mirror/store/session-gone-latch'
+import { requestForOwnedSession } from '@/hermes-mirror/store/session-states'
+import { refreshToolMediaOwners } from '@/hermes-mirror/store/tool-media-owners'
 
 /**
  * What `reload.mcp` did for the chat that asked. The gateway decides and commits; Desktop only reads its
@@ -29,6 +30,9 @@ export async function reloadMcp(
     confirm: true,
     session_id: sessionId ?? undefined
   })
+
+  // Reconnected servers can register tools a package's renderer was waiting on.
+  refreshToolMediaOwners()
 
   return {
     deferred: result?.session === 'busy',

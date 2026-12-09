@@ -49,3 +49,6 @@ export function featuredPicks<T>(entries: readonly T[], read: (entry: T) => Feat
 
   return pick === undefined ? [] : [pick]
 }
+
+export const pickFeatured = <T>(entries: readonly T[], read: (entry: T) => FeaturedCandidate, now = Date.now()): T | undefined =>
+  featuredPicks(entries, read, now)[0]

@@ -1,8 +1,8 @@
 'use client'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
-import { useI18n } from '@/i18n'
-import { Loader2 } from '@/lib/icons'
+import { useI18n } from '@/hermes-mirror/i18n'
+import { Loader2 } from '@/hermes-shim/lib/icons'
 
 export function ClarifyConfirmBar({
   canConfirm,

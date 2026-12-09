@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo } from 'react'
 
 import type { ArtifactRecord } from '@/hermes-mirror/app/artifacts/artifact-utils'
 import type { IndexedChat } from '@/hermes-mirror/app/artifacts/item-index-snapshot'
-import { $activeConnectionId } from '@/hermes-shim/store/connections'
+import { $activeConnectionId } from '@/hermes-mirror/store/connections'
 import { $itemIndex, ownerIndex, ownerItems, ownerKeyOf, peekOwnerIndex, refreshItemIndex } from '@/hermes-mirror/store/item-index'
 
 /** An index older than this is checked again when its page opens or the window regains focus. */

@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { getMessagingPlatforms, type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
+import { getMessagingPlatforms, type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
 import { getServers, serverEnabled } from '@/hermes-mirror/lib/mcp-servers'
 import {
   $agentPlugins,

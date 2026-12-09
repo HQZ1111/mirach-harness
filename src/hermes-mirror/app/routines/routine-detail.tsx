@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
-import type { CronJob, SessionInfo } from '@/hermes-mirror/hermes'
+import type { CronJob, SessionInfo } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 
 import { jobIsScriptOnly } from '../cron/cron-job-model'

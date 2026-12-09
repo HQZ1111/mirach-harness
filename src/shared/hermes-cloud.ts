@@ -6,6 +6,10 @@
  */
 
 const HERMES_CLOUD_HOST_SUFFIXES = ['.agents.nousresearch.com', '.agents.staging-nousresearch.com']
+
+/** Why an update target is skipped: the platform updates it. */
+export const HERMES_CLOUD_MANAGED = 'cloud-managed'
+
 export function isHermesCloudUrl(url: null | string | undefined): boolean {
   if (!url) {
     return false

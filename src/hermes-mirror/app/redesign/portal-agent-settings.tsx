@@ -8,7 +8,7 @@ import { Button } from '@/hermes-mirror/components/ui/button'
 import { Codicon } from '@/hermes-mirror/components/ui/codicon'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { defaultAgentDisplayName } from '@/hermes-mirror/store/profile'
+import { defaultAgentDisplayName } from '@/hermes-shim/store/profile'
 import { $selectedStoredSessionId } from '@/hermes-mirror/store/session'
 
 /** The agent a conversation pane belongs to, and the way to its settings. An unresolved existing

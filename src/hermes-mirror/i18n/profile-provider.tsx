@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import { type ReactNode, useEffect } from 'react'
 
 import { $gateway } from '@/hermes-mirror/store/gateway'
-import { $activeGatewayProfile } from '@/hermes-mirror/store/profile'
+import { $activeGatewayProfile } from '@/hermes-shim/store/profile'
 import { $connection, $gatewayState } from '@/hermes-mirror/store/session'
 
 import { syncBackendLocalePacks } from './backend-packs'

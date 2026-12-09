@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Skeleton } from '@/hermes-mirror/components/ui/skeleton'
-import { type CronJob, getCronJobRuns, type SessionInfo } from '@/hermes-mirror/hermes'
+import { type CronJob, getCronJobRuns, type SessionInfo } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { $changeEventsAvailable, $cronChangeTick } from '@/hermes-mirror/store/live-sync'
 

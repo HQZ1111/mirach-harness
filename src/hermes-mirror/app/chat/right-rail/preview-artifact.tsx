@@ -11,7 +11,7 @@ import { artifactDownloadName, type ArtifactKind } from '@/hermes-mirror/lib/art
 import { downloadTextFile } from '@/hermes-mirror/lib/download-text'
 import { ChevronLeft, ChevronRight, Download, ExternalLink } from '@/hermes-shim/lib/icons'
 import { $artifactRegistry, $artifactVersionSelection, findArtifact, selectArtifactVersion } from '@/hermes-mirror/store/artifacts'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { notifyError } from '@/hermes-shim/store/notifications'
 import type { PreviewTarget } from '@/hermes-mirror/store/preview'
 
 import { PreviewEmptyState, PreviewModeSwitcher, type PreviewViewMode, SourceView } from './preview-file'

@@ -7,7 +7,7 @@ import { desktopFsCacheKey, isReadFileErrorResult, readDesktopFileDataUrl } from
 import { hostHas } from '@/hermes-mirror/lib/host-capabilities'
 import { LruCache } from '@/hermes-mirror/lib/lru-cache'
 import { capitalize } from '@/hermes-mirror/lib/text'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 import { $connection } from '@/hermes-mirror/store/session'
 
 export type MediaKind = 'audio' | 'image' | 'video' | 'file'

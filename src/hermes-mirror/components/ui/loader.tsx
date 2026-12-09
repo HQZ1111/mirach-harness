@@ -1,8 +1,8 @@
 import { type ComponentProps, useEffect, useRef } from 'react'
 
-import { cn } from '@/lib/utils'
+import { cn } from '@/hermes-mirror/lib/utils'
 
-const LOADER_TYPES = [
+export const LOADER_TYPES = [
   'original-thinking',
   'thinking-five',
   'thinking-nine',

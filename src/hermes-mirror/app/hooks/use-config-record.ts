@@ -9,7 +9,7 @@ import {
   retainConfigReadOrigin
 } from '@/hermes-shim/hermes'
 import { queryClient } from '@/hermes-shim/lib/query-client'
-import { $activeConnectionId } from '@/hermes-shim/store/connections'
+import { $activeConnectionId } from '@/hermes-mirror/store/connections'
 import type { HermesConfigRecord } from '@/hermes-mirror/types/hermes'
 
 // One shared cache for the whole profile config record (`GET /api/config`).
@@ -63,7 +63,7 @@ export const hermesConfigKey = (
 // `profile` scopes both the query key and the fetch. Omitting it still targets
 // the app-wide active profile (`profileScoped(undefined)` fallback), but the
 // cache slot is the active gateway's — not the bare root key.
-export const useHermesConfigRecord = (profile?: ProfileScope) => {
+export const useHermesConfigRecord = (profile?: ProfileScope, enabled = true) => {
   // Reactive read, not a store getter: under the React Compiler a value with
   // no reactive inputs is computed once per component instance, so a
   // getter-based key would freeze on the first gateway and keep serving its
@@ -71,8 +71,8 @@ export const useHermesConfigRecord = (profile?: ProfileScope) => {
   const connectionId = useStore($activeConnectionId)
 
   const query = useQuery({
+    enabled,
     queryKey: hermesConfigKey(profile, connectionId),
-    // null/undefined both mean "no override" → fetch with undefined so
     // capabilityScoped falls back to the app-wide active profile (passing null
     // would wrongly target the primary backend).
     queryFn: () => {
@@ -145,5 +145,10 @@ const writeHermesConfigCache =
       // carried over explicitly here.
       return record ? retainConfigReadOrigin(record, previous) : record
     })
+
+export const setHermesConfigCache = writeHermesConfigCache(() => hermesConfigKey())
 export const hermesConfigCacheWriter = (profile?: ProfileScope) =>
   writeHermesConfigCache(() => hermesConfigKey(profile))
+
+export const invalidateHermesConfig = (profile?: ProfileScope) =>
+  queryClient.invalidateQueries({ queryKey: hermesConfigKey(profile) })

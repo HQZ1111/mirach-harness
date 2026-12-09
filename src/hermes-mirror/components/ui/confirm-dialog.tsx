@@ -12,7 +12,7 @@ import {
   DialogTitle
 } from '@/hermes-mirror/components/ui/dialog'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { AlertTriangle } from '@/hermes-mirror/lib/icons'
+import { AlertTriangle } from '@/hermes-shim/lib/icons'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 
 interface ConfirmDialogProps {

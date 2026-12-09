@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { requestModelOptions } from '@/hermes-mirror/lib/model-options'
-import { $profiles } from '@/hermes-mirror/store/profile'
+import { $profiles } from '@/hermes-shim/store/profile'
 
 import { cronModelChoiceValue, parseCronModelChoiceValue } from '../cron/cron-job-model'
 import { CATCH_UP_CHOICES, type CatchUpChoice } from '../cron/run-control'

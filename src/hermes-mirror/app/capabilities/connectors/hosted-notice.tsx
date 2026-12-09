@@ -1,6 +1,6 @@
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { openFreeTierSignIn } from '@/hermes-shim/store/free-tier-sign-in'
+import { openFreeTierSignIn } from '@/hermes-mirror/store/free-tier-sign-in'
 
 import type { HostedPhase } from './types'
 

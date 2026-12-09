@@ -18,16 +18,16 @@ import { Switch } from '@/hermes-mirror/components/ui/switch'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { revokeGrantsIfUninstalled } from '@/hermes-mirror/contrib/plugin-files'
 import { $pluginRecords, enablePackageDesktopHalf, type PluginRecord, setPluginEnabled } from '@/hermes-mirror/contrib/plugins-store'
-import { useContributions } from '@/hermes-shim/contrib/react/use-contributions'
-import { discoverRuntimePlugins, uninstallDiskPlugin } from '@/hermes-shim/contrib/runtime-loader'
+import { useContributions } from '@/hermes-mirror/contrib/react/use-contributions'
+import { discoverRuntimePlugins, uninstallDiskPlugin } from '@/hermes-mirror/contrib/runtime-loader'
 import { pluginSettingsRouteHref, SETTINGS_PLUGINS_AREA } from '@/hermes-mirror/contrib/settings-pages'
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
-import { DESKTOP_PLUGIN_TOOLSETS } from '@/hermes-shim/lib/desktop-toolsets'
+import { DESKTOP_PLUGIN_TOOLSETS } from '@/hermes-mirror/lib/desktop-toolsets'
 import { triggerHaptic } from '@/hermes-shim/lib/haptics'
 import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, Monitor, MoreHorizontal, Package, RefreshCw } from '@/hermes-shim/lib/icons'
 import { isBrowserHostedDesktop } from '@/hermes-mirror/lib/platform'
-import { queryClient } from '@/hermes-mirror/lib/query-client'
+import { queryClient } from '@/hermes-shim/lib/query-client'
 import { cn } from '@/hermes-mirror/lib/utils'
 import {
   $agentPluginsPendingRestart,
@@ -53,10 +53,10 @@ import {
   removeAgentPlugin,
   toggleAgentPlugin
 } from '@/hermes-mirror/store/agent-plugins'
-import { confirm } from '@/hermes-shim/store/confirm'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
-import { openCatalogPluginInstall } from '@/hermes-shim/store/plugin-catalog-install'
-import { openPluginInstallRequest } from '@/hermes-shim/store/plugin-install-request'
+import { confirm } from '@/hermes-mirror/store/confirm'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
+import { openCatalogPluginInstall } from '@/hermes-mirror/store/plugin-catalog-install'
+import { openPluginInstallRequest } from '@/hermes-mirror/store/plugin-install-request'
 import {
   $pluginAutoUpdate,
   $pluginUpdateAllRunning,

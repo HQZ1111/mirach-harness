@@ -1,10 +1,10 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import type { ProfileScope } from '@/hermes-mirror/hermes'
+import type { ProfileScope } from '@/hermes-shim/hermes'
 import { translateNow } from '@/hermes-mirror/i18n'
-import { openFreeTierSignIn } from '@/hermes-shim/store/free-tier-sign-in'
-import { notify } from '@/hermes-mirror/store/notifications'
+import { openFreeTierSignIn } from '@/hermes-mirror/store/free-tier-sign-in'
+import { notify } from '@/hermes-shim/store/notifications'
 
 import { type AccountEdit, AccountsSection, type AccountsSectionProps } from './accounts-section'
 import { ConnectElement } from './connect-element'

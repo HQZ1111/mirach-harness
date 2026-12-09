@@ -5,11 +5,11 @@ import { useLocation } from 'react-router'
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/hermes-mirror/components/ui/select'
 import type { DesktopRosterAgent } from '@/hermes-mirror/global'
-import { getProfiles, type ProfileScope, profileScopeKey } from '@/hermes-mirror/hermes'
+import { getProfiles, type ProfileScope, profileScopeKey } from '@/hermes-shim/hermes'
 import { useI18n } from '@/hermes-mirror/i18n'
 import { cn } from '@/hermes-mirror/lib/utils'
 import { activeGatewayConnectionId } from '@/hermes-mirror/store/gateway'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-mirror/store/profile'
+import { $activeGatewayProfile, normalizeProfileKey } from '@/hermes-shim/store/profile'
 import { usePortalShell } from '@/hermes-mirror/store/shell-variant'
 
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'

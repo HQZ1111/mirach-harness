@@ -1,6 +1,6 @@
 import { compactNumber } from '@hermes/shared'
 
-import { getUsageAnalytics, type McpTestResult, type ProfileScope } from '@/hermes-mirror/hermes'
+import { getUsageAnalytics, type McpTestResult, type ProfileScope } from '@/hermes-shim/hermes'
 import type { Translations } from '@/hermes-mirror/i18n'
 import { estimateServerTokens, serverUsageCount } from '@/hermes-mirror/lib/mcp-cost'
 import { NEEDS_AUTH_RE } from '@/hermes-mirror/lib/mcp-probe-cache'

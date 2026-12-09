@@ -7,8 +7,8 @@ import {
   type GatewayRequest,
   updateAgentPlugin
 } from '@/hermes-mirror/store/agent-plugins'
-import { confirm } from '@/hermes-shim/store/confirm'
-import { notify, notifyError } from '@/hermes-mirror/store/notifications'
+import { confirm } from '@/hermes-mirror/store/confirm'
+import { notify, notifyError } from '@/hermes-shim/store/notifications'
 
 type PluginsCopy = Translations['skills']['plugins']
 

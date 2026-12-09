@@ -59,7 +59,7 @@ export const DEFAULT_GLASS_SCOPE: GlassScope = 'sidebar'
  * Electron `setBackgroundMaterial` values. `'auto'` is deliberately absent —
  * it lets DWM pick, which would silently erase the frost choice.
  */
-const WINDOWS_BACKGROUND_MATERIALS = ['acrylic', 'tabbed', 'mica', 'none'] as const
+export const WINDOWS_BACKGROUND_MATERIALS = ['acrylic', 'tabbed', 'mica', 'none'] as const
 
 export type WindowsBackgroundMaterial = (typeof WINDOWS_BACKGROUND_MATERIALS)[number]
 
@@ -89,6 +89,16 @@ const WINDOWS_GLASS_MATERIALS: readonly GlassMaterial[] = GLASS_MATERIALS.filter
   (material, index) =>
     GLASS_MATERIALS.findIndex(rung => WINDOWS_MATERIAL_BY_FROST[rung] === WINDOWS_MATERIAL_BY_FROST[material]) === index
 )
+
+/**
+ * Windows 11 22H2 (build 22621) is the floor Electron documents for
+ * `setBackgroundMaterial`. Windows 11 still reports kernel 10.0; the build
+ * number is the discriminator. Fail closed on a missing/unparseable release.
+ *
+ * @see https://www.electronjs.org/docs/latest/api/browser-window#winsetbackgroundmaterialmaterial-windows
+ */
+export const WINDOWS_GLASS_MIN_BUILD = 22621
+
 export interface TranslucencyState {
   intensity: number
   /**
@@ -163,10 +173,53 @@ export interface TranslucencyBook {
 
 export const TRANSLUCENCY_MIN = 0
 export const TRANSLUCENCY_MAX = 100
+
+/** Renderer slider granularity. Main accepts any integer in range. */
+export const TRANSLUCENCY_STEP = 1
+
+/** Most see-through clear setting — floored so it stays usable, not invisible. */
+export const TRANSLUCENCY_OPACITY_FLOOR = 0.3
+
+/**
+ * Exponent for the clear intensity → opacity ramp. 1 is a linear ramp, which
+ * spends the whole readable band (opacity ≳ 0.95) in the first few percent of
+ * the lever. 2 holds that band across roughly the first third while leaving
+ * both endpoints bit-identical to the linear ramp.
+ */
+export const TRANSLUCENCY_CURVE = 2
+
 export function clampIntensity(value: unknown): number {
   const n = Math.round(Number(value))
 
   return Number.isFinite(n) ? Math.min(TRANSLUCENCY_MAX, Math.max(TRANSLUCENCY_MIN, n)) : TRANSLUCENCY_MIN
+}
+
+/**
+ * Whether this OS offers translucency at all. Glass needs a native material
+ * Linux does not have, so Settings hides the row there — and a hidden setting
+ * must also have no effect, so both processes resolve it to off on Linux.
+ */
+export function translucencySupportedOn(platform: string): boolean {
+  return platform === 'darwin' || platform === 'win32'
+}
+
+/**
+ * Whether this OS can back glass with a first-party Electron material.
+ * macOS: `setVibrancy`. Windows 11 22H2+: `setBackgroundMaterial`. Linux and
+ * older Windows: no.
+ */
+export function glassSupportedOn(platform: string, release = ''): boolean {
+  if (platform === 'darwin') {
+    return true
+  }
+
+  if (platform !== 'win32') {
+    return false
+  }
+
+  const build = Number.parseInt(release.split('.')[2] ?? '', 10)
+
+  return Number.isFinite(build) && build >= WINDOWS_GLASS_MIN_BUILD
 }
 
 /**
@@ -202,6 +255,41 @@ export function normalizeMaterial(value: unknown): GlassMaterial {
 /** Unknown or unsupported values fall back to sidebar glass. */
 export function normalizeScope(value: unknown): GlassScope {
   return GLASS_SCOPES.includes(value as GlassScope) ? (value as GlassScope) : DEFAULT_GLASS_SCOPE
+}
+
+/** Parse a persisted translucency.json / IPC payload into a safe state. */
+export function normalizeState(payload: unknown, glassSupported: boolean): TranslucencyState {
+  const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {}
+  const intensity = clampIntensity(record.intensity)
+
+  return {
+    intensity,
+    fade: clampIntensity(record.fade),
+    mode: normalizeMode(record.mode, glassSupported, intensity),
+    material: normalizeMaterial(record.material),
+    scope: normalizeScope(record.scope)
+  }
+}
+
+/**
+ * The resolved state a surface should assume before anyone has said otherwise.
+ *
+ * Main needs this at window CREATION on a first launch: the renderer has not
+ * reported yet, and a window created with the opaque backing cannot reliably
+ * be swapped to glass moments later (see `windowBackingOptions`). Guessing the
+ * appearance from `nativeTheme` is close enough — the renderer's first resolved
+ * send corrects any mismatch while the window is still young, and every launch
+ * after the first reads the persisted state instead.
+ */
+export function defaultTranslucencyState(
+  appearance: Appearance,
+  glassSupported: boolean,
+  isWindows: boolean
+): TranslucencyState {
+  return {
+    ...defaultTranslucencyValues(appearance, isWindows),
+    mode: normalizeMode(undefined, glassSupported)
+  }
 }
 
 /** Keep only the value keys actually present, each normalized. Unknown keys drop. */
@@ -290,6 +378,44 @@ export function setTranslucencyValues(
 ): TranslucencyBook {
   return { ...book, [appearance]: { ...book[appearance], ...normalizeValues(patch) } }
 }
+
+/** Lever percent → native window opacity, floored so it stays usable. */
+function opacityRamp(lever: number): number {
+  const ratio = clampIntensity(lever) / TRANSLUCENCY_MAX
+
+  return 1 - (1 - TRANSLUCENCY_OPACITY_FLOOR) * Math.pow(ratio, TRANSLUCENCY_CURVE)
+}
+
+/**
+ * Native window opacity for a state.
+ *
+ * Under Clear the lever IS the opacity. Under Glass the lever paints the tint
+ * and only the separate `fade` reaches the window, so a glass window stays at
+ * 1 until the user opts into fading it — which is what keeps a tint drag from
+ * touching anything native.
+ *
+ * Fade is gated on glass being ACTIVE, not merely selected. The light default
+ * carries a single point of it so the window edge reads as glass rather than
+ * as paint, and without this gate that point would follow someone who had
+ * turned the tint to zero — leaving a window that asked to be opaque sitting
+ * at 0.9999. Off has to mean off.
+ */
+export function windowOpacityFor(state: TranslucencyState): number {
+  if (state.mode !== 'glass') {
+    return opacityRamp(state.intensity)
+  }
+
+  return opacityRamp(glassActive(state) ? state.fade : 0)
+}
+
+/**
+ * Whether glass is visually active. Both processes branch on this: main to
+ * decide a window's backing, the renderer to decide whether to thin surfaces.
+ */
+export function glassActive({ intensity, mode }: TranslucencyState): boolean {
+  return mode === 'glass' && intensity > 0
+}
+
 /**
  * Percent of the surface tint the renderer KEEPS at a given intensity. Linear
  * to zero: at 100 the tint is fully gone — bare platform glass — so the slider
@@ -300,10 +426,57 @@ export function glassSurfaceKeep(intensity: number): number {
   return TRANSLUCENCY_MAX - clampIntensity(intensity)
 }
 
+/**
+ * The vibrancy material a chat window should carry. 'sidebar' is the
+ * long-standing default the titlebar band was designed against; glass mode
+ * swaps the whole window onto the user's chosen material (setVibrancy is
+ * cheap and animatable at runtime, unlike the backing).
+ */
+export function vibrancyFor(state: TranslucencyState): GlassMaterial | 'sidebar' {
+  return glassActive(state) ? state.material : 'sidebar'
+}
+
+/**
+ * The Windows 11 system backdrop a chat window should carry. 'none' while
+ * glass is off so DWM does not keep drawing mica/acrylic under the opaque
+ * themed backing.
+ */
+export function backgroundMaterialFor(state: TranslucencyState): WindowsBackgroundMaterial {
+  return glassActive(state) ? WINDOWS_MATERIAL_BY_FROST[state.material] : 'none'
+}
+
 /** The frost rungs to offer on this platform. */
 export function glassMaterialsFor(isWindows: boolean): readonly GlassMaterial[] {
   return isWindows ? WINDOWS_GLASS_MATERIALS : GLASS_MATERIALS
 }
+
+/**
+ * The native frost a HUD-style transparent window should carry.
+ *
+ * Two gates, because the HUD's frost answers to more than the setting. The
+ * material is the WINDOW's — nothing on the page can clip it — so it is only
+ * ever right while the band actually covers the window below the bar;
+ * `showing` is the renderer's answer to that (see `useHudGlass`). The setting
+ * is the other half: Glass off, or the tint at zero, means no frost at all.
+ *
+ * The off answer is `null` rather than a resting material, which is the one
+ * way this differs from `vibrancyFor`. A chat window is opaque and keeps
+ * 'sidebar' under its titlebar band whatever the setting says; a transparent
+ * window has no opaque page to hide an unwanted material behind, so off has
+ * to mean off or the frost is a grey slab hanging over someone else's app.
+ */
+export function hudFrostFor(
+  state: TranslucencyState,
+  showing: boolean
+): { backgroundMaterial: WindowsBackgroundMaterial; vibrancy: GlassMaterial | null } {
+  const active = showing && glassActive(state)
+
+  return {
+    vibrancy: active ? state.material : null,
+    backgroundMaterial: active ? backgroundMaterialFor(state) : 'none'
+  }
+}
+
 /**
  * The rung the picker highlights. A frost with no rung of its own here — a
  * Mac's 'header' read on Windows — folds onto the rung that renders the same

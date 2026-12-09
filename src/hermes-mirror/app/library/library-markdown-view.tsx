@@ -10,7 +10,7 @@ import { Skeleton } from '@/hermes-mirror/components/ui/skeleton'
 import { Tip } from '@/hermes-mirror/components/ui/tooltip'
 import { readDesktopFileText } from '@/hermes-mirror/lib/desktop-fs'
 import { ESCAPE_PRIORITY, isTopEscapeLayer } from '@/hermes-mirror/lib/escape-layers'
-import { fmtDateTime } from '@/hermes-mirror/lib/time'
+import { fmtDateTime } from '@/hermes-shim/lib/time'
 
 import type { ArtifactRecord } from '../artifacts/artifact-utils'
 import type { IndexedChat } from '../artifacts/item-index-snapshot'

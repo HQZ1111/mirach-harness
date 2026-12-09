@@ -10,7 +10,7 @@ import {
   mediaPathFromMarkdownHref,
   resolveMediaDisplaySrc
 } from '@/hermes-mirror/lib/media'
-import { notifyError } from '@/hermes-mirror/store/notifications'
+import { notifyError } from '@/hermes-shim/store/notifications'
 import type { SessionInfo, SessionMessage, SessionMessagesResponse } from '@/hermes-mirror/types/hermes'
 
 export type ArtifactKind = 'image' | 'file' | 'link'
