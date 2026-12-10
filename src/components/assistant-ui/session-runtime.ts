@@ -39,10 +39,12 @@ export interface ThreadChatRuntimeOptions {
   threadId: string
   /** 会话文件路径（catalog；发送时随 POST 带给引擎切会话） */
   sessionPath: string | undefined
+  /** 面板当前可见。隐藏时冻结提交给 runtime 的投影（见下方 frozen）。 */
+  visible: boolean
 }
 
 /** 会话分栏独立聊天运行时（AssistantRuntimeProvider 用）。 */
-export function useThreadChatRuntime({ threadId, sessionPath }: ThreadChatRuntimeOptions) {
+export function useThreadChatRuntime({ threadId, sessionPath, visible }: ThreadChatRuntimeOptions) {
   const actorRef = useActorRef(turnMachine, {
     input: {
       messages: [],

@@ -1,0 +1,86 @@
+[
+  {
+    "id": 6238443148,
+    "node_id": "PRR_kwDOT5DfjM8AAAABc9cWjA",
+    "user": {
+      "login": "bigfish1913",
+      "id": 7401938,
+      "node_id": "MDQ6VXNlcjc0MDE5Mzg=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7401938?u=36d1913081b7e2c464086b449ff1ae5a8af79521&v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/bigfish1913",
+      "html_url": "https://github.com/bigfish1913",
+      "followers_url": "https://api.github.com/users/bigfish1913/followers",
+      "following_url": "https://api.github.com/users/bigfish1913/following{/other_user}",
+      "gists_url": "https://api.github.com/users/bigfish1913/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/bigfish1913/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/bigfish1913/subscriptions",
+      "organizations_url": "https://api.github.com/users/bigfish1913/orgs",
+      "repos_url": "https://api.github.com/users/bigfish1913/repos",
+      "events_url": "https://api.github.com/users/bigfish1913/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/bigfish1913/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "Please fix the backend switch before merging. The hot backend reuses `.store.redb` and can replace a raw JSONL entry with a cache copy prefixed by an 8-byte timestamp. When switching back to redb, the reverse import skips existing keys, so the session reader receives the timestamp-prefixed bytes. I reproduced this with the actual redb and libSQL backends.\n\nPlease use a separate cache store and add a regression covering an existing redb session, a read through the hot backend, and a switch back to redb. The session should still open with its history. Required CI also fails under `-D warnings` because `CachedReader` and a binding in the redb compaction test are unused.\n\n[Backend selection](https://github.com/bigfish1913/pi-rust/blob/8238817401ae370b4f36f057853b52db00b49398/crates/rpi-cli/src/session.rs#L3956) · [CI](https://github.com/bigfish1913/pi-rust/actions/runs/47992859023)\n",
+    "state": "CHANGES_REQUESTED",
+    "html_url": "https://github.com/bigfish1913/pi-rust/pull/551#pullrequestreview-6238443148",
+    "pull_request_url": "https://api.github.com/repos/bigfish1913/pi-rust/pulls/551",
+    "author_association": "OWNER",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/bigfish1913/pi-rust/pull/551#pullrequestreview-6238443148"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/bigfish1913/pi-rust/pulls/551"
+      }
+    },
+    "submitted_at": "2026-12-08T10:22:07Z",
+    "commit_id": "8238817401ae370b4f36f057853b52db00b49398"
+  },
+  {
+    "id": 6275239023,
+    "node_id": "PRR_kwDOT5DfjM8AAAABdgiMbw",
+    "user": {
+      "login": "bigfish1913",
+      "id": 7401938,
+      "node_id": "MDQ6VXNlcjc0MDE5Mzg=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7401938?u=36d1913081b7e2c464086b449ff1ae5a8af79521&v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/bigfish1913",
+      "html_url": "https://github.com/bigfish1913",
+      "followers_url": "https://api.github.com/users/bigfish1913/followers",
+      "following_url": "https://api.github.com/users/bigfish1913/following{/other_user}",
+      "gists_url": "https://api.github.com/users/bigfish1913/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/bigfish1913/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/bigfish1913/subscriptions",
+      "organizations_url": "https://api.github.com/users/bigfish1913/orgs",
+      "repos_url": "https://api.github.com/users/bigfish1913/repos",
+      "events_url": "https://api.github.com/users/bigfish1913/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/bigfish1913/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "The default remains disk JSONL, and this update adds Windows durability coverage. The following database issues remain on `0095d80b`. I checked that the storage implementation files involved in the earlier reproductions are byte-identical to the previous reviewed revision.\n\n1. **An append failure can leave the shared libSQL connection in a transaction.** Metadata reads, the size check, and parts of legacy BLOB conversion can return after `BEGIN IMMEDIATE` and before the rollback path. In the earlier reproduction, an oversized append made the next write to a different session fail with `cannot start a transaction within a transaction`. Please cover those early errors with rollback and add a regression that writes to a second session after a failed append. [Append transaction](https://github.com/bigfish1913/pi-rust/blob/0095d80b525c740e578326513c0b7f73a3c303da/crates/rpi-tools/src/libsql_fs.rs#L1535-L1571)\n2. **An open read handle can return replacement bytes with the previous file's length.** `RangeReader` caches the length at open but resolves reads by path. Replacing the key after opening it reproduced the mismatch on redb. Please bind reads and length to the same file generation and cover key replacement. [ReadFile contract and RangeReader](https://github.com/bigfish1913/pi-rust/blob/0095d80b525c740e578326513c0b7f73a3c303da/crates/rpi-tools/src/env.rs#L193-L244)\n3. **Small range reads still hydrate unrelated rows.** redb copies every row's body before slicing. libSQL scans bodies from the end, so a short read near the header can read nearly the entire session. Please test how many body bytes a small early range hydrates and limit the read to overlapping rows. [redb range read](https://github.com/bigfish1913/pi-rust/blob/0095d80b525c740e578326513c0b7f73a3c303da/crates/rpi-tools/src/redb_fs.rs#L980-L1017) · [libSQL range read](https://github.com/bigfish1913/pi-rust/blob/0095d80b525c740e578326513c0b7f73a3c303da/crates/rpi-tools/src/libsql_fs.rs#L719-L742)\n4. **The optional hot cache can prevent startup and its entries can be read as JSONL after a backend switch.** A hot redb open error fails startup even after the libSQL cold store opened successfully. Hot cache and standalone redb also share `.store.redb`. A cache hit can populate this file with timestamp-prefixed content, and switching back to standalone redb skips keys that already exist there. Please isolate cache files from standalone stores, fall back to the same cold store when the cache cannot open, and cover both a busy cache and a hot-to-redb switch. [Backend setup and switch](https://github.com/bigfish1913/pi-rust/blob/0095d80b525c740e578326513c0b7f73a3c303da/crates/rpi-cli/src/session.rs#L3898-L3989) · [Cache encoding](https://github.com/bigfish1913/pi-rust/blob/0095d80b525c740e578326513c0b7f73a3c303da/crates/rpi-tools/src/hot_fs.rs#L104-L112)\n\nThe Ubuntu and Windows compilation checks and workspace tests passed. Release validation failed because the musl runner could not install `musl-tools`. The branch also conflicts with current `main` in `session.rs`. [CI](https://github.com/bigfish1913/pi-rust/actions/runs/48110144533)\n",
+    "state": "CHANGES_REQUESTED",
+    "html_url": "https://github.com/bigfish1913/pi-rust/pull/551#pullrequestreview-6275239023",
+    "pull_request_url": "https://api.github.com/repos/bigfish1913/pi-rust/pulls/551",
+    "author_association": "OWNER",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/bigfish1913/pi-rust/pull/551#pullrequestreview-6275239023"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/bigfish1913/pi-rust/pulls/551"
+      }
+    },
+    "submitted_at": "2026-12-10T06:59:01Z",
+    "commit_id": "0095d80b525c740e578326513c0b7f73a3c303da"
+  }
+]

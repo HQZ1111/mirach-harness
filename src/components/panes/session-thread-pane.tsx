@@ -18,6 +18,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useState } from 'react'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
+import type { IDockviewPanelProps } from 'dockview-react'
 
 import { Thread } from '@/components/thread.aui'
 import { AssistantThreadPane } from '@/components/panes/assistant-thread-pane'
@@ -25,19 +26,45 @@ import { ErrorState } from '@/components/assistant-ui/elements/error-state'
 import { useThreadChatRuntime } from '@/components/assistant-ui/session-runtime'
 import { useSessionManage } from '@/components/panes/session-manage/session-catalog'
 
-export function SessionThreadPane({ threadId, tabName }: { threadId: string; tabName: string }) {
+export function SessionThreadPane({
+  threadId,
+  tabName,
+  api,
+}: {
+  threadId: string
+  tabName: string
+  api: IDockviewPanelProps['api']
+}) {
   const activeId = useSessionManage((s) => s.activeId)
   const catalogPath = useSessionManage((s) => s.entries[threadId]?.path)
   const [fallbackPath, setFallbackPath] = useState<string | null>(null)
   const [resolveFailed, setResolveFailed] = useState(false)
   const live = threadId === activeId
 
+  // ── 首见才挂真内容（Robrix `init_tab_if_needed` 的宿主对偶）──────────
+  // 布局恢复会为每个 session 面板建内容组件；若全挂，恢复 N 个页签就是
+  // N 份 runtime/水合/SSE 同时起跑（启动长任务的主源）。先渲染空壳，
+  // 第一次可见才翻闸——之后一直保持挂载，由 renderer:'always' 保住
+  // DOM/滚动/焦点（见 dockview-shell 的 addPanel 与恢复补写）。
+  const [everShown, setEverShown] = useState(api.isVisible)
+  // 当前可见性：隐藏时冻结投影提交（见 useThreadChatRuntime 的 visible）。
+  const [visible, setVisible] = useState(api.isVisible)
+  useEffect(() => {
+    if (api.isVisible && !everShown) setEverShown(true)
+    if (api.isVisible !== visible) setVisible(api.isVisible)
+    const d = api.onDidVisibilityChange((e) => {
+      setVisible(e.isVisible)
+      if (e.isVisible) setEverShown(true)
+    })
+    return () => d.dispose()
+  }, [api, everShown, visible])
+
   // 非目录会话（插件 `host.openSession(intent:'tab')` 开出的隐藏 bot 会话/
   // 群成员会话不在侧栏目录）：按 id 从 pi 会话面补路径——pi_get_session_messages
   // 与 POST sessionPath 都要真路径，缺路径 = 水合空、发送 400（agui 对非
   // main 线程强制要求 sessionPath；不静默落主会话）。
   useEffect(() => {
-    if (live || catalogPath || resolveFailed) return
+    if (!everShown || live || catalogPath || resolveFailed) return
     let dead = false
     void (async () => {
       try {
@@ -66,7 +93,18 @@ export function SessionThreadPane({ threadId, tabName }: { threadId: string; tab
     return () => {
       dead = true
     }
-  }, [live, catalogPath, threadId, resolveFailed])
+  }, [everShown, live, catalogPath, threadId, resolveFailed])
+
+  // 恢复后尚未显示过：空壳（不建 runtime、不水合、不连流）。
+  if (!everShown) {
+    return (
+      <div
+        className="assistant-thread-pane h-full"
+        data-slot="session-thread-pane"
+        data-session-pane-idle="true"
+      />
+    )
+  }
 
   if (live) return <AssistantThreadPane />
 
@@ -90,6 +128,7 @@ export function SessionThreadPane({ threadId, tabName }: { threadId: string; tab
       threadId={threadId}
       sessionPath={catalogPath ?? fallbackPath ?? undefined}
       tabName={tabName}
+      visible={visible}
     />
   )
 }
@@ -98,12 +137,14 @@ function SessionChatPane({
   threadId,
   sessionPath,
   tabName,
+  visible,
 }: {
   threadId: string
   sessionPath: string | undefined
   tabName: string
+  visible: boolean
 }) {
-  const { runtime, error } = useThreadChatRuntime({ threadId, sessionPath })
+  const { runtime, error } = useThreadChatRuntime({ threadId, sessionPath, visible })
   void tabName
   return (
     <div

@@ -62,7 +62,8 @@
     "resources": [
       "skills-catalog",
       "bundled/skills",
-      "bundled/rpi-extensions.zip"
+      "bundled/rpi-extensions.zip",
+      "bundled/sniplite"
     ]
   }
 }

@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type KeyboardEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { captureScreenshot, setScreenshotAttachHandler } from '@/lib/screenshot'
 import {
   ComposerPrimitive,
   useAui,
@@ -712,6 +713,14 @@ export function ComposerWired() {
       setPickingAttachments(false)
     }
   }, [aui, pickingAttachments, t])
+
+  // Alt+A 截图落点：热键桥把 PNG 路径送进来，走与选图相同的附件链。
+  useEffect(() => {
+    return setScreenshotAttachHandler(async (path) => {
+      const files = await attachmentFilesFromPaths([path])
+      for (const file of files) await aui.composer.addAttachment(file)
+    })
+  }, [aui])
   const onPickFolder = useCallback(async () => {
     setAttachError(null)
     try {
@@ -942,6 +951,9 @@ export function ComposerWired() {
                     </ContextMenuItem>
                     <ContextMenuItem onSelect={() => void onPasteImage()}>
                       {t('粘贴图片')}
+                    <ContextMenuItem onSelect={() => void captureScreenshot()}>
+                      {t('截图（Alt+A）')}
+                    </ContextMenuItem>
                     </ContextMenuItem>
                     <ContextMenuItem onSelect={onAttachUrl}>{t('URL…')}</ContextMenuItem>
                     <ContextMenuSeparator />

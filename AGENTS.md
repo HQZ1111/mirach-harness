@@ -9363,3 +9363,30 @@ test clear_leases_sqlite`（`session_db` 的调试用例）；`taskkill /F` 之�
   （botsStore 投影）出，`getAgentRoster` 只补远程连接（本机行过滤掉），
   `primaryConnectionId` 仍标 local。两个 API 是上游多网关契约，不是两份
   数据：宿主都读同一个 botsStore。
+
+## 2026-12-11 截图 = 随包 sniplite + Alt+A（当前有效）
+
+用户："D:\sniplite-main 这个能做成插件，像微信的截图工具吗"——**是**，已按微信
+截图的手感接入（框选 + 标注，确认即进输入框）。
+
+- 资产：`src-tauri/bundled/sniplite/sniplite.exe`（上游 MIT portable v1.7.5，
+  LICENSE 同目录；`tauri.conf.json` 的 `bundle.resources` 随包）。portable
+  版会往 exe 旁写配置，**资源目录在 Program Files 不可写**，所以
+  `pi_screenshot.rs::ensured_exe` 首次使用复制到
+  `app_local_data_dir/sniplite/` 再从那里启动；只按大小差刷新，用户替换的
+  exe 尺寸不同会被新包覆盖（发布用）。
+- 调用形状：`sniplite capture --wait --json --once --clip --out <目录带尾
+  分隔符>`。尾分隔符必须带（不带会把目录名当文件名写出一张无扩展名 PNG，
+  实测）；退出码 6 = Esc 取消；成功 stdout 末行 JSON 的 `file` = 落盘路径。
+  截图存 `%TEMP%/mirach-captures`，启动时清三天前的文件。
+- 热键：Win32 `RegisterHotKey(Alt+A, MOD_NOREPEAT)` 独立消息线程
+  （`start_hotkey`，setup 里起），按下只 emit `mirach:screenshot-hotkey`；
+  注册失败 emit `mirach:screenshot-hotkey-error` 让前端出 toast。串行
+  `BUSY` 原子位；截图结束把主窗拉回前台；权限
+  `core:window:allow-set-focus`。
+- 前端：`lib/screenshot.ts` + `components/assistant-ui/screenshot-bridge.tsx`
+  （App 根常挂）；`captureScreenshot` 优先交给 composer 注册的
+  `setScreenshotAttachHandler`（走 `attachmentFilesFromPaths` →
+  `composer.addAttachment`，与选图同链），没有输入框时提示「截图已复制到
+  剪贴板」（sniplite `--clip` 已入剪贴板）。加号菜单加「截图（Alt+A）」。
+  不要自己画覆盖层/标注——sniplite 的覆盖层即产品面。

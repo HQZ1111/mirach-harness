@@ -662,6 +662,9 @@ export function DockviewShell() {
         minimumWidth: CHAT_MIN_WIDTH,
         initialWidth: Math.max(CHAT_MIN_WIDTH, Math.round(a.width / 2)),
         params: { region: 'chat', threadId, tabName },
+        // 切走不 detach DOM：滚动位/焦点/布局保住（首见才挂载由
+        // SessionThreadPane 的 everShown 闸门负责，二者互补）。
+        renderer: 'always',
         position:
           drop && referenceGroup
             ? { referenceGroup: referenceGroup.id, direction: drop.direction }
@@ -710,6 +713,7 @@ export function DockviewShell() {
           minimumWidth: CHAT_MIN_WIDTH,
           initialWidth: Math.max(CHAT_MIN_WIDTH, Math.round(a.width / 2)),
           params: { region: 'chat', threadId: storedSessionId, tabName: title },
+          renderer: 'always',
           position: reference
             ? { referencePanel: reference.id, direction: 'right' }
             : undefined,
@@ -986,7 +990,11 @@ export function DockviewShell() {
     // `/skills` 顶级路由语义——SkillsPage 替换对话区，`App.tsx:166`）。
     workspace: () => <MainWorkspacePane />,
     session: (props: IDockviewPanelProps) => (
-      <SessionThreadPane threadId={props.params.threadId} tabName={props.params.tabName} />
+      <SessionThreadPane
+        threadId={props.params.threadId}
+        tabName={props.params.tabName}
+        api={props.api}
+      />
     ),
     files: () => <HermesFileTreePane />,
     // 终端：一个面板 = 一个会话（ZCode 侧栏终端标签语义），cwd 由开面板时
@@ -1294,6 +1302,13 @@ export function DockviewShell() {
         // PTY 不中断（ZCode side pane terminal 的 keepalive 语义）。
         for (const p of a.panels) {
           if (isTerminalPanelId(p.id) && p.api.renderer !== 'always') {
+            p.api.setRenderer('always')
+          }
+        }
+        // 会话面板同理（旧存档补写）：切走不 detach DOM，滚动位/焦点保住。
+        // 恢复后的首见挂载由 SessionThreadPane 自身闸门负责，不冲突。
+        for (const p of a.panels) {
+          if (p.id.startsWith('session-') && p.api.renderer !== 'always') {
             p.api.setRenderer('always')
           }
         }
