@@ -2222,8 +2222,6 @@ fn main() {
             pi_display::start_server();
             // 消息平台：Telegram 长轮询线程（未配置时每 2s 空转）。
             pi_messaging::start();
-            // 截图热键（Alt+A）：独立消息线程，按下后只通知前端。
-            pi_screenshot::start_hotkey(app.handle().clone());
             // 随包默认资产（技能 + 原生扩展）：先定资产根，再后台种本体
             // home。扩展 zip 解包 ~77MB，不能阻塞首屏；插件/技能页首次读取
             // 时 ensure_profile_dirs 也会幂等补种（命令路径可上报错误）。
@@ -2674,6 +2672,10 @@ fn main() {
             pi_engine_bridges::pi_approvals_pending,
             pi_screenshot::pi_screenshot_available,
             pi_screenshot::pi_screenshot_capture,
+            pi_screenshot::pi_screenshot_hotkey_start,
+            pi_screenshot::pi_screenshot_hotkey_stop,
+            pi_screenshot::pi_screenshot_plugin_installed,
+            pi_screenshot::pi_screenshot_plugin_install,
             pi_display::pi_display_status,
             pi_display::pi_display_ws_port,
             pi_display::pi_display_thumbnail,

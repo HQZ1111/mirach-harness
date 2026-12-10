@@ -13,7 +13,6 @@ import { InstallOverlayMount } from '@/components/install-overlay-mount'
 import { LaunchOverlay } from '@/components/launch-overlay'
 import { DockviewShell } from '@/components/layout/dockview-shell'
 import { TrayBridge } from '@/components/layout/tray-bridge'
-import { ScreenshotBridge } from '@/components/assistant-ui/screenshot-bridge'
 import { ToastHost } from '@/components/motion/toast-host'
 import { reapStaleTerminals } from '@/components/panes/terminal/terminal-pty'
 import { inTauri } from '@/lib/tauri-window'
@@ -35,8 +34,6 @@ export function App() {
       <EngineBridges />
       {/* 系统托盘动作桥（托盘菜单「新建任务 / 打开工作区」→ 会话面） */}
       <TrayBridge />
-      {/* Alt+A 截图热键 → 输入框附件 */}
-      <ScreenshotBridge />
       {/* 全局 toast（host.notify / notifyError 的可见面，2026-11-18） */}
       <ToastHost />
       <DockviewShell />

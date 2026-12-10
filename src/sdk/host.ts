@@ -407,6 +407,40 @@ export const host = {
 
   /** 活动连接 id。 */
   activeConnectionId: (): null | string => $hostConnectionId.get(),
+  /** 截图插件门（随包 sniplite 覆盖层；插件只关心"热键 → 进输入框"）。 */
+  screenshot: {
+    available: async (): Promise<boolean> => {
+      const { invoke } = await import('@tauri-apps/api/core')
+      return invoke<boolean>('pi_screenshot_available')
+    },
+    /** 注册 Alt+A 并挂监听；返回的 dispose 注销热键与监听。 */
+    subscribeHotkey: async (onFire: () => void): Promise<() => Promise<void>> => {
+      const [{ invoke }, { listen }, shot] = await Promise.all([
+        import('@tauri-apps/api/core'),
+        import('@tauri-apps/api/event'),
+        import('@/lib/screenshot'),
+      ])
+      await invoke('pi_screenshot_hotkey_start')
+      const offHotkey = await listen(shot.SCREENSHOT_HOTKEY_EVENT, () => onFire())
+      const offError = await listen<string>(shot.SCREENSHOT_HOTKEY_ERROR_EVENT, (event) => {
+        shot.screenshotToast({
+          kind: 'error',
+          title: '截图热键不可用',
+          message: String(event.payload ?? ''),
+        })
+      })
+      return async () => {
+        offHotkey()
+        offError()
+        await invoke('pi_screenshot_hotkey_stop')
+      }
+    },
+    /** 截图并走宿主当前的 composer 附件落点（无输入框时复制到剪贴板）。 */
+    captureToComposer: async (): Promise<void> => {
+      const { captureScreenshot } = await import('@/lib/screenshot')
+      await captureScreenshot()
+    },
+  },
 
   /**
    * 已注册的连接列表。

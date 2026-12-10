@@ -13,7 +13,7 @@
  *   · 加载诊断（有才显示）。
  *
  * 与「设置 → 技能与工具」同一份数据与开关，但这是主区整页（带搜索、刷新）。
- * 没有 hermes 的 Hub / 插件 / 连接器 / 账号 / 安装按钮——不放假入口。
+ * 桌面插件（截图）有真实的安装/卸载/开关；其余没有 hermes 的 Hub / 连接器 / 账号入口。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
@@ -25,9 +25,11 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
   $pluginDecisions,
+  $pluginRecords,
   setPluginEnabled,
 } from '@/hermes-shim/contrib/plugins-store'
 import { TextTab, TextTabMeta } from '@/hermes-mirror/components/ui/text-tab'
+import { discoverRuntimePlugins, uninstallDiskPlugin } from '@/hermes-shim/contrib/runtime-loader'
 
 interface ToolsetRow {
   key: string
@@ -110,6 +112,8 @@ export function LocalCapabilitiesPane() {
   // 原生扩展）。
   const [tab, setTab] = useState<CapabilityTab>('skills')
   const decisions = useStore($pluginDecisions)
+  const pluginRecords = useStore($pluginRecords)
+  const screenshotRecord = pluginRecords.screenshot
   const botsPluginEnabled = 'hermes-bots' in decisions ? decisions['hermes-bots'] === true : true
   const radioPluginEnabled = 'hermes-radio' in decisions ? decisions['hermes-radio'] === true : true
 
@@ -187,6 +191,42 @@ export function LocalCapabilitiesPane() {
       .catch((e: unknown) => {
         console.error('[capabilities] 插件开关失败', e)
         setActionError(`收音机：${describeError(e)}`)
+      })
+      .finally(() => setBusy(null))
+  }
+  /** 截图 = 磁盘插件（随包模板）：安装才出现在清单/启用，卸载删目录。 */
+  const installScreenshotPlugin = () => {
+    setBusy('plugin:screenshot')
+    setActionError(null)
+    void invoke<string>('pi_screenshot_plugin_install')
+      .then(() => discoverRuntimePlugins())
+      .catch((e: unknown) => {
+        console.error('[capabilities] 截图插件安装失败', e)
+        setActionError(`截图：${describeError(e)}`)
+      })
+      .finally(() => setBusy(null))
+  }
+  const uninstallScreenshotPlugin = () => {
+    if (!window.confirm('卸载截图插件？已截图的文件与图片粘贴不受影响。')) return
+    setBusy('plugin:screenshot')
+    setActionError(null)
+    void uninstallDiskPlugin('screenshot')
+      .then((result) => {
+        if (!result.ok) setActionError(`截图：${result.error ?? '卸载失败'}`)
+      })
+      .catch((e: unknown) => {
+        console.error('[capabilities] 截图插件卸载失败', e)
+        setActionError(`截图：${describeError(e)}`)
+      })
+      .finally(() => setBusy(null))
+  }
+  const toggleScreenshotPlugin = (enabled: boolean) => {
+    setBusy('plugin:screenshot')
+    setActionError(null)
+    void setPluginEnabled('screenshot', enabled)
+      .catch((e: unknown) => {
+        console.error('[capabilities] 插件开关失败', e)
+        setActionError(`截图：${describeError(e)}`)
       })
       .finally(() => setBusy(null))
   }
@@ -413,7 +453,7 @@ export function LocalCapabilitiesPane() {
               <section className={tab === 'plugins' ? 'space-y-2' : 'hidden'} data-tab-panel="plugins">
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-semibold text-foreground">插件</h3>
-                  <span className="text-[0.65rem] text-(--ui-text-tertiary)">应用内置 + 原生扩展</span>
+                  <span className="text-[0.65rem] text-(--ui-text-tertiary)">应用内置 + 桌面插件 + 原生扩展</span>
                 </div>
 
                 {/* 应用内置插件：Bots 是 bundled 插件（真实开关）；收音机是
@@ -458,6 +498,53 @@ export function LocalCapabilitiesPane() {
                       disabled={busy === 'plugin:hermes-radio'}
                       onCheckedChange={toggleRadioPlugin}
                     />
+                  </div>
+                  <div className="flex items-center gap-3 border-t border-(--stroke-soft) px-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-medium text-foreground">截图</span>
+                        <span className="rounded bg-(--ui-bg-quinary) px-1 text-[0.6rem] text-(--ui-text-tertiary)">
+                          桌面插件
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[0.7rem] text-(--ui-text-secondary)">
+                        {screenshotRecord
+                          ? 'Alt+A 框选/标注截图，确认后附加到输入框'
+                          : '可安装：框选/标注截图，Alt+A 直接进输入框'}
+                      </p>
+                      {screenshotRecord?.status === 'error' && (
+                        <p className="mt-0.5 text-[0.65rem] text-destructive">{screenshotRecord.error}</p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {screenshotRecord ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy === 'plugin:screenshot'}
+                            onClick={uninstallScreenshotPlugin}
+                          >
+                            卸载
+                          </Button>
+                          <Switch
+                            aria-label="启用插件 截图"
+                            checked={screenshotRecord.status === 'loaded'}
+                            disabled={busy === 'plugin:screenshot'}
+                            onCheckedChange={toggleScreenshotPlugin}
+                          />
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy === 'plugin:screenshot'}
+                          onClick={installScreenshotPlugin}
+                        >
+                          安装
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
 

@@ -1,5 +1,4 @@
 /**
- * 接线版 composer：官方 elements/composer kit + @assistant-ui/react 原语。
  * 构图对齐官方（/elements/composer）：附件区在输入上方（无附件不占位）、
  * 工具行=左附件钮 / 右动作组（模型触发器 → 语音钮 → 上下文环 → 发送/
  * 停止）、容器=kit paper rounded-[20px]（用户 2026-10-05：24→20）p-2.5。语音=Web Speech，
@@ -13,6 +12,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type KeyboardEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { captureScreenshot, setScreenshotAttachHandler } from '@/lib/screenshot'
+import { $pluginRecords } from '@/hermes-shim/contrib/plugins-store'
+import { useStore as useNanoStore } from '@nanostores/react'
 import {
   ComposerPrimitive,
   useAui,
@@ -683,6 +684,8 @@ export function ComposerWired() {
   const [attachError, setAttachError] = useState<string | null>(null)
   const [actionNote, setActionNote] = useState<string | null>(null)
   const [pickingAttachments, setPickingAttachments] = useState(false)
+  // 截图插件关闭时隐藏入口（热键也由插件的 dispose 注销）。
+  const screenshotPluginOn = useNanoStore($pluginRecords).screenshot?.status === 'loaded'
   // dev 期实机验证口：原生文件对话框在 CDP 里点不到，直接喂绝对路径走与
   // 选择器相同的校验/预读链（`__attachPath('G:/…/x.png')`）。
   useEffect(() => {
@@ -951,10 +954,12 @@ export function ComposerWired() {
                     </ContextMenuItem>
                     <ContextMenuItem onSelect={() => void onPasteImage()}>
                       {t('粘贴图片')}
+                    </ContextMenuItem>
+                    {screenshotPluginOn && (
                     <ContextMenuItem onSelect={() => void captureScreenshot()}>
                       {t('截图（Alt+A）')}
                     </ContextMenuItem>
-                    </ContextMenuItem>
+                    )}
                     <ContextMenuItem onSelect={onAttachUrl}>{t('URL…')}</ContextMenuItem>
                     <ContextMenuSeparator />
                     <ContextMenuSub>

@@ -191,8 +191,12 @@ pub fn pi_screenshot_available(app: tauri::AppHandle) -> bool {
     source_exe(&app).is_some()
 }
 
+/// 热键线程 id（插件停用时 PostThreadMessage(WM_QUIT) 退出该线程）。
+static HOTKEY_THREAD: std::sync::Mutex<Option<u32>> = std::sync::Mutex::new(None);
+
 #[cfg(windows)]
 fn hotkey_loop(app: tauri::AppHandle) {
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         MOD_ALT, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey, VK_A,
     };
@@ -202,8 +206,11 @@ fn hotkey_loop(app: tauri::AppHandle) {
     unsafe {
         if RegisterHotKey(std::ptr::null_mut(), ID, MOD_ALT | MOD_NOREPEAT, VK_A as u32) == 0 {
             let _ = app.emit_to("main", HOTKEY_ERROR_EVENT, "Alt+A 已被其它程序占用");
+            *HOTKEY_THREAD.lock().unwrap() = None;
             return;
         }
+        let tid = GetCurrentThreadId();
+        *HOTKEY_THREAD.lock().unwrap() = Some(tid);
         let mut msg: MSG = std::mem::zeroed();
         loop {
             let ret = GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0);
@@ -215,13 +222,92 @@ fn hotkey_loop(app: tauri::AppHandle) {
             }
         }
         UnregisterHotKey(std::ptr::null_mut(), ID);
+        if *HOTKEY_THREAD.lock().unwrap() == Some(tid) {
+            *HOTKEY_THREAD.lock().unwrap() = None;
+        }
     }
 }
 
-#[cfg(windows)]
-pub fn start_hotkey(app: tauri::AppHandle) {
-    std::thread::spawn(move || hotkey_loop(app));
+/// 插件启用时注册 Alt+A（幂等）。返回 false = 上一个线程还在退场或非 Windows。
+#[tauri::command]
+pub fn pi_screenshot_hotkey_start(app: tauri::AppHandle) -> Result<bool, String> {
+    #[cfg(windows)]
+    {
+        for _ in 0..50 {
+            if HOTKEY_THREAD.lock().map_err(|_| "热键锁中毒")?.is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if HOTKEY_THREAD.lock().map_err(|_| "热键锁中毒")?.is_some() {
+            return Ok(false);
+        }
+        std::thread::spawn(move || hotkey_loop(app));
+        Ok(true)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        Ok(false)
+    }
 }
 
-#[cfg(not(windows))]
-pub fn start_hotkey(_app: tauri::AppHandle) {}
+#[tauri::command]
+pub fn pi_screenshot_hotkey_stop() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
+        let tid = HOTKEY_THREAD.lock().ok().and_then(|mut slot| slot.take());
+        if let Some(tid) = tid {
+            unsafe {
+                PostThreadMessageW(tid, WM_QUIT, 0, 0);
+            }
+        }
+    }
+}
+// ── 磁盘插件模板（bundled/plugins/screenshot/plugin.js）─────────────────────
+// 截图本体不是"随应用永远存在"的内置插件：它是可安装/可卸载的桌面插件，
+// 其他客户端拿到 plugin.js 放进 desktop-plugins 也能用。这里只负责把随包
+// 模板复制进插件目录（安装面）；卸载走通用的 plugin_runtime_uninstall。
+
+fn bundled_plugin(app: &tauri::AppHandle) -> Option<PathBuf> {
+    if let Ok(dir) = app.path().resource_dir() {
+        let p = dir.join("bundled").join("plugins").join("screenshot").join("plugin.js");
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("bundled")
+        .join("plugins")
+        .join("screenshot")
+        .join("plugin.js");
+    dev.is_file().then_some(dev)
+}
+
+#[tauri::command]
+pub fn pi_screenshot_plugin_installed(app: tauri::AppHandle) -> Result<bool, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("插件目录不可用：{e}"))?
+        .join("desktop-plugins")
+        .join("screenshot");
+    Ok(dir.join("plugin.js").is_file())
+}
+
+/// 安装（覆盖）截图插件模板；前端随后 `discoverRuntimePlugins()` 热加载。
+#[tauri::command]
+pub fn pi_screenshot_plugin_install(app: tauri::AppHandle) -> Result<String, String> {
+    let source = bundled_plugin(&app).ok_or_else(|| "随包截图插件模板不存在".to_string())?;
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("插件目录不可用：{e}"))?
+        .join("desktop-plugins")
+        .join("screenshot");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建插件目录：{e}"))?;
+    let target = dir.join("plugin.js");
+    std::fs::copy(&source, &target).map_err(|e| format!("写入插件：{e}"))?;
+    Ok(target.to_string_lossy().to_string())
+}

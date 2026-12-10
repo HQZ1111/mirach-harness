@@ -9364,29 +9364,34 @@ test clear_leases_sqlite`（`session_db` 的调试用例）；`taskkill /F` 之�
   `primaryConnectionId` 仍标 local。两个 API 是上游多网关契约，不是两份
   数据：宿主都读同一个 botsStore。
 
-## 2026-12-11 截图 = 随包 sniplite + Alt+A（当前有效）
+## 2026-12-11 截图插件（磁盘插件 + 随包 sniplite，当前有效）
 
-用户："D:\sniplite-main 这个能做成插件，像微信的截图工具吗"——**是**，已按微信
-截图的手感接入（框选 + 标注，确认即进输入框）。
+用户先问"D:\sniplite-main 能做成插件吗"，随后纠偏："插件只是前端显示与否吗？
+插件要发给其他客户端能按需安装，卸载，关闭。看看 rpi 的插件是怎么做的"。
+最终形态 = **hermes 桌面插件（磁盘门）**，不是常驻内置插件，也不是 rpi 原生
+DLL——rpi 的 native extension 注册的是引擎命令/工具，拿不到宿主 composer UI；
+hermes 的磁盘插件就是单文件 plugin.js（runtime-loader 热加载、inventory 可见、
+可开关/卸载），UI 由宿主 SDK 提供。
 
-- 资产：`src-tauri/bundled/sniplite/sniplite.exe`（上游 MIT portable v1.7.5，
-  LICENSE 同目录；`tauri.conf.json` 的 `bundle.resources` 随包）。portable
-  版会往 exe 旁写配置，**资源目录在 Program Files 不可写**，所以
-  `pi_screenshot.rs::ensured_exe` 首次使用复制到
-  `app_local_data_dir/sniplite/` 再从那里启动；只按大小差刷新，用户替换的
-  exe 尺寸不同会被新包覆盖（发布用）。
-- 调用形状：`sniplite capture --wait --json --once --clip --out <目录带尾
-  分隔符>`。尾分隔符必须带（不带会把目录名当文件名写出一张无扩展名 PNG，
-  实测）；退出码 6 = Esc 取消；成功 stdout 末行 JSON 的 `file` = 落盘路径。
-  截图存 `%TEMP%/mirach-captures`，启动时清三天前的文件。
-- 热键：Win32 `RegisterHotKey(Alt+A, MOD_NOREPEAT)` 独立消息线程
-  （`start_hotkey`，setup 里起），按下只 emit `mirach:screenshot-hotkey`；
-  注册失败 emit `mirach:screenshot-hotkey-error` 让前端出 toast。串行
-  `BUSY` 原子位；截图结束把主窗拉回前台；权限
-  `core:window:allow-set-focus`。
-- 前端：`lib/screenshot.ts` + `components/assistant-ui/screenshot-bridge.tsx`
-  （App 根常挂）；`captureScreenshot` 优先交给 composer 注册的
-  `setScreenshotAttachHandler`（走 `attachmentFilesFromPaths` →
-  `composer.addAttachment`，与选图同链），没有输入框时提示「截图已复制到
-  剪贴板」（sniplite `--clip` 已入剪贴板）。加号菜单加「截图（Alt+A）」。
-  不要自己画覆盖层/标注——sniplite 的覆盖层即产品面。
+- 插件源 = `src-tauri/bundled/plugins/screenshot/plugin.js`（随包模板，
+  `bundle.resources` 带 `bundled/plugins`）。**安装 = 复制模板到**
+  `<app_data_dir>/desktop-plugins/screenshot/plugin.js`（`pi_screenshot_plugin_install`，
+  前端随后 `discoverRuntimePlugins()`），**卸载 = `uninstallDiskPlugin('screenshot')`**
+  （dispose + 删目录）。其他客户端拿到同一个 plugin.js 放进插件目录即可用。
+- 设置 ▸ 技能与工具 ▸ 插件列出「截图」行：未装 = 安装按钮；已装 = 开关 + 卸载
+  （记录来自 `$pluginRecords`，安装后由运行时 loader 发布）。关闭 = 插件
+  dispose 注销热键；卸载后输入框加号菜单的「截图」入口按
+  `records.screenshot?.status === 'loaded'` 隐藏。
+- 插件只 import `@hermes/plugin-sdk`；宿主门 = `host.screenshot`
+  （available / subscribeHotkey / captureToComposer，`src/sdk/host.ts`）。
+  不要给磁盘插件加 `@tauri-apps/api` 裸导入（loader 只允许 SDK/react，
+  多文件也不支持）。
+- sniplite 本体：MIT portable v1.7.5 + LICENSE 在 `bundled/sniplite`；
+  资源目录只读，`ensured_exe` 复制到 `app_local_data_dir/sniplite` 再启动。
+  调用 `capture --wait --json --once --clip --out <目录带尾分隔符>`（尾分隔
+  符必带，否则目录名被当文件名）；退出码 6 = 取消。
+- 热键 = Win32 RegisterHotKey Alt+A 独立线程（插件 register 时
+  `pi_screenshot_hotkey_start`，dispose 时 `pi_screenshot_hotkey_stop`
+  PostThreadMessage(WM_QUIT)）；BUSY 串行；结束拉主窗前；截图存
+  `%TEMP%/mirach-captures` 清三天前文件；有输入框走
+  `attachmentFilesFromPaths` 附件链，无输入框提示已在剪贴板。
