@@ -56,7 +56,8 @@ fn source_exe(app: &tauri::AppHandle) -> Option<PathBuf> {
 
 /// portable 版把配置写在 exe 旁：复制到用户数据目录再由那里启动。
 fn ensured_exe(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let source = source_exe(app).ok_or_else(|| "随包 sniplite.exe 不存在（旧安装包？）".to_string())?;
+    let source =
+        source_exe(app).ok_or_else(|| "随包 sniplite.exe 不存在（旧安装包？）".to_string())?;
     let target_dir = app
         .path()
         .app_local_data_dir()
@@ -65,7 +66,9 @@ fn ensured_exe(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     std::fs::create_dir_all(&target_dir).map_err(|e| format!("创建截图目录：{e}"))?;
     let target = target_dir.join("sniplite.exe");
     let source_len = std::fs::metadata(&source).map(|m| m.len()).unwrap_or(0);
-    let target_len = std::fs::metadata(&target).map(|m| m.len()).unwrap_or(u64::MAX);
+    let target_len = std::fs::metadata(&target)
+        .map(|m| m.len())
+        .unwrap_or(u64::MAX);
     if source_len != target_len {
         std::fs::copy(&source, &target).map_err(|e| format!("复制 sniplite：{e}"))?;
     }
@@ -116,13 +119,7 @@ fn capture_blocking(app: &tauri::AppHandle) -> Result<ScreenshotResult, String> 
     let out_arg = format!("{}\\", out.display());
     let mut child = Command::new(&exe)
         .args([
-            "capture",
-            "--wait",
-            "--json",
-            "--once",
-            "--clip",
-            "--out",
-            &out_arg,
+            "capture", "--wait", "--json", "--once", "--clip", "--out", &out_arg,
         ])
         .current_dir(cwd)
         .stdout(Stdio::piped())
@@ -132,7 +129,10 @@ fn capture_blocking(app: &tauri::AppHandle) -> Result<ScreenshotResult, String> 
         .map_err(|e| format!("启动 sniplite：{e}"))?;
     let deadline = Instant::now() + CAPTURE_TIMEOUT;
     let status = loop {
-        match child.try_wait().map_err(|e| format!("等待 sniplite：{e}"))? {
+        match child
+            .try_wait()
+            .map_err(|e| format!("等待 sniplite：{e}"))?
+        {
             Some(status) => break status,
             None if Instant::now() >= deadline => {
                 let _ = child.kill();
@@ -143,7 +143,11 @@ fn capture_blocking(app: &tauri::AppHandle) -> Result<ScreenshotResult, String> 
     };
     focus_main(app);
     if status.code() == Some(6) {
-        return Ok(ScreenshotResult { cancelled: true, path: None, data_url: None });
+        return Ok(ScreenshotResult {
+            cancelled: true,
+            path: None,
+            data_url: None,
+        });
     }
     let mut stdout = String::new();
     if let Some(mut pipe) = child.stdout.take() {
@@ -182,7 +186,11 @@ fn capture_blocking(app: &tauri::AppHandle) -> Result<ScreenshotResult, String> 
         "data:image/png;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
     );
-    Ok(ScreenshotResult { cancelled: false, path: Some(path), data_url: Some(data_url) })
+    Ok(ScreenshotResult {
+        cancelled: false,
+        path: Some(path),
+        data_url: Some(data_url),
+    })
 }
 
 /// 热键可用性（前端用来决定是否显示入口）。
@@ -198,13 +206,19 @@ static HOTKEY_THREAD: std::sync::Mutex<Option<u32>> = std::sync::Mutex::new(None
 fn hotkey_loop(app: tauri::AppHandle) {
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        MOD_ALT, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey, VK_A,
+        RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_NOREPEAT, VK_A,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
 
     const ID: i32 = 0x4D53; // 'MS'
     unsafe {
-        if RegisterHotKey(std::ptr::null_mut(), ID, MOD_ALT | MOD_NOREPEAT, VK_A as u32) == 0 {
+        if RegisterHotKey(
+            std::ptr::null_mut(),
+            ID,
+            MOD_ALT | MOD_NOREPEAT,
+            VK_A as u32,
+        ) == 0
+        {
             let _ = app.emit_to("main", HOTKEY_ERROR_EVENT, "Alt+A 已被其它程序占用");
             *HOTKEY_THREAD.lock().unwrap() = None;
             return;
@@ -272,7 +286,11 @@ pub fn pi_screenshot_hotkey_stop() {
 
 fn bundled_plugin(app: &tauri::AppHandle) -> Option<PathBuf> {
     if let Ok(dir) = app.path().resource_dir() {
-        let p = dir.join("bundled").join("plugins").join("screenshot").join("plugin.js");
+        let p = dir
+            .join("bundled")
+            .join("plugins")
+            .join("screenshot")
+            .join("plugin.js");
         if p.is_file() {
             return Some(p);
         }
@@ -310,4 +328,31 @@ pub fn pi_screenshot_plugin_install(app: tauri::AppHandle) -> Result<String, Str
     let target = dir.join("plugin.js");
     std::fs::copy(&source, &target).map_err(|e| format!("写入插件：{e}"))?;
     Ok(target.to_string_lossy().to_string())
+}
+
+/// 首次启动随包安装一次：之后用户删掉插件目录就是卸载，重启不再塞回来。
+/// 重装 = 插件页「安装」按钮或把 plugin.js 放回插件目录。
+pub fn seed_plugin(app: &tauri::AppHandle) {
+    let Ok(base) = app.path().app_data_dir() else {
+        return;
+    };
+    let dir = base.join("desktop-plugins").join("screenshot");
+    let marker = base.join(".screenshot-plugin-seeded");
+    if dir.join("plugin.js").is_file() || marker.is_file() {
+        // 目录已在（升级前装过/用户自己放回的）也记标记，删除后重启不复活。
+        let _ = std::fs::write(&marker, b"1");
+        return;
+    }
+    match bundled_plugin(app) {
+        Some(source) => {
+            if let Err(e) = std::fs::create_dir_all(&dir)
+                .and_then(|_| std::fs::copy(&source, dir.join("plugin.js")))
+            {
+                eprintln!("[screenshot] 随包插件首次安装失败：{e}");
+                return;
+            }
+            let _ = std::fs::write(&marker, b"1");
+        }
+        None => eprintln!("[screenshot] 随包插件模板不存在，跳过安装"),
+    }
 }

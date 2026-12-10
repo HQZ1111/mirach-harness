@@ -2226,6 +2226,8 @@ fn main() {
             // home。扩展 zip 解包 ~77MB，不能阻塞首屏；插件/技能页首次读取
             // 时 ensure_profile_dirs 也会幂等补种（命令路径可上报错误）。
             pi_bundled::init(app.handle());
+            // 截图插件随包首次安装（之后删目录=卸载，不再自动塞回）。
+            pi_screenshot::seed_plugin(app.handle());
             tauri::async_runtime::spawn_blocking(|| {
                 if let Ok(home) = rpi_cli::config::AgentHome::process().root() {
                     if let Err(e) = pi_bundled::seed_home(&home) {
@@ -2676,6 +2678,7 @@ fn main() {
             pi_screenshot::pi_screenshot_hotkey_stop,
             pi_screenshot::pi_screenshot_plugin_installed,
             pi_screenshot::pi_screenshot_plugin_install,
+            plugin_runtime::plugin_runtime_import,
             pi_display::pi_display_status,
             pi_display::pi_display_ws_port,
             pi_display::pi_display_thumbnail,

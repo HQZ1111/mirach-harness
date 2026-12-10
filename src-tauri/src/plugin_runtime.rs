@@ -77,7 +77,8 @@ pub fn plugin_runtime_root(app: tauri::AppHandle) -> Result<String, String> {
 pub fn plugin_runtime_scan(app: tauri::AppHandle) -> Result<Vec<PluginFile>, String> {
     let root = root_dir(&app)?;
     let mut out = Vec::new();
-    let entries = fs::read_dir(&root).map_err(|e| format!("read {} failed: {e}", root.display()))?;
+    let entries =
+        fs::read_dir(&root).map_err(|e| format!("read {} failed: {e}", root.display()))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("read dir entry failed: {e}"))?;
         let dir = entry.path();
@@ -160,6 +161,7 @@ pub fn plugin_runtime_uninstall(app: tauri::AppHandle, id: String) -> Result<(),
     if !valid_id(&id) {
         return Err(format!("invalid plugin id: {id}"));
     }
+
     let dir = root_dir(&app)?.join(&id);
     if dir.exists() {
         fs::remove_dir_all(&dir).map_err(|e| format!("remove {} failed: {e}", dir.display()))?;
@@ -167,9 +169,43 @@ pub fn plugin_runtime_uninstall(app: tauri::AppHandle, id: String) -> Result<(),
     Ok(())
 }
 
+fn declared_plugin_id(source: &str) -> Option<String> {
+    source.lines().find_map(|line| {
+        let line = line.trim();
+        let rest = line.strip_prefix("id:")?;
+        let rest = rest.trim().trim_start_matches(['\'', '"']);
+        let end = rest.find(['\'', '"'])?;
+        Some(rest[..end].to_ascii_lowercase())
+    })
+}
+
+/// 安装一个本地 plugin.js（插件 id 取源码声明，文件名只作回退；已存在即覆盖）。
+#[tauri::command]
+
+pub fn plugin_runtime_import(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    let source_path = PathBuf::from(&path);
+    let source =
+        fs::read_to_string(&source_path).map_err(|e| format!("read {path} failed: {e}"))?;
+    // 插件 id 以源码声明为准（模板文件名是 plugin.js）；没有声明才用文件 stem。
+    let id = declared_plugin_id(&source).unwrap_or_else(|| {
+        source_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+    });
+    if !valid_id(&id) {
+        return Err(format!("invalid plugin id: {id}（字母数字 . _ -）"));
+    }
+    let target = root_dir(&app)?.join(&id);
+    fs::create_dir_all(&target).map_err(|e| format!("create {} failed: {e}", target.display()))?;
+    fs::write(plugin_js(&target), source).map_err(|e| format!("write plugin failed: {e}"))?;
+    Ok(plugin_js(&target).to_string_lossy().to_string())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::valid_id;
+    use super::{declared_plugin_id, valid_id};
 
     #[test]
     fn ids_reject_path_traversal() {
@@ -179,5 +215,18 @@ mod tests {
         for good in ["bots", "my-plugin", "a.b_c-1"] {
             assert!(valid_id(good), "{good:?} must be accepted");
         }
+    }
+
+    #[test]
+    fn plugin_id_comes_from_source_and_lowercases() {
+        assert_eq!(
+            declared_plugin_id("  id: 'Screenshot',").as_deref(),
+            Some("screenshot")
+        );
+        assert_eq!(
+            declared_plugin_id("id: \"my-plugin\"").as_deref(),
+            Some("my-plugin")
+        );
+        assert_eq!(declared_plugin_id("name: x"), None);
     }
 }

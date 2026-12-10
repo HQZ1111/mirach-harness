@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { useStore } from '@nanostores/react'
+import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { RefreshCwIcon, SearchIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -29,7 +30,11 @@ import {
   setPluginEnabled,
 } from '@/hermes-shim/contrib/plugins-store'
 import { TextTab, TextTabMeta } from '@/hermes-mirror/components/ui/text-tab'
-import { discoverRuntimePlugins, uninstallDiskPlugin } from '@/hermes-shim/contrib/runtime-loader'
+import {
+  discoverRuntimePlugins,
+  pluginRuntimeRoot,
+  uninstallDiskPlugin,
+} from '@/hermes-shim/contrib/runtime-loader'
 
 interface ToolsetRow {
   key: string
@@ -229,6 +234,30 @@ export function LocalCapabilitiesPane() {
         setActionError(`截图：${describeError(e)}`)
       })
       .finally(() => setBusy(null))
+  }
+  /** 从任意 plugin.js 安装（文件名/源码 id 皆可；其他客户端的插件就这条）。 */
+  const installPluginFile = () => {
+    setActionError(null)
+    void openDialog({ multiple: false, filters: [{ name: 'Desktop plugin', extensions: ['js'] }] })
+      .then(async (path) => {
+        if (!path || Array.isArray(path)) return
+        setBusy('plugin:import')
+        try {
+          await invoke('plugin_runtime_import', { path })
+          await discoverRuntimePlugins()
+        } finally {
+          setBusy(null)
+        }
+      })
+      .catch((e: unknown) => {
+        console.error('[capabilities] 插件文件安装失败', e)
+        setActionError(`安装插件：${describeError(e)}`)
+      })
+  }
+  const openPluginFolder = () => {
+    void pluginRuntimeRoot()
+      .then((dir) => invoke('fs_reveal_path', { path: dir }))
+      .catch((e: unknown) => setActionError(`打开插件文件夹：${describeError(e)}`))
   }
 
   const q = query.trim().toLowerCase()
@@ -454,6 +483,14 @@ export function LocalCapabilitiesPane() {
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-semibold text-foreground">插件</h3>
                   <span className="text-[0.65rem] text-(--ui-text-tertiary)">应用内置 + 桌面插件 + 原生扩展</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" onClick={openPluginFolder}>
+                    插件文件夹
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={busy === 'plugin:import'} onClick={installPluginFile}>
+                    安装插件文件…
+                  </Button>
                 </div>
 
                 {/* 应用内置插件：Bots 是 bundled 插件（真实开关）；收音机是
