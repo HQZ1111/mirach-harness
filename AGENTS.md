@@ -9373,22 +9373,24 @@ DLL——rpi 的 native extension 注册的是引擎命令/工具，拿不到宿
 hermes 的磁盘插件就是单文件 plugin.js（runtime-loader 热加载、inventory 可见、
 可开关/卸载），UI 由宿主 SDK 提供。
 
-- 插件源 = `src-tauri/bundled/plugins/screenshot/plugin.js`（随包模板，
-  `bundle.resources` 带 `bundled/plugins`）。**安装 = 复制模板到**
-  `<app_data_dir>/desktop-plugins/screenshot/plugin.js`（`pi_screenshot_plugin_install`，
-  前端随后 `discoverRuntimePlugins()`），**卸载 = `uninstallDiskPlugin('screenshot')`**
-  （dispose + 删目录）。其他客户端拿到同一个 plugin.js 放进插件目录即可用。
+- 插件源 = `src/hermes-mirror/plugins/screenshot/plugin.js`（和 radio/kanban 同目录）。
+  **开发树插件根 = 这个源码目录**（`plugin_runtime::root_dir` 的 debug 分支），
+  保存即被 loader 扫到；打包版才落 `<app_data_dir>/desktop-plugins`，资源映射
+  `../src/hermes-mirror/plugins/screenshot/plugin.js → bundled/plugins/...`
+  负责随包。安装 = 把 plugin.js 放进插件根（或插件页「安装插件文件…」），
+  卸载 = 删除目录（`uninstallDiskPlugin`），其他客户端拿同一个文件即可。
 - 首次启动 seed 一次（`seed_plugin`，marker `.screenshot-plugin-seeded`）；
   之后**删除插件目录 = 卸载**（runtime-loader 1.5s 扫描自动 dispose + 移除行），
   **放回 plugin.js = 安装并默认启用**——重启不复活已删的。插件页另有
-  「插件文件夹」（fs_reveal_path）与「安装插件文件…」（dialog →
-  `plugin_runtime_import`，id 取源码声明）两个入口，给别的客户端的插件文件
-  直接装。
+  「插件文件夹」（fs_reveal_path，dev = 源码目录、prod = app_data）与
+  「安装插件文件…」（dialog → `plugin_runtime_import`，id 取源码声明）两个
+  入口，给别的客户端的插件文件直接装。
 - 行内：未装 = 安装按钮；已装 = 开关 + 卸载。关闭/卸载都会注销热键；输入框
   加号菜单入口按 `records.screenshot?.status === 'loaded'` 隐藏。
-- bots / 收音机仍是 **bundled 模块**（随应用构建、只能热开关，不在
-  desktop-plugins 里，不能拷给别的客户端）；截图已走磁盘插件。要让 bots 也
-  可分发，需要先把 TSX 工程打成单文件 plugin.js，再挪进同一目录。
+- 收音机在镜像里本来就是单文件 `plugins/radio/plugin.js`（defaultEnabled
+  false，dev 根会扫到、可在插件清单开关）；宿主另有同位窗格 UI。bots 仍是
+  **bundled 模块**（121 文件 TSX + 依赖宿主模块图，单文件化要先解决
+  `@/` 别名与 store 单例），不能直接拷给别的客户端。
 - 插件只 import `@hermes/plugin-sdk`；宿主门 = `host.screenshot`
   （available / subscribeHotkey / captureToComposer，`src/sdk/host.ts`）。
   不要给磁盘插件加 `@tauri-apps/api` 裸导入（loader 只允许 SDK/react，

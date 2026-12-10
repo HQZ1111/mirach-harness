@@ -48,9 +48,12 @@ fn source_exe(app: &tauri::AppHandle) -> Option<PathBuf> {
         }
     }
     let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("bundled")
-        .join("sniplite")
-        .join("sniplite.exe");
+        .join("..")
+        .join("src")
+        .join("hermes-mirror")
+        .join("plugins")
+        .join("screenshot")
+        .join("plugin.js");
     dev.is_file().then_some(dev)
 }
 
@@ -336,8 +339,11 @@ pub fn seed_plugin(app: &tauri::AppHandle) {
     let Ok(base) = app.path().app_data_dir() else {
         return;
     };
-    let dir = base.join("desktop-plugins").join("screenshot");
+    let Ok(root) = crate::plugin_runtime::root_dir(app) else {
+        return;
+    };
     let marker = base.join(".screenshot-plugin-seeded");
+    let dir = root.join("screenshot");
     if dir.join("plugin.js").is_file() || marker.is_file() {
         // 目录已在（升级前装过/用户自己放回的）也记标记，删除后重启不复活。
         let _ = std::fs::write(&marker, b"1");

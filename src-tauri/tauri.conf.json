@@ -59,12 +59,12 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": [
-      "skills-catalog",
-      "bundled/skills",
-      "bundled/rpi-extensions.zip",
-      "bundled/sniplite",
-      "bundled/plugins"
-    ]
+    "resources": {
+      "skills-catalog": "skills-catalog",
+      "bundled/skills": "bundled/skills",
+      "bundled/rpi-extensions.zip": "bundled/rpi-extensions.zip",
+      "bundled/sniplite": "bundled/sniplite",
+      "../src/hermes-mirror/plugins/screenshot/plugin.js": "bundled/plugins/screenshot/plugin.js"
+    }
   }
 }

@@ -36,7 +36,20 @@ pub struct PluginSource {
     pub mtime_ms: u64,
 }
 
-fn root_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn root_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    // 开发树直接读写源码插件目录（编辑器保存即被 loader 扫到、reload）；
+    // 打包版才落到 per-user 的 app_data。
+    #[cfg(debug_assertions)]
+    {
+        let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("src")
+            .join("hermes-mirror")
+            .join("plugins");
+        if dev.is_dir() {
+            return Ok(dev);
+        }
+    }
     let dir = app
         .path()
         .app_data_dir()
