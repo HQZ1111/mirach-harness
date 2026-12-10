@@ -48,12 +48,9 @@ fn source_exe(app: &tauri::AppHandle) -> Option<PathBuf> {
         }
     }
     let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("src")
-        .join("hermes-mirror")
-        .join("plugins")
-        .join("screenshot")
-        .join("plugin.js");
+        .join("bundled")
+        .join("sniplite")
+        .join("sniplite.exe");
     dev.is_file().then_some(dev)
 }
 
@@ -287,21 +284,23 @@ pub fn pi_screenshot_hotkey_stop() {
 // 其他客户端拿到 plugin.js 放进 desktop-plugins 也能用。这里只负责把随包
 // 模板复制进插件目录（安装面）；卸载走通用的 plugin_runtime_uninstall。
 
-fn bundled_plugin(app: &tauri::AppHandle) -> Option<PathBuf> {
+fn bundled_plugin(app: &tauri::AppHandle, id: &str) -> Option<PathBuf> {
     if let Ok(dir) = app.path().resource_dir() {
         let p = dir
             .join("bundled")
             .join("plugins")
-            .join("screenshot")
+            .join(id)
             .join("plugin.js");
         if p.is_file() {
             return Some(p);
         }
     }
     let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("bundled")
+        .join("..")
+        .join("src")
+        .join("hermes-mirror")
         .join("plugins")
-        .join("screenshot")
+        .join(id)
         .join("plugin.js");
     dev.is_file().then_some(dev)
 }
@@ -320,7 +319,7 @@ pub fn pi_screenshot_plugin_installed(app: tauri::AppHandle) -> Result<bool, Str
 /// 安装（覆盖）截图插件模板；前端随后 `discoverRuntimePlugins()` 热加载。
 #[tauri::command]
 pub fn pi_screenshot_plugin_install(app: tauri::AppHandle) -> Result<String, String> {
-    let source = bundled_plugin(&app).ok_or_else(|| "随包截图插件模板不存在".to_string())?;
+    let source = bundled_plugin(&app, "screenshot").ok_or_else(|| "随包截图插件模板不存在".to_string())?;
     let dir = app
         .path()
         .app_data_dir()
@@ -342,23 +341,28 @@ pub fn seed_plugin(app: &tauri::AppHandle) {
     let Ok(root) = crate::plugin_runtime::root_dir(app) else {
         return;
     };
-    let marker = base.join(".screenshot-plugin-seeded");
-    let dir = root.join("screenshot");
-    if dir.join("plugin.js").is_file() || marker.is_file() {
-        // 目录已在（升级前装过/用户自己放回的）也记标记，删除后重启不复活。
-        let _ = std::fs::write(&marker, b"1");
-        return;
-    }
-    match bundled_plugin(app) {
-        Some(source) => {
-            if let Err(e) = std::fs::create_dir_all(&dir)
-                .and_then(|_| std::fs::copy(&source, dir.join("plugin.js")))
-            {
-                eprintln!("[screenshot] 随包插件首次安装失败：{e}");
-                return;
-            }
+    for (id, marker_name) in [
+        ("screenshot", ".screenshot-plugin-seeded"),
+        ("hermes-bots", ".hermes-bots-plugin-seeded"),
+    ] {
+        let marker = base.join(marker_name);
+        let dir = root.join(id);
+        if dir.join("plugin.js").is_file() || marker.is_file() {
+            // 目录已在（升级前装过/用户自己放回的）也记标记，删除后重启不复活。
             let _ = std::fs::write(&marker, b"1");
+            continue;
         }
-        None => eprintln!("[screenshot] 随包插件模板不存在，跳过安装"),
+        match bundled_plugin(app, id) {
+            Some(source) => {
+                if let Err(e) = std::fs::create_dir_all(&dir)
+                    .and_then(|_| std::fs::copy(&source, dir.join("plugin.js")))
+                {
+                    eprintln!("[screenshot] 随包插件 {id} 首次安装失败：{e}");
+                    continue;
+                }
+                let _ = std::fs::write(&marker, b"1");
+            }
+            None => eprintln!("[screenshot] 随包插件 {id} 模板不存在，跳过安装"),
+        }
     }
 }

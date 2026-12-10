@@ -64,7 +64,8 @@
       "bundled/skills": "bundled/skills",
       "bundled/rpi-extensions.zip": "bundled/rpi-extensions.zip",
       "bundled/sniplite": "bundled/sniplite",
-      "../src/hermes-mirror/plugins/screenshot/plugin.js": "bundled/plugins/screenshot/plugin.js"
+      "../src/hermes-mirror/plugins/screenshot/plugin.js": "bundled/plugins/screenshot/plugin.js",
+      "../src/hermes-mirror/plugins/hermes-bots/plugin.js": "bundled/plugins/hermes-bots/plugin.js"
     }
   }
 }

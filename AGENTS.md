@@ -9388,9 +9388,15 @@ hermes 的磁盘插件就是单文件 plugin.js（runtime-loader 热加载、inv
 - 行内：未装 = 安装按钮；已装 = 开关 + 卸载。关闭/卸载都会注销热键；输入框
   加号菜单入口按 `records.screenshot?.status === 'loaded'` 隐藏。
 - 收音机在镜像里本来就是单文件 `plugins/radio/plugin.js`（defaultEnabled
-  false，dev 根会扫到、可在插件清单开关）；宿主另有同位窗格 UI。bots 仍是
-  **bundled 模块**（121 文件 TSX + 依赖宿主模块图，单文件化要先解决
-  `@/` 别名与 store 单例），不能直接拷给别的客户端。
+  false，dev 根会扫到、可在插件清单开关）；宿主另有同位窗格 UI。
+- **bots 也已磁盘插件化**：`node scripts/build-bots-plugin.mjs` 把
+  `plugin.tsx` 打成 `plugins/hermes-bots/plugin.js`（约 580KB）。宿主 import
+  过的那 30 个 bots 模块由 esbuild 标成 external `@host/...`，生成
+  `hermes-shim/contrib/host-modules.generated.ts` 静态登记，runtime-loader
+  用**每模块独立 global 的 blob shim**指回同一实例（nanostores atom 不能有
+  第二份）；React/ReactDOM 复用宿主单例。改 bots 源码后必须重跑
+  `npm run build:plugins`（`npm run build` 已前置）。bundled.ts 只剩
+  bots 记录 loaded/disabled → 面板/群聊驱动联动和 MCP 刷新。
 - 插件只 import `@hermes/plugin-sdk`；宿主门 = `host.screenshot`
   （available / subscribeHotkey / captureToComposer，`src/sdk/host.ts`）。
   不要给磁盘插件加 `@tauri-apps/api` 裸导入（loader 只允许 SDK/react，

@@ -35,7 +35,7 @@ import {
 } from './plugins-store'
 import { settingsPageContribution } from './settings-pages'
 import { host } from '@/sdk/host'
-import { sdkImportMap } from '@/sdk/runtime'
+import { hostModuleImportMap, sdkImportMap } from '@/sdk/runtime'
 
 const IMPORT_TIMEOUT_MS = 10_000
 const POLL_INTERVAL_MS = 1_500
@@ -118,15 +118,14 @@ async function invokeIpc<T>(cmd: string, args?: Record<string, unknown>): Promis
 }
 
 /** Rewrite allowlisted bare specifiers to the SDK shim blob URLs. */
-function rewriteImports(source: string): string {
-  const map = sdkImportMap()
+async function rewriteImports(source: string): Promise<string> {
+  const map = { ...sdkImportMap(), ...(await hostModuleImportMap()) }
   const swap = (spec: string): string => {
     const shim = map[spec]
     if (shim) return shim
-    if (spec.startsWith('.') || spec.startsWith('/')) {
-      throw new Error(`plugin import '${spec}' 不支持多文件插件（单文件 plugin.js）`)
-    }
-    throw new Error(`plugin import '${spec}' 不在允许清单（@hermes/plugin-sdk / react*）`)
+    // 注释里的 from '...' 也会被匹配：未知/相对 spec 原样保留，
+    // 真被代码 import 时由 blob 模块解析报错（带 spec 名）。
+    return spec
   }
   return source
     .replace(
@@ -135,18 +134,13 @@ function rewriteImports(source: string): string {
     )
     .replace(
       /(\bimport\s*\(\s*)(['"])([^'"\n]+)\2(\s*\))/g,
-      (_m, pre: string, q: string, spec: string, post: string) =>
-        pre + q + swap(spec) + q + post,
-    )
-    .replace(
-      /(\bimport\s+)(['"])([^'"\n]+)\2/g,
-      (_m, pre: string, q: string, spec: string) => pre + q + swap(spec) + q,
+      (_m, pre: string, q: string, spec: string, post: string) => pre + q + swap(spec) + q + post,
     )
 }
 
 /** Evaluate one plugin source in the renderer realm with a hard timeout. */
 async function importPlugin(source: string): Promise<RuntimePlugin> {
-  const rewritten = rewriteImports(source)
+  const rewritten = await rewriteImports(source)
   const url = URL.createObjectURL(new Blob([rewritten], { type: 'text/javascript' }))
   let timer: number | null = null
   try {

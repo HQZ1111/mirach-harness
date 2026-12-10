@@ -15,6 +15,8 @@
 
 import * as React from 'react'
 import * as jsxDevRuntime from 'react/jsx-dev-runtime'
+import * as ReactDOM from 'react-dom'
+import * as ReactDOMClient from 'react-dom/client'
 import * as jsxRuntime from 'react/jsx-runtime'
 
 type SdkNamespace = Record<string, unknown>
@@ -23,7 +25,9 @@ interface Namespaces {
   __HERMES_PLUGIN_SDK__: SdkNamespace
   __HERMES_REACT__: SdkNamespace
   __HERMES_REACT_JSX__: SdkNamespace
-  __HERMES_REACT_JSX_DEV__: SdkNamespace
+    __HERMES_REACT_JSX_DEV__: SdkNamespace
+    __HERMES_REACT_DOM__: SdkNamespace
+    __HERMES_REACT_DOM_CLIENT__: SdkNamespace
 }
 
 let installed: Namespaces | null = null
@@ -34,7 +38,9 @@ function namespaces(sdk: SdkNamespace): Namespaces {
     __HERMES_PLUGIN_SDK__: sdk,
     __HERMES_REACT__: React as unknown as SdkNamespace,
     __HERMES_REACT_JSX__: jsxRuntime as unknown as SdkNamespace,
-    __HERMES_REACT_JSX_DEV__: jsxDevRuntime as unknown as SdkNamespace,
+        __HERMES_REACT_JSX_DEV__: jsxDevRuntime as unknown as SdkNamespace,
+        __HERMES_REACT_DOM__: ReactDOM as unknown as SdkNamespace,
+        __HERMES_REACT_DOM_CLIENT__: ReactDOMClient as unknown as SdkNamespace
   }
 }
 
@@ -63,7 +69,34 @@ function shimUrl(globalKey: keyof Namespaces): string {
   return URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
 }
 
-/** Specifier → shim URL map for the runtime loader. */
+/** 任意命名空间 → blob shim（宿主共享模块用，同 sdkImportMap 的命名导出）。 */
+function objectShimUrl(globalKey: string): string {
+  const m = (globalThis as Record<string, unknown>)[globalKey] as Record<string, unknown>
+  const names = Object.keys(m).filter(
+    (name) => name !== 'default' && /^[A-Za-z_$][\w$]*$/.test(name),
+  )
+  const source =
+    `const m = globalThis.${globalKey};
+` +
+    `export default m.default ?? m;
+` +
+    (names.length ? `export const { ${names.join(', ')} } = m;
+` : '')
+  return URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+}
+
+/** 宿主共享模块 specifier（@host/...）→ shim URL。按需加载，避免 sdk/index 循环。 */
+export async function hostModuleImportMap(): Promise<Record<string, string>> {
+  const { HOST_MODULES } = await import('@/hermes-shim/contrib/host-modules.generated')
+  const map: Record<string, string> = {}
+  let index = 0
+  for (const [spec, ns] of Object.entries(HOST_MODULES)) {
+    const key = `__HOST_PLUGIN_MODULE_${index++}__`
+    ;(globalThis as Record<string, unknown>)[key] = ns
+    map[spec] = objectShimUrl(key)
+  }
+  return map
+}
 export function sdkImportMap(): Record<string, string> {
   if (!installed) throw new Error('[plugins] SDK 未安装：先调用 installPluginSdk()')
   cachedMap ??= {
@@ -71,6 +104,8 @@ export function sdkImportMap(): Record<string, string> {
     'react/jsx-dev-runtime': shimUrl('__HERMES_REACT_JSX_DEV__'),
     'react/jsx-runtime': shimUrl('__HERMES_REACT_JSX__'),
     react: shimUrl('__HERMES_REACT__'),
+    'react-dom': shimUrl('__HERMES_REACT_DOM__'),
+    'react-dom/client': shimUrl('__HERMES_REACT_DOM_CLIENT__'),
   }
   return cachedMap
 }
