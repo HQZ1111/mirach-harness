@@ -101,7 +101,7 @@ export async function recoverSessionPullRequests(sessions: SessionInfo[]): Promi
     const { pull_requests: found, scanned: asked } = await scanSessionPullRequests([...roots.keys()])
     const stamps = { ...$prBranchBySession.get() }
 
-    for (const [id, pr] of Object.entries(found)) {
+    for (const [id, pr] of Object.entries(found as Record<string, { number: number }>)) {
       const root = roots.get(id)
 
       if (root) {

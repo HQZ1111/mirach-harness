@@ -42,7 +42,6 @@ import { useHermesConfigRecord } from '../hooks/use-config-record'
 import { openSession } from '../open-session'
 import { PageBreadcrumb } from '../redesign/page-breadcrumb'
 import { PageHeader, PageHeaderSentinel } from '../redesign/page-header'
-import { PageHero } from '../redesign/page-hero'
 import { PageCard, PageSection } from '../redesign/page-section'
 import { StatusLabel } from '../redesign/status-label'
 import { CRON_ROUTE, PROFILES_ROUTE, SETTINGS_ROUTE } from '../routes'
@@ -162,7 +161,6 @@ export function AgentOverview({ onClose, onOpenChat, owner, profile }: AgentOver
 
   return (
     <>
-      <PageHero art="tide" />
       <PageHeader
         actions={
           <>

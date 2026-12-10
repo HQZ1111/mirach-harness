@@ -78,3 +78,8 @@ const PROFILE_INDEPENDENT_QUERY_ROOTS = new Set<string>([
 ])
 
 export { invalidateProfileScopedQueries } from '@/hermes-mirror/lib/query-client'
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  writeCache
+} from '@/hermes-mirror/lib/query-client'

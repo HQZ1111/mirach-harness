@@ -209,7 +209,7 @@ export async function runExportProfileFlow(
 
     try {
       const overlay = buildDesktopOverlay(target)
-      const { filename } = await download(target, {
+      const { filename = '' } = await download(target, {
         ...(options?.connectionId ? { connectionId: options.connectionId } : {}),
         extraFiles: { [DESKTOP_OVERLAY_FILENAME]: JSON.stringify(overlay, null, 2) }
       })

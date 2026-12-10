@@ -137,6 +137,10 @@ const profilePref = <T extends string>(record: string, legacy: string, normalize
 export const skinPref = profilePref(PROFILE_SKINS_KEY, SKIN_KEY, normalizeSkin)
 export const modePref = profilePref(PROFILE_MODES_KEY, MODE_KEY, normalizeMode)
 
+/** 当前生效 profile 已提交的主题（上游 API；预览层不参与）。 */
+export const committedTheme = (): DesktopTheme =>
+  resolveTheme(skinPref.resolve(normalizeProfileKey($activeGatewayProfile.get()))) ?? nousTheme
+
 // The bridge's local skin is only a fallback for the profile this window booted
 // into. A desktop-side pick remains the source of truth, and switching to a
 // different profile cannot borrow a skin from this machine's initial profile.
@@ -666,6 +670,8 @@ if (typeof window !== 'undefined') {
 // ─── Context ────────────────────────────────────────────────────────────────
 
 interface ThemeContextValue {
+  /** 皮肤画廊的「默认」兜底名（宿主取内置默认皮肤）。 */
+  defaultThemeName: string
   theme: DesktopTheme
   themeName: string
   mode: ThemeMode
@@ -695,6 +701,7 @@ const SKIN_LIST = BUILTIN_THEME_LIST.map(({ name, label, description }) => ({ na
 const ThemeContext = createContext<ThemeContextValue>({
   theme: nousTheme,
   themeName: HOST_THEME_NONE,
+  defaultThemeName: DEFAULT_SKIN_NAME,
   mode: 'light',
   resolvedMode: 'light',
   renderedMode: 'light',
@@ -891,6 +898,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme: paintedTheme,
+      defaultThemeName: DEFAULT_SKIN_NAME,
       themeName: committedName,
       mode,
       resolvedMode,

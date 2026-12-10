@@ -235,12 +235,9 @@ export function LocalCapabilitiesPane() {
   ]
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-slot="local-capabilities-pane">
-      {/* 无标题：页面直接以页签条开头。顶部 21px 让 TextTab 的视觉中心
-          （约 47px）与其它栏 dockview 标签文字中心（条高 75 的居中位）
-          对齐——这些页面是 hideHeader 组，内容从卡片顶起，不补这段就会
-          比别的栏标签高一整行。 */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pt-[21px] pb-1.5">
+    <div className="flex min-h-0 flex-1 flex-col" data-slot="local-capabilities-pane">
+      {/* 顶距由 HostPage 骨架给（第一行落在标签中线）；横向继承内容线令牌。 */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-(--page-pad-x) pb-1.5">
         <nav
           aria-label="技能与工具页签"
           className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1"
@@ -300,8 +297,8 @@ export function LocalCapabilitiesPane() {
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-4">
+      <div className="host-page__scroll">
+        <div className="host-page__inner space-y-5">
           {loadError !== null && <div className="set-err">能力清单读取失败：{loadError}</div>}
           {actionError !== null && <div className="set-err">{actionError}</div>}
           {snapshot === null && loadError === null && (

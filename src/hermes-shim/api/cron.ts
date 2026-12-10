@@ -29,6 +29,7 @@ import type {
   CronJobUpdates,
 } from '@/hermes-mirror/types/cron'
 import type { SessionInfo } from '@/hermes-mirror/types/hermes'
+import type { CronOwnerScope } from '@/hermes-mirror/api/cron'
 
 /** `pi_cron_jobs` 的返回形状（`src-tauri/src/pi_cron.rs::pi_cron_jobs`）。 */
 interface JobsSnapshot {
@@ -69,7 +70,7 @@ export interface CronRunRow {
  * 隔离存储），宿主单配置没有这个概念。忽略而不是报错——报错会让整页
  * 打不开，而"忽略"与宿主的真实语义一致（只有一份作业表）。
  */
-export async function getCronJobs(_profile?: string): Promise<CronJob[]> {
+export async function getCronJobs(_profile?: string, _scope?: CronOwnerScope): Promise<CronJob[]> {
   const snap = await invokeOnce<JobsSnapshot>('pi_cron_jobs')
   return snap.jobs
 }
@@ -81,7 +82,7 @@ export async function getCronJobs(_profile?: string): Promise<CronJob[]> {
  * 让镜像来的 `CronJobRuns` 组件能按原来的形状渲染，点开时用
  * `sessionPath` 走宿主的会话打开路径。
  */
-export async function getCronJobRuns(jobId: string, limit = 20): Promise<SessionInfo[]> {
+export async function getCronJobRuns(jobId: string, limit = 20, _scope?: CronOwnerScope): Promise<SessionInfo[]> {
   const detail = await invokeOnce<JobDetail>('pi_cron_job', { id: jobId, limit })
   return detail.runs.map(runToSessionRow)
 }
@@ -140,7 +141,8 @@ export async function getCronDeliveryTargets(): Promise<CronDeliveryTarget[]> {
  * `profile` 保留但忽略：上游按 profile 列插件注册的蓝图，宿主单配置。
  */
 export async function getAutomationBlueprints(
-  _profile?: string
+  _profile?: string,
+  _connectionId?: null | string
 ): Promise<{ blueprints: AutomationBlueprint[] }> {
   return invokeOnce<{ blueprints: AutomationBlueprint[] }>('pi_cron_blueprints', {})
 }
@@ -164,7 +166,7 @@ export async function instantiateAutomationBlueprint(
 }
 
 /** 创建作业。 */
-export async function createCronJob(body: CronJobCreatePayload): Promise<CronJob> {
+export async function createCronJob(body: CronJobCreatePayload, _scope?: CronOwnerScope): Promise<CronJob> {
   return invokeOnce<CronJob>('pi_cron_create', {
     input: {
       prompt: body.prompt,
@@ -178,7 +180,7 @@ export async function createCronJob(body: CronJobCreatePayload): Promise<CronJob
 }
 
 /** 更新作业。 */
-export async function updateCronJob(jobId: string, updates: CronJobUpdates): Promise<CronJob> {
+export async function updateCronJob(jobId: string, updates: CronJobUpdates, _scope?: CronOwnerScope): Promise<CronJob> {
   return invokeOnce<CronJob>('pi_cron_update', {
     id: jobId,
     input: {
@@ -192,12 +194,12 @@ export async function updateCronJob(jobId: string, updates: CronJobUpdates): Pro
 }
 
 /** 暂停作业。 */
-export async function pauseCronJob(jobId: string): Promise<CronJob> {
+export async function pauseCronJob(jobId: string, _scope?: CronOwnerScope): Promise<CronJob> {
   return invokeOnce<CronJob>('pi_cron_pause', { id: jobId })
 }
 
 /** 恢复作业。 */
-export async function resumeCronJob(jobId: string): Promise<CronJob> {
+export async function resumeCronJob(jobId: string, _scope?: CronOwnerScope): Promise<CronJob> {
   return invokeOnce<CronJob>('pi_cron_resume', { id: jobId })
 }
 
@@ -218,11 +220,21 @@ export interface CronTriggerResult {
  * whole job so its response reflects the persisted execution result"）。
  * 宿主 run 有 600s 不活动看门狗兜底。
  */
-export async function triggerCronJob(jobId: string): Promise<CronTriggerResult> {
+export async function triggerCronJob(jobId: string, _scope?: CronOwnerScope): Promise<CronTriggerResult> {
   return invokeOnce<CronTriggerResult>('pi_cron_trigger', { id: jobId })
 }
 
 /** 删除作业。 */
-export async function deleteCronJob(jobId: string): Promise<{ ok: boolean }> {
+export async function deleteCronJob(jobId: string, _scope?: CronOwnerScope): Promise<{ ok: boolean }> {
   return invokeOnce<{ ok: boolean }>('pi_cron_delete', { id: jobId })
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  getCronJob,
+  getOwnerCronDeliveryTargets,
+  cancelCronJobRun
+} from '@/hermes-mirror/api/cron'
+export type {
+  CronOwnerScope
+} from '@/hermes-mirror/api/cron'

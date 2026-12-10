@@ -727,6 +727,17 @@ function ensureCanonicalChat(
       return adopt({ ...lookup.row, id: lookup.row.id })
     }
 
+    // 宿主：首次开聊不立刻铸造 Bot Chat——回 New Chat 草稿（输入框上方可选
+    // 工作区），首条消息建会话后再补「Bot Chat」标题与双锚。
+    if (typeof host.newChat === 'function' && (!route || String(route.connectionId ?? 'local') === 'local')) {
+      await host.newChat(
+        (route ?? { connectionId: 'local', mode: 'local', profile: name, targetProfile: name }) as never,
+        { workspaceMode: 'bots', workspaceOwnerKey: botWorkspaceOwnerKey(bot) }
+      )
+
+      return { openedId: '', registryId: '' }
+    }
+
     // Same click gesture as the foreground lookup above: a first-ever open
     // has no row to find and mints one, still on the user's dial.
     const res = await requestForBot<{ session_id?: string; stored_session_id?: string }>(

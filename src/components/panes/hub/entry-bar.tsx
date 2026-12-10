@@ -39,7 +39,7 @@ import { useHostT } from '@/i18n/host'
 import { SharedLayoutBg } from '@/components/motion/shared-layout-bg'
 
 import { mainViewStore } from '@/components/panes/main-view-store'
-import { artifactStore } from '@/store/artifact-store'
+import { $artifactsPage } from '@/components/panes/artifacts-code-store'
 
 /**
  * 主区视图开关的入口动作（2026-10-26）。
@@ -114,20 +114,20 @@ const ITEMS: EntryItem[] = [
     id: 'messaging',
     label: '消息平台',
     // hermes = messaging 平台面（Telegram/Slack/Discord，zh.ts:2171）；pi
-    // 无消息平台桥（vendor 源码无 connector 实体）——诚实提示
-    available: false,
+    // 2026-12-10：页面已接线（平台目录 + 本地凭据）；引擎无连接器进程，卡片呈现为未连接。
+    available: true,
     icon: MessageSquareIcon,
-    act: () => {},
+    act: () => mainViewStore.getState().setView('messaging'),
   },
   {
     id: 'artifacts',
     label: '产物',
-    // hermes = 制品浏览页；宿主对偶 = artifact-store（对话里检测到的长
+    // hermes = 制品浏览页；宿主对偶 = 镜像 $artifactRegistry + ArtifactsPane（Library + 生成物
     // HTML/SVG/代码块）+ ArtifactsPane（全局/本会话两级 + 预览）。
     available: true,
     icon: PackageIcon,
     act: () => {
-      artifactStore.getState().setViewMode('global')
+      $artifactsPage.set({ id: null, tab: 'library' })
       mainViewStore.getState().setView('artifacts')
     },
   },

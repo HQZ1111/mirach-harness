@@ -190,12 +190,16 @@ export interface HermesDesktopBridge {
         list: () => Promise<DesktopConnectionsRegistry>;
         /** 保存（新增/编辑）→ 返回整份注册表。宿主实现：`pi_connections_save`。 */
         save: (payload: DesktopRegistryConnectionInput) => Promise<{
+            ok: boolean;
+            connection: any;
             registry: DesktopConnectionsRegistry;
         }>;
         remove: (id: string) => Promise<{
+            ok: boolean;
             registry: DesktopConnectionsRegistry;
         }>;
         setPrimary: (id: string) => Promise<{
+            ok: boolean;
             registry: DesktopConnectionsRegistry;
         }>;
         /** 上游：记录某连接的"最后使用"档案（启动模式 last-used 用）。宿主消费方
@@ -205,12 +209,14 @@ export interface HermesDesktopBridge {
             registry: DesktopConnectionsRegistry;
         }>;
         test: (id: string) => Promise<DesktopConnectionTestResult>;
+        updateManaged?: (id: string) => Promise<any>;
         /** 启动模式 / 舰队更新：宿主无对应 IPC，不实现（上游调用点皆为可选）。 */
         setLaunchMode?: (mode: 'last-used' | 'primary') => Promise<{
             registry: DesktopConnectionsRegistry;
         }>;
         updateAll?: (options?: {
             excludeIds?: string[];
+            onlyTargets?: { id: string; target: string }[];
         }) => Promise<{
             results: {
                 detail?: string;
@@ -454,7 +460,7 @@ export interface HermesDesktopBridge {
     }>;
     confirmClearProfileBackend: (payload: DesktopProfileBackendTarget) => Promise<DesktopProfileBackendConfirm>;
     logsRoot: (profile?: string) => Promise<string>;
-    removeDesktopPlugin: (id: string) => Promise<{
+    removeDesktopPlugin: (id: string | { name: string }) => Promise<{
         error?: string;
         ok: boolean;
     }>;
@@ -690,6 +696,7 @@ export interface HermesDesktopBridge {
         remember: (name: string | null) => Promise<DesktopActiveProfile>;
         importConnections?: (record: Record<string, string>) => Promise<void>;
         rememberConnection?: (connectionId: string, profile: string) => Promise<void>;
+        downloadArchive?: (name: string, options?: { connectionId?: null | string; extraFiles?: Record<string, string> }) => Promise<{ filename?: string; canceled?: boolean; savedPath?: string }>;
         set: (name: string | null) => Promise<DesktopActiveProfile>;
     };
     spellcheckDictionary: (op: 'add' | 'remove', word: string) => Promise<boolean>;

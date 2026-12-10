@@ -1884,7 +1884,7 @@ export interface McpServerSummary {
 export interface McpServerTestResponse {
   ok: boolean
   error?: string
-  tools: { name: string; description: string }[]
+  tools: { annotations?: unknown; description: string; name: string; schema_chars?: number }[]
 }
 
 export type MemoryProviderStatus = 'missing' | 'needs_config' | 'ready' | 'unavailable'

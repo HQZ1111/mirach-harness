@@ -59,3 +59,62 @@ export function recordFriction(kind: 'error_toast', category: ErrorToastCategory
 export function bufferedEvents(): { featureUses: readonly FeatureUseEvent[]; frictions: readonly FrictionEvent[] } {
   return { featureUses: [...featureUses], frictions: [...frictions] }
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  settingsArea,
+  routeArea,
+  noticeIdForToast,
+  slowFrameBucket,
+  longFrameBucket,
+  DESKTOP_BUTTON_ACTIONS,
+  ACTIVE_IDLE_GAP_MS,
+  desktopMetricsEnabled,
+  noteAreaClosed,
+  trackArea,
+  trackFlow,
+  completeFlow,
+  noteBackendDrop,
+  noteBackendExited,
+  cancelPendingBackendDrop,
+  recordDislike,
+  configPatchKeys,
+  recordSettingsSaved,
+  recordFeatureToggle,
+  recordAction,
+  noteInteraction,
+  noteMessageSent,
+  recordLongFrames,
+  trackDesktopVisibleTime,
+  setDesktopBotCount,
+  recordOnboarding,
+  closeOnboardingStep,
+  flushDesktopMetrics,
+  captureDesktopMetricsGate,
+  bindDesktopMetrics,
+  dropDesktopMetricsForProfile,
+  migrateDesktopMetricsForProfile,
+  tickDesktopMetrics,
+  persistDesktopMetricsForTests,
+  resetDesktopMetricsForTests,
+  DESKTOP_METRICS_STATE_KEY
+} from '@/hermes-mirror/store/desktop-metrics'
+export type {
+  DesktopFeatureArea,
+  DesktopFrictionKind,
+  DesktopNoticeId,
+  RendererCrashDetail,
+  BackendDisconnectDetail,
+  SlowFrameBucket,
+  LongFrameBucket,
+  DesktopFrictionDetail,
+  DesktopOnboardingStep,
+  DesktopOnboardingEvent,
+  DesktopActionVia,
+  DesktopDislikeSignal,
+  DesktopFlowId,
+  DesktopFeatureToggle,
+  DesktopUndoTarget,
+  DesktopMode,
+  DesktopMetricsGate
+} from '@/hermes-mirror/store/desktop-metrics'

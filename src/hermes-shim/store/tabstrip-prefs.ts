@@ -31,3 +31,8 @@ export function effectiveTabStripMode(zoneMode: TabStripMode | undefined): TabSt
 
   return fallback === 'auto' ? undefined : fallback
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  setTabStripDefault
+} from '@/hermes-mirror/store/tabstrip-prefs'

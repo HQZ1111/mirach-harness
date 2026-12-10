@@ -1776,6 +1776,19 @@ export function AssistantRuntime({ children }: { children: ReactNode }) {
         createdPath = created.path ?? null
         draftCwd = created.cwd ?? pendingCwd
         pendingBotChatStore.getState().set(null)
+        // 草稿成为该 bot 的 canonical「Bot Chat」：补标题 + 双锚，之后点机器人
+        // 行走既有 lookup，不会再次铸新会话。
+        try {
+          await invoke('pi_rename_session', { name: 'Bot Chat' })
+          if (created.path) {
+            botsStore.getState().patchMeta(pendingBot.profile, {
+              chatSessionPath: created.path,
+              chatSessionId: sessionId,
+            })
+          }
+        } catch (e) {
+          console.error('[pi] bot 草稿补 Bot Chat 锚失败', e)
+        }
       } else {
         await invoke('pi_new_session', { cwd: pendingCwd })
         const st = await invoke<{ messageCount?: unknown; sessionId?: null | string }>(

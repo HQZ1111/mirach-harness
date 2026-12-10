@@ -116,7 +116,7 @@ const ThinkingEffortButton: FC<{
           aria-label={`思考强度：${label}`}
           title={`思考强度：${label}`}
           data-slot="thinking-effort-button"
-          className="text-(--text-3) hover:text-(--text-1) flex h-7 shrink-0 items-center gap-1 rounded-[8px] px-2 text-[13px] transition-colors"
+          className="text-(--text-3) hover:text-(--text-1) flex h-7 shrink-0 items-center gap-1 rounded-[8px] px-2 text-[13px] transition-colors @max-xl/composer:size-7 @max-xl/composer:justify-center @max-xl/composer:gap-0 @max-xl/composer:px-0 @max-xl/composer:[&>span]:hidden"
         >
           {/* 灯泡 = 思考强度（不依赖模型声明的推理图标） */}
           <LightbulbIcon className="size-[14px]" />
@@ -1018,7 +1018,7 @@ export function ComposerWired() {
                   // 也会把模型名截成 "deepseek-v4.1-flash-1…"（用户实报）。
                   // `[&>button]:min-w-0`：motion PopoverTrigger 里还有一层裸
                   // button，默认 min-width:auto 会让内部长名拒绝收缩。
-                  className="h-[28px] max-w-[320px] min-w-0 shrink rounded-[8px] px-2 text-[14px] @max-xl/composer:max-w-[160px] @max-sm/composer:max-w-[96px] @max-sm/composer:[&>button>svg]:hidden [&>button]:min-w-0 [&>button]:max-w-full"
+                  className="h-[28px] max-w-[320px] min-w-0 shrink rounded-[8px] px-2 text-[14px] @max-xl/composer:max-w-[160px] @max-lg/composer:size-[28px] @max-lg/composer:max-w-[28px] @max-lg/composer:justify-center @max-lg/composer:gap-0 @max-lg/composer:px-0 @max-lg/composer:[&_[data-slot=model-selector-value]>span:last-child]:hidden @max-lg/composer:[&>button>svg]:hidden [&>button]:min-w-0 [&>button]:max-w-full"
                   effort={currentEffort ?? ''}
                   models={models}
                   value={currentModel ?? undefined}

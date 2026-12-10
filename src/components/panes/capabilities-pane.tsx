@@ -16,6 +16,7 @@ import { setCapabilitiesWorkspaceCwd } from '@/hermes-shim/hermes'
 import { inTauri } from '@/lib/tauri-window'
 
 import { sessionCatalog, sessionProjectCwd } from '@/components/panes/session-manage/session-catalog'
+import { HostPage } from '@/components/layout/host-page'
 import { LocalCapabilitiesPane } from '@/components/panes/local-capabilities-pane'
 
 /** pi 的项目级配置（.pi/mcp.json、.pi/extensions）以活动会话的工作区为根；
@@ -43,5 +44,9 @@ export function ensureCapabilitiesWiring(): void {
 
 /** 技能与工具视图：宿主本地清单页（技能 + 工具集 + 诊断）。 */
 export function CapabilitiesPane() {
-  return <LocalCapabilitiesPane />
+  return (
+    <HostPage>
+      <LocalCapabilitiesPane />
+    </HostPage>
+  )
 }

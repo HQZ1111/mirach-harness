@@ -151,3 +151,13 @@ export function pluginSettingsRouteHref(route: null | PluginSettingsRoute, profi
 
   return `/settings?${params}`
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  pluginSettingsRouteOf,
+  pluginSettingsRouteFrom,
+  pluginSettingsNavId,
+  pluginSettingsEntries,
+  resolvePluginSettingsTarget,
+  pluginSettingsHref
+} from '@/hermes-mirror/contrib/settings-pages'

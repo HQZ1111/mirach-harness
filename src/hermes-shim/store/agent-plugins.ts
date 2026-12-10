@@ -198,3 +198,27 @@ export async function updateAgentPlugin(
 ): Promise<AgentPluginUpdateOutcome> {
   return { kind: 'failed' }
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  normalizeAgentPluginRow,
+  COMMIT_SHA_RE,
+  isCurrentAgentPluginRequest,
+  isSourceMovedRefusal,
+  installAgentPlugin,
+  inspectAgentPlugin,
+  installDesktopPluginHalf,
+  removeDesktopPluginHalf,
+  checkAgentPlugins,
+  saveAgentPluginSettings
+} from '@/hermes-mirror/store/agent-plugins'
+export type {
+  AgentPluginToggleResult,
+  AgentPluginInstallResult,
+  AgentPluginLiveServer,
+  AgentPluginLiveNow,
+  AgentPluginInspection,
+  DesktopHalfInstallResult,
+  AgentPluginCheckResult,
+  SaveAgentPluginSettingsOptions
+} from '@/hermes-mirror/store/agent-plugins'

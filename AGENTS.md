@@ -9161,3 +9161,205 @@ trace（点击→内容可见）从 ~2100ms 降到 ~270–340ms，attaching 提�
 的 `leases` 表），清 redb 无效。`MIRACH_DEBUG_STORE=<…/.store.sqlite> cargo
 test clear_leases_sqlite`（`session_db` 的调试用例）；`taskkill /F` 之后
 清一次再启动，否则启动恢复会进上面第 2 条的重试回切。
+
+## 2026-12-09 页面骨架令牌 / 产物页换 Library / 收敛审计（当前有效）
+
+### 新页面布局规则（用户定稿，违反 = 又一页不一样）
+
+- **唯一来源 = `tokens.css`「页面骨架」段 + `styles/page-frame.css` 的
+  `HostPage` 原语**（`src/components/layout/host-page.tsx`：`HostPage`
+  / `HostPageHead` / `HostPageTabs` / `HostPageScroll`）。新页面不许再写
+  `px-4` / `pt-[21px]` / `max-w-3xl` 这类一次性值。
+- 几何：页头第一行上边距 `--page-pad-top`（由顶带标签中线
+  `--page-band-center: 48` 与标题行高算出）；横向留白 `--page-pad-x`
+  继承左栏内容线 `--rail-gutter`；列宽上限 `--page-column-max`；
+  页签条高/间距/圆角全是 `--page-tab*` 令牌。
+- `HostPage` 的 `band`（关闭钮等）**绝对定位**在顶带里，不占文档流；
+  页签是第一个流内子元素，正好落在标签中线。
+- 上游自带 PageHeader 的页面（Library）允许 `bare` + 上游页面类：只
+  消费 `--page-*` 顶距/内容线，不得再写一份自己的页头。
+
+### 产物页 = 上游 Library（宿主壳内）
+
+- `artifacts-pane.tsx` 两个页签：**资料库**（镜像 `app/library/` 逐字）
+  + **生成物**（宿主保留的 code/html/svg 预览）。旧的宿主
+  `store/artifact-store.ts` 已删，生成物注册表唯一真相 =
+  镜像 `store/artifacts.ts` 的 `$artifactRegistry`（transcript 卡片
+  `upsertArtifact`，`chat-history-button` 同源读取）。
+- Library 依赖的上游 redesign CSS 是 `:root[data-shell='portal']` 门控的：
+  页面挂载期在根上打 `data-shell=portal`（卸载还原），并显式 import
+  `app/redesign/tokens/index.css` 与 `portal-pages.css`。不要把它删成常驻
+  ——聊天壳其余部分没有按 portal 排版过。
+- 媒体缩略图走宿主桥 `readFileDataUrl`（Rust `fs_read_data_url`）；
+  缺桥时 WebView2 不认裸 file 路径，卡片全成 "Image unavailable"。
+- 数据面：`hermes-shim` 的 `listAllProfileSessions` /
+  `getSessionMessages` 已实接 `pi_sessions_index` /
+  `pi_get_session_messages`（last_active = 秒）；bots 名册走
+  `getAgentRoster` + `/api/profiles/list` 桥（BotPreset → ui_meta）。
+
+### Graphify 收敛审计（2026-12-09）
+
+- 代码图 `src/graphify-out/`（gitignored）。`god-nodes` 暴露的重复
+  `cn()` 已收敛：`src/lib/utils.ts` 只再导出镜像实现；`src/lib/remote-url.ts`
+  同理。
+- 删除无引用死文件：`shared/{provider-names,slash-input,slash-score,interpolation}.ts`、
+  `shared/node/prompt-history.ts`、`sdk/capabilities-views.tsx`。
+- 有意保留的双份：宿主设置页（`src/app/settings/*`，上游壳未接管、
+  用户自己做）、宿主 UI kit 与镜像 kit（变体不同）、
+  `desktop-install-overlay`（宿主 bootstrap 流分叉）。
+- **bots 只有一套实现**：UI = 镜像 `plugins/hermes-bots/**`，由
+  `src/plugins/bundled.ts` 注册；宿主只提供数据桥（host-rpc / botsStore /
+  `sdk/host.ts`）与后台 canonical 群聊驱动。没有旧的第二套 bots 组件。
+
+## 2026-12-10 页面列对齐 / 定时任务内嵌 / 消息平台接线（当前有效）
+
+- **页头与页签必须和内容列同左缘**：`.host-page` 的 `--page-column-pad`
+  按列宽居中计算，`HostPageHead` / `HostPageTabs` 统一消费；Library 的
+  stage 自带一层 `--page-pad-x`，页签再补同量并去掉 `scrollbar-gutter:
+  both-edges`。卡片的 -24 出血在宿主内收平（margin 0，padding 12）。
+- **Library 页签行上边距** = 标签中线减半个页签高再减 4（卡片顶起算），
+  关闭钮在 band 同一中线；`host-page__band` 绝对定位不占流。
+- **定时任务**：CronView 在宿主是 workspace 整页，必须包
+  `RouteTileContext.Provider value`（OverlayView 走 inTile 变体，relative
+  满高），否则 `fixed inset-0` 盖住左栏、宽度塌成 292。内嵌 page 的
+  顶距/横距由 `[data-overlay-surface][data-in-tile]` 补 `--page-pad-top`
+  与 `--page-pad-x`。
+- **消息平台已接线**（页面 + 目录 + 本地凭据）：入口 `messaging` 视图 →
+  `messaging-pane.tsx`（portal 令牌 + zh i18n）。数据面 =
+  `hermes-shim/hermes.ts` 的 `getMessagingPlatforms` /
+  `updateMessagingPlatform` / `getPairing`，存
+  `localStorage['mirach:messaging.v1']`（按 profile）。引擎没有连接器
+  进程：`gateway_running` 恒 false、聊天不会真的收发；目录安装如实报
+  "宿主暂不能安装消息插件"。**不要**把它写成已连通。
+
+- 2026-12-10 补：消息平台呈现必须走**新版 portal 形态**（`MessagingView embedded`
+  + 页面期间临时 `$shellChoice.set(true)`，卸载还原）；经典 master-detail 是旧页。
+  二维码 onboarding 由 shim 本地模拟（8s 转 ready、apply 写 allowed ids），
+  页面顶带明确标注“未接引擎连接器、暂不实际收发”。开关/保存已验证落
+  `mirach:messaging.v1`。
+
+- 2026-12-10 补二：**`src/sdk/index.ts` 必须显式 `export { host } from './host'`**
+  覆盖镜像 SDK 的 host。镜像 host.request 依赖 hermes `$connection`，宿主
+  没有 → 名册 `Hermes gateway unavailable`、机器人行点了没反应；host.ts 是
+  宿主真相（host-rpc / botsStore）。机器人行从整页打开会话时
+  `host.openSession` 先 `mainViewStore.showChat()`，否则会话在隐藏的
+  main 视图后面打开。
+- Routines 新建/编辑 = 页面右侧**内联列**（`RoutineSheet` 在宿主分支
+  `routines-sheet-inline`，不再用覆盖全窗的 Radix sheet/遮罩；Esc 仍关闭，
+  窄屏转上下布局）。agentLayout 的浮层仅作对照保留。
+
+- 2026-12-10 补三：**消息平台已有真实 Telegram 连接器**
+  （`src-tauri/src/pi_messaging.rs`）：配置 `~/.rpi/agent/messaging.json`，
+  IPC `pi_messaging_state` / `pi_messaging_update`；token+enabled 时后台
+  线程 long-poll getUpdates，按 chat 建 `messaging/sessions/tg-<chat>.jsonl`
+  会话并回发。微信/QQ/钉钉/Slack/Discord/WhatsApp 仍只有目录与本地凭据
+  （卡片初始为中文平台在前）。前端口径 = `pi_messaging_*`，不再写
+  localStorage。消息平台页头用 `HostPageHead`（标题+说明），不再用顶带
+  覆盖页面工具栏；内容线与其他页一致。
+- Routines 空态不再套灰背景卡；机器人页继续用 hermes 原 roster 页
+  （不是新页面），SDK host 覆盖后名册/点击均恢复。
+
+- 2026-12-10 补四：**QQ 官方机器人（WS 网关）与钉钉 Stream 机器人也已真接**
+  （`pi_messaging.rs`）：QQ appId/secret → token → gateway WS identify →
+  C2C/群 @ 消息；钉钉 clientId/secret → stream 连接 → CALLBACK + sessionWebhook
+  回复。协议实现都在宿主侧，不需要公网 IP。微信（公众号回调需公网）仍只有
+  目录+本地凭据。凭据 key：`QQ_ALLOWED_USERS` / `DINGTALK_ALLOWED_USERS`
+  （逗号分隔，空=不限）。
+- 机器人页改为**新版整页**：主区视图 `bots`（`bots-page-pane.tsx`，
+  HostPage 页头 + PluginPane 挂 `hermes-bots:pane`），左栏 Mirach 打开整页，
+  不再弹窄侧栏；点机器人行仍回聊天。
+- 产物页签行补两层内容线（scroll + stage 各 20），与标题/卡片同左缘；
+  Routines 空态去灰底。
+
+- 2026-12-10 生产化 hardening：连接器按 chat 串行（writer lease 冲突）、
+  消息 id 去重（1000 条环形）、配置原子写（json.tmp + rename）、
+  配置代际变化让长连接立即重建、失败写 `error_message` 并在卡片/抽屉显示
+  ErrorBanner（成功即清）。已知未做：微信协议（需公网回调）、富媒体
+  （只收发文本）、按平台指定 provider/model（用默认解析）、双开实例
+  不选举单 leader。二维码仍为本地 8s 模拟 ready。
+
+- 2026-12-10 补五：微信改成**个人号本地桥**（不走公众号）：配置
+  `WECHAT_BRIDGE_URL`（+可选 Bearer `WECHAT_BRIDGE_TOKEN`），桥契约
+  `GET /messages?since=N → [{id,chat_id,sender,text}]`、`POST /send
+  {chat_id,text}`（WeChatFerry/Wechaty sidecar 包一层即可）；同样有
+  按 chat 串行/去重/错误条。机器人页标题按新版叫「对话」，打开时
+  `closeBotsPanel()` 关掉旧侧栏，不再双页并存。
+
+- 2026-12-10 更正：机器人**不是主区整页**（对照她开着的 Hermes 截图：
+  点左侧「对话」= 中栏列表 + 右侧聊天并存）。宿主对偶 = 左栏 Mirach
+  弹出「对话」栏（标题已改「对话」），聊天仍在右侧同一 workspace；
+  自造 `bots-page-pane` 已删。面板内 roster 仍是 hermes 的组件。
+- 微信说明更正：**个人微信本地桥**（WECHAT_BRIDGE_URL/TOKEN），
+  不是公众号。
+
+- 2026-12-10 对话面板（新版对偶）：中栏 `bots` 面板改为宿主
+  `bots-chat-panel`——按 `SessionCatalogEntry.profile` 分组（bot 会话仍落
+  各自 `profiles/<name>/sessions`，**存储位置未变**；canonical `Bot Chat`
+  仍是该 profile 下同名会话），过滤 `Bot Chat`/`Group: ` 等管道会话，
+  点机器人头开最新对话/新开，点具体会话打开。原插件 roster 仍用于
+  群聊/例程贡献。面板标题「对话」。
+
+- 2026-12-10 定稿：**不要机器人页/独立面板**。左栏会话下面固定一个可折叠
+  「智能体」段（`bots-sidebar-section.tsx`，内容 = hermes roster 贡献，
+  展开即群聊和成员；标题行自绘，roster 自带标题用 CSS 隐藏），Mirach
+  文字只开合该段；启动时延迟 `closeBotsPanel()` 清掉旧存档面板。会话存储
+  不变：仍是 `profiles/<name>/sessions`。
+
+- 2026-12-10 最终回退：先**退回原来的机器人页/面板**（用户定稿）。
+  Mirach = 开合独立「机器人」栏，插件 roster 原样；左栏智能体段与
+  BotsChatPanel 已删，标题回到「机器人」。
+
+- 2026-12-10 补：机器人首次聊天（无 canonical、无 bot.cwd）在
+  `session.create` 里先弹系统目录选择「选择工作区位置」，取消才走默认；
+  建会话用 cwdOverride。空对话开场**去掉 ParticleText**：普通新会话一行
+  「Mirach」文字、bot 会话一行 bot 名（avatar 仍在），问候语不变；
+  开场标识设置开关仍生效（`data-slot=aui_intro_text`）。
+
+- 2026-12-10 更正：机器人首次开聊**不弹目录框**。第一次点成员 = 回
+  New Chat 草稿（`pendingBotChatStore` 记 bot），输入框上方「选择文件夹」
+  自己选；首条消息建会话后才补 `session.title='Bot Chat'` 与双锚。
+  「Bot Chat」= hermes 的 canonical 永久隐藏会话（一 bot 一条，按
+  profile+标题定位），不是可见列表项；草稿建完后后续点击走既有 lookup。
+
+- 2026-12-10 更正：开场标识**保留原 ParticleText 组件**（不是删掉）。
+  普通新会话 text="MIRACH"，bot 会话 text=bot 名——只有一个粒子组件，
+  切换成员只换文字；bot 头像仍在。
+
+- 2026-12-10 再更正：机器人空态也**去掉头像**，只留粒子字标（文字=bot 名）
+  + 问候语。
+
+- 2026-12-10 配置档案菜单收敛：左下角档案弹层成员下面只留**一个
+  「Agents 管理」入口**（全部档案/管理/新建/导入四项删除），点击进入
+  新版 hermes 的 Agents 页（`agents-page-pane`：`/profiles` = 目录，
+  `?agentProfile=` = AgentSettingsView，owner 由 route 解析），页内
+  「打开对话」回聊天。主区新增 `agents` 视图。
+
+- 2026-12-10：Agents 页去掉右上角 PageHero 波浪图效果（overview 与
+  子页两处），内容直接从面包屑/标题起排。
+
+- 2026-12-10 标签条改浏览器式：标题与 ✕ 同行（✕ 常驻占位、只渐隐），
+  标题 ellipsis，签不收缩（`flex: 0 0 auto`），标签条自身横向滚动/箭头，
+  文字不再被 ✕ 压掉。不再用绝对定位 ✕ + 右侧 28px 预留。
+
+- 2026-12-10 标签继续对齐浏览器：图标/文字中心逐像素同轴（实测
+  iconCenter = textCenter = 47.5），标签在宽度不足时按 flex-shrink
+  收缩并用省略号，放不下才横向滚动；最小 56、最大 200。
+
+- 2026-12-10 输入框窄宽度折叠：模式芯片/思考档位/模型选择器都按
+  `@max-xl|lg/composer` 容器查询收成 28px 图标钮（文字 span 隐藏/模型
+  无图时给 CPU 占位图标），不再把长文字挤出输入卡；发送/语音保持图标。
+
+- 2026-12-10：对照正在运行的新版 Hermes「对话」页确认——**不再自动出现
+  例行任务面板**（新版没有该侧标签，定时任务走左栏入口）。dockview 的
+  routines 同步改为只负责收掉（含旧存档），不再 addPanel。机器人行右键
+  菜单与新版同源（同一个 bot-row `ContextMenu`：打开聊天/新标签/屏幕/
+  自动打开/置顶/隐藏/复制/编辑/删除），无需另做。
+
+- 2026-12-10：Agents 页重复人两次的根因 = `getAgentRoster` 没回
+  `primaryConnectionId: 'local'`，merge 不知道 profiles.list 已代表本机
+  来源。已补；目录恢复为一套（本机 3 人 + AI accounts 行）。
+
+- 2026-12-10：收紧为单一真相——本机 agent 只由 `profiles.list`
+  （botsStore 投影）出，`getAgentRoster` 只补远程连接（本机行过滤掉），
+  `primaryConnectionId` 仍标 local。两个 API 是上游多网关契约，不是两份
+  数据：宿主都读同一个 botsStore。

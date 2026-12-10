@@ -20,3 +20,9 @@ $reasoningCollapsedByDefaultPref.subscribe(value => persistBoolean(REASONING_COL
 export function localShowReasoning(display: HermesConfig['display']): boolean | string | undefined {
   return display?.platforms?.cli?.show_reasoning ?? display?.show_reasoning
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  setReasoningCollapsedByDefault,
+  setShowReasoningFromConfig
+} from '@/hermes-mirror/store/reasoning-disclosure'

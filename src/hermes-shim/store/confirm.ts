@@ -48,3 +48,9 @@ export function settleConfirm(confirmed: boolean, expected?: PendingConfirm): vo
   $confirmRequest.set(null)
   pending.resolve(confirmed)
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  confirmInScope,
+  runConfirm
+} from '@/hermes-mirror/store/confirm'

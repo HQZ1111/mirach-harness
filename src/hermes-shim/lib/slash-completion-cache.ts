@@ -19,3 +19,12 @@ export function invalidateSlashCompletions(): void {
   void queryClient.invalidateQueries({ queryKey: ['skill-content'] })
   void queryClient.invalidateQueries({ queryKey: ['official-skills'] })
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  cachedSlashCompletion,
+  hasCachedSlashCompletion,
+  peekCachedSlashCompletion,
+  cachedPathCompletion,
+  hasCachedPathCompletion
+} from '@/hermes-mirror/lib/slash-completion-cache'

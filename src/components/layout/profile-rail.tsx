@@ -48,8 +48,10 @@ import {
   Loader2,
   PlusIcon,
   SettingsIcon,
+  UserRoundCog,
 } from 'lucide-react'
 import { useEffect, useState, type FC, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { invoke } from '@tauri-apps/api/core'
 
 import { useApprovalBridge } from '@/components/assistant-ui/approval-bridge'
@@ -57,6 +59,7 @@ import { errorBridge } from '@/components/assistant-ui/error-bridge'
 import { openSettingsOverlay } from '@/components/layout/app-context-menu'
 import { Tooltip } from '@/components/motion/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { mainViewStore } from '@/components/panes/main-view-store'
 import {
   avatarColor,
   botAppearance,
@@ -343,6 +346,8 @@ function SettingsGear() {
 }
 
 export function ProfileSwitcher() {
+  const navigate = useNavigate()
+
   const bots = useBotsStore((s) => s.bots)
   const order = useProfileRailOrder()
   const activeProfile = useActiveProfile()
@@ -532,27 +537,13 @@ export function ProfileSwitcher() {
           <div className="mx-1 my-1 h-px bg-(--stroke-soft)" />
 
           <MenuRow
-            icon={<LayersIcon className="size-3.5" />}
-            label="全部配置档案"
-            onClick={() => {
-              sidebarViewStore.getState().setShowAllProfiles(!showAllProfiles)
-              setOpen(false)
-            }}
-            trailing={showAllProfiles ? <CheckIcon aria-hidden className="size-3.5 text-(--brand)" /> : null}
-          />
-          <MenuRow
-            icon={<EllipsisIcon className="size-3.5" />}
-            label="管理配置档案…"
+            icon={<UserRoundCog className="size-3.5" />}
+            label="Agents 管理"
             onClick={() => {
               setOpen(false)
-              openProfilesPanel()
+              navigate('/profiles')
+              mainViewStore.getState().setView('agents')
             }}
-          />
-          <MenuRow icon={<PlusIcon className="size-3.5" />} label="新建配置档案…" onClick={createProfile} />
-          <MenuRow
-            icon={<DownloadIcon className="size-3.5" />}
-            label="导入配置档案…"
-            onClick={() => void importProfile()}
           />
         </PopoverContent>
       </Popover>

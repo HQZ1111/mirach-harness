@@ -53,3 +53,44 @@ export function requestGatewayForAgent<T>(
 }
 
 export type SpawnPriority = 'background' | 'foreground'
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  activeGatewayProfileKey,
+  gatewayRouteState,
+  configureGatewayRegistry,
+  emitLocalGatewayEvent,
+  dispatchPrimaryServerRequest,
+  setPrimaryGateway,
+  setPrimaryGatewayConnectionId,
+  dialedGatewayModeFor,
+  setPrimaryGatewayConnection,
+  isActivePrimary,
+  primaryGatewayProfile,
+  gatewayActivationEpoch,
+  activeGateway,
+  pendingSessionReplay,
+  activeGatewayRoute,
+  liveSecondaryConnectionIds,
+  reportPrimaryGatewayState,
+  requestGatewayForProfile,
+  retainGatewayForRelay,
+  retainGatewayForAgent,
+  retainGatewayForSessionTurn,
+  openGatewayForProfile,
+  openGatewayForAgent,
+  ensureGatewayForAgent,
+  ensureGatewayForProfile,
+  ensureActiveGatewayOpen,
+  SECONDARY_MIN_LIFETIME_MS,
+  reconnectSecondaryGateways,
+  pruneSecondaryGateways,
+  closeLegacySecondaryGateways,
+  redialProfileGateway,
+  closeSecondaryGateways,
+  retireLocalProfileGateways,
+  disposeSecondariesForConnection
+} from '@/hermes-mirror/store/gateway'
+export type {
+  ScopedServerRequest
+} from '@/hermes-mirror/store/gateway'

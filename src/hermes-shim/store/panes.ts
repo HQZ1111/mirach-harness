@@ -117,3 +117,13 @@ export function clearAllPaneSizeOverrides() {
     $paneStates.set(next)
   }
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  ensurePaneRegistered,
+  setPaneOpen,
+  togglePane,
+  clearPaneWidthOverride,
+  clearPaneHeightOverride,
+  getPaneStateSnapshot
+} from '@/hermes-mirror/store/panes'

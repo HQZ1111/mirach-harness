@@ -44,3 +44,24 @@ export function ExternalLink({ children, className, href, showExternalIcon = tru
     </a>
   )
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  normalizeExternalUrl,
+  shortHostLabel,
+  hostPathLabel,
+  urlSlugTitleLabel,
+  isConnectorAuthorizationLink,
+  isTitleFetchable,
+  fetchLinkTitle,
+  useLinkTitle,
+  wantsNativeBrowser,
+  hudForcesNativeLinks,
+  openLink,
+  ExternalLinkIcon,
+  LinkBrandIcon,
+  PrettyLink,
+  LinkifiedText,
+  MarkdownLinkText,
+  __resetLinkTitleCache
+} from '@/hermes-mirror/lib/external-link'

@@ -21,8 +21,14 @@
  */
 
 import { QueryClientProvider } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 
 import { CronView } from '@/hermes-mirror/app/cron'
+import { RouteTileContext } from '@/hermes-mirror/app/overlays/overlay-view'
+import { HostPage } from '@/components/layout/host-page'
+import '@/hermes-mirror/app/redesign/tokens/index.css'
+import '@/hermes-mirror/app/redesign/portal-pages.css'
+import { $shellChoice } from '@/hermes-mirror/store/shell-variant'
 import { I18nProvider } from '@/hermes-mirror/i18n'
 import { ensureCapabilitiesWiring } from '@/components/panes/capabilities-pane'
 import { queryClient } from '@/hermes-shim/lib/query-client'
@@ -73,6 +79,22 @@ function showChat(): void {
 
 /** 定时任务视图（hermes `CronView` 的宿主挂载点）。 */
 export function CronPane() {
+  // 新门户 Routines 页（内联新建，不是弹窗）：页面期间强制 portal，卸载还原。
+  const previousShellRef = useRef<null | boolean>(null)
+
+  useEffect(() => {
+    previousShellRef.current = $shellChoice.get()
+    $shellChoice.set(true)
+    const root = document.documentElement
+    const had = root.dataset.shell
+    root.dataset.shell = 'portal'
+
+    return () => {
+      if (previousShellRef.current !== null) $shellChoice.set(previousShellRef.current)
+      if (had === undefined) delete root.dataset.shell
+      else root.dataset.shell = had
+    }
+  }, [])
   // 上游 `I18nProvider` 挂载后会**自己拉配置覆盖 initialLocale**
   // （`i18n/context.tsx:198` 读 `window.hermesDesktop.getMachineProfile`、
   // `:186` 读 configClient 的 saved locale）。宿主那份桥由
@@ -84,7 +106,12 @@ export function CronPane() {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale={hostLocale()}>
-        <CronView onClose={closeToChat} onOpenSession={openCronRun} />
+        {/* 宿主里 cron 是 workspace 整页（不是 fixed 浮层）：inTile 变体满高内嵌。 */}
+        <RouteTileContext.Provider value>
+          <HostPage bare className="host-page--cron">
+            <CronView onClose={closeToChat} onOpenSession={openCronRun} />
+          </HostPage>
+        </RouteTileContext.Provider>
       </I18nProvider>
     </QueryClientProvider>
   )

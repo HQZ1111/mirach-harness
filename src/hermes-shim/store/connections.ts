@@ -74,3 +74,12 @@ export function setConnectionsRegistry(registry: null | DesktopConnectionsRegist
     $connectionsRegistry.set(null)
   }
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  _resetConnectionsForTests,
+  initializeConnectionsRegistry
+} from '@/hermes-mirror/store/connections'
+export type {
+  SelectConnectionOptions
+} from '@/hermes-mirror/store/connections'

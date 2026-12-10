@@ -30,6 +30,7 @@
  */
 
 import { invokeOnce } from '@/lib/ipc'
+import type { SessionInfo, SessionMessage } from '@/hermes-mirror/types/hermes'
 
 // Upstream's own type contract: the mirrored components import these same names
 // from `types/hermes`, so re-exporting keeps one source of truth and the shapes
@@ -86,7 +87,6 @@ export type {
 export type { CronOwnerScope } from '@/hermes-mirror/api/cron'
 /** 旧契约里的 MCP 目录行（上游迁到别处后本地保留）。 */
 export type McpCatalogEntry = any
-export type McpCatalogResponse = any
 
 /** Upstream api/skills.ts declares LearningNodeDetail inline (not part of the
  *  shared contract); the mirrored skills editor reads it via @/hermes. */
@@ -133,7 +133,7 @@ export interface McpTestResult {
   ok: boolean
   prompts?: number
   resources?: number
-  tools: { description: string; name: string; schema_chars?: number }[]
+  tools: { annotations?: unknown; description: string; name: string; schema_chars?: number }[]
 }
 
 import type {
@@ -510,7 +510,7 @@ export async function getComputerUseStatus(_profile?: ProfileScope): Promise<Com
   }
 }
 
-export async function grantComputerUsePermissions(): Promise<import('@/hermes-mirror/types/hermes').ActionResponse> {
+export async function grantComputerUsePermissions(_profile?: ProfileScope): Promise<import('@/hermes-mirror/types/hermes').ActionResponse> {
   unsupported('toolsets.computer.grant', 'pi 的电脑控制工具走宿主审批，没有可授予的 OS 权限')
   throw new Error('本宿主没有可授予的 OS 权限')
 }
@@ -539,7 +539,7 @@ interface PiModelRow {
  *    因为 `lib/model-options.ts` 的 `restModelOptions()` 按位置传参。
  *  - `profile`：宿主无 profile，忽略。 */
 export async function getGlobalModelOptions(
-  _opts?: { explicitOnly?: boolean; refresh?: boolean },
+  _opts?: { explicitOnly?: boolean; includeUnconfigured?: boolean; refresh?: boolean },
   _profile?: ProfileScope
 ): Promise<ModelOptionsResult> {
   const result = await invokeOnce<{ models: PiModelRow[] }>('pi_list_models')
@@ -684,7 +684,7 @@ export async function saveHermesConfigRecord(
 export async function saveHermesConfig(
   patch: HermesConfigRecord,
   profile?: ProfileScope,
-  _options?: { preserveLanguage?: boolean }
+  _options?: { preserveLanguage?: boolean; unset?: string[][] | string[] }
 ): Promise<{ ok: boolean }> {
   const display = patch.display
   if (display && typeof display === 'object' && !Array.isArray(display)) {
@@ -712,7 +712,7 @@ export async function getHermesConfigSchema(_profile?: ProfileScope): Promise<im
 
 // ── MCP ─────────────────────────────────────────────────────────────────────
 
-export async function testMcpServer(name: string, _profile?: ProfileScope): Promise<McpServerTestResponse> {
+export async function testMcpServer(name: string, _profile?: ProfileScope, _options?: unknown): Promise<McpServerTestResponse> {
   const cwd = workspaceCwd()
   if (!cwd) {
     return { error: '没有活动工作区：项目级 MCP 服务器需要 cwd 才能测试', ok: false, tools: [] }
@@ -749,8 +749,10 @@ export async function installMcpCatalogEntry(
 
 export async function getActionStatus(
   name: string,
-  _wait?: number,
-  _profile?: ProfileScope
+  _lines: number = 200,
+  _profile?: ProfileScope,
+  _owner?: unknown,
+  _actionId?: string
 ): Promise<ActionStatusResponse> {
   // 本地技能动作（install/uninstall）在上面的小登记表里；其余动作名如实回答
   // 「没有这个动作」（exit_code null），不圆成 0（规矩 12）。
@@ -767,7 +769,7 @@ export async function getActionStatus(
 /** hermes tails ~/.hermes/logs/{mcp,agent}.log. pi writes no log file the page
  *  can tail, so this returns the MCP config warnings pi does report — labelled,
  *  not dressed up as a log. */
-export async function getLogs(request: { file?: string; lines?: number; search?: string }): Promise<LogsResponse> {
+export async function getLogs(request: { file?: string; level?: string; lines?: number; search?: string }, _owner?: unknown): Promise<LogsResponse> {
   const file = request.file ?? 'mcp'
   const snapshot = await mcpSnapshot()
   const lines = snapshot.warnings.map(w => `[${w.sourceFile}] ${w.entry}: ${w.reason}`)
@@ -782,7 +784,7 @@ export async function getLogs(request: { file?: string; lines?: number; search?:
  *  instead of pretending a second profile exists. The fields pi cannot answer
  *  (`model`/`provider` are per-session in pi, not per-profile) come back null —
  *  that is absence, not a zero. */
-export async function getProfiles(): Promise<ProfilesResponse> {
+export async function getProfiles(_owner?: unknown): Promise<ProfilesResponse> {
   const caps = await capabilities()
   const name = caps.agentDir.split(/[\\/]/).filter(Boolean).pop() ?? 'default'
   const profile: ProfileInfo = {
@@ -863,7 +865,7 @@ export async function getUsageAnalytics(days: number, _profile?: ProfileScope): 
     }
   }
 }
-export async function setEnvVar(_key: string, _value: string, _profile?: ProfileScope): Promise<{ ok: boolean }> {
+export async function setEnvVar(_key: string, _value: string, _profile?: ProfileScope, _opts?: unknown): Promise<{ ok: boolean }> {
   unsupported('env.set', 'pi 的凭据存 auth.json / OS 钥匙串（设置页的提供方凭据），不是环境变量')
   return { ok: false }
 }
@@ -873,9 +875,9 @@ export async function deleteEnvVar(_key: string, _profile?: ProfileScope): Promi
   return { ok: false }
 }
 
-export async function revealEnvVar(_key: string, _profile?: ProfileScope): Promise<{ value: null | string }> {
+export async function revealEnvVar(_key: string, _profile?: ProfileScope): Promise<{ value: string }> {
   unsupported('env.reveal', 'pi 的凭据存 auth.json / OS 钥匙串（设置页的提供方凭据），不是环境变量')
-  return { value: null }
+  return { value: '' }
 }
 
 // ── OAuth (provider sign-in) ────────────────────────────────────────────────
@@ -946,8 +948,8 @@ export type HFSearchHit = any
 export type McpCatalogResponse = any
 export type McpToolAnnotations = any
 export type MessagingPlatformUpdateResponse = any
-export type OAUTH_LONG_POLL_SECONDS = any
-export type PROMPT_SUBMIT_REQUEST_TIMEOUT_MS = any
+export const OAUTH_LONG_POLL_SECONDS = 25
+export const PROMPT_SUBMIT_REQUEST_TIMEOUT_MS = 1_800_000
 export type PluginRestOptions = any
 export type ResolvedOwner = any
 export type WebAccessChange = any
@@ -959,12 +961,23 @@ export type WebhookSignature = any
 export type WebhooksResponse = any
 export const activateCustomEndpoint = async (..._args: any[]): Promise<any> => undefined as any
 export const activateLocalModel = async (..._args: any[]): Promise<any> => undefined as any
-export const applyTelegramOnboarding = async (..._args: any[]): Promise<any> => undefined as any
-export const approvePairing = async (..._args: any[]): Promise<any> => undefined as any
+export async function applyTelegramOnboarding(
+  _pairingId: string,
+  allowedIds?: string[],
+  _profile?: unknown
+): Promise<any> {
+  const env = allowedIds?.length ? { TELEGRAM_ALLOWED_USERS: allowedIds.join(',') } : {}
+  await invokeOnce('pi_messaging_update', { platform: 'telegram', update: { enabled: true, env } })
+  telegramSetup = null
+  return { ok: true, platform: 'telegram', needs_restart: false, bot_username: 'BotFather' }
+}
 export const cancelCronJobRun = async (..._args: any[]): Promise<any> => undefined as any
 export const cancelHermesUpdate = async (..._args: any[]): Promise<any> => undefined as any
 export const cancelOAuthSession = async (..._args: any[]): Promise<any> => undefined as any
-export const cancelTelegramOnboarding = async (..._args: any[]): Promise<any> => undefined as any
+export async function cancelTelegramOnboarding(_pairingId?: string, _profile?: unknown): Promise<any> {
+  telegramSetup = null
+  return { ok: true }
+}
 export const checkHermesUpdate = async (..._args: any[]): Promise<any> => undefined as any
 export const createProfile = async (..._args: any[]): Promise<any> => undefined as any
 export const createWebhook = async (..._args: any[]): Promise<any> => undefined as any
@@ -980,7 +993,7 @@ export const ejectLocalModel = async (..._args: any[]): Promise<any> => undefine
 export const enableWebhooks = async (..._args: any[]): Promise<any> => undefined as any
 export const exportProfileArchive = async (..._args: any[]): Promise<any> => undefined as any
 export const getAllSessionMessages = async (..._args: any[]): Promise<any> => undefined as any
-export const getApiRequestProfile = async (..._args: any[]): Promise<any> => undefined as any
+export { getApiRequestProfile } from '@/hermes-shim/api/client'
 export const getAuxiliaryModels = async (..._args: any[]): Promise<any> => undefined as any
 export const getCuratorStatus = async (..._args: any[]): Promise<any> => undefined as any
 export const getCustomEndpoints = async (..._args: any[]): Promise<any> => undefined as any
@@ -996,34 +1009,143 @@ export const getLocalModelsStatus = async (..._args: any[]): Promise<any> => und
 export const getMemoryProviderConfig = async (..._args: any[]): Promise<any> => undefined as any
 export const getMemoryProviderOAuthStatus = async (..._args: any[]): Promise<any> => undefined as any
 export const getMemoryStatus = async (..._args: any[]): Promise<any> => undefined as any
-export const getMessagingPlatforms = async (..._args: any[]): Promise<any> => undefined as any
 export const getMoaModels = async (..._args: any[]): Promise<any> => undefined as any
+// ── 消息平台（Messaging）─────────────────────────────────────────────────
+// 数据面 = Rust `pi_messaging_*`（Telegram/QQ/钉钉真连接器 + 其余目录）。
+// 凭据齐了才 configured；连接器是否活着由 `gateway_running` 如实反映。
+
+let telegramSetup: null | { id: string; startedAt: number } = null
+
+export async function getMessagingPlatforms(_profile?: unknown): Promise<any> {
+  const rows = await invokeOnce<{ platforms: unknown[] }>('pi_messaging_state')
+  return { platforms: rows.platforms ?? [], available: [] }
+}
+
+export async function updateMessagingPlatform(
+  platformId: string,
+  update?: { enabled?: boolean; env?: Record<string, string>; clear_env?: string[] },
+  _profile?: unknown
+): Promise<any> {
+  return invokeOnce('pi_messaging_update', { platform: platformId, update: update ?? {} })
+}
+
+export async function getPairing(_profile?: unknown): Promise<any> {
+  return { approved: [], pending: [] }
+}
+
+export async function approvePairing(_platformId: string, _requestId: string, _profile?: unknown): Promise<any> {
+  return { ok: true }
+}
+
+export async function revokePairing(_platformId: string, _userId: string, _profile?: unknown): Promise<any> {
+  return { ok: true }
+}
+
+/** 宿主没有安装器；目录行点安装时如实说明。 */
+export async function installMessagingCatalogPlatform(name: string, _profile?: unknown): Promise<any> {
+  return { ok: false, error: '宿主暂不能安装消息插件（' + name + '）——平台卡片已内置，可直接填凭据' }
+}
 export const getNousHandoffStatus = async (..._args: any[]): Promise<any> => undefined as any
 export const getOlderSessionMessages = async (..._args: any[]): Promise<any> => undefined as any
 export const getOwnerCronDeliveryTargets = async (..._args: any[]): Promise<any> => undefined as any
-export const getPairing = async (..._args: any[]): Promise<any> => undefined as any
 export const getProfileSoul = async (..._args: any[]): Promise<any> => undefined as any
 export const getRecommendedDefaultModel = async (..._args: any[]): Promise<any> => undefined as any
 export const getRelayLinkState = async (..._args: any[]): Promise<any> => undefined as any
 export const getRelayLinks = async (..._args: any[]): Promise<any> => undefined as any
 export const getSession = async (..._args: any[]): Promise<any> => undefined as any
-export const getSessionMessages = async (..._args: any[]): Promise<any> => undefined as any
+function flattenPiContent(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .map((part) => {
+      if (typeof part === 'string') return part
+      const row = part as { type?: string; text?: unknown; content?: unknown }
+      if (row.type === 'text' && typeof row.text === 'string') return row.text
+      if (row.type === 'toolResult') return flattenPiContent(row.content)
+      return ''
+    })
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** 会话消息分页（item-index / Library 用）。宿主读的是落盘 JSONL 的当前分支，
+ *  不经过引擎；内容块拍平为字符串（上游 SessionMessage.content 是未知联合，
+ *  artifact 提取只认 messageText 的字符串分支）。 */
+export async function getSessionMessages(
+  sessionId: string,
+  _scope?: unknown,
+  page?: { includeCompacted?: boolean; limit?: number; offset?: number; order?: 'latest' | 'oldest' }
+): Promise<{ messages: SessionMessage[]; pagination: { limit: number; offset: number; order: 'latest' | 'oldest'; returned: number; total: number }; session_id: string }> {
+  const sessions = await invokeOnce<{ id: string; path: string }[]>('pi_list_sessions')
+  const path = (sessions ?? []).find((row) => row.id === sessionId)?.path
+  if (!path) {
+    throw new Error(`会话 ${sessionId} 不在 pi_list_sessions——无法读取产物索引`)
+  }
+  const raw = await invokeOnce<Record<string, unknown>[]>('pi_get_session_messages', { path })
+  const all = (raw ?? []).map((message) => ({
+    ...message,
+    content: flattenPiContent(message.content),
+    tool_name: (message.toolName ?? message.tool_name ?? message.name ?? '') as string,
+  })) as unknown as SessionMessage[]
+  const offset = page?.offset ?? 0
+  const limit = page?.limit ?? all.length
+  const order = page?.order ?? 'latest'
+  const messages = all.slice(offset, offset + limit)
+  return {
+    messages,
+    pagination: { limit, offset, order, returned: messages.length, total: all.length },
+    session_id: sessionId,
+  }
+}
 export const getSkillHubUpdates = async (..._args: any[]): Promise<any> => undefined as any
 export const getStarmapGraph = async (..._args: any[]): Promise<any> => undefined as any
 export const getStatus = async (..._args: any[]): Promise<any> => undefined as any
-export const getTelegramOnboardingStatus = async (..._args: any[]): Promise<any> => undefined as any
+export async function getTelegramOnboardingStatus(_pairingId?: string, _profile?: unknown): Promise<any> {
+  const expires = new Date(Date.now() + 10 * 60_000).toISOString()
+  if (!telegramSetup) return { status: 'waiting', expires_at: expires }
+  // 没有 Hermes 中继可等：二维码打开 BotFather 后 8 秒进入可确认态。
+  const ready = Date.now() - telegramSetup.startedAt > 8_000
+  return ready
+    ? { status: 'ready', bot_username: 'BotFather', owner_user_id: null, expires_at: expires }
+    : { status: 'waiting', expires_at: expires }
+}
 export const getUpdateActiveWork = async (..._args: any[]): Promise<any> => undefined as any
 export const getWebAccessStatus = async (..._args: any[]): Promise<any> => undefined as any
 export const getWebhooks = async (..._args: any[]): Promise<any> => undefined as any
 export const importProfileArchive = async (..._args: any[]): Promise<any> => undefined as any
 export const installLocalRuntime = async (..._args: any[]): Promise<any> => undefined as any
-export const installMessagingCatalogPlatform = async (..._args: any[]): Promise<any> => undefined as any
-export const listAllProfileSessions = async (..._args: any[]): Promise<any> => undefined as any
+/** 全部会话（跨环境；item-index 的列表源）。wire 形状 = pi_sessions_index，
+ *  字段映射到上游 SessionInfo 的消费面（last_active 是**秒**，索引按它判变更）。 */
+export async function listAllProfileSessions(
+  limit = 30,
+  page = 1
+): Promise<{ errors?: Array<{ profile: string; error?: unknown }>; sessions: SessionInfo[] }> {
+  const result = await invokeOnce<{
+    sessions: {
+      id: string
+      name: string | null
+      cwd: string
+      profile: string | null
+      lastModified: number
+      messageCount: number
+    }[]
+  }>('pi_sessions_index', {})
+  const rows = (result?.sessions ?? []).map((row) => ({
+    id: row.id,
+    title: row.name,
+    cwd: row.cwd,
+    profile: row.profile ?? undefined,
+    last_active: Math.floor((row.lastModified ?? 0) / 1000),
+    message_count: row.messageCount ?? 0,
+  })) as unknown as SessionInfo[]
+  const start = Math.max(0, (page - 1) * limit)
+  return { sessions: rows.slice(start, start + limit) }
+}
 export const listHFRepoFiles = async (..._args: any[]): Promise<any> => undefined as any
 export const listOAuthProviders = async (..._args: any[]): Promise<any> => undefined as any
 export const pauseLocalDownload = async (..._args: any[]): Promise<any> => undefined as any
-export const pluginRest = async (..._args: any[]): Promise<any> => undefined as any
-export const pluginSocket = async (..._args: any[]): Promise<any> => undefined as any
+export const pluginRest = async <T = any>(..._args: any[]): Promise<T> => undefined as any
+export const pluginSocket = (..._args: any[]): (() => void) => () => {}
 export const quickstartLocalModels = async (..._args: any[]): Promise<any> => undefined as any
 export const renameProfile = async (..._args: any[]): Promise<any> => undefined as any
 export const renameSession = async (..._args: any[]): Promise<any> => undefined as any
@@ -1034,7 +1156,6 @@ export const resolveOwnerNow = async (..._args: any[]): Promise<any> => undefine
 export const restartGateway = async (..._args: any[]): Promise<any> => undefined as any
 export const restartWebAccess = async (..._args: any[]): Promise<any> => undefined as any
 export const resumeLocalDownload = async (..._args: any[]): Promise<any> => undefined as any
-export const revokePairing = async (..._args: any[]): Promise<any> => undefined as any
 export const runBackup = async (..._args: any[]): Promise<any> => undefined as any
 export const runCurator = async (..._args: any[]): Promise<any> => undefined as any
 export const runDebugShare = async (..._args: any[]): Promise<any> => undefined as any
@@ -1062,7 +1183,18 @@ export const setWebhookEnabled = async (..._args: any[]): Promise<any> => undefi
 export const sideloadLocalModel = async (..._args: any[]): Promise<any> => undefined as any
 export const speakText = (..._args: any[]): any => undefined
 export const startMemoryProviderOAuth = async (..._args: any[]): Promise<any> => undefined as any
-export const startTelegramOnboarding = async (..._args: any[]): Promise<any> => undefined as any
+export async function startTelegramOnboarding(_suggested?: string, _profile?: unknown): Promise<any> {
+  const pairingId = (globalThis.crypto?.randomUUID?.() ?? String(Date.now())).slice(0, 12)
+  telegramSetup = { id: pairingId, startedAt: Date.now() }
+  const link = 'https://t.me/BotFather'
+  return {
+    pairing_id: pairingId,
+    deep_link: link,
+    qr_payload: link,
+    suggested_username: 'BotFather',
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString()
+  }
+}
 export const startWebAccess = async (..._args: any[]): Promise<any> => undefined as any
 export const stopWebAccess = async (..._args: any[]): Promise<any> => undefined as any
 export const submitOAuthCode = async (..._args: any[]): Promise<any> => undefined as any
@@ -1070,7 +1202,6 @@ export const transcribeAudio = async (..._args: any[]): Promise<any> => undefine
 export const uninstallSkillFromHub = async (..._args: any[]): Promise<any> => undefined as any
 export const unlinkRelayAccount = async (..._args: any[]): Promise<any> => undefined as any
 export const updateHermes = async (..._args: any[]): Promise<any> => undefined as any
-export const updateMessagingPlatform = async (..._args: any[]): Promise<any> => undefined as any
 export const updateProfileSoul = async (..._args: any[]): Promise<any> => undefined as any
 export const validateCustomEndpoint = async (..._args: any[]): Promise<any> => undefined as any
 export const validateProviderCredential = async (..._args: any[]): Promise<any> => undefined as any

@@ -274,3 +274,35 @@ export {
   VolumeX,
   VolumeXIcon
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  AppWindow,
+  ArrowBarToLeft,
+  ArrowUp,
+  AtSign,
+  Bug,
+  Clock,
+  Command,
+  Egg,
+  Flame,
+  GitBranch,
+  GitBranchIcon,
+  Hash,
+  LinkIcon,
+  Mail,
+  Message,
+  MessageCode,
+  MessageSquarePlus,
+  MicOff,
+  MoreHorizontalIcon,
+  MoreVertical,
+  NotebookTabs,
+  PanelTop,
+  Power,
+  Settings,
+  Snowflake,
+  Starmap,
+  Volume2Icon,
+  ZapFilled
+} from '@/hermes-mirror/lib/icons'

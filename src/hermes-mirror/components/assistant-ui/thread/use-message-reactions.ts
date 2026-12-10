@@ -1,4 +1,5 @@
-import { useAuiState, useMessageRuntime } from '@assistant-ui/react'
+import { useAuiState } from '@assistant-ui/react'
+import { useMessageRuntime } from '@/hermes-shim/use-runtimes'
 import { registryBackendScopeKey } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
 import { type MouseEvent, useCallback } from 'react'

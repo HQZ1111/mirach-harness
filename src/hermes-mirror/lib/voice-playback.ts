@@ -127,7 +127,7 @@ export function stopVoicePlayback() {
 /** Exported for tests: the (connection, profile) routing contract below is
  *  exactly what broke in the desktop-remote voice report — keep it pinned. */
 export async function resolveSpeakStreamUrl(owner?: OwnerScope): Promise<null | string> {
-  const desktop = window.hermesDesktop
+  const desktop = window.hermesDesktop as any
 
   if (!desktop?.getConnection) {
     return null
@@ -182,7 +182,7 @@ export async function resolveSpeakStreamUrl(owner?: OwnerScope): Promise<null | 
           : desktop
 
     const wsUrl = await withTimeout(
-      resolveGatewayWsUrl(wsDeps, conn),
+      resolveGatewayWsUrl(wsDeps, conn as any),
       RECONNECT_ATTEMPT_TIMEOUT_MS,
       `Timed out re-minting the gateway WebSocket URL for profile "${profile}"`
     )

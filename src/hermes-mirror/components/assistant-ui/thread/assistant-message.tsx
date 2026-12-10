@@ -1,14 +1,6 @@
 import { useActionBarReload } from '@assistant-ui/core/react'
-import {
-  ActionBarPrimitive,
-  BranchPickerPrimitive,
-  ErrorPrimitive,
-  MessagePrimitive,
-  useAui,
-  useAuiState,
-  useMessageRuntime,
-  useThreadRuntime
-} from '@assistant-ui/react'
+import { ActionBarPrimitive, BranchPickerPrimitive, ErrorPrimitive, MessagePrimitive, useAui, useAuiState } from '@assistant-ui/react'
+import { useMessageRuntime, useThreadRuntime } from '@/hermes-shim/use-runtimes'
 import { useStore } from '@nanostores/react'
 import { type FC, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router'
@@ -1055,7 +1047,7 @@ const ErrorDetailsBlock: FC<{ errorText: string; hidden: boolean; id: string; su
           label={copy.errorDetailsCopy}
           text={diagnosticsText}
         />
-        {window.hermesDesktop?.logsRoot && (
+        {Boolean(window.hermesDesktop) && (
           <button
             className="aui-error-details-link"
             onClick={() => void openProfileDir(ownerProfile, root => root, copy.errorOpenLogsFailed)}
@@ -1206,7 +1198,7 @@ const ERROR_ACTION_RENDERERS: Record<ErrorActionId, (ctx: ErrorActionContext) =>
     textButton(className, requestFreshSession, link ? copy.errorStartNewChatLink : copy.errorStartNewSession),
   edit_message: ({ className, copy }) => <EditPreviousMessageAction className={className} label={copy.editMessage} />,
   open_hermes_folder: ({ className, copy, ownerProfile }) =>
-    window.hermesDesktop?.logsRoot
+    Boolean(window.hermesDesktop)
       ? textButton(
           className,
           () =>

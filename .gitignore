@@ -24,3 +24,6 @@ desktop.ini
 
 # rpi 引擎会话/锁（本地运行期数据，不进版本库）
 .rpi/
+
+# graphify 鐭ヨ瘑鍥捐氨浜х墿
+src/graphify-out/

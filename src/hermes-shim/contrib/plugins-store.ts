@@ -147,3 +147,12 @@ export async function setPluginEnabled(id: string, enabled: boolean): Promise<vo
     patchPlugin(id, { status: 'disabled' })
   }
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  installedDesktopCatalogEntries,
+  enableCatalogDesktopPlugin
+} from '@/hermes-mirror/contrib/plugins-store'
+export type {
+  PackageOrigin
+} from '@/hermes-mirror/contrib/plugins-store'

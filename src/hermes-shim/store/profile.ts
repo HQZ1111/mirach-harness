@@ -12,11 +12,11 @@
  * selector offering more would be inventing one.
  */
 
-import { atom } from 'nanostores'
+import { atom, computed } from 'nanostores'
 
 /** The one profile this host has. `null` = "no explicit scope", which every
  *  scoped query in the capabilities tree treats as the ambient profile. */
-export const $activeGatewayProfile = atom<null>(null)
+export const $activeGatewayProfile = atom<string>('default')
 
 export type { AgentProfileRoute } from '@/hermes-mirror/store/profile'
 
@@ -55,10 +55,14 @@ import { botsStore } from '@/components/panes/hub/bots-store'
 import { switchProfileBridge } from '@/components/panes/session-manage/active-profile-bridge'
 
 /** 具名 profile 名册（`default` 不列——本体由常量表示）。 */
-export const $profiles = computed<ProfileInfo[]>($profileScope, () => {
-  const bots = botsStore.getState().bots
-  return bots.map((bot) => ({ name: bot.name, display_name: bot.displayName ?? bot.name }) as ProfileInfo)
-})
+export const $profiles = atom<ProfileInfo[]>([])
+const syncProfiles = (): void => {
+  $profiles.set(
+    botsStore.getState().bots.map((bot) => ({ name: bot.name, display_name: (bot as any).displayName ?? bot.name }) as ProfileInfo)
+  )
+}
+botsStore.subscribe(syncProfiles)
+syncProfiles()
 
 /** 上游「下一次转场目标」（列头/侧栏的过渡态）；宿主没有档位动画，保留即可。 */
 export const $gatewaySwapTarget = atom<null | string>(null)
@@ -67,7 +71,7 @@ export const $gatewaySwapTarget = atom<null | string>(null)
 export const $hydrationSyncProfile = atom<null | string>(null)
 
 /** 预热一个 profile 的 home（宿主对偶 = `pi_profile_ensure`）。 */
-export async function prewarmProfileBackend(profile: null | string | undefined): Promise<void> {
+export async function prewarmProfileBackend(profile?: null | string, _connectionId?: null | string | { forceLegacyRoute?: boolean }): Promise<void> {
   const name = normalizeProfileKey(profile)
   if (name === 'default') return
   await invoke('pi_profile_ensure', { name })
@@ -76,8 +80,12 @@ export async function prewarmProfileBackend(profile: null | string | undefined):
 export const ensureGatewayProfile = prewarmProfileBackend
 
 /** agent = 该 bot 的 profile。 */
-export async function ensureGatewayAgent(agentId: null | string | undefined): Promise<void> {
-  await prewarmProfileBackend(agentId)
+export async function ensureGatewayAgent(
+  agentId?: null | string,
+  profile?: string,
+  _options?: { beforeActivate?: (...args: any[]) => any; rejectIfNotActivated?: boolean; signal?: any }
+): Promise<void> {
+  await prewarmProfileBackend(profile ?? agentId)
 }
 
 /** 在某 profile 里开新会话（cwd 由调用方给；宿主 pi_new_session 落该 home）。 */
@@ -86,9 +94,14 @@ export async function newSessionInProfile(profile: null | string, cwd?: string):
   await invoke('pi_new_session', cwd ? { cwd } : {})
 }
 
-export async function newSessionInAgent(agentId: null | string, cwd?: string): Promise<void> {
-  await newSessionInProfile(agentId, cwd)
+export async function newSessionInAgent(
+  agentId: null | string | { connectionId?: string; profile?: string },
+  profile?: string
+): Promise<void> {
+  const name = typeof agentId === 'object' && agentId ? agentId.profile : agentId
+  await newSessionInProfile(profile ?? name ?? null)
 }
+
 
 /** 切档：宿主走 active-profile-bridge（runtime 注册的显式切换器）。 */
 export function selectProfile(profile: string): void {
@@ -112,8 +125,10 @@ export function setShowAllProfiles(value: boolean): void {
 
 /* 上游实现里的通用字符串/排序工具：镜像 profile 已同步上游，直接转出。 */
 export {
+  $activeProfile,
   $profileColors,
   $profileCreateRequest,
+  $sessionListProfileScope,
   $profileOrder,
   defaultAgentDisplayName,
   messagingTotalsKey,
@@ -141,3 +156,22 @@ export {
   openGatewayAgent,
   pinLegacyNewChatProfile,
 } from '@/hermes-mirror/store/profile'
+
+/* 上游 profile 剩下的助手（镜像实现已同步；宿主同名实现保留在上方，
+ * 这些是补齐面）。 */
+export {
+  currentProfileSelectionRevision,
+  cycleProfile,
+  DEFAULT_AGENT_DISPLAY_NAME,
+  invalidateNewChatIntent,
+  invalidateProfileListFetches,
+  pinNewChatProfile,
+  pinNewChatRoute,
+  requestProfileCreate,
+  resolveActiveSourceOwnerRoute,
+  resolveNewChatOwnerRoute,
+  switchProfileToSlot,
+  switchToDefaultProfile,
+  toggleShowAllProfiles,
+} from '@/hermes-mirror/store/profile'
+export type { EnsureGatewayAgentOptions } from '@/hermes-mirror/store/profile'

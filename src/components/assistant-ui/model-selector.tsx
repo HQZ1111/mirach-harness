@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CpuIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCommandState } from "cmdk";
 // 弹层用宿主自有的 motion Popover（2026-10-16 替代原 Radix ui/popover）：
@@ -381,7 +381,13 @@ function ModelSelectorValue({
       data-slot="model-selector-value"
       className={cn("flex min-w-0 items-center gap-2", className)}
     >
-      {selectedModel.icon && <ModelIcon>{selectedModel.icon}</ModelIcon>}
+      {selectedModel.icon ? (
+        <ModelIcon>{selectedModel.icon}</ModelIcon>
+      ) : (
+        <ModelIcon className="@max-lg/composer:flex hidden">
+          <CpuIcon />
+        </ModelIcon>
+      )}
       <span className="truncate font-medium">{selectedModel.name}</span>
       {effortName && (
         /* 窄 composer（@max-xl/composer = 卡片 < 36rem）只留模型名：思考

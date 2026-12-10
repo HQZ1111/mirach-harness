@@ -381,7 +381,7 @@ export const withQueueDrainClaim = <T>(sid: string, task: (queue: QueuedPromptEn
   const run = () => task(current()[sid] ?? [])
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
 
-  return locks ? locks.request(`${STORAGE_KEY}.drain.${sid}`, run) : run()
+  return locks ? (locks.request(`${STORAGE_KEY}.drain.${sid}`, run) as Promise<T>) : run()
 }
 
 export const enqueueQueuedPrompt = (

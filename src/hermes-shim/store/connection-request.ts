@@ -75,3 +75,32 @@ export function parseConnectionTarget(entry: ConnectionOperationTarget): Connect
     tools: entry.tools ?? []
   }
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  CONNECTION_OP_ARG,
+  connectionOpOf,
+  toolConnectionRequest,
+  isCatalogKind,
+  isCatalogRequest,
+  normalizeConnectionRequest,
+  applyOperationStatus,
+  applyConnectionUpdate,
+  setConnectionRequest,
+  updateConnectionRequest,
+  clearConnectionRequest,
+  hasConnectionRequest,
+  connectionOwnerFor,
+  connectionRequestOpen,
+  respondToConnectionRequest,
+  skipConnectionTarget,
+  continueConnectionRequest,
+  answerConnectorDirectory,
+  skipConnectionRequest
+} from '@/hermes-mirror/store/connection-request'
+export type {
+  CatalogEntry,
+  ConnectionOwner,
+  ConnectionRequest,
+  ConnectorDisplay
+} from '@/hermes-mirror/store/connection-request'

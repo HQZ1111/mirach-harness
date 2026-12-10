@@ -1,3 +1,4 @@
+import ParticleText from "@/components/particle-text/ParticleText";
 "use client";
 
 import { ComposerWired } from '@/components/panes/hermes-sidebar/composer-wired';
@@ -61,7 +62,6 @@ import {
   wordIndexAt,
 } from "@/components/assistant-ui/speech-adapter";
 import { EmptyState, EmptyStateGreeting } from "@/components/assistant-ui/elements/empty-state";
-import ParticleText from "@/components/particle-text/ParticleText";
 import { ErrorState } from "@/components/assistant-ui/elements/error-state";
 import { ConnectionState } from "@/components/assistant-ui/elements/connection-state";
 import { MessageActions, type Reaction } from "@/components/assistant-ui/elements/message-actions";
@@ -173,12 +173,10 @@ import { appearanceStore } from "@/lib/appearance-prefs";
 import { sessionCatalog } from "@/components/panes/session-manage/session-catalog";
 import {
   botDisplayName,
-  botPhotoImage,
   useBotsStore,
   type BotPreset,
 } from "@/components/panes/hub/bots-store";
 import { useActiveProfile } from "@/components/panes/session-manage/active-profile-bridge";
-import { avatarColor, botAppearance, BotFace } from "@/hermes-mirror/plugins/hermes-bots/avatar";
 
 export type ThreadGroupPart = WorkGroupPart;
 
@@ -1225,27 +1223,8 @@ const botForEmptySession = (
 
 const BotEmptyWelcome: FC<{ bot: BotPreset }> = ({ bot }) => {
   const t = useHostT()
-  const appearance = botAppearance(bot.name, {
-    color: bot.color ?? undefined,
-    shape: bot.shape ?? undefined,
-    image: bot.image ?? undefined,
-    custom: bot.custom === true,
-  });
-  // 与机器人行/底栏同判据：photo/pet 无条件用图，未知来源的 160 回填脸
-  // 走实时矢量脸（botPhotoImage 单源）。
-  const photo = botPhotoImage(bot);
   return (
     <EmptyState className="aui-thread-welcome-root mx-auto my-6 w-full max-w-none">
-      <div className="mb-4 flex justify-center" data-slot="aui_bot_intro_face">
-        <BotFace
-          color={avatarColor(appearance.color, bot.name)}
-          image={photo}
-          mood="idle"
-          name={bot.name}
-          shape={appearance.shape}
-          size={96}
-        />
-      </div>
       <div
         className="aui-intro-particle aui-intro-particle--bot mb-1"
         data-slot="aui_intro_particle"

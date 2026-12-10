@@ -36,6 +36,7 @@ import './styles/hermes-ui.css'
 import './styles/base.css'
 import './styles/flexlayout.css'
 import './styles/panes.css'
+import './styles/page-frame.css'
 import './styles/overlays.css'
 // 外观页的氛围层（底部波浪动效），在 tailwind 之前导入。
 import './styles/appearance.css'

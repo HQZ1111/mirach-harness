@@ -22,3 +22,25 @@ export function noteFreeTierAppConnected(): void {}
 export function openFreeTierSignIn(): void {
   console.warn('[free-tier] 本宿主没有订阅账户体系，无法打开登录窗口')
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  claimFreeTierSignIn,
+  releaseFreeTierSignIn,
+  freeTierSignInClaim,
+  sameGatewayRoute,
+  noteFreeTierTurnComplete,
+  stopFreeTierOffer,
+  syncFreeTierOffer,
+  closeFreeTierSignIn,
+  signInFailureKind,
+  beginFreeTierSignIn,
+  handoffStillMoving,
+  followHandoff,
+  reopenFreeTierSignInPage
+} from '@/hermes-mirror/store/free-tier-sign-in'
+export type {
+  FreeTierSignInFailure,
+  FreeTierOfferKind,
+  FreeTierSignInState
+} from '@/hermes-mirror/store/free-tier-sign-in'

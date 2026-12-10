@@ -29,3 +29,24 @@ export const $freeTierStatus = atom<FreeTierStatus>({
  *  see AGENTS.md「账户页」: no cloud subscription, so the plan/usage blocks are
  *  not rendered). Typed `string` like upstream so the mirrored view typechecks. */
 export const FREE_TIER_MODEL = 'nous/welcome'
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  NOUS_PROVIDER_ID,
+  refreshFreeTierStatus,
+  freeTierSetupFailure,
+  friendlyWait,
+  provisionFreeTier,
+  ackFreeTierNotice,
+  setFreeTierRoute,
+  freeTierNoticePending,
+  freeTierReadyPending,
+  freeTierStripPending,
+  claimFreeTierNotice,
+  releaseFreeTierNotice,
+  freeTierNoticeClaim
+} from '@/hermes-mirror/store/free-tier'
+export type {
+  FreeTierRequester,
+  FreeTierSetupFailure
+} from '@/hermes-mirror/store/free-tier'

@@ -1,0 +1,257 @@
+/* 页面骨架原语（配合 tokens.css「页面骨架」段；新页面唯一允许的布局入口）。
+   结构：.host-page（整页，顶部保留顶带并让第一行落在标签中线）>
+   .host-page__head（标题/操作）| .host-page__tabs（页签条）|
+   .host-page__scroll > .host-page__inner（内容列）。
+   没有标题的页面（Library 自带上游 PageHeader）用 .host-page--bare，
+   只消费顶部与横向令牌，不套本文件的 head/tabs 规则。 */
+
+.host-page {
+  /* 页头/页签与内容列同一左缘：宽窗时列居中，窄窗时退回内容线。 */
+  --page-column-pad: max(var(--page-pad-x), calc((100% - var(--page-column-max) - 2 * var(--page-pad-x)) / 2 + var(--page-pad-x)));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  padding-top: var(--page-pad-top);
+}
+
+.host-page--bare {
+  padding-top: 0;
+}
+
+/* 页签是第一行时，30 高条的中心要落在标签中线，而不是 28 行文字的中线。 */
+.host-page:has(> .host-page__tabs:first-child) {
+  padding-top: calc(var(--page-band-center) - var(--page-tabbar-h) / 2);
+}
+
+/* 在顶带空白区放关闭钮等页面级 chrome（右对齐，垂直中线 = 标签中线）。 */
+[data-slot='host-page'] .host-page__band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--page-band-center) / 2);
+  z-index: 2;
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  height: var(--page-band-center);
+  justify-content: flex-end;
+  padding-inline: var(--page-pad-x);
+}
+
+.host-page__head {
+  align-items: flex-start;
+  display: flex;
+  flex: none;
+  gap: var(--page-head-gap);
+  margin-inline: auto;
+  max-width: calc(var(--page-column-max) + 2 * var(--page-pad-x));
+  padding-inline: var(--page-pad-x);
+  width: 100%;
+}
+
+.host-page__heading {
+  min-width: 0;
+}
+
+.host-page__title {
+  color: var(--text);
+  font-size: var(--page-title-size);
+  font-weight: 600;
+  line-height: var(--page-title-leading);
+  margin: 0;
+}
+
+.host-page__description {
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  margin-top: 2px;
+}
+
+.host-page__actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.host-page__tabs {
+  flex: none;
+  height: var(--page-tabbar-h);
+  padding-inline: 0;
+}
+
+.host-page__tabs-row {
+  align-items: center;
+  display: flex;
+  gap: var(--page-tabs-gap);
+  margin-inline: auto;
+  max-width: calc(var(--page-column-max) + 2 * var(--page-pad-x));
+  padding-inline: var(--page-pad-x);
+  width: 100%;
+}
+
+.host-page__head + .host-page__tabs {
+  margin-top: var(--page-head-gap);
+}
+
+.host-page__tab {
+  align-items: center;
+  border-radius: var(--page-tab-radius);
+  color: var(--ui-text-secondary);
+  display: inline-flex;
+  font-size: 12px;
+  gap: 6px;
+  height: calc(var(--page-tabbar-h) - 8px);
+  padding-inline: var(--page-tab-pad-x);
+  transition: background-color 120ms ease, color 120ms ease;
+  white-space: nowrap;
+}
+
+.host-page__tab:hover {
+  background: var(--hover-wash);
+  color: var(--ui-text-primary);
+}
+
+.host-page__tab[data-active] {
+  background: var(--select-wash);
+  color: var(--ui-text-primary);
+}
+
+.host-page__tab-meta {
+  color: var(--ui-text-tertiary);
+  font-size: 10px;
+}
+
+.host-page__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--page-tabbar-gap) var(--page-pad-x) var(--page-pad-bottom);
+}
+
+.host-page__inner {
+  margin-inline: auto;
+  max-width: var(--page-column-max);
+  width: 100%;
+}
+
+.host-page__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-section-gap);
+}
+
+/* 上游自带 PageHeader/PageTabs 的页面（Library）：把上游 portal 页面骨架
+   的令牌桥到宿主令牌，内容列中置并继承内容线。 */
+.host-page--library {
+  padding-top: calc(var(--page-band-center) - var(--page-tabbar-h) / 2 - 4px);
+  --page-content-inset: var(--page-pad-x);
+  --portal-column-page: var(--page-column-max);
+  --portal-page-top: var(--page-pad-top);
+  --portal-page-end-space: var(--page-pad-bottom);
+}
+
+.host-page--library .library-stage {
+  margin-inline: auto;
+  max-width: calc(var(--page-column-max) + var(--page-pad-x) * 2);
+  padding-inline: var(--page-pad-x);
+  width: 100%;
+}
+
+/* Library 上游 PageHeader：本仓未加载镜像 styles.css 的排版基座，这里按宿主
+   页头令牌补两条最小的字级（上游 Oswald 包未随宿主分发）。 */
+.host-page--library .portal-page-header-title > h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: var(--page-title-leading);
+  margin: 0;
+}
+
+.host-page--library .portal-page-header-description {
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.host-page--library .portal-page-header {
+  margin-bottom: 0;
+}
+
+/* 预览标题是给读屏聚焦用的 tabindex=-1 元素，别画出输入框感的系统 outline。 */
+.host-page--library .library-preview-name:focus {
+  outline: none;
+}
+
+/* 宿主页面没有 portal 的 settings 出血栅格：卡片默认 -24 出血会探到内容线
+   外 4px，和上方页签/图片不对齐。这里收平（所有 Library 页签共用）。 */
+:root[data-shell='portal'] .host-page--library .portal-card {
+  margin-inline: 0;
+  padding-inline: 12px;
+}
+
+/* Library 的空态沿用上游 "独立空态出血" 时会探出内容线，同样收平。 */
+html[data-shell='portal'] [data-page-surface].library-page [data-slot='empty-state'] {
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+}
+
+/* Messaging（page-search-shell）走它自己的页头契约：顶距/内容线桥回宿主令牌。 */
+.host-page--messaging {
+  padding-top: calc(var(--page-band-center) - var(--page-title-leading) / 2 - 4px);
+  --page-content-max-width: 100%;
+  --titlebar-height: 0px;
+  --portal-page-top: var(--page-pad-top);
+  --page-content-inset: var(--page-pad-x);
+}
+
+/* Library 的 stage 自己还有一层内容线（page-pad-x）：页签补同样的量，
+   并去掉 both-edges 滚动条占位，否则左侧固定差 8px。 */
+
+html[data-shell='portal'] .host-page--library .library-stage[data-scrolls] {
+  margin-inline: auto;
+  max-width: calc(var(--page-column-max) + 2 * var(--page-pad-x)) !important;
+  padding-inline: var(--page-pad-x) !important;
+  scrollbar-gutter: auto;
+}
+
+/* 内嵌 overlay 页（定时任务）没有顶带来源：补一条与页面骨架同源的顶距，
+   标题不再被裁在卡片顶。 */
+[data-overlay-surface][data-in-tile] {
+  padding-inline: var(--page-pad-x);
+  padding-top: var(--page-pad-top);
+}
+
+/* Routines（portal 内联页）的顶距/内容线桥。 */
+.host-page--cron {
+  padding-top: 0;
+  --titlebar-height: 0px;
+  --page-content-inset: var(--page-pad-x);
+  --portal-page-top: var(--page-pad-top);
+}
+
+/* Routines 空态：页面里不再套一张灰背景卡。 */
+.host-page--cron [data-slot='empty-state'] {
+  background: transparent;
+}
+
+/* 消息平台内容列与页头同内容线（上游 conn-page 自吃 0 内距）。 */
+.host-page--messaging .msg-page {
+  padding-inline: var(--page-pad-x);
+}
+
+/* stage 是 content-box：width:100% + padding 会溢出 20，和页签行错位。 */
+html[data-shell='portal'] .host-page--library .library-stage[data-scrolls] {
+  box-sizing: border-box;
+}
+
+/* Library 内容在 scroll(20) + stage(20) 两层内距里：页签补同量。 */
+.host-page--library .host-page__tabs-row {
+  max-width: calc(var(--page-column-max) + 4 * var(--page-pad-x));
+  padding-inline: calc(var(--page-pad-x) * 2);
+}

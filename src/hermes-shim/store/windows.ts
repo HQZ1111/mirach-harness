@@ -22,3 +22,24 @@ export function isSecondaryWindow(): boolean {
 export function isHudWindow(): boolean {
   return false
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  isWatchWindow,
+  windowBrowserTabId,
+  isAuxiliaryWindow,
+  isPeerInstanceWindow,
+  isMainWindow,
+  isProfilePinnedWindow,
+  windowProfileOverride,
+  windowConnectionOverride,
+  secondaryWindowOwnerRoute,
+  canOpenSessionWindow,
+  canOpenNewWindow,
+  canOpenBrowserWindow,
+  canOpenSessionInTerminal,
+  openSessionInNewWindow,
+  openNewWindow,
+  openBrowserInNewWindow,
+  openSessionInTerminal
+} from '@/hermes-mirror/store/windows'

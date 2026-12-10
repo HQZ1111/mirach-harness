@@ -81,6 +81,7 @@
     "electron": "^44.10.2",
     "electron-updater": "^6.8.10",
     "emojibase-data": "^16.0.3",
+    "fflate": "^0.8.3",
     "frimousse": "^0.4.0",
     "harmonyos-sans-sc-webfont-splitted": "^1.1.0",
     "hast-util-from-html-isomorphic": "^2.0.0",

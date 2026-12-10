@@ -41,3 +41,14 @@ export interface PluginCatalogEntry {
 export type PluginCatalogLookupError = 'invalid_name' | 'unavailable' | 'unknown'
 
 export type PluginCatalogLookup = { ok: false; error: PluginCatalogLookupError } | { ok: true; entry: PluginCatalogEntry }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  PLUGIN_CATALOG_URL,
+  sendWhenGatewayOpen,
+  lookupPluginCatalogEntry
+} from '@/hermes-mirror/lib/plugin-catalog'
+export type {
+  CatalogLookupReply,
+  CatalogRequest
+} from '@/hermes-mirror/lib/plugin-catalog'

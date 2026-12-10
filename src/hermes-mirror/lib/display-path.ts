@@ -24,8 +24,13 @@ export function normalizeDisplayPath(raw: string): string {
     return ''
   }
 
-  // Collapse repeated slashes, but keep a leading UNC `//server/...` pair.
-  if (path.startsWith('//')) {
+  // URLs: collapse only AFTER the scheme (`http://` must keep its pair).
+  const scheme = path.match(/^[a-z][a-z0-9+.-]*:\/\//i)?.[0]
+
+  if (scheme) {
+    const rest = path.slice(scheme.length).replace(/\/{2,}/g, '/')
+    path = scheme.replace(/\/{2,}$/, '//') + rest
+  } else if (path.startsWith('//')) {
     path = `//${path.slice(2).replace(/\/{2,}/g, '/')}`
   } else {
     path = path.replace(/\/{2,}/g, '/')

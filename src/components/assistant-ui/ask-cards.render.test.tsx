@@ -49,7 +49,7 @@ describe('AskCards', () => {
     expect(html).toContain('前端')
     expect(html).toContain('含接口')
     // 自由文本行（Other）与确认/跳过
-    expect(html).toContain('<textarea')
+    expect(html).toContain('data-clarify-other-row')
     expect(html).toContain('type="submit"')
     expect(html).toContain('跳过')
   })

@@ -1,6 +1,7 @@
 import { atom, computed, type ReadableAtom, type WritableAtom } from 'nanostores'
 
-import { createLayoutPersistence } from '@/hermes-mirror/lib/layout-persistence'
+import { createLayoutPersistence, type LayoutScope } from '@/hermes-mirror/lib/layout-persistence'
+import { $shellChoice, rendersPortalShell } from '@/hermes-mirror/store/shell-variant'
 import { type Codec, persistentAtom } from '@/hermes-mirror/lib/persisted'
 import type { SidebarRowMeta } from '@/hermes-shim/store/layout'
 import type { ToolViewMode } from '@/hermes-shim/store/tool-view'
@@ -52,8 +53,13 @@ export const $interfaceMode = persistentAtom<InterfaceMode>(
   modeCodec
 )
 
+const layoutScope = (): LayoutScope => ({
+  mode: $interfaceMode.get(),
+  shell: rendersPortalShell($shellChoice.get()) ? 'portal' : 'classic'
+})
+
 export const modeLayout = createLayoutPersistence(
-  $interfaceMode.get(),
+  layoutScope(),
   !isSecondaryWindow() && !isBrowserWindow() && !isHudWindow()
 )
 
@@ -209,3 +215,14 @@ export interface Tiered {
   tier?: InterfaceTier
 }
 
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  INTERFACE_MODES,
+  previewInterfaceMode,
+  setInterfaceMode,
+  toggleSimpleMode,
+  setModeContext,
+  asLayoutIntent,
+  shownInMode
+} from '@/hermes-mirror/store/interface-mode'

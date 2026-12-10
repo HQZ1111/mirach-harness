@@ -132,3 +132,10 @@ export function addCustomModel(provider: string, model: string, row?: ModelOptio
   setVisibleModels(next, merged)
 }
 
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  customModelCandidate,
+  resetModelVisibilityKeepingCustoms,
+  removeCustomModel
+} from '@/hermes-mirror/store/custom-models'

@@ -20,3 +20,12 @@ export function upsertDesktopActionTask(task: DesktopActionTask): void {
   const next = $desktopActionTasks.get().filter((entry) => entry.name !== task.name)
   $desktopActionTasks.set([task, ...next])
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  buildRailTasks
+} from '@/hermes-mirror/store/activity'
+export type {
+  RailTaskStatus,
+  RailTask
+} from '@/hermes-mirror/store/activity'

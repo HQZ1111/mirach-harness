@@ -898,65 +898,26 @@ export function DockviewShell() {
     const sync = () => {
       const a = apiRef.current
       if (!a) return
-      const wanted = registry.getArea('panes').some((c) => c.id === 'hermes-bots:routines')
-      if (wanted) routinesContributionSeen = true
-      const panel = a.getPanel('routines')
-      if (wanted) {
-        if (removeTimer !== null) {
-          clearTimeout(removeTimer)
-          removeTimer = null
-        }
-        if (!panel) {
-        try {
-          a.addPanel({
-            id: 'routines',
-            component: 'routines',
-            title: '定时任务',
-            minimumWidth: RAIL_MIN_WIDTH,
-            maximumWidth: NO_MAXIMUM,
-            // 插件例程是面板栏的一个标签，不是第五列（此前挂在 workspace
-            // 右侧新建列，窗口一窄就被挤成 100px 并被窗口边缘裁掉）。
-            params: { region: 'panels' },
-            position: panelsDropPosition(a),
-            // **inactive（2026-11-25 用户："切换打开机器人页会自动打开一个
-            // 定时任务的面板"）**：hermes 的例程面板是右缘的**折叠竖标签**
-            // （plugin.tsx routines 贡献 defaultCollapsed: true——到达时不抢
-            // 焦点、不占宽度）；宿主 dockview 没有折叠竖标签，等价物 = 只挂
-            // 一个后台标签：进入 Bot Mode 时出现「定时任务」签，但**不切换
-            // 当前激活签**。此前默认激活会把面板栏跳成定时任务（用户实报）。
-            inactive: true,
-          })
-        } catch (e) {
-          console.error('[plugins] 例程面板创建失败', e)
-        }
-        }
-      } else if (
-        !wanted &&
-        panel &&
-        (routinesContributionSeen || !botsFeatureDesiredNow()) &&
-        a.panels.some((p) => p.id === panel.id)
-      ) {
-        // 摘签**去抖 500ms**（见 removeTimer 注释）：贡献瞬时抖动不闪面板；
-        // 到点时重新 wanted 已被上面的 clearTimeout 取消。
-        if (removeTimer !== null) clearTimeout(removeTimer)
-        removeTimer = setTimeout(() => {
-          removeTimer = null
-          const api = apiRef.current
-          if (!api) return
-          if (registry.getArea('panes').some((c) => c.id === 'hermes-bots:routines')) return
-          const target = api.getPanel('routines')
-          if (!target || !api.panels.some((p) => p.id === target.id)) return
-          // getPanel 可能拿到已 dispose 的陈旧引用（HMR 拆卸 / 面板刚被关），
-          // 直接 removePanel 会抛 "resource already disposed"——先核对活动列表。
-          // **启动早期 `wanted=false` 但贡献还没注册过时不能摘**：那会把用户
-          // 存档里的 routines 分栏当标签重建成普通标签（2026-11-24 实锤）。
-          try {
-            api.removePanel(target)
-          } catch (e) {
-            console.error('[plugins] 例程面板移除失败', e)
-          }
-        }, 500)
+      if (registry.getArea('panes').some((c) => c.id === 'hermes-bots:routines')) {
+        routinesContributionSeen = true
       }
+      // 新版 hermes 不再有例程侧标签：定时任务走左栏「定时任务」页签，
+      // 任何来源的 routines 面板都收掉（旧存档也清）。
+      const panel = a.getPanel('routines')
+      if (!panel) return
+      if (removeTimer !== null) clearTimeout(removeTimer)
+      removeTimer = setTimeout(() => {
+        removeTimer = null
+        const api = apiRef.current
+        if (!api) return
+        const target = api.getPanel('routines')
+        if (!target || !api.panels.some((p) => p.id === target.id)) return
+        try {
+          api.removePanel(target)
+        } catch (e) {
+          console.error('[plugins] 例程面板移除失败', e)
+        }
+      }, 300)
     }
     routinesPaneSync = sync
     const unsub = registry.subscribeArea('panes', sync)

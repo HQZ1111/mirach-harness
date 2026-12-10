@@ -127,6 +127,7 @@ mod pi_migration;
 // IPC 面全在 pi_cron.rs 里，不散进既有模块（可整体摘除）。模块头有
 // "为什么不是 pi 扩展"的事实核查与对 hermes cron/ 的语义对照表。
 mod pi_cron;
+mod pi_messaging;
 
 // pi 包管理 IPC（多环境插件 mirach-pkg 的数据面）：直调 vendored
 // PackageManager 的 blocking 面（install/remove/update/list）。
@@ -2218,6 +2219,8 @@ fn main() {
             pi_engine_bridges::install(app.handle());
             // 本机屏幕 RFB 服务（随机端口；前端经 pi_display_ws_port 读）。
             pi_display::start_server();
+            // 消息平台：Telegram 长轮询线程（未配置时每 2s 空转）。
+            pi_messaging::start();
             // 随包默认资产（技能 + 原生扩展）：先定资产根，再后台种本体
             // home。扩展 zip 解包 ~77MB，不能阻塞首屏；插件/技能页首次读取
             // 时 ensure_profile_dirs 也会幂等补种（命令路径可上报错误）。
@@ -2707,6 +2710,8 @@ fn main() {
             pi_cron::pi_cron_delete,
             pi_cron::pi_cron_blueprints,
             pi_cron::pi_cron_instantiate_blueprint,
+            pi_messaging::pi_messaging_state,
+            pi_messaging::pi_messaging_update,
             fs::fs_list,
             fs::fs_git_root,
             fs::fs_git_diff_stat,

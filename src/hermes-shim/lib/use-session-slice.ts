@@ -31,3 +31,9 @@ export function useStoreSelector<T, S>(store: ReadableStore<T>, select: (value: 
 
   return useSyncExternalStore(subscribe, () => selectRef.current(store.get()))
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  useSessionSlice,
+  useStoresSelector
+} from '@/hermes-mirror/lib/use-session-slice'

@@ -34,3 +34,8 @@ export const $pluginInstallRequest = atom<PluginInstallRequest | null>(null)
 export function openPluginInstallRequest(request: PluginInstallRequest): void {
   $pluginInstallRequest.set(request)
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  closePluginInstallRequest
+} from '@/hermes-mirror/store/plugin-install-request'

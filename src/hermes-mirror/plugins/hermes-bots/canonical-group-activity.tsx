@@ -142,7 +142,7 @@ interface AttentionLabels {
 export function canonicalRoomAttention(driver: CanonicalDriverStatus | undefined, labels: AttentionLabels): string[] {
   const actions = driver?.pending_actions ?? []
   const approvals = actions.filter(action => action.kind === 'approval').length
-  const parts = []
+  const parts: string[] = []
 
   // The gateway also calls a room blocked while a stopped task settles: that is Stop at work, not a
   // block, unless an unresolved task holds the room as well.

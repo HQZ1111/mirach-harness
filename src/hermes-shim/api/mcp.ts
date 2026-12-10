@@ -18,7 +18,7 @@ export interface McpTestResult {
   ok: boolean
   prompts?: number
   resources?: number
-  tools: { description: string; name: string; schema_chars?: number }[]
+  tools: { annotations?: unknown; description: string; name: string; schema_chars?: number }[]
 }
 
 export interface McpOAuthFlow {
@@ -38,3 +38,17 @@ export function mcpOAuthRpc(_scope?: import('@/hermes-shim/api/client').ProfileS
   }
 }
 
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  testMcpServer,
+  saveMcpServerEnabled,
+  saveMcpServerTools,
+  saveMcpServers,
+  listMcpServers,
+  setMcpServerEnabled
+} from '@/hermes-mirror/api/mcp'
+export type {
+  McpToolAnnotations,
+  McpServerToolsFilterPayload
+} from '@/hermes-mirror/api/mcp'

@@ -32,3 +32,15 @@ export function ambientRequestFor(gateway: {
       ? gateway.request(method, params ?? {})
       : gateway.request(method, params ?? {}, timeoutMs, signal)) as Promise<R>
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  healsByStoredId,
+  sessionRebindCount,
+  onSessionRebound,
+  isSessionGoneForBackgroundPolling,
+  isSessionGone,
+  latchSessionGone,
+  resetBackgroundPollingGuard,
+  resetBackgroundPollingGuardAfterRebind
+} from '@/hermes-mirror/store/session-gone-latch'

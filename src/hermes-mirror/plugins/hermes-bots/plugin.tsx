@@ -388,7 +388,7 @@ export default {
         unbindConnectionsChanged =
           window.hermesDesktop?.connections?.onChanged?.(payload => {
             if (payload?.reason === 'removed') {
-              sweepGroupChatMembersForRemovedConnection(payload.connectionId)
+              sweepGroupChatMembersForRemovedConnection(payload.connectionId ?? '')
             }
           }) || null
       }

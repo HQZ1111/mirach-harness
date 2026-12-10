@@ -119,6 +119,8 @@ export interface AgoLabels {
 /* 上游 time.ts 2026-12-09 新增/改名的助手：镜像已有，直接转出。 */
 export {
   calendarBucket,
+  fmtClock,
+  fmtFullDateTime,
   formatAgo,
   formatClock,
   formatDate,
@@ -128,4 +130,14 @@ export {
   formatFullDateTime,
   sessionBucketLabel,
   startOfLocalDay,
+} from '@/hermes-mirror/lib/time'
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  fmtMonth,
+  fmtMonthYear,
+  DAY_ROLLOVER_HOUR,
+  nominalDayStart,
+  localeWeekStartDay,
+  startOfLocalWeek
 } from '@/hermes-mirror/lib/time'

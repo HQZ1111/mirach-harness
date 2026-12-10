@@ -62,6 +62,9 @@ type AuthMode = 'oauth' | 'token'
 type CloudDiscoverStatus = 'idle' | 'loading' | 'done' | 'error'
 
 export interface GatewaySettingsState {
+  /** create/update 的应答形状（宿主直接回 ok/connectionId）。 */
+  ok?: boolean
+  connectionId?: string
   envOverride: boolean
   mode: Mode
   remoteAuthMode: AuthMode
@@ -331,7 +334,7 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
   // loading skeleton gives way and the toggle paints its real state.
   const keychainEncryption = useKeychainEncryption()
 
-  const acceptSavedConfig = (config: GatewaySettingsState): void => {
+  const acceptSavedConfig = (config: Partial<GatewaySettingsState>): void => {
     const normalized = normalizeGatewaySettingsState(config)
 
     setState(normalized)

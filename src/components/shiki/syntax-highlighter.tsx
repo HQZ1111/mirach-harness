@@ -38,7 +38,8 @@ import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
 import { useThreadSessionId } from '@/components/assistant-ui/thread-session-id'
 import { mainViewStore } from '@/components/panes/main-view-store'
 import { detectArtifact } from '@/hermes-mirror/lib/artifact-detect'
-import { artifactStore } from '@/store/artifact-store'
+import { $artifactsPage } from '@/components/panes/artifacts-code-store'
+import { upsertArtifact } from '@/hermes-mirror/store/artifacts'
 import { CodeCard, CodeCardBody, CodeCopyButton } from './code-card'
 import { ExpandableBlock } from './expandable-block'
 import { chunkByLines, exceedsHighlightBudget, isLikelyProseCodeBlock } from './markdown-code'
@@ -72,7 +73,7 @@ export const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({ language, code }
   const content = code ?? ''
 
   // 产物检测（hermes artifact-detect）：长 HTML / 大 SVG / 长代码块从消息流
-  // 提升为「产物」（注册进 artifact-store，可在产物面板按全局/会话浏览）。
+  // 提升为「产物」（注册进镜像 $artifactRegistry，可在产物页「生成物」浏览）。
   // 只在线程会话上下文里启用（Markdown 也被预览等非会话面复用）。
   const sessionId = useThreadSessionId()
   const artifact = useMemo(() => detectArtifact(language, content), [language, content])
@@ -82,7 +83,7 @@ export const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({ language, code }
     if (!sessionId || !artifact) return
 
     const timer = window.setTimeout(() => {
-      artifactStore.getState().register(sessionId, artifact, content)
+      upsertArtifact(sessionId, artifact, content)
     }, 900)
 
     return () => window.clearTimeout(timer)
@@ -102,8 +103,9 @@ export const SyntaxHighlighter: FC<SyntaxHighlighterProps> = ({ language, code }
         <ArtifactCard
           meta={meta}
           onClick={() => {
-            const id = artifactStore.getState().register(sessionId, artifact, content)
-            artifactStore.getState().select(id)
+            const result = upsertArtifact(sessionId, artifact, content)
+            if (!result) return
+            $artifactsPage.set({ id: result.artifactId, tab: 'code' })
             mainViewStore.getState().setView('artifacts')
           }}
           title={artifact.title}

@@ -91,10 +91,11 @@ export function ImagePreview(props: ImagePreviewProps) {
   const item = items[index]!
   const chat = chatOfItem(chats, item)
   const { failed, src } = useItemImageSrc(item, chat)
+  const [broken, setBroken] = useState(false)
   const [zoom, setZoom] = useState<null | number>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => setZoom(null), [item.id])
+  useEffect(() => { setZoom(null); setBroken(false) }, [item.id])
   useEffect(() => titleRef.current?.focus({ preventScroll: true }), [])
 
   const zoomBy = (direction: 1 | -1) => {
@@ -137,7 +138,7 @@ export function ImagePreview(props: ImagePreviewProps) {
       </div>
 
       <div className="library-preview-stage">
-        {failed ? (
+        {failed || broken ? (
           <p className="library-preview-missing">{copy.imageUnavailable}</p>
         ) : (
           <button
@@ -150,6 +151,7 @@ export function ImagePreview(props: ImagePreviewProps) {
             {src && (
               <img
                 alt={item.label}
+                onError={() => setBroken(true)}
                 src={src}
                 style={zoom === null ? undefined : { width: `${zoom * 100}%`, maxWidth: 'none', maxHeight: 'none' }}
               />
@@ -233,6 +235,9 @@ export function ImageLightbox(props: ImageLightboxProps) {
   const item = items[index]!
   const chat = chatOfItem(chats, item)
   const { failed, src } = useItemImageSrc(item, chat)
+  const [broken, setBroken] = useState(false)
+
+  useEffect(() => setBroken(false), [item.id])
 
   return (
     <DialogPrimitive.Root onOpenChange={open => !open && onClose()} open>
@@ -290,10 +295,11 @@ export function ImageLightbox(props: ImageLightboxProps) {
                 <PixelIcon name="chevron-left" />
               </Button>
             </span>
-            {failed ? (
+            {failed || broken ? (
               <p className="library-preview-missing">{copy.imageUnavailable}</p>
             ) : (
-              src && <img alt={item.label} src={src} />
+              src && <img alt={item.label} onError={() => setBroken(true)}
+src={src} />
             )}
             <span className="library-lightbox-step">
               <Button

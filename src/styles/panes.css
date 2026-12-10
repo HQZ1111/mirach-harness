@@ -2033,3 +2033,17 @@ html:not([data-maximized='true']) .aui-width-handle {
 .aui-thread-viewport-footer:has([data-slot='composer-stats-line']) {
   padding-bottom: 4px;
 }
+
+/* 左栏智能体段：会话列表下面的独立分组（对齐 hermes 侧栏） */
+.bots-sidebar-section { border-top: 1px solid var(--stroke-soft); margin-top: 4px; padding-top: 4px; }
+.bots-sidebar-section > .side-section-label {
+  color: var(--ui-text-quaternary); font-size: 11px; font-weight: 600; letter-spacing: .04em;
+  padding: 4px var(--rail-gutter); text-transform: none;
+}
+.bots-sidebar-section > .side-section-label:hover { color: var(--ui-text-secondary); }
+/* roster 自带标题行：段头已经有了「智能体」，只留右侧动作 */
+.bots-sidebar-section .bots-sidebar-body > div > div:first-child > span:first-child { display: none; }
+.left-rail-body { display: flex; flex-direction: column; }
+.left-rail-body > .assistant-sessions-pane { flex: 1; min-height: 0; }
+.left-rail-body > .bots-sidebar-section { flex: 0 1 42%; max-height: 48%; min-height: 92px; }
+.bots-sidebar-section .bots-sidebar-body div.flex.items-center.justify-between > span:first-child { display: none; }

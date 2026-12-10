@@ -443,7 +443,7 @@ export async function duplicateBot(source: RosterRow, roster: RosterRow[]) {
   const base = bot.name
   const ownerRoute = botConnectionRoute(bot)
   const ownerKey = ownerRoute ? botRouteKey(ownerRoute) : null
-  let name = null
+  let name: null | string = null
 
   for (let n = 2; n < 100; n++) {
     // Truncate the BASE, never the suffix — slicing the joined string chops

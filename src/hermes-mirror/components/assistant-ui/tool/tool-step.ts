@@ -1,4 +1,5 @@
-import { useAuiState, useThreadRuntime } from '@assistant-ui/react'
+import { useAuiState } from '@assistant-ui/react'
+import { useThreadRuntime } from '@/hermes-shim/use-runtimes'
 import { useLayoutEffect, useRef } from 'react'
 
 import { connectorCalls, mcpTargets } from '@/hermes-mirror/lib/connector-tools'

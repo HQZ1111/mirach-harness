@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/hermes-mirror/components/ui/button'
 import { Field, FieldHint } from '@/hermes-shim/components/ui/field'
@@ -71,6 +71,37 @@ export function RoutineSheet({ onDelete, source }: RoutineSheetProps) {
   const { payload: active, release } = useSheetExitPayload<ActiveRoutineSheet>(
     open && liveKey ? { job: editing, key: liveKey, sheet } : null
   )
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault()
+        closeRoutineSheet()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  if (open) {
+    // 宿主：内联在页面右侧（不再用覆盖全窗的 Radix 浮层/遮罩）。
+    return (
+      <Sheet onOpenChange={next => !next && closeRoutineSheet()} open={open}>
+        <div className="routines-sheet-inline" data-page-surface="" data-slot="routines-sheet-inline">
+          {active && (
+            <RoutineSheetBody
+              job={active.job}
+              key={active.key}
+              onDelete={onDelete}
+              sheet={active.sheet}
+              source={source}
+            />
+          )}
+        </div>
+      </Sheet>
+    )
+  }
 
   return (
     <Sheet onOpenChange={next => !next && closeRoutineSheet()} open={open}>

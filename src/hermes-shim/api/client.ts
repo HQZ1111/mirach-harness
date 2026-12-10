@@ -62,3 +62,37 @@ export function capabilityScoped(scope?: ProfileScope): {
 export function getApiRequestConnection(): null | string {
   return null
 }
+
+/* 上游 client 2026-12 的请求作用域助手：镜像实现只是模块内变量 + 常量，
+ * 直接转出（宿主其余调用方共用同一变量）。 */
+export {
+  $apiRequestScope,
+  getApiRequestProfile,
+  setApiRequestProfile,
+  STARTUP_REQUEST_TIMEOUT_MS,
+} from '@/hermes-mirror/api/client'
+
+export {
+  ambientOwnerConnectionId,
+  connectionScoped,
+  hermesApi,
+  hermesApiAs,
+  ownerScoped,
+  profileScopeKey,
+  profileScoped,
+  resolveOwnerNow,
+  sessionFileOwnerScope,
+  sessionReadOwnerPin,
+  setApiRequestConnection,
+  setApiRequestLocalMode,
+  setSessionOwnerResolver,
+  PROMPT_SUBMIT_REQUEST_TIMEOUT_MS,
+  HermesGateway,
+} from '@/hermes-mirror/api/client'
+export type {
+  GatewaySessionWire,
+  OwnerScope,
+  ResolvedOwner,
+  SessionOwnerResolver,
+  SessionReadOwnerRoute,
+} from '@/hermes-mirror/api/client'

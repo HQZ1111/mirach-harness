@@ -213,7 +213,7 @@ type DesktopBridge = Window['hermesDesktop']
 
 // The shell's call that pops the in-app Browser into its own OS window, or
 // undefined where there is none (outside Electron, the Webapp's bridge).
-function browserWindowOpener(): DesktopBridge['openBrowserWindow'] {
+function browserWindowOpener(): DesktopBridge['openBrowserWindow'] | undefined {
   const open = typeof window === 'undefined' ? undefined : window.hermesDesktop?.openBrowserWindow
 
   return typeof open === 'function' ? open : undefined
@@ -221,7 +221,7 @@ function browserWindowOpener(): DesktopBridge['openBrowserWindow'] {
 
 // The shell's call that hands a session to the user's own terminal emulator,
 // or undefined where there is none (outside Electron, the Webapp's bridge).
-function sessionTerminalOpener(): DesktopBridge['openSessionInTerminal'] {
+function sessionTerminalOpener(): DesktopBridge['openSessionInTerminal'] | undefined {
   const open = typeof window === 'undefined' ? undefined : window.hermesDesktop?.openSessionInTerminal
 
   return typeof open === 'function' ? open : undefined

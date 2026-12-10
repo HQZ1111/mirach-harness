@@ -23,3 +23,19 @@ export async function setToolsetEnabled(
 ) {
   return setMapped(name, enabled, profile)
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  getToolsetConfig,
+  getToolsetModels,
+  selectToolsetModel,
+  selectToolsetProvider,
+  runToolsetPostSetup,
+  getTerminalBackends,
+  selectTerminalBackend,
+  getComputerUseStatus,
+  grantComputerUsePermissions
+} from '@/hermes-mirror/api/toolsets'
+export type {
+  SelectToolsetProviderResponse
+} from '@/hermes-mirror/api/toolsets'

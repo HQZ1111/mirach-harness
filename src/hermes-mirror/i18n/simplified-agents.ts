@@ -8,7 +8,6 @@ export interface SimplifiedAgentsCopy {
   agents: string
   settings: string
   library: string
-  /** The open Chats rail destination toggles the chat sidebar (Figma 1057:8047 / 1057:8049). */
   hideChats: string
   showChats: string
   /** The open Agents, Schedules or Settings destination toggles its page panel the same way. */
@@ -198,7 +197,7 @@ export const simplifiedAgentsCopy: Record<BundledLocale, SimplifiedAgentsCopy> =
     chats: '对话',
     agents: '智能体',
     settings: '智能体设置',
-    library: '资源库',
+    library: '资料库',
     hideChats: '隐藏对话',
     showChats: '显示对话',
     hidePanel: '隐藏面板',

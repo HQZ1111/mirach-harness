@@ -14,3 +14,10 @@ export const normalize = (v: unknown): string => asText(v).trim().toLowerCase()
  *  `s.charAt(0).toUpperCase() + s.slice(1)` idiom (empty-safe). */
 export const capitalize = (v: string): string => (v ? v.charAt(0).toUpperCase() + v.slice(1) : v)
 
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  firstStringField,
+  searchFold,
+  foldIncludes
+} from '@/hermes-mirror/lib/text'

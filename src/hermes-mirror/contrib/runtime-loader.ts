@@ -1073,7 +1073,7 @@ export async function uninstallDiskPlugin(
     return { ok: false, error: 'this Hermes Desktop build cannot remove desktop plugins — delete the folder by hand' }
   }
 
-  const result = await remove({ name: record.origin })
+  const result = await remove({ name: record.origin } as any)
 
   if (!result?.ok) {
     return { ok: false, error: result?.error ?? 'unknown error' }

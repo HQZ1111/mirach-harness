@@ -81,6 +81,40 @@ function provenanceOf(source: string): 'agent' | 'bundled' | 'external' | 'hub' 
 
 const ROUTES: { pattern: RegExp; handle: RouteHandler }[] = [
   {
+    // bots 插件的名册源（hermes gateway `profiles.list`）。bot = 本地 profile；
+    // ui_meta['hermes-bots'] 是插件的展示元数据（host 的 BotPreset 字段直译）。
+    pattern: new RegExp('^/api/profiles/list$'),
+    handle: async () => {
+      const { botsStore } = await import('@/components/panes/hub/bots-store')
+      const bots = botsStore.getState().bots
+      return {
+        primaryConnectionId: 'local',
+        profiles: bots.map(bot => ({
+          name: bot.name,
+          title: bot.title,
+          description: bot.description,
+          has_avatar: Boolean(bot.image),
+          canonical_session: bot.chatSessionId ? { session_id: bot.chatSessionId } : null,
+          ui_meta: {
+            'hermes-bots': {
+              title: bot.title,
+              description: bot.description,
+              color: bot.color,
+              shape: bot.shape,
+              image: bot.image,
+              imageKind: bot.imageKind,
+              custom: bot.custom,
+              pinned: bot.pinned,
+              hidden: bot.hidden,
+              sectionId: bot.sectionId,
+              sectionName: bot.sectionName
+            }
+          }
+        }))
+      }
+    }
+  },
+  {
     pattern: /^\/api\/skills$/,
     handle: async () => {
       const caps = await invokeOnce<{ skills: PiSkillRow[] }>('pi_capabilities')
@@ -650,6 +684,43 @@ export function installHostBridge(): void {
     // SSH 表单会自动回落到手填 host/user/port/key（上游同分支）。
     sshConfigHosts: async () => ({ hosts: [] }),
     sshResolveHost: async () => ({ hostname: null, identityFile: null, port: null, user: null }),
+
+    // 媒体读取（Library 缩略图 / 预览、富围栏）：Rust `fs_read_data_url` 的桥。
+    readFileDataUrl: (filePath: string) => invoke<string>('fs_read_data_url', { path: filePath }),
+    readFileDataUrlForAttach: (filePath: string) => invoke<string>('fs_read_data_url', { path: filePath }),
+
+    // 机器人名册（bots 插件的 `host.agents()`）：bot = 本地 profile。宿主只有
+    // 本机一种持有方；远端连接作为 sources 列出（bot 行按 connectionKind 过滤）。
+    getAgentRoster: async () => {
+      const { botsStore } = await import('@/components/panes/hub/bots-store')
+      const registry = await invoke<{ connections: { id: string; kind: string; label: string }[] }>('pi_connections_list')
+      const connections = registry?.connections ?? []
+      const sources = connections.map(c => ({
+        connectionId: c.id,
+        kind: c.kind,
+        label: c.label,
+        reachable: true
+      }))
+      const labelOf = (id: string) => connections.find(c => c.id === id)?.label ?? ''
+      return {
+        // profiles.list（= 同一份 botsStore）已代表本机来源，roster 合并据此
+        // 去重；缺这行 Agents 页会出现同一个人两份。
+        primaryConnectionId: 'local',
+        // 单一真相：本机行只由 profiles.list 出（同读 botsStore）；roster 只补
+        // 远程连接的 agent，避免同一列表映射两遍。
+        agents: botsStore.getState().bots.filter(bot => bot.connectionId && bot.connectionId !== 'local').map(bot => {
+          const connectionId = bot.connectionId || 'local'
+          return {
+            connectionId,
+            connectionKind: connections.find(c => c.id === connectionId)?.kind ?? 'local',
+            connectionLabel: labelOf(connectionId),
+            handle: bot.name,
+            profile: bot.name
+          }
+        }),
+        sources
+      }
+    },
 
     logLine: line => console.log(line)
   } as unknown as NonNullable<Window["hermesDesktop"]>)

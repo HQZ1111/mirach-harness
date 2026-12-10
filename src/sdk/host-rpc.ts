@@ -1067,7 +1067,18 @@ export async function dispatchHostRequest<T>(
           stored_session_id: created.sessionId,
         } as T
       }
-      const created = await createSessionForBot(bot, title, profile)
+      // 机器人首次聊天：先选工作区位置（hermes 新会话的 cwd 选择对偶）。
+      let cwdOverride: string | undefined
+      if (anchorBot && title === 'Bot Chat' && !anchorBot.cwd) {
+        try {
+          const { open } = await import('@tauri-apps/plugin-dialog')
+          const picked = await open({ directory: true, multiple: false, title: '选择工作区位置' })
+          if (typeof picked === 'string' && picked.trim()) cwdOverride = picked
+        } catch (e) {
+          console.error('[host-rpc] 选择工作区失败（用默认目录）', e)
+        }
+      }
+      const created = await createSessionForBot(bot, title, profile, cwdOverride)
       // hermes 的 bot 会话天生 hidden（Bot Mode 拥有）；宿主没有 hidden 面，
       // 显示层按 bots-store 的双锚路径集过滤。canonical Bot Chat 一创建就
       // 记双锚 → 侧栏会话列表立刻隐藏（花名册是唯一入口）。路径优先用

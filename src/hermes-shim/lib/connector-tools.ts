@@ -22,3 +22,22 @@ export function connectorTitle(slug: string): string {
 
   return cleaned.replace(/\b\w/g, c => c.toUpperCase())
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  mcpTargets,
+  connectorText,
+  recordOf,
+  connectorSubject,
+  connectorToolName,
+  TOOL_LABELS_ARG,
+  toolLabels,
+  toolLabelTitle,
+  connectorCalls,
+  connectorAuthorizationUrl
+} from '@/hermes-mirror/lib/connector-tools'
+export type {
+  McpTarget,
+  ConnectionStatus,
+  ConnectorRow
+} from '@/hermes-mirror/lib/connector-tools'

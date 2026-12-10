@@ -357,3 +357,5 @@ export function dismissNotification(id: string) {
   $notifications.set($notifications.get().filter(item => item.id !== id))
   dismissed?.onDismiss?.()
 }
+
+export { clearNotifications } from '@/hermes-mirror/store/notifications'

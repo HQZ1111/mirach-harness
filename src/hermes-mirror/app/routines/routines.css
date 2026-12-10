@@ -985,3 +985,39 @@ button.routines-template:focus-visible {
     min-height: var(--portal-touch-target);
   }
 }
+
+/* ── 宿主内联形态（替代浮层 sheet）：页面右侧一列，不盖左栏/其他栏 ── */
+.routines-page:has(.routines-sheet-inline) {
+  flex-direction: row;
+}
+
+.routines-page:has(.routines-sheet-inline) .routines-stage {
+  flex: 1;
+  min-width: 0;
+}
+
+.routines-sheet-inline {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: min(40rem, 46%);
+  min-height: 0;
+  border-inline-start: 1px solid var(--portal-stroke-floating);
+  background: var(--portal-surface-elevated);
+  box-shadow: var(--portal-shadow-floating);
+  font-size: var(--portal-type-body-size);
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .routines-page:has(.routines-sheet-inline) {
+    flex-direction: column;
+  }
+
+  .routines-sheet-inline {
+    width: 100%;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--portal-stroke-floating);
+    flex: 1;
+  }
+}

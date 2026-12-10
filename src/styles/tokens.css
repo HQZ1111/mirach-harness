@@ -987,3 +987,27 @@
   --ui-sidebar-surface-background: var(--surface);
   --ui-editor-surface-background: var(--surface);
 }
+
+/* ── 页面骨架（所有「整页替换对话」的新页面唯一布局来源；2026-12-09）──
+   规则：页面只允许消费本组令牌（配合 styles/page-frame.css 的 .host-page
+   原语），不许再在组件里写 pt-[21px] / px-4 / max-w-3xl 这类一次性值。
+   几何基准 = 75px 顶带的**标签中线 48**（左侧栏与页签栏的内容线同一根）：
+   页头第一行的行高 28 → 上边距 34，文字中线正好落在 48。
+   横向留白继承左栏内容线 --rail-gutter，页面列宽上限 --page-column-max。 */
+:root {
+  --page-band-center: 38px;                    /* 顶带内标签中线（卡片顶起算；窗内绝对 48 = 卡边 10 + 38） */
+  --page-pad-top: calc(var(--page-band-center) - var(--page-title-leading) / 2);
+  --page-pad-x: var(--rail-gutter);            /* 内容线：与左栏同源 */
+  --page-pad-bottom: 24px;
+  --page-column-max: 980px;                    /* 页面列宽上限 */
+  --page-title-size: 18px;
+  --page-title-leading: 28px;
+  --page-head-gap: 12px;                       /* 标题 ↔ 操作区 */
+  --page-tabbar-h: 30px;                       /* 页签条高 */
+  --page-tabbar-gap: 14px;                     /* 页签条 ↔ 内容 */
+  --page-tabs-gap: 4px;
+  --page-tab-pad-x: 10px;
+  --page-tab-radius: 6px;
+  --page-section-gap: 16px;
+  --page-card-radius: var(--radius-panel-lg);
+}

@@ -189,7 +189,7 @@ async function lookupFromFeed(name: string, fetchImpl: typeof fetch): Promise<Pl
 export async function lookupPluginCatalogEntry(
   name: string,
   {
-    fetchImpl = (...args) => fetch(...args),
+    fetchImpl = (...args: Parameters<typeof fetch>) => fetch(...args),
     request = activeProfileRequest
   }: { fetchImpl?: typeof fetch; request?: CatalogRequest } = {}
 ): Promise<PluginCatalogLookup> {

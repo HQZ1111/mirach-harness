@@ -24,3 +24,10 @@ export class TimeoutError extends Error {
 export function isTimeoutError(error: unknown): error is TimeoutError {
   return error instanceof TimeoutError
 }
+
+/* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
+export {
+  RECONNECT_ATTEMPT_TIMEOUT_MS,
+  withTimeout,
+  withPausableTimeout
+} from '@/hermes-mirror/lib/with-timeout'

@@ -181,6 +181,17 @@ function AskCard({ item }: { item: PendingAsk }) {
               onActivate={() => keys.focusQuestion(index)}
               onDraft={(value) => draftFor(question, value)}
               onOtherFocus={() => keys.onOtherFocus(index)}
+              onOther={() => {
+                keys.focusQuestion(index)
+                requestAnimationFrame(() => {
+                  document
+                    .querySelector<HTMLTextAreaElement>(
+                      `[data-clarify-batch-question="${question.qid}"] textarea`
+                    )
+                    ?.focus()
+                })
+              }}
+              otherTyping={Boolean(stageFor(question.qid).draft.trim())}
               onPick={(choiceIndex) => keys.pick(index, choiceIndex)}
               question={question}
               staged={stageFor(question.qid)}

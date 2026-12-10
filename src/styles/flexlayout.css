@@ -215,9 +215,9 @@
   /* 不吸满剩余：签只占内容宽（下限 100、上限 156），标签之间不会出现
      大段空盒；不够放时再收缩/滚动 */
   flex: 0 1 auto;
-  max-width: 170px;
-  min-width: 80px;
-  width: auto;
+  max-width: 200px;
+  min-width: 56px;
+  width: auto !important;
   padding: 0;
 }
 /* 自定义签（tabComponent: openTab）外层还有 dockview 的 .dv-react-part
@@ -231,16 +231,17 @@
   min-width: 0;
   overflow: hidden;
 }
-/* 自绘默认签（PanelTabHeader）：标题占剩余宽、图标/✕ 固定；✕ 绝对定位
-   不占布局，常态 16px 渐隐、显形 30→14。 */
+/* 自绘默认签（PanelTabHeader）：浏览器式——图标/标题/✕ 同一行，标题省略号，
+   ✕ 常驻占位（仅透明度渐隐），收缩时不压文字。 */
 .aui-tab-chip {
   align-items: center;
   display: flex;
   border-radius: var(--radius-control);
-  gap: 5px;
+  gap: 6px;
   height: var(--tab-height);
+  min-width: 0;
   overflow: hidden;
-  padding: 0 28px 0 10px;
+  padding: 0 6px 0 10px;
   position: relative;
   width: auto;
 }
@@ -263,6 +264,7 @@
   line-height: 1.4;
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -273,16 +275,14 @@
   border-radius: var(--radius-control);
   color: var(--text-3);
   display: flex;
-  height: 20px;
+  flex: none;
+  height: 16px;
   justify-content: center;
   opacity: 0;
   padding: 0;
   pointer-events: none;
-  position: absolute;
-  right: 4px;
-  top: 4px;
   transition: opacity var(--dur-hover);
-  width: 20px;
+  width: 16px;
 }
 .dv-tab.dv-active-tab .aui-tab-close,
 .dv-tab:hover .aui-tab-close,

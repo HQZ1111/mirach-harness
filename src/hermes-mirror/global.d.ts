@@ -86,6 +86,8 @@ export interface DesktopConnectionProbeResult {
     error: string | null;
 }
 export interface DesktopRosterAgent {
+  /** Display metadata of the agent's profile (avatar/colour), when served. */
+  profileMetadata?: { display_name?: string; title?: string };
     connectionId: string;
     connectionKind: DesktopConnectionKind;
     connectionLabel: string;
@@ -250,6 +252,8 @@ export type DesktopUpdateStage = 'idle' | 'prepare' | 'fetch' | 'pull' | 'pydeps
  *  changed — the user must update/reinstall the desktop app. Terminal,
  *  closeable; never claims the GUI was updated. (#45205) */
  | 'guiSkew' | 'error';
+export type DesktopUpdatePrestageState = 'idle' | 'staging' | 'ready' | 'failed'
+
 export interface DesktopUpdateStatus {
     supported: boolean;
     retirement?: {
@@ -272,6 +276,8 @@ export interface DesktopUpdateStatus {
     behind?: number | null;
     /** 已预下载、等待重启应用的版本（预置安装）。 */
     preparedVersion?: string;
+    prestageStatus?: DesktopUpdatePrestageState;
+    prestageSupported?: boolean;
     currentSha?: string;
     /** Backend only: the version string the backend reports for itself. */
     currentVersion?: string;

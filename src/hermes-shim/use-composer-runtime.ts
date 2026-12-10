@@ -5,5 +5,10 @@
 import { useAui } from '@assistant-ui/react'
 
 export function useComposerRuntime() {
-  return useAui().composer
+  const aui = useAui() as any
+
+  return {
+    getState: () => aui.composer.getState(),
+    subscribe: (listener: () => void) => aui.subscribe(listener),
+  }
 }

@@ -4,7 +4,7 @@
  *
  * 2026-12-02 二改（用户口径）：**会话级产物列表**——与左侧栏「产物」全局页
  * 同款列表，但锁定当前会话、无筛选（"两个样子一样的，但是全局的有人格和
- * 会话可以筛选"）。数据 = artifact-store 的当前会话切片（transcript 是耐久
+ * 会话可以筛选"）。数据 = 镜像 $artifactRegistry 的当前会话切片（transcript 是耐久
  * 副本，卡片渲染时重新注册）。点行 → 打开「产物」视图（会话模式）并选中。
  */
 import { HistoryIcon } from 'lucide-react'
@@ -14,7 +14,9 @@ import { useStore } from 'zustand'
 
 import { mainViewStore } from '@/components/panes/main-view-store'
 import { sessionCatalog } from '@/components/panes/session-manage/session-catalog'
-import { artifactStore, useArtifactStore } from '@/store/artifact-store'
+import { useStore as useNanoStore } from '@nanostores/react'
+import { showArtifact } from '@/components/panes/artifacts-code-store'
+import { $artifactRegistry } from '@/hermes-mirror/store/artifacts'
 
 const KIND_LABEL = (kind: string): string =>
   kind === 'html' ? 'HTML 页' : kind === 'svg' ? 'SVG 图' : '代码'
@@ -30,7 +32,7 @@ export const ChatHistoryButton: FC = () => {
   const popoverRef = useRef<HTMLDivElement | null>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
 
-  const registry = useArtifactStore((s) => s.registry)
+  const registry = useNanoStore($artifactRegistry)
   const activeSessionId = useStore(sessionCatalog, (s) => s.activeId)
 
   const rows = useMemo(() => {
@@ -68,8 +70,7 @@ export const ChatHistoryButton: FC = () => {
   }, [open])
 
   const openArtifact = (id: string) => {
-    artifactStore.getState().setViewMode('session')
-    artifactStore.getState().select(id)
+    showArtifact(id)
     mainViewStore.getState().setView('artifacts')
     setOpen(false)
   }
