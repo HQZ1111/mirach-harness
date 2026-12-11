@@ -44,7 +44,6 @@ pub(crate) fn root_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
         let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
             .join("src")
-            .join("hermes-mirror")
             .join("plugins");
         if dev.is_dir() {
             return Ok(dev);
@@ -176,8 +175,16 @@ pub fn plugin_runtime_uninstall(app: tauri::AppHandle, id: String) -> Result<(),
     }
 
     let dir = root_dir(&app)?.join(&id);
-    if dir.exists() {
-        fs::remove_dir_all(&dir).map_err(|e| format!("remove {} failed: {e}", dir.display()))?;
+    // 只删加载契约 plugin.js（+ name.txt），不能整目录删：开发树插件根
+    // 就是源码目录（src/plugins/<id>），remove_dir_all 会把 TSX 源码一起
+    // 清掉；扫描只认 plugin.js，删掉它等同卸载，重装会写回模板。
+    let js = plugin_js(&dir);
+    if js.is_file() {
+        fs::remove_file(&js).map_err(|e| format!("remove {} failed: {e}", js.display()))?;
+    }
+    let name = dir.join("name.txt");
+    if name.is_file() {
+        let _ = fs::remove_file(&name);
     }
     Ok(())
 }

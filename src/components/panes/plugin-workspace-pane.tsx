@@ -15,7 +15,7 @@ import { useSyncExternalStore } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 import type { IDockviewPanelProps } from 'dockview-react'
 
-import { I18nProvider } from '@/hermes-mirror/i18n'
+import { I18nProvider } from '@/i18n'
 import { ContribBoundary } from '@/hermes-shim/contrib/react/contrib-boundary'
 import { queryClient } from '@/hermes-shim/lib/query-client'
 import {

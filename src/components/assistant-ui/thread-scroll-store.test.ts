@@ -12,6 +12,7 @@ import {
   scrollDistanceFromBottom,
   THREAD_SCROLL_PERSIST_LIMIT,
   THREAD_SCROLL_STORAGE_KEY,
+  threadScrollAnchorTargetTop,
   threadScrollBridge,
   threadScrollTargetTop,
 } from './thread-scroll-store'
@@ -43,6 +44,64 @@ describe('scroll math (纯函数)', () => {
     expect(classifyScrollState(metrics(1500, 2000, 400))).toEqual({ mode: 'offset', value: 100 })
   })
 
+  it('classify: keeps a valid visible-turn anchor on non-bottom positions', () => {
+    expect(
+      classifyScrollState(metrics(1500, 2000, 400), undefined, { turnKey: 'msg-7', offset: -12 }),
+    ).toEqual({ mode: 'offset', value: 100, anchor: { turnKey: 'msg-7', offset: -12 } })
+    // 底部模式没有锚（重新打开时要跟最新）
+    expect(
+      classifyScrollState(metrics(1600, 2000, 400), undefined, { turnKey: 'msg-9', offset: 0 }),
+    ).toEqual({ mode: 'bottom' })
+  })
+
+  it('classify: drops malformed anchors (empty key / non-finite offset)', () => {
+    expect(classifyScrollState(metrics(1500, 2000, 400), undefined, { turnKey: '', offset: 0 }))
+      .toEqual({ mode: 'offset', value: 100 })
+    expect(
+      classifyScrollState(metrics(1500, 2000, 400), undefined, {
+        turnKey: 'msg-1',
+        offset: Number.NaN,
+      }),
+    ).toEqual({ mode: 'offset', value: 100 })
+  })
+
+  it('anchorTargetTop: pins the anchored turn at its saved viewport offset', () => {
+    // 锚轮顶在视口顶下方 40px，保存时偏移也是 40 → 目标不动
+    expect(
+      threadScrollAnchorTargetTop(
+        { mode: 'offset', value: 100, anchor: { turnKey: 'm', offset: 40 } },
+        { scrollTop: 1500, turnTop: 240, viewportTop: 200, max: 1600 },
+      ),
+    ).toBe(1500)
+    // prepend 后锚轮下移 300px → scrollTop 增加 300，阅读位不动
+    expect(
+      threadScrollAnchorTargetTop(
+        { mode: 'offset', value: 100, anchor: { turnKey: 'm', offset: 40 } },
+        { scrollTop: 1500, turnTop: 540, viewportTop: 200, max: 1900 },
+      ),
+    ).toBe(1800)
+    // 钳在 [0, max]
+    expect(
+      threadScrollAnchorTargetTop(
+        { mode: 'offset', value: 100, anchor: { turnKey: 'm', offset: 40 } },
+        { scrollTop: 1500, turnTop: 100, viewportTop: 200, max: 1600 },
+      ),
+    ).toBe(1360)
+    expect(
+      threadScrollAnchorTargetTop(
+        { mode: 'offset', value: 100, anchor: { turnKey: 'm', offset: 40 } },
+        { scrollTop: 1500, turnTop: 5000, viewportTop: 200, max: 1600 },
+      ),
+    ).toBe(1600)
+    // bottom / 无锚 → null（调用方回退距底距离）
+    expect(
+      threadScrollAnchorTargetTop({ mode: 'bottom' }, { scrollTop: 0, turnTop: 0, viewportTop: 0, max: 1 }),
+    ).toBeNull()
+    expect(
+      threadScrollAnchorTargetTop({ mode: 'offset', value: 10 }, { scrollTop: 0, turnTop: 0, viewportTop: 0, max: 1 }),
+    ).toBeNull()
+  })
+
   it('targetTop: bottom pins to max scroll; offset subtracts distance from bottom', () => {
     expect(threadScrollTargetTop({ mode: 'bottom' }, { scrollHeight: 2000, clientHeight: 400 })).toBe(1600)
     expect(
@@ -64,6 +123,18 @@ describe('save / get / clear', () => {
     const persisted = JSON.parse(localStorage.getItem(THREAD_SCROLL_STORAGE_KEY)!) as Record<string, unknown>
     expect(persisted.s1).toEqual({ mode: 'bottom' })
     expect(persisted.s2).toEqual({ mode: 'offset', value: 120 })
+  })
+
+  it('roundtrips the turn anchor through memory + localStorage', () => {
+    const state = {
+      mode: 'offset' as const,
+      value: 120,
+      anchor: { turnKey: 'msg-42', offset: -8 },
+    }
+    saveThreadScroll('s3', state)
+    expect(getSavedThreadScroll('s3')).toEqual(state)
+    const persisted = JSON.parse(localStorage.getItem(THREAD_SCROLL_STORAGE_KEY)!) as Record<string, unknown>
+    expect(persisted.s3).toEqual(state)
   })
 
   it('re-saving the same session keeps one entry (no duplicate keys)', () => {

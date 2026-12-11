@@ -1,15 +1,13 @@
-/**
- * hermes 桌面端 `components/ui/row-button.tsx` 的逐字移植。
- *
- * 整行/整区点击目标，渲染成真 `<button>`：内建 `type="button"` 与稳定的
- * `data-slot`，**不带任何样式**（调用方保留自己的布局类，视觉零变化）。
- * 行/区目标用它；普通紧凑动作仍用 `Button`。
- */
-
 import * as React from 'react'
 
+/**
+ * A full-row / region click target rendered as a real `<button>`: bakes in
+ * `type="button"` + a stable `data-slot`, imposes no styling (callers keep their
+ * own layout classes, so nothing changes visually). Use for row/region targets;
+ * use `Button` for ordinary compact actions.
+ */
 function RowButton({ className, type = 'button', ...props }: React.ComponentProps<'button'>) {
-  return <button className={className} data-slot='row-button' type={type} {...props} />
+  return <button className={className} data-slot="row-button" type={type} {...props} />
 }
 
 export { RowButton }

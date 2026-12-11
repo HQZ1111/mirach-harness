@@ -211,7 +211,7 @@ export {
   removeDesktopPluginHalf,
   checkAgentPlugins,
   saveAgentPluginSettings
-} from '@/hermes-mirror/store/agent-plugins'
+} from '@/store/agent-plugins'
 export type {
   AgentPluginToggleResult,
   AgentPluginInstallResult,
@@ -221,4 +221,4 @@ export type {
   DesktopHalfInstallResult,
   AgentPluginCheckResult,
   SaveAgentPluginSettingsOptions
-} from '@/hermes-mirror/store/agent-plugins'
+} from '@/store/agent-plugins'

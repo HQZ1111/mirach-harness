@@ -16,7 +16,7 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
-const pluginDir = path.join(root, 'src/hermes-mirror/plugins/hermes-bots')
+const pluginDir = path.join(root, 'src/plugins/hermes-bots')
 const srcDir = path.join(root, 'src')
 
 function walk(dir, out = []) {
@@ -34,7 +34,7 @@ const shared = new Set()
 for (const file of walk(srcDir)) {
   if (file.startsWith(pluginDir + path.sep)) continue
   const text = readFileSync(file, 'utf8')
-  for (const m of text.matchAll(/from\s+'(@\/hermes-mirror\/plugins\/hermes-bots\/[^']+)'/g)) {
+  for (const m of text.matchAll(/from\s+'(@\/plugins\/hermes-bots\/[^']+)'/g)) {
     shared.add(m[1])
   }
 }

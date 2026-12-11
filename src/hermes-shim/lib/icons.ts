@@ -305,4 +305,4 @@ export {
   Starmap,
   Volume2Icon,
   ZapFilled
-} from '@/hermes-mirror/lib/icons'
+} from '@/lib/icons-desktop'

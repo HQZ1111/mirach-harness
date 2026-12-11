@@ -160,4 +160,4 @@ export {
   pluginSettingsEntries,
   resolvePluginSettingsTarget,
   pluginSettingsHref
-} from '@/hermes-mirror/contrib/settings-pages'
+} from '@/contrib/settings-pages'

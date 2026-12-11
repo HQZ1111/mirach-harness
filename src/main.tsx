@@ -53,7 +53,7 @@ import './styles/tailwind.css'
 
 import { inTauri } from './lib/tauri-window'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { ThemeProvider } from './hermes-mirror/themes/context'
+import { ThemeProvider } from './themes/context'
 import { GlobalBackdrop } from './components/backdrop'
 import { UpdateBootCheck } from './components/update-boot-check'
 // 外观偏好必须在根组件挂载前应用（缩放 / 字体 / 字号跨窗口一致）。

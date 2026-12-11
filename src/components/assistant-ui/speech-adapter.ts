@@ -17,7 +17,7 @@ import { createStore } from 'zustand'
 
 import type { SpeechSynthesisAdapter } from '@assistant-ui/react'
 
-import { sanitizeTextForSpeech } from '@/hermes-mirror/lib/speech-text'
+import { sanitizeTextForSpeech } from '@/lib/speech-text'
 
 /** 朗读速率（模块级——接口签名 speak(text) 不带速率参数，utterance 创建
  * 时从这里读取；Web Speech 的 rate 在创建后不可变，变速 = 重读） */

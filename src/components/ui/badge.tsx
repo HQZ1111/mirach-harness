@@ -1,53 +1,43 @@
-import type * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "radix-ui";
+import { cva, type VariantProps } from 'class-variance-authority'
+import { Slot } from 'radix-ui'
+import type * as React from 'react'
 
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils'
 
+// Small status/metadata tag. App radius (not a full pill); tones map to the
+// shared accent/muted/destructive surfaces so badges read consistently.
 const badgeVariants = cva(
-  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-1 [&>svg]:pointer-events-none [&>svg]:size-3",
+  'inline-flex w-fit shrink-0 items-center gap-1 rounded-[3px] font-medium leading-none whitespace-nowrap [&_svg]:pointer-events-none',
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        destructive:
-          "bg-destructive focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90 text-white",
-        outline:
-          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
-        // hermes 徽章多出的三档（2026-11-29 加：安装浮层的远程连接表单经
-        // `Pill` 用 muted/success/warn；取值照抄 hermes `components/ui/badge.tsx`）。
-        muted: "bg-muted text-muted-foreground",
-        success: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
-        warn: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
+        default: 'bg-primary/10 text-primary',
+        muted: 'bg-muted text-muted-foreground',
+        success: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+        warn: 'bg-amber-500/10 text-amber-600 dark:text-amber-300',
+        destructive: 'bg-destructive/10 text-destructive',
+        outline: 'border border-(--ui-stroke-secondary) text-muted-foreground',
+        // Solid fill — icon-corner counts (titlebar unread, etc.).
+        solid: 'bg-primary text-primary-foreground'
       },
+      size: {
+        default: 'px-1.5 py-0.5 text-[0.65rem] [&_svg]:size-3',
+        xs: 'px-1 py-px text-[0.6rem] [&_svg]:size-2.5',
+        overlay: 'h-2 min-w-2 justify-center rounded-[2px] px-px text-[7px] font-semibold tabular-nums'
+      }
     },
-    defaultVariants: {
-      variant: "default",
-    },
-  },
-);
+    defaultVariants: { variant: 'default', size: 'default' }
+  }
+)
 
-function Badge({
-  className,
-  variant = "default",
-  asChild = false,
-  ...props
-}: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "span";
-
-  return (
-    <Comp
-      data-slot="badge"
-      data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
-      {...props}
-    />
-  );
+export interface BadgeProps extends React.ComponentProps<'span'>, VariantProps<typeof badgeVariants> {
+  asChild?: boolean
 }
 
-export { Badge, badgeVariants };
+export function Badge({ asChild = false, className, size, variant, ...props }: BadgeProps) {
+  const Comp = asChild ? Slot.Root : 'span'
+
+  return <Comp className={cn(badgeVariants({ size, variant }), className)} data-slot="badge" {...props} />
+}
+
+export { badgeVariants }

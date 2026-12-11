@@ -22,15 +22,15 @@
  */
 import { type ReadableAtom } from 'nanostores';
 import type { ReactNode } from 'react';
-import { type OpenSessionIntent } from '@/hermes-mirror/app/open-session';
-import { setWorkspaceOwnerLabel, type WorkspaceNewSessionTarget } from '@/hermes-mirror/components/pane-shell/workspace-scope';
-import { onGatewayEvent } from '@/hermes-mirror/contrib/events';
-import type { WorkspaceMode } from '@/hermes-mirror/contrib/types';
-import { type MirachGateway } from '@/hermes-mirror/hermes';
-import { traceIdentityChange } from '@/hermes-mirror/lib/identity-trace';
-import { completeMcpDesktopOAuth } from '@/hermes-mirror/lib/mcp-dashboard-oauth';
-import { notify, notifyError } from '@/hermes-mirror/store/notifications';
-import type { PaginatedSessions, UsageStats } from '@/hermes-mirror/types/hermes';
+import { type OpenSessionIntent } from '@/app/open-session';
+import { setWorkspaceOwnerLabel, type WorkspaceNewSessionTarget } from '@/components/pane-shell/workspace-scope';
+import { onGatewayEvent } from '@/contrib/events';
+import type { WorkspaceMode } from '@/contrib/types';
+import { type MirachGateway } from '@/hermes';
+import { traceIdentityChange } from '@/lib/identity-trace';
+import { completeMcpDesktopOAuth } from '@/lib/mcp-dashboard-oauth';
+import { notify, notifyError } from '@/store/notifications';
+import type { PaginatedSessions, UsageStats } from '@/types/hermes';
 import { dropLeftoverProfilePrefs, warmProfile } from './profile-local';
 import { type PluginProfileRequestOptions, type PluginProfileRoute } from './profile-request';
 import { type ViewportRect } from './viewport';
@@ -161,7 +161,7 @@ export declare const host: {
         level?: string;
         lines?: number;
         search?: string;
-    }) => Promise<import("@/hermes-mirror/hermes").LogsResponse>;
+    }) => Promise<import("@/hermes").LogsResponse>;
     /** Complete client-local MCP sign-in for a pinned bot profile, optionally
      *  installing its catalog entry first. Uses the same OAuth flow as Settings. */
     completeMcpOAuth: (options: Parameters<typeof completeMcpDesktopOAuth>[0] & {
@@ -215,7 +215,7 @@ export declare const host: {
      *  (source, profile) with the pre-computed @name-device handle for
      *  duplicates. Sources that are unreachable (or ssh connect-on-demand)
      *  appear in `sources` with an error instead of failing the call. */
-    agents: () => Promise<import("../hermes-mirror/global").DesktopAgentRoster>;
+    agents: () => Promise<import("../global").DesktopAgentRoster>;
     /** Pre-dial an agent's socket on ITS source — the (connection, profile)
      *  analogue of warmProfile. Fire-and-forget, same semantics, same guarded
      *  resolver (prewarmProfileBackend): a pointer sweep across a
@@ -240,23 +240,23 @@ export declare const host: {
     /** Typed capabilities bridge — see `./bridge.ts`. `pluginDecisions` is
      *  read-only: plugin toggling stays in the app's Plugins tab. */
     skills: {
-        list: (profile?: import("@/hermes-mirror/hermes").ProfileScope) => Promise<import("@/hermes-mirror/hermes").SkillInfo[]>;
-        setEnabled: (name: string, enabled: boolean, profile?: import("@/hermes-mirror/hermes").ProfileScope) => Promise<{
+        list: (profile?: import("@/hermes").ProfileScope) => Promise<import("@/hermes").SkillInfo[]>;
+        setEnabled: (name: string, enabled: boolean, profile?: import("@/hermes").ProfileScope) => Promise<{
             ok: boolean;
             name: string;
             enabled: boolean;
         }>;
     };
     toolsets: {
-        list: (profile?: import("@/hermes-mirror/hermes").ProfileScope) => Promise<import("@/hermes-mirror/hermes").ToolsetInfo[]>;
-        setEnabled: (name: string, enabled: boolean, profile?: import("@/hermes-mirror/hermes").ProfileScope) => Promise<{
+        list: (profile?: import("@/hermes").ProfileScope) => Promise<import("@/hermes").ToolsetInfo[]>;
+        setEnabled: (name: string, enabled: boolean, profile?: import("@/hermes").ProfileScope) => Promise<{
             ok: boolean;
             name: string;
             enabled: boolean;
         }>;
     };
     profiles: {
-        list: (scope?: import("@/hermes-mirror/hermes").ProfileScope) => Promise<import("@/hermes-mirror/hermes").ProfilesResponse>;
+        list: (scope?: import("@/hermes").ProfileScope) => Promise<import("@/hermes").ProfilesResponse>;
     };
     pluginDecisions: ReadableAtom<Record<string, boolean>>;
     /** Open a stored session the way core surfaces do. A plugin/Bot Mode open
@@ -346,10 +346,10 @@ export declare const host: {
     /** Restart the backend gateway (progress surfaces in the core statusbar). */
     restartGateway: () => Promise<boolean>;
     /** One-shot system status snapshot (platforms, versions, …). */
-    status: () => Promise<import("@/hermes-mirror/hermes").StatusResponse>;
+    status: () => Promise<import("@/hermes").StatusResponse>;
     /** Credential-free routes across every current registry source. Identity is
      *  the (connectionId, profile) pair; endpoint/auth details stay in Electron. */
-    profileRoutes: () => Promise<import("../hermes-mirror/global").DesktopPluginProfileRoute[]>;
+    profileRoutes: () => Promise<import("../global").DesktopPluginProfileRoute[]>;
     /** Gateway JSON-RPC through a credential-free route descriptor without
      *  foregrounding it. Passing a bare profile is the v1/local compatibility
      *  overload; registry callers must pass the descriptor so duplicate names
@@ -418,7 +418,7 @@ export declare const host: {
         getDraft: (sessionId?: null | string) => Promise<null | string>;
         setDraft: (sessionId: null | string, text: string) => Promise<boolean>;
         insertText: (sessionId: null | string, text: string, opts?: {
-            mode?: import("../hermes-mirror/app/chat/composer/focus").ComposerInsertMode;
+            mode?: import("../app/chat/composer/focus").ComposerInsertMode;
         }) => Promise<boolean>;
         submit: (sessionId: null | string, text: string) => boolean;
         focus: (sessionId?: null | string) => void;
@@ -447,17 +447,17 @@ export type { ViewportRect } from './viewport';
  *  registered gateway — probe `CapabilitiesView.supportsFixedConnection` first;
  *  builds without it would route the pin to the ACTIVE gateway. Bot Mode's
  *  Advanced section is the reference consumer. */
-export { CapabilitiesView } from '@/hermes-mirror/app/capabilities';
+export { CapabilitiesView } from '@/app/capabilities';
 /** THE Connectors tab core Capabilities renders — managed apps, the user's
  *  own MCP servers, plugin servers and the catalog, with per-server enable,
  *  sign-in and live probes. Renders anywhere under the app router (a plugin
  *  dialog); pass a live `gateway` (see `host.getGateway()`) and the `profile`
  *  to scope it to one bot. */
-export { ConnectorsTab } from '@/hermes-mirror/app/capabilities/connectors/connectors-tab';
-export { COMPOSER_AREAS, type ComposerAtCompletionItem, type ComposerAtCompletionSource, type ComposerAttachmentProvider, type ComposerContextMenuAction, type ComposerContextMenuContext, type ComposerContextMenuItem, type ComposerContextMenuProvider, type ComposerMiddleware, type ComposerModelPillContext, type ComposerModelPillProvider } from '@/hermes-mirror/app/chat/composer/contrib';
+export { ConnectorsTab } from '@/app/capabilities/connectors/connectors-tab';
+export { COMPOSER_AREAS, type ComposerAtCompletionItem, type ComposerAtCompletionSource, type ComposerAttachmentProvider, type ComposerContextMenuAction, type ComposerContextMenuContext, type ComposerContextMenuItem, type ComposerContextMenuProvider, type ComposerMiddleware, type ComposerModelPillContext, type ComposerModelPillProvider } from '@/app/chat/composer/contrib';
 /** The main composer's surface pieces, so a plugin composer (Bot Mode rooms) reads as the
  *  same input: the ring, the fill layer behind the editor, and the ghost / primary icon buttons. */
-export { GHOST_ICON_BTN, PRIMARY_ICON_BTN } from '@/hermes-mirror/app/chat/composer/control-classes';
+export { GHOST_ICON_BTN, PRIMARY_ICON_BTN } from '@/app/chat/composer/control-classes';
 /** THE session status dot — the one primitive the sidebar row, the pane tabs
  *  and the session switcher render, so a session's status can never disagree
  *  between surfaces. Pass the STORED session id and it resolves the rest
@@ -465,142 +465,142 @@ export { GHOST_ICON_BTN, PRIMARY_ICON_BTN } from '@/hermes-mirror/app/chat/compo
  *  unread / draft / idle) and the project color. Never hand-roll a status
  *  circle beside it — a plugin's own dot inverts core's color vocabulary the
  *  moment either side moves. */
-export { SessionStatusDot, type SessionStatusDotProps } from '@/hermes-mirror/app/chat/session-status-dot';
+export { SessionStatusDot, type SessionStatusDotProps } from '@/app/chat/session-status-dot';
 /** The sidebar row's leading cell — the fixed box a dot, icon or handle sits in.
  *  Reserve it and your label starts on the same left edge as every session row
  *  above you; spell the classes yourself and the row drifts. The session row is
  *  canonical; `row-geometry.ts` explains what each measurement belongs to. */
-export { SidebarRowLead } from '@/hermes-mirror/app/chat/sidebar/chrome';
+export { SidebarRowLead } from '@/app/chat/sidebar/chrome';
 /** One glyph per gateway kind — device, cloud, terminal, network. The statusbar
  *  switcher, the fleet profile rail and any plugin rail listing gateways share
  *  it, so a connection looks the same wherever it is named. */
-export { ConnectionGlyph } from '@/hermes-mirror/app/chat/sidebar/connection-glyph';
-export { SIDEBAR_ROW_LEAD, SIDEBAR_TRUNCATED_LEADING } from '@/hermes-mirror/app/chat/sidebar/row-geometry';
-export { PALETTE_AREA, type PaletteContribution } from '@/hermes-mirror/app/command-palette/contrib';
+export { ConnectionGlyph } from '@/app/chat/sidebar/connection-glyph';
+export { SIDEBAR_ROW_LEAD, SIDEBAR_TRUNCATED_LEADING } from '@/app/chat/sidebar/row-geometry';
+export { PALETTE_AREA, type PaletteContribution } from '@/app/command-palette/contrib';
 /** Page-owned header control (the kanban board switcher): projected into the
  *  workspace page header when the page renders in the workspace pane, and
  *  rendered inline, in place, anywhere else (a split route tile). Prefer it
  *  over a raw `<Contribute area={WORKSPACE_PAGE_HEADER_AREA}>`, which nothing
  *  paints outside the workspace pane. */
-export { WorkspacePageHeaderControl } from '@/hermes-mirror/app/contrib/workspace-page-header';
+export { WorkspacePageHeaderControl } from '@/app/contrib/workspace-page-header';
 /** THE overdue test for a cron job's `next_run_at`: non-null once the stored slot
  *  sits past the scheduler grace and the job is expected to fire. Every surface
  *  that prints a next run switches its label on this (`t.cron.next` →
  *  `t.cron.overdueSince`) so a dead scheduler never reads as "Next: 7 hr ago". */
-export { nextRunOverdueMs } from '@/hermes-mirror/app/cron/job-state';
+export { nextRunOverdueMs } from '@/app/cron/job-state';
 /** Master-detail components for pane content; the overlay-bound Panel root is deliberately private. */
-export { PanelAction, PanelAddButton, PanelBlock, PanelBody, PanelDetail, PanelEmpty, PanelHeader, PanelList, PanelListRow, type PanelMenuItem, PanelMeta, type PanelMetaRow, PanelPill, type PanelPillTone, PanelRowMenu, PanelSectionLabel } from '@/hermes-mirror/app/overlays/panel';
-export { type ProfileGroupHeaderContribution, type ProfileGroupRoute, type RouteContribution, ROUTES_AREA, type SidebarNavContribution, WORKSPACE_PAGE_HEADER_AREA, } from '@/hermes-mirror/app/routes';
+export { PanelAction, PanelAddButton, PanelBlock, PanelBody, PanelDetail, PanelEmpty, PanelHeader, PanelList, PanelListRow, type PanelMenuItem, PanelMeta, type PanelMetaRow, PanelPill, type PanelPillTone, PanelRowMenu, PanelSectionLabel } from '@/app/overlays/panel';
+export { type ProfileGroupHeaderContribution, type ProfileGroupRoute, type RouteContribution, ROUTES_AREA, type SidebarNavContribution, WORKSPACE_PAGE_HEADER_AREA, } from '@/app/routes';
 /** Appearance settings' plugin seam: register a render contribution at
  *  `APPEARANCE_AREAS.extra` to add controls at the end of the Appearance page.
  *  `ColorSwatches` is the app's own swatch grid (profile rail / project dialog
  *  look) — use it for colour picking instead of driving app widgets through
  *  React internals; pair it with `host.sessions.setColor` for session colours. */
-export { APPEARANCE_AREAS } from '@/hermes-mirror/app/settings/appearance-contrib';
+export { APPEARANCE_AREAS } from '@/app/settings/appearance-contrib';
 /** THE settings rows: `ListRow` is label + description with the control beside
  *  it (wide) or under it (narrow); `ToggleRow` is the one on/off row — a Switch,
  *  never an Off/On pill pair. Use them for preference rows in plugin panes and
  *  dialogs so they line up with core Settings. */
-export { ListRow, ToggleRow } from '@/hermes-mirror/app/settings/primitives';
+export { ListRow, ToggleRow } from '@/app/settings/primitives';
 /** THE full per-toolset config panel core Settings renders — provider picker,
  *  env vars / API keys, model catalog picker, and post-setup runners. Route-
  *  decoupled (the "manage keys" deep link is a no-op outside the router); pass
  *  `toolset`, optional `onConfiguredChange`, and an optional `profile`. */
-export { ToolsetConfigPanel } from '@/hermes-mirror/app/settings/toolset-config-panel';
+export { ToolsetConfigPanel } from '@/app/settings/toolset-config-panel';
 /** THE model catalog menu — the same searchable, provider-grouped, family-
  *  collapsing picker the chat composer uses, including the per-row
  *  thinking/effort/fast submenu. Drive it with a `ModelMenuController`: the
  *  menu renders and navigates, your controller decides what a selection MEANS
  *  (write to a session, hold a per-task override, …). Never fork it — a copy
  *  drifts from the composer the first time either side changes. */
-export { ModelCatalogMenu, type ModelChoice, ModelMenuCloseContext, type ModelMenuController } from '@/hermes-mirror/app/shell/model-catalog-menu';
+export { ModelCatalogMenu, type ModelChoice, ModelMenuCloseContext, type ModelMenuController } from '@/app/shell/model-catalog-menu';
 /** Per-model marks inside that same menu: register a `MODEL_MENU_ROW_AREA`
  *  data contribution whose `decorate({ provider, model, label })` returns
  *  `{ icon?, badge? }` (or `null`). Core paints the leading icon slot and a
  *  trailing badge chip; per slot the first usable answer wins, and a throwing
  *  decorator is skipped. Never patch the menu's rows yourself. */
-export { MODEL_MENU_ROW_AREA, type ModelMenuRowContext, type ModelMenuRowContribution, type ModelMenuRowDecoration } from '@/hermes-mirror/app/shell/model-menu-row-decorations';
-export type { StatusbarItem } from '@/hermes-mirror/app/shell/statusbar-controls';
-export type { TitlebarTool } from '@/hermes-mirror/app/shell/titlebar-controls';
+export { MODEL_MENU_ROW_AREA, type ModelMenuRowContext, type ModelMenuRowContribution, type ModelMenuRowDecoration } from '@/app/shell/model-menu-row-decorations';
+export type { StatusbarItem } from '@/app/shell/statusbar-controls';
+export type { TitlebarTool } from '@/app/shell/titlebar-controls';
 /** Canonical raw message renderer: applies Desktop message transforms (including
  * `MEDIA:` delivery directives) and the same rich Markdown/media components as
  * core chat. Prefer this over raw Streamdown for transcript-style messages. */
-export { MessageTextContent } from '@/hermes-mirror/components/assistant-ui/markdown-text';
-export { composerInputBacking, composerSurfaceRing } from '@/hermes-mirror/components/chat/composer-dock';
+export { MessageTextContent } from '@/components/assistant-ui/markdown-text';
+export { composerInputBacking, composerSurfaceRing } from '@/components/chat/composer-dock';
 /** The oversized Collapse lettering an empty chat is titled with — core writes
  *  "HERMES AGENT" with it, a `chat.empty` contribution writes its own name. */
-export { Wordmark } from '@/hermes-mirror/components/chat/wordmark';
+export { Wordmark } from '@/components/chat/wordmark';
 /** Pane placement roles. `'floating'` is the one NON-tiling value: the pane is
  *  excluded from the layout tree and rendered as a fixed, draggable card above
  *  it — it takes no width from any zone, has no tab, and can't be docked.
  *  Pair it with `anchor` (spawn corner, default `'top-right'`) plus
  *  `width`/`height`. */
-export type { FloatingAnchor } from '@/hermes-mirror/components/pane-shell/tree/renderer/floating-rect';
-export { StatusDot, type StatusTone } from '@/hermes-mirror/components/status-dot';
-export { Badge } from '@/hermes-mirror/components/ui/badge';
-export { Button } from '@/hermes-mirror/components/ui/button';
-export { Checkbox } from '@/hermes-mirror/components/ui/checkbox';
-export { Codicon } from '@/hermes-mirror/components/ui/codicon';
+export type { FloatingAnchor } from '@/components/pane-shell/tree/renderer/floating-rect';
+export { StatusDot, type StatusTone } from '@/components/status-dot';
+export { Badge } from '@/components/ui/badge';
+export { Button } from '@/components/ui/button';
+export { Checkbox } from '@/components/ui/checkbox';
+export { Codicon } from '@/components/ui/codicon';
 /** THE color picker — swatch grid plus a clear row that means "back to the
  *  deterministic color". Feed it `PROFILE_SWATCHES` so a hand-picked color
  *  shares the generated palette's saturation and lightness; a bespoke grid of
  *  literal hex drifts off-theme the moment the palette moves. */
-export { ColorSwatches } from '@/hermes-mirror/components/ui/color-swatches';
-export { ConfirmDialog } from '@/hermes-mirror/components/ui/confirm-dialog';
-export { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/hermes-mirror/components/ui/context-menu';
-export { CopyButton } from '@/hermes-mirror/components/ui/copy-button';
-export { DecodeText } from '@/hermes-mirror/components/ui/decode-text';
-export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/hermes-mirror/components/ui/dialog';
+export { ColorSwatches } from '@/components/ui/color-swatches';
+export { ConfirmDialog } from '@/components/ui/confirm-dialog';
+export { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu';
+export { CopyButton } from '@/components/ui/copy-button';
+export { DecodeText } from '@/components/ui/decode-text';
+export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 /** The caret every collapsible section in core uses — points right when closed
  *  and rotates down when open, so the motion matches the rest of the app. Swap
  *  a hand-written `chevron-down`/`chevron-right` ternary for this. */
-export { DisclosureCaret } from '@/hermes-mirror/components/ui/disclosure-caret';
-export { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/hermes-mirror/components/ui/dropdown-menu';
-export { EmptyState } from '@/hermes-mirror/components/ui/empty-state';
-export { ErrorState } from '@/hermes-mirror/components/ui/error-state';
-export { FadeScroll } from '@/hermes-mirror/components/ui/fade-scroll';
-export { GlyphSpinner } from '@/hermes-mirror/components/ui/glyph-spinner';
-export { Input } from '@/hermes-mirror/components/ui/input';
-export { Kbd } from '@/hermes-mirror/components/ui/kbd';
+export { DisclosureCaret } from '@/components/ui/disclosure-caret';
+export { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+export { EmptyState } from '@/components/ui/empty-state';
+export { ErrorState } from '@/components/ui/error-state';
+export { FadeScroll } from '@/components/ui/fade-scroll';
+export { GlyphSpinner } from '@/components/ui/glyph-spinner';
+export { Input } from '@/components/ui/input';
+export { Kbd } from '@/components/ui/kbd';
 /** The app's canonical loader (animated curves; `lemniscate-bloom` for long
  *  page loads) — the same one every core page uses. */
-export { Loader, type LoaderType } from '@/hermes-mirror/components/ui/loader';
-export { LogView } from '@/hermes-mirror/components/ui/log-view';
-export { Popover, PopoverContent, PopoverTrigger } from '@/hermes-mirror/components/ui/popover';
+export { Loader, type LoaderType } from '@/components/ui/loader';
+export { LogView } from '@/components/ui/log-view';
+export { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 /** Full-row / region click target. Imposes NO styling — the caller keeps its own
  *  layout classes — it just bakes in `type="button"` and a stable `data-slot`.
  *  Use it for rows and regions; `Button` is for ordinary compact actions. */
-export { RowButton } from '@/hermes-mirror/components/ui/row-button';
+export { RowButton } from '@/components/ui/row-button';
 /** The sanctioned embed primitive for external web content: a sandboxed
  *  iframe (opaque origin, `allow-scripts` by default) — never a raw
  *  `<webview>`, which would land on the app's own preview partition. */
-export { SandboxedFrame, type SandboxedFrameProps } from '@/hermes-mirror/components/ui/sandboxed-frame';
-export { ScrollArea } from '@/hermes-mirror/components/ui/scroll-area';
-export { SearchField } from '@/hermes-mirror/components/ui/search-field';
-export { SegmentedControl } from '@/hermes-mirror/components/ui/segmented-control';
-export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/hermes-mirror/components/ui/select';
-export { Separator } from '@/hermes-mirror/components/ui/separator';
-export { Skeleton } from '@/hermes-mirror/components/ui/skeleton';
-export { Switch } from '@/hermes-mirror/components/ui/switch';
-export { Tabs, TabsList, TabsTrigger } from '@/hermes-mirror/components/ui/tabs';
-export { Textarea } from '@/hermes-mirror/components/ui/textarea';
-export { Tip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/hermes-mirror/components/ui/tooltip';
-export type { GatewayEventListener } from '@/hermes-mirror/contrib/events';
+export { SandboxedFrame, type SandboxedFrameProps } from '@/components/ui/sandboxed-frame';
+export { ScrollArea } from '@/components/ui/scroll-area';
+export { SearchField } from '@/components/ui/search-field';
+export { SegmentedControl } from '@/components/ui/segmented-control';
+export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+export { Separator } from '@/components/ui/separator';
+export { Skeleton } from '@/components/ui/skeleton';
+export { Switch } from '@/components/ui/switch';
+export { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+export { Textarea } from '@/components/ui/textarea';
+export { Tip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+export type { GatewayEventListener } from '@/contrib/events';
 /** Mount-scoped contribution: while the rendering component is mounted, its
  *  children render in the target area's slot; unmount disposes it. Use for
  *  page-owned chrome (a page's titlebar control leaves with the page) —
  *  `ctx.register` stays the door for permanent contributions. Namespace the
  *  id with your plugin slug (`kanban:board-switcher`). */
-export { Contribute, type ContributeProps } from '@/hermes-mirror/contrib/react/contribute';
+export { Contribute, type ContributeProps } from '@/contrib/react/contribute';
 /** Settings ▸ Plugins entries (`ctx.registerSettingsPage`); `pluginSettingsHref` deep-links one. */
-export { pluginSettingsHref, SETTINGS_PLUGINS_AREA } from '@/hermes-mirror/contrib/settings-pages';
-export type { Contribution } from '@/hermes-mirror/contrib/types';
+export { pluginSettingsHref, SETTINGS_PLUGINS_AREA } from '@/contrib/settings-pages';
+export type { Contribution } from '@/contrib/types';
 /** The live gateway instance type — for typing the `gateway` prop `ConnectorsTab`
  *  takes; obtain the instance from `host.getGateway()`. */
-export type { MirachGateway } from '@/hermes-mirror/hermes';
+export type { MirachGateway } from '@/hermes';
 /** Grab-to-pan for overflow containers (boards, timelines, wide tables) —
  *  the shared scrub primitive; don't hand-roll drag-to-scroll. */
-export { type GrabScroll, useGrabScroll } from '@/hermes-mirror/hooks/use-grab-scroll';
+export { type GrabScroll, useGrabScroll } from '@/hooks/use-grab-scroll';
 /** Localized copy. `useI18n` reuses the app's strings; `usePluginI18n(id)` +
  *  `ctx.i18n.register` let a plugin ship its OWN locale bundles, scoped like
  *  `ctx.storage` and resolved against the app's active locale — no core edit.
@@ -615,13 +615,13 @@ export { type AppLocaleRegistration, type BundledLocale, type LanguageOption, ty
  *  fps budget + hidden/minimized/unfocused pause + idle dormancy + teardown.
  *  Plugins must route animation clocks through this instead of raw rAF loops
  *  so a disabled plugin or an empty roster costs zero frames. */
-export { type BudgetedLoop, type BudgetedLoopOptions, createBudgetedLoop } from '@/hermes-mirror/lib/budgeted-loop';
+export { type BudgetedLoop, type BudgetedLoopOptions, createBudgetedLoop } from '@/lib/budgeted-loop';
 /** The blank transcript as a contribution area: claim the sessions you own and
  *  render what stands in the gap. Core's own splash keeps a fresh draft. */
-export { CHAT_EMPTY_AREA, type ChatEmptyContribution, type ChatEmptyProps } from '@/hermes-mirror/lib/chat-empty';
+export { CHAT_EMPTY_AREA, type ChatEmptyContribution, type ChatEmptyProps } from '@/lib/chat-empty';
 /** Whose chat is open, as a contribution area (bot chats claim "Bot Chat" and
  *  replace it with the bot's name + face). First claim wins. */
-export { CHAT_HEADER_IDENTITY_AREA, type ChatHeaderIdentity, type ChatHeaderIdentityContribution, type ChatHeaderIdentityProps } from '@/hermes-mirror/lib/chat-header-identity';
+export { CHAT_HEADER_IDENTITY_AREA, type ChatHeaderIdentity, type ChatHeaderIdentityContribution, type ChatHeaderIdentityProps } from '@/lib/chat-header-identity';
 /** THE copy-to-clipboard path (CopyButton's): Electron's IPC first, the Clipboard API, and a
  *  selection copy where an insecure origin has no Clipboard API. Never call
  *  `navigator.clipboard.writeText` directly. */
@@ -632,26 +632,26 @@ export { writeClipboardText } from '@/lib/clipboard';
  *  dialog: it asks through the app's ConfirmDialog (Switch anyway / Keep
  *  current model) and only a confirmed answer resends with
  *  `confirm_expensive_model: true` (#95293, #112458). */
-export { type GuardedModelSwitchResult, surfaceModelSwitchConfirm, type SurfaceModelSwitchConfirmOptions } from '@/hermes-mirror/lib/guarded-model-switch';
+export { type GuardedModelSwitchResult, surfaceModelSwitchConfirm, type SurfaceModelSwitchConfirmOptions } from '@/lib/guarded-model-switch';
 export { triggerHaptic as haptic } from '@/lib/haptics';
-export type { HermesOpenTarget } from '@/hermes-mirror/lib/hermes-open-target';
+export type { HermesOpenTarget } from '@/lib/hermes-open-target';
 /** The app's lucide icon set (RefreshCw, LayoutDashboard, Activity, …). */
 export * as icons from '@/lib/icons';
 /** IME-aware Enter: true only for a real submit Enter, never a CJK composition
  *  commit (`isComposing` or the legacy keyCode 229). Use it on every plugin
  *  text field whose bare Enter performs an action. */
-export { isSubmitEnter } from '@/hermes-mirror/lib/ime';
-export { type KeybindContribution, KEYBINDS_AREA, PLUGIN_APP_ACTIONS } from '@/hermes-mirror/lib/keybinds/actions';
-export { formatModifierToken } from '@/hermes-mirror/lib/keybinds/combo';
+export { isSubmitEnter } from '@/lib/ime';
+export { type KeybindContribution, KEYBINDS_AREA, PLUGIN_APP_ACTIONS } from '@/lib/keybinds/actions';
+export { formatModifierToken } from '@/lib/keybinds/combo';
 /** A `Map` with a ceiling, for the module-level caches a plugin keeps across
  *  a renderer that stays open for days. Only for values that can be
  *  regenerated — eviction costs a recompute or a refetch, never correctness. */
-export { LruCache } from '@/hermes-mirror/lib/lru-cache';
+export { LruCache } from '@/lib/lru-cache';
 /** Capture a gateway file download alongside a REST read (see the SDK guide). */
-export { captureGatewayFileDownload } from '@/hermes-mirror/lib/media';
+export { captureGatewayFileDownload } from '@/lib/media';
 /** True when a saved provider id names this `model.options` row: its slug,
  *  display name, or a custom-provider alias (`custom:<key>` vs the bare key). */
-export { catalogProviderMatches } from '@/hermes-mirror/lib/model-options';
+export { catalogProviderMatches } from '@/lib/model-options';
 /** The app's deterministic identity color for a name (profiles, assignees,
  *  authors), its translucent tag fill, and the curated picker swatches — so
  *  plugin-rendered identities read the same hue as everywhere else. The
@@ -662,33 +662,33 @@ export { PROFILE_SWATCHES, profileColor, profileColorSoft } from '@/lib/profile-
 /** The shared client itself, for invalidation OUTSIDE React (e.g. a
  *  `ctx.socket` frame invalidating a query). Inside components keep using
  *  `useQueryClient`. */
-export { queryClient } from '@/hermes-mirror/lib/query-client';
+export { queryClient } from '@/lib/query-client';
 /** Compact labels for the reasoning levels exported from @hermes/shared, so a
  *  plugin surfacing a thinking depth uses the same spelling as the app. */
-export { reasoningEffortLabel } from '@/hermes-mirror/lib/reasoning-effort';
+export { reasoningEffortLabel } from '@/lib/reasoning-effort';
 /** The app's own gateway-readiness evaluation (setup.status +
  *  setup.runtime_check, reconciled) — pass `host.request`. Don't hand-roll
  *  readiness from raw RPC shapes. */
-export { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/hermes-mirror/lib/runtime-readiness';
+export { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness';
 /** Row-decoration slots: register a `data` contribution with a `render` for
  *  `SESSION_ROW_AREAS.leading` / `.trailing` to decorate sidebar session rows
  *  (the props carry the row's stored session id). */
-export { SESSION_ROW_AREAS, type SessionRowSlotContribution, type SessionRowSlotProps } from '@/hermes-mirror/lib/session-row-slots';
+export { SESSION_ROW_AREAS, type SessionRowSlotContribution, type SessionRowSlotProps } from '@/lib/session-row-slots';
 /** A sibling WebSocket beside the route's `/api/ws` (voice PCM, Bot Screen RFB):
  *  same origin, same auth resolution as chat. */
-export { resolveSiblingWsUrl, type SiblingWsRoute } from '@/hermes-mirror/lib/sibling-ws-url';
+export { resolveSiblingWsUrl, type SiblingWsRoute } from '@/lib/sibling-ws-url';
 /** Canonical time formatting — every surface pulls from here so timestamps read
  *  the same app-wide. For a row's AGE, bucket with `coarseElapsed` and render
  *  the compact suffixes (`t.sidebar.row.ageMin` → "52m"), which is what the
  *  session rows beside you do; `formatAgo` is the same buckets with an " ago"
  *  suffix. `relativeTime` is the bidirectional Intl form ("in 14 hr") — use it
  *  for a scheduled next-run, not for an age. */
-export { type AgoLabels, coarseElapsed, fmtDateTime, fmtDayTime, formatAgo, relativeTime } from '@/hermes-mirror/lib/time';
+export { type AgoLabels, coarseElapsed, fmtDateTime, fmtDayTime, formatAgo, relativeTime } from '@/lib/time';
 /** The transcript as a contribution area: register a named `::directive{...}`
  *  and the model can render your component inline in assistant messages. */
-export { TRANSCRIPT_DIRECTIVE_AREA, type TranscriptDirectiveContribution, type TranscriptDirectiveProps } from '@/hermes-mirror/lib/transcript-directives';
+export { TRANSCRIPT_DIRECTIVE_AREA, type TranscriptDirectiveContribution, type TranscriptDirectiveProps } from '@/lib/transcript-directives';
 export { cn } from '@/lib/utils';
-export { gatewayActivationEpoch } from '@/hermes-mirror/store/gateway';
+export { gatewayActivationEpoch } from '@/store/gateway';
 /** THE unread store behind `SessionStatusDot`'s emerald dot. A plugin that
  *  learns out-of-band that a session produced something the user hasn't seen
  *  (a roster poll's activity watermark, say) writes HERE rather than keeping
@@ -701,30 +701,30 @@ export { gatewayActivationEpoch } from '@/hermes-mirror/store/gateway';
  *  the user opens the session, `forgetSessionUnread` drops it when the session
  *  is gone. Pass the owning profile — a hidden session has no row to read it
  *  from, and the persisted half is bucketed per profile. */
-export { ackStoredSessionId, markSessionUnreadFinished } from '@/hermes-mirror/store/session-unread';
+export { ackStoredSessionId, markSessionUnreadFinished } from '@/store/session-unread';
 /** `sidebarNav.prefs`: hide / re-order the sidebar's nav rows by CONTRIBUTING a
  *  preference (union of hides, `capabilities` never hidden; the first order
  *  in registry area order — lowest `order`, then registration — wins). A
  *  contribution, not a `host.sidebar` verb, so it is attributed and dropped
  *  on disable. */
-export { SIDEBAR_NAV_PREFS_AREA, type SidebarNavPrefsContribution } from '@/hermes-mirror/store/sidebar-nav';
+export { SIDEBAR_NAV_PREFS_AREA, type SidebarNavPrefsContribution } from '@/store/sidebar-nav';
 /** Live accent override — set a hex and the ACTIVE theme repaints with its
  *  accent family re-seeded from it (see `retintTheme`); `null` restores the
  *  authored palette. Deliberately not persisted: it is an authoring knob, not
  *  a setting, so a plugin that sets it must clear it on dispose. */
-export { $accentOverride } from '@/hermes-mirror/themes/accent-override';
+export { $accentOverride } from '@/themes/accent-override';
 /** OKLCH colour maths, for anything deriving a palette rather than hardcoding
  *  one: perceptual conversion, the sRGB gamut boundary, and hue-stable
  *  blending. `readableOn` is the SDK's public name for the desktop's ink pick
  *  (`#161616` or `#ffffff`, whichever measures better on the background). */
-export { hexToOklch, hueDelta, maxChroma, mixOklab, normalizeHex, type Oklch, oklchToHex, readableInk as readableOn, } from '@/hermes-mirror/themes/color';
+export { hexToOklch, hueDelta, maxChroma, mixOklab, normalizeHex, type Oklch, oklchToHex, readableInk as readableOn, } from '@/themes/color';
 /** The painted theme, its name, and the appearance it resolved to — plus
  *  `setTheme` / `setMode` to change it from a component. */
-export { useTheme } from '@/hermes-mirror/themes/context';
-export { retintTheme } from '@/hermes-mirror/themes/retint';
-export type { DesktopTheme, DesktopThemeColors } from '@/hermes-mirror/themes/types';
-export { THEMES_AREA } from '@/hermes-mirror/themes/user-themes';
-export type { StatusResponse } from '@/hermes-mirror/types/hermes';
+export { useTheme } from '@/themes/context';
+export { retintTheme } from '@/themes/retint';
+export type { DesktopTheme, DesktopThemeColors } from '@/themes/types';
+export { THEMES_AREA } from '@/themes/user-themes';
+export type { StatusResponse } from '@/types/hermes';
 /** Public SDK name for the shared gateway wire event; kept stable for plugins. */
 export type { GatewayEvent as RpcEvent } from '@hermes/shared';
 /** Bot Screen wire shapes, generated from `tui_gateway/contracts/display.py`. */

@@ -298,7 +298,6 @@ fn bundled_plugin(app: &tauri::AppHandle, id: &str) -> Option<PathBuf> {
     let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("src")
-        .join("hermes-mirror")
         .join("plugins")
         .join(id)
         .join("plugin.js");
@@ -307,12 +306,7 @@ fn bundled_plugin(app: &tauri::AppHandle, id: &str) -> Option<PathBuf> {
 
 #[tauri::command]
 pub fn pi_screenshot_plugin_installed(app: tauri::AppHandle) -> Result<bool, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("插件目录不可用：{e}"))?
-        .join("desktop-plugins")
-        .join("screenshot");
+    let dir = crate::plugin_runtime::root_dir(&app)?.join("screenshot");
     Ok(dir.join("plugin.js").is_file())
 }
 
@@ -320,15 +314,13 @@ pub fn pi_screenshot_plugin_installed(app: tauri::AppHandle) -> Result<bool, Str
 #[tauri::command]
 pub fn pi_screenshot_plugin_install(app: tauri::AppHandle) -> Result<String, String> {
     let source = bundled_plugin(&app, "screenshot").ok_or_else(|| "随包截图插件模板不存在".to_string())?;
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("插件目录不可用：{e}"))?
-        .join("desktop-plugins")
-        .join("screenshot");
+    let dir = crate::plugin_runtime::root_dir(&app)?.join("screenshot");
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建插件目录：{e}"))?;
     let target = dir.join("plugin.js");
-    std::fs::copy(&source, &target).map_err(|e| format!("写入插件：{e}"))?;
+    // 开发树里插件根就是源码目录，源与目标是同一文件，跳过复制。
+    if source != target {
+        std::fs::copy(&source, &target).map_err(|e| format!("写入插件：{e}"))?;
+    }
     Ok(target.to_string_lossy().to_string())
 }
 

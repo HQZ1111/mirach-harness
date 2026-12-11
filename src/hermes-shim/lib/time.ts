@@ -130,7 +130,7 @@ export {
   formatFullDateTime,
   sessionBucketLabel,
   startOfLocalDay,
-} from '@/hermes-mirror/lib/time'
+} from '@/lib/time'
 
 /* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
 export {
@@ -140,4 +140,4 @@ export {
   nominalDayStart,
   localeWeekStartDay,
   startOfLocalWeek
-} from '@/hermes-mirror/lib/time'
+} from '@/lib/time'

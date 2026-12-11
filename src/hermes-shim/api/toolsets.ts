@@ -35,7 +35,7 @@ export {
   selectTerminalBackend,
   getComputerUseStatus,
   grantComputerUsePermissions
-} from '@/hermes-mirror/api/toolsets'
+} from '@/api/toolsets'
 export type {
   SelectToolsetProviderResponse
-} from '@/hermes-mirror/api/toolsets'
+} from '@/api/toolsets'

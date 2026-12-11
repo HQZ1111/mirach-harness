@@ -45,16 +45,16 @@ import {
   UI_SCALE_PRESETS,
 } from '@/lib/appearance-prefs'
 import { readFileBrowserOpen, subscribeFileBrowser, writeFileBrowserOpen } from '@/lib/file-browser-pref'
-import { getBaseColors, HOST_THEME_NONE, useTheme } from '@/hermes-mirror/themes/context'
-import { DEFAULT_SKIN_NAME } from '@/hermes-mirror/themes/presets'
-import { resolveChatFontFamily } from '@/hermes-mirror/themes/chat-font'
+import { getBaseColors, HOST_THEME_NONE, useTheme } from '@/themes/context'
+import { DEFAULT_SKIN_NAME } from '@/themes/presets'
+import { resolveChatFontFamily } from '@/themes/chat-font'
 import { cn } from '@/lib/utils'
 import { SearchField } from '@/components/ui/search-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Slider } from '@/components/ui/slider'
 
-import { ComboboxInput } from './combobox-input'
-import { ListRow, ToggleRow } from './primitives'
+import { ComboboxInput } from '@/app/settings/combobox-input'
+import { ListRow, ToggleRow } from '@/app/settings/primitives'
 
 function ThemePreview({ mode, name }: { mode: 'light' | 'dark'; name: string }) {
   const c = getBaseColors(name, mode)

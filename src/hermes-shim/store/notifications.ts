@@ -18,7 +18,7 @@
 
 import { atom } from 'nanostores'
 
-import { translateNow } from '@/hermes-mirror/i18n'
+import { translateNow } from '@/i18n'
 import { isOutOfSyncRpcParams } from '@/hermes-shim/lib/gateway-rpc'
 import { isTimeoutError } from '@/hermes-shim/lib/with-timeout'
 import { type ErrorToastCategory, recordFriction } from '@/hermes-shim/store/desktop-metrics'
@@ -358,4 +358,4 @@ export function dismissNotification(id: string) {
   dismissed?.onDismiss?.()
 }
 
-export { clearNotifications } from '@/hermes-mirror/store/notifications'
+export { clearNotifications } from '@/store/notifications'

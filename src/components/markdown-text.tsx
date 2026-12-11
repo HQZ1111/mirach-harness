@@ -19,7 +19,7 @@ import type { TextMessagePartProps } from "@assistant-ui/react";
 
 import { SyntaxHighlighter } from "@/components/shiki/syntax-highlighter";
 import { STREAM_REVEAL_DEFAULTS } from "@/components/assistant-ui/stream-reveal";
-import { detectEmbed, UrlEmbed } from "@/hermes-mirror/components/assistant-ui/embeds";
+import { detectEmbed, UrlEmbed } from "@/components/assistant-ui/embeds";
 import { cn } from "@/lib/utils";
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {

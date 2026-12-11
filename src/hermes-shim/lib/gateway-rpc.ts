@@ -16,4 +16,4 @@ export {
   isMissingPendingPromptRequest,
   isBusySessionModelSwitch,
   gatewayRefusalDetail
-} from '@/hermes-mirror/lib/gateway-rpc'
+} from '@/lib/gateway-rpc'

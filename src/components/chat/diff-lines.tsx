@@ -23,7 +23,7 @@
 
 import { type CSSProperties, Component, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
 
-import { chunkLines, type LineChunk, useFixedRowWindow } from '@/components/preview/fixed-row-window'
+import { chunkLines, type LineChunk, useFixedRowWindow } from '@/components/chat/fixed-row-window'
 import {
   exceedsHighlightBudget,
   shikiLanguageForFilename,
@@ -44,6 +44,8 @@ class DiffBoundary extends Component<{ children: ReactNode; fallback: ReactNode 
     return this.state.failed ? this.props.fallback : this.props.children
   }
 }
+
+import type { ShikiTransformer } from 'shiki'
 
 type DiffKind = 'add' | 'context' | 'remove'
 

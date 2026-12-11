@@ -64,7 +64,7 @@ import {
   avatarColor,
   botAppearance,
   BotFace,
-} from '@/hermes-mirror/plugins/hermes-bots/avatar'
+} from '@/plugins/hermes-bots/avatar'
 import {
   botDisplayName,
   botPhotoImage,

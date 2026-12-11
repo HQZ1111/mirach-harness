@@ -1,5 +1,5 @@
 /**
- * 「产物」页 = hermes 新版 Library（`hermes-mirror/app/library/library-page.tsx`
+ * 「产物」页 = hermes 新版 Library（`src/app/library/library-page.tsx`
  * 逐字复制，2026-12-09 对齐）+ 宿主保留的「生成物」页签（code/html/svg 预览）。
  *
  * 数据真相只有一份：镜像 `$artifactRegistry`（transcript 卡片注册）。旧的宿主
@@ -17,12 +17,12 @@ import { installLibraryHostBridge } from '@/components/panes/library-host-bridge
 import { mainViewStore } from '@/components/panes/main-view-store'
 import { $artifactsPage, type ArtifactsTab } from '@/components/panes/artifacts-code-store'
 import { sessionCatalog, sessionDisplayName } from '@/components/panes/session-manage/session-catalog'
-import '@/hermes-mirror/app/redesign/tokens/index.css'
-import '@/hermes-mirror/app/redesign/portal-pages.css'
-import { LibraryPage } from '@/hermes-mirror/app/library/library-page'
-import SvgRenderer from '@/hermes-mirror/components/assistant-ui/embeds/svg-embed'
-import { I18nProvider } from '@/hermes-mirror/i18n'
-import { $artifactRegistry, type ArtifactRecord } from '@/hermes-mirror/store/artifacts'
+import '@/app/redesign/tokens/index.css'
+import '@/app/redesign/portal-pages.css'
+import { LibraryPage } from '@/app/library/library-page'
+import SvgRenderer from '@/components/assistant-ui/embeds/svg-embed'
+import { I18nProvider } from '@/i18n'
+import { $artifactRegistry, type ArtifactRecord } from '@/store/artifacts'
 import { cn } from '@/lib/utils'
 
 /** Library 页固定中文（用户 2026-12-09：“翻译成中文”）；configClient 挡住

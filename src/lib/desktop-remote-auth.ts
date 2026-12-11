@@ -1,4 +1,4 @@
-import type { DesktopAuthProvider } from '@/types/hermes-connections'
+import type { DesktopAuthProvider } from '@/global'
 
 export interface RemoteAuthProviderShape {
   isPassword: boolean

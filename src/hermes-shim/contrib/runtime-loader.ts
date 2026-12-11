@@ -22,7 +22,7 @@
  * `plugin.js` 是磁盘门的最小契约，遇到会明确报错而不是静默失败。
  */
 
-import { createPluginI18n } from '@/hermes-mirror/i18n'
+import { createPluginI18n } from '@/i18n'
 
 import { registry } from './registry'
 import {
@@ -472,4 +472,4 @@ export {
   unloadRuntimePlugin,
   loadRuntimePlugin,
   watchRuntimePlugins
-} from '@/hermes-mirror/contrib/runtime-loader'
+} from '@/contrib/runtime-loader'

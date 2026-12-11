@@ -143,7 +143,7 @@ export function unflattenMessages(flat: FlatMessages, base?: unknown): Record<st
  *  (a pack overrides them with a positional-placeholder string); arrays are
  *  one leaf. This is the key set `locales/_keys.<surface>.json` publishes for
  *  pack validation. */
-export function flattenMessageKeys(tree: unknown, prefix = ''): string[] {
+function flattenMessageKeys(tree: unknown, prefix = ''): string[] {
   if (!isRecord(tree)) {
     return prefix ? [prefix] : []
   }

@@ -6,8 +6,8 @@
  * （`apps/desktop/src/app/routes.ts:73`），点侧栏入口时主内容区整体换成
  * `CronView`。
  *
- * 组件树来自 `src/hermes-mirror/app/cron/`（6 个上游文件逐字复制）+ 侧栏区
- * `src/hermes-mirror/app/chat/sidebar/cron-jobs-section.tsx`；数据面是
+ * 组件树来自 `src/app/cron/`（6 个上游文件逐字复制）+ 侧栏区
+ * `src/app/chat/sidebar/cron-jobs-section.tsx`；数据面是
  * `src/hermes-shim/api/cron.ts`（`pi_cron_*` IPC，见该文件头的语义对照表）。
  *
  * 本文件只做三件事（与 `capabilities-pane.tsx` 同构）：
@@ -23,13 +23,13 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 
-import { CronView } from '@/hermes-mirror/app/cron'
-import { RouteTileContext } from '@/hermes-mirror/app/overlays/overlay-view'
+import { CronView } from '@/app/cron'
+import { RouteTileContext } from '@/app/overlays/overlay-view'
 import { HostPage } from '@/components/layout/host-page'
-import '@/hermes-mirror/app/redesign/tokens/index.css'
-import '@/hermes-mirror/app/redesign/portal-pages.css'
-import { $shellChoice } from '@/hermes-mirror/store/shell-variant'
-import { I18nProvider } from '@/hermes-mirror/i18n'
+import '@/app/redesign/tokens/index.css'
+import '@/app/redesign/portal-pages.css'
+import { $shellChoice } from '@/store/shell-variant'
+import { I18nProvider } from '@/i18n'
 import { ensureCapabilitiesWiring } from '@/components/panes/capabilities-pane'
 import { queryClient } from '@/hermes-shim/lib/query-client'
 

@@ -5,7 +5,7 @@
  * 东西，也没做岛屿卡片的样式。" 因此本页现在**只有** hermes
  * `apps/desktop/src/app/settings/gateway-settings.tsx` 的移植页 + 连接注册表：
  *   · 连接模式卡（本机 / 远程 / SSH）/ 远程表单 / SSH 表单 / 保存与测试 /
- *     诊断行 —— 镜像页 `hermes-mirror/app/settings/gateway-settings.tsx`；
+ *     诊断行 —— 镜像页 `src/app/settings/gateway-settings.tsx`；
  *   · 连接注册表 —— 上游 embedded 视图会隐藏它，但宿主没有独立的「设备」
  *     子页，注册表是远端/SSH 连接的唯一管理面，补在同一页。
  *
@@ -21,9 +21,9 @@
 
 import { ensureCapabilitiesWiring } from '@/components/panes/capabilities-pane'
 import { hostLocale } from '@/components/panes/plugin-pane'
-import { ConnectionsRegistrySection } from '@/hermes-mirror/app/settings/connections-registry'
-import { GatewaySettings as PortedGatewaySettings } from '@/hermes-mirror/app/settings/gateway-settings'
-import { I18nProvider } from '@/hermes-mirror/i18n'
+import { ConnectionsRegistrySection } from '@/app/settings/connections-registry'
+import { GatewayConnectionSection } from './gateway-connection-section'
+import { I18nProvider } from '@/i18n'
 
 // 镜像移植页依赖宿主桥（`window.hermesDesktop.*`）与连接注册表 store——先把桥
 // 装齐（幂等；与 cron-pane 同一套 ensureCapabilitiesWiring）。
@@ -38,7 +38,7 @@ export function GatewaySettings() {
           父级），h-full 形态会塌成 35px 内滚动（2026-11-29 用户报"两个页面
           叠加"）。外层 `.set-section` 提供岛屿卡片。 */}
       <section className="set-section" id="gateway-connection-page">
-        <PortedGatewaySettings embedded />
+        <GatewayConnectionSection embedded />
       </section>
       {/* 岛卡 2：连接注册表（与上游同 id；宿主「管理连接」入口已随
           启动块迁到「引擎」页，这里保留锚点给深链/测试用）。 */}

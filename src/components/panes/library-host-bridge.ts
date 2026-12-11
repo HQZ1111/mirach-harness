@@ -9,7 +9,7 @@
  */
 import { mainViewStore } from '@/components/panes/main-view-store'
 import { openStoredSessionBridge } from '@/components/panes/session-manage/session-tab-bridge'
-import { $sessionResumeRequest } from '@/hermes-mirror/store/session'
+import { $sessionResumeRequest } from '@/store/session'
 
 export function installLibraryHostBridge(): () => void {
   return $sessionResumeRequest.subscribe((request) => {

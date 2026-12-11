@@ -56,7 +56,7 @@ export function createDirectiveText(
           return (
             <Badge
               key={i}
-              variant="secondary"
+              variant="muted"
               data-slot="directive-text-chip"
               data-directive-type={seg.type}
               data-directive-id={seg.id}

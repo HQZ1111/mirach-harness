@@ -27,8 +27,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { SidebarCronJobsSection } from '@/hermes-mirror/app/chat/sidebar/cron-jobs-section'
-import { useI18n } from '@/hermes-mirror/i18n'
+import { SidebarCronJobsSection } from '@/app/chat/sidebar/cron-jobs-section'
+import { useI18n } from '@/i18n'
 import { type CronJob, getCronJobs, triggerCronJob } from '@/hermes-shim/hermes'
 
 import { mainViewStore } from '@/components/panes/main-view-store'

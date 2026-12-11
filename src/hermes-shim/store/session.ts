@@ -166,7 +166,7 @@ export {
   setContextSuggestions,
   setModelPickerOpen,
   setSessionPickerOpen
-} from '@/hermes-mirror/store/session'
+} from '@/store/session'
 export type {
   ComposerModelSource,
   ComposerModelSelection,
@@ -175,4 +175,4 @@ export type {
   ProfileUsage,
   ActiveSessionStoredIdRotation,
   SessionResumeRequest
-} from '@/hermes-mirror/store/session'
+} from '@/store/session'

@@ -16,7 +16,7 @@ import { mainViewStore } from '@/components/panes/main-view-store'
 import { sessionCatalog } from '@/components/panes/session-manage/session-catalog'
 import { useStore as useNanoStore } from '@nanostores/react'
 import { showArtifact } from '@/components/panes/artifacts-code-store'
-import { $artifactRegistry } from '@/hermes-mirror/store/artifacts'
+import { $artifactRegistry } from '@/store/artifacts'
 
 const KIND_LABEL = (kind: string): string =>
   kind === 'html' ? 'HTML 页' : kind === 'svg' ? 'SVG 图' : '代码'

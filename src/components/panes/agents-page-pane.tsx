@@ -7,16 +7,16 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { HostPage } from '@/components/layout/host-page'
 import { mainViewStore } from '@/components/panes/main-view-store'
-import { AgentDirectory } from '@/hermes-mirror/app/agent-settings/directory'
-import { AgentSettingsView } from '@/hermes-mirror/app/agent-settings/index'
-import { agentRouteOwner } from '@/hermes-mirror/app/agent-settings/overview-queries'
-import { I18nProvider } from '@/hermes-mirror/i18n'
-import { RouteTileContext } from '@/hermes-mirror/app/overlays/overlay-view'
+import { AgentDirectory } from '@/app/agent-settings/directory'
+import { AgentSettingsView } from '@/app/agent-settings/index'
+import { agentRouteOwner } from '@/app/agent-settings/overview-queries'
+import { I18nProvider } from '@/i18n'
+import { RouteTileContext } from '@/app/overlays/overlay-view'
 import { queryClient } from '@/hermes-shim/lib/query-client'
 
-import '@/hermes-mirror/app/agent-settings/agent-settings.css'
-import '@/hermes-mirror/app/redesign/tokens/index.css'
-import '@/hermes-mirror/app/redesign/portal-pages.css'
+import '@/app/agent-settings/agent-settings.css'
+import '@/app/redesign/tokens/index.css'
+import '@/app/redesign/portal-pages.css'
 
 function hostLocale(): 'en' | 'zh' {
   try {

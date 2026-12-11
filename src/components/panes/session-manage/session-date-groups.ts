@@ -17,9 +17,7 @@
  * - 折叠：分隔线保留、其下行隐藏（hideCollapsedGroupRows）。
  */
 
-export const MINUTE = 60_000
-export const HOUR = 3_600_000
-export const DAY = 86_400_000
+import { DAY, HOUR, MINUTE } from './session-time'
 
 export interface SessionListEntry {
   readonly id: string

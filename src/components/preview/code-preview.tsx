@@ -12,7 +12,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useS
 import { Check, Copy, X } from 'lucide-react'
 
 import { exceedsHighlightBudget } from './code-language'
-import { chunkTextLines, useFixedRowWindow } from './fixed-row-window'
+import { chunkTextLines, useFixedRowWindow } from '@/components/chat/fixed-row-window'
 import { cn } from '@/lib/utils'
 
 // 单条 lazy 缝：react-shiki（连带 shiki 语法包）的唯一静态引用点在这里的

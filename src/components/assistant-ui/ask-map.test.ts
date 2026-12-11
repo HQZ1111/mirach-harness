@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { RECOMMENDED_LABEL } from '@/hermes-mirror/store/clarify'
+import { RECOMMENDED_LABEL } from '@/store/clarify'
 
 import { mapQuestion, mapQuestions } from '@/components/assistant-ui/ask-map'
 

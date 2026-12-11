@@ -16,7 +16,7 @@
  *   本会话再跑，事件落本线程 buffer）。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { AssistantRuntimeProvider } from '@assistant-ui/react'
 import type { IDockviewPanelProps } from 'dockview-react'
 
@@ -133,6 +133,11 @@ export function SessionThreadPane({
   )
 }
 
+/** Thread 的 props 恒定（scoped/sessionId），memo 掉父级每帧重渲染：
+ *  隐藏时 actor 仍在 consume，SessionChatPane 会因 useSelector 重渲染；
+ *  frozen 投影让 runtime 不 notify，这层 memo 让整棵消息树彻底不动。 */
+const SessionThread = memo(Thread)
+
 function SessionChatPane({
   threadId,
   sessionPath,
@@ -168,7 +173,7 @@ function SessionChatPane({
             />
           </div>
         ) : null}
-        <Thread scoped sessionId={threadId} />
+        <SessionThread scoped sessionId={threadId} />
       </AssistantRuntimeProvider>
     </div>
   )

@@ -2,10 +2,10 @@
  * 都未被渲染，已从源码删除，只保留编译期类型。需要运行时实现时从上游真源重新
  * vendor（见 AGENTS.md「源码级摇树」）。 */
 import type { TranslucencyState, GatewayWsUrlResult } from '@/shared';
-import type { PetOverlayBounds, PetOverlayControl, PetOverlayOpenRequest, PetOverlayStatePayload } from '@/hermes-mirror/store/pet-overlay';
+import type { PetOverlayBounds, PetOverlayControl, PetOverlayOpenRequest, PetOverlayStatePayload } from '@/store/pet-overlay';
 import type { ScreenshotApi } from './screenshot-api';
-import type { WakeIndicatorState } from '@/hermes-mirror/lib/wake-indicator';
-import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopProfileBackendConfirm, DesktopProfileBackendInput, DesktopProfileBackendTarget, HermesTerminalExit, HermesTerminalState, HermesWindowState, WindowSizeMode, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, UpdateRunReport } from '@/hermes-mirror/global';
+import type { WakeIndicatorState } from '@/lib/wake-indicator';
+import type { ChallengeOutcome, DesktopActiveProfile, DesktopAgentRoster, DesktopProfileBackendConfirm, DesktopProfileBackendInput, DesktopProfileBackendTarget, HermesTerminalExit, HermesTerminalState, HermesWindowState, WindowSizeMode, DesktopCloudAgentSignInResult, DesktopCloudDiscoverResult, DesktopPluginProfileRoute, DesktopProfileRoute, DesktopUpdateApplyOptions, DesktopUpdateApplyResult, DesktopUpdateProgress, DesktopUpdateStatus, DesktopVersionInfo, HermesGitBaseBranch, HermesGitBranch, HermesGitWorktree, HermesNotification, HermesPluginFilesResult, HermesPluginFolderGrant, HermesPreviewTarget, HermesReadFileErrorResult, HermesReadFileTextResult, HermesRepoPullRequests, HermesRepoStatus, HermesReviewList, HermesReviewScope, HermesReviewShipInfo, HermesSelectPathsOptions, HermesStagedUpload, HermesTitleBarTheme, UpdateRunReport } from '@/global';
 /**
  * `@/global` shim — the desktop types the capabilities tree imports.
  *

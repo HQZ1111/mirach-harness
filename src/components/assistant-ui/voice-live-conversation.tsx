@@ -22,7 +22,7 @@ import { FC, useEffect, useRef } from 'react'
 import { useAui } from '@assistant-ui/react'
 
 import { nextSpeechChunk, sanitizeTextForSpeech } from '@/lib/speech-text'
-import { isTtsEcho } from '@/hermes-mirror/lib/voice-tts-echo'
+import { isTtsEcho } from '@/lib/voice-tts-echo'
 
 /** 用户开口（VAD/转写）→ 打断当前转述的基线复位（panel 转写时调）。 */
 let onUserSpeech: (() => void) | null = null

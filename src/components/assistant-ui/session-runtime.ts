@@ -69,8 +69,32 @@ export function useThreadChatRuntime({ threadId, sessionPath, visible }: ThreadC
   // 桥，直接在窗格内渲染——失败必须可见，规矩 12）。
   const error = useSelector(actorRef, (s) => s.context.error)
 
+  // ── 隐藏面板冻结投影（Robrix 隐藏 timeline 不向 UI 发事件的宿主对偶）──
+  // actor 照常消费 SSE（游标/投影都推进），但隐藏期间交给 assistant-ui
+  // 的 props 用隐藏那一刻的引用：useExternalStoreRuntime 不 notify，挂着的
+  // Thread 子树不重渲染。重新可见时 props 跳回实时快照，一次补齐。
+  // 组件是 renderer:'always' 常驻的，DOM/滚动位/焦点全程保留。
+  const frozenRef = useRef<{
+    compaction: typeof compaction
+    interrupted: typeof interrupted
+    providerRetry: typeof providerRetry
+    messages: typeof messages
+    isRunning: typeof isRunning
+    error: typeof error
+  } | null>(null)
+  if (visible) {
+    frozenRef.current = null
+  } else if (frozenRef.current === null) {
+    // 隐藏后的首帧：记下隐藏那一刻（而不是首帧空值）。
+    frozenRef.current = { compaction, interrupted, providerRetry, messages, isRunning, error }
+  }
+  const shown = visible || frozenRef.current === null
+    ? { compaction, interrupted, providerRetry, messages, isRunning, error }
+    : frozenRef.current
+
   // 自动朗读回复（hermes use-auto-speak-replies 宿主对偶）：分栏朗读自己
   // 会话的回复（hermes 瓦片语义）；与主 runtime 共用去重表防双读。
+  // 用实时值：隐藏会话的回复也应朗读。
   useAutoSpeakReplies({ messages, isRunning })
 
   // 水合：按会话文件路径读（真相在 pi；pi_get_session_messages 叶链还原
@@ -227,11 +251,16 @@ export function useThreadChatRuntime({ threadId, sessionPath, visible }: ThreadC
       ...(speechAdapter ? { speech: speechAdapter } : {}),
     },
     convertMessage: convertTurnMessage,
-    state: { compaction, interrupted, providerRetry },
-    messages,
-    isRunning,
+    state: {
+      compaction: shown.compaction,
+      interrupted: shown.interrupted,
+      providerRetry: shown.providerRetry,
+    },
+    messages: shown.messages,
+    isRunning: shown.isRunning,
     onNew: onNew as (m: AppendMessage) => Promise<void>,
     onCancel,
   })
+  // 错误横幅用实时值（隐藏时不渲染，回来时已是最新）。
   return { runtime, error }
 }

@@ -32,7 +32,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { LogicalSize } from '@tauri-apps/api/window'
 import { FileIcon, FolderTreeIcon, RadioIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 
-import { Titlebar } from '@/app/shell/titlebar'
+import { Titlebar } from '@/app/shell/titlebar-component'
 import { BottomWave } from '@/components/bottom-wave'
 import { ResizeHandles } from './resize-handles'
 import { GlobalKeybinds } from './global-keybinds'
@@ -40,6 +40,8 @@ import { inTauri, appWindow } from '@/lib/tauri-window'
 import { WINDOW_MIN_W } from '@/lib/window-metrics'
 import { readFileBrowserOpen, subscribeFileBrowser, writeFileBrowserOpen } from '@/lib/file-browser-pref'
 import { SessionThreadPane } from '@/components/panes/session-thread-pane'
+import { clearPrefetchedPeek } from '@/components/assistant-ui/transcript-paging'
+import { repairDockStateOrNull } from '@/components/layout/dock-state-repair'
 import { LeftRailPane } from '@/components/panes/left-rail-pane'
 import { PluginPane } from '@/components/panes/plugin-pane'
 import { botsFeatureDesiredNow, useBotsFeatureDesired, useBotsFeatureEnabled } from '@/plugins/bots-gate'
@@ -375,6 +377,9 @@ export function DockviewShell() {
   const applyingPanelsRef = useRef(false)
   /** 抽屉归属的会话（activeId 变化的比较基线）。 */
   const lastPanelSessionRef = useRef<string | null>(sessionCatalog.getState().activeId)
+  /** 会话栏最近激活序（旧→新，Robrix `room_order` 的宿主对偶）：关闭当前
+   *  栏后落到最近用过的那个，而不是 dockview 的相邻签。 */
+  const recentSessionTabsRef = useRef<string[]>([])
 
   // 原生拖拽来源分类（见 `foreignNativeDrag` 注释）：document 捕获相登记
   // 拖拽会话。非 draggable 源（选中文字等）的 dragstart 直接取消；dragend/
@@ -608,6 +613,26 @@ export function DockviewShell() {
       // fromJSON 完成即成品树（实锤：不复位护栏会把 addPanel 打进半清树，
       // referencePanel 'workspace' does not exist）
       if (layoutResetInProgress()) return
+      // 会话栏关闭：释放它的悬停预取缓存（重开重读，避免旧尾页残留）。
+      if (panelId.startsWith('session-')) {
+        const threadId = panelId.slice('session-'.length)
+        const path = sessionCatalog.getState().entries[threadId]?.path
+        if (path) clearPrefetchedPeek(path)
+        // Robrix close_tab：关掉的若是当前栏，落到**最近用过**的另一个会话栏
+        // （room_order.last），而不是 dockview 自动选的相邻签。关后台栏不抢
+        // 焦点（wasActive 判定）。
+        const wasActive = recentSessionTabsRef.current.at(-1) === panelId
+        recentSessionTabsRef.current = recentSessionTabsRef.current.filter(
+          (tab) => tab !== panelId,
+        )
+        if (wasActive) {
+          const next = [...recentSessionTabsRef.current]
+            .reverse()
+            .find((tab) => a.getPanel(tab))
+          if (next) a.getPanel(next)?.api.setActive()
+        }
+        return
+      }
       const removed = /* 移除前 region 已不可考——用 id 判面板栏域 */ panelId === 'open' || panelId === 'files' || isTerminalPanelId(panelId) || panelId.startsWith('preview')
       if (!removed) return
       if (panelId === 'files') writeFileBrowserOpen(false)
@@ -1060,7 +1085,16 @@ export function DockviewShell() {
           tab?.scrollIntoView({ block: 'nearest', inline: 'center' })
         })
       }
-      a.onDidActivePanelChange((e) => revealActiveTab(e.panel?.group))
+      a.onDidActivePanelChange((e) => {
+        revealActiveTab(e.panel?.group)
+        const id = e.panel?.id
+        if (id?.startsWith('session-')) {
+          recentSessionTabsRef.current = [
+            ...recentSessionTabsRef.current.filter((tab) => tab !== id),
+            id,
+          ].slice(-20)
+        }
+      })
       a.onDidAddPanel((p) => {
         revealActiveTab(p.group)
         // 窄签会截断标题：把完整标题挂成原生 title（悬停可读）。
@@ -1281,7 +1315,24 @@ export function DockviewShell() {
       hydratingRef.current = true
       try {
         const saved = loadLayout()
-        a.fromJSON(saved ?? factoryLayout(a.width, a.height))
+        // 存档校验/修复（Robrix validate_and_repair_dock_state 的 dockview
+        // 对偶）：坏 JSON 被 loadLayout 吞成 null；形状坏、引用丢、主栏不可
+        // 达等由 repairDockStateOrNull 修或判失败。fromJSON 当场抛也回退，
+        // 绝不在半清树上中止 ready 回调。
+        const repaired = repairDockStateOrNull(saved)
+        if (repaired?.repaired) {
+          console.error('[dv-shell] 布局存档已修复后恢复（原始存档见 localStorage）')
+        }
+        let restored = false
+        if (repaired) {
+          try {
+            a.fromJSON(repaired.state)
+            restored = true
+          } catch (e) {
+            console.error('[dv-shell] 布局恢复失败——回退出厂布局', e)
+          }
+        }
+        if (!restored) a.fromJSON(factoryLayout(a.width, a.height))
         // 插件工作区面板是窗口内记录（render 是插件闭包）——存档恢复出来的
         // 孤儿面板在这里剪掉；必须在 hydrate 窗口内、React 挂载前关（组件
         // 自己 close 会撞上 fromJSON 恢复过程抛 "invalid operation"）。
@@ -1310,6 +1361,16 @@ export function DockviewShell() {
         for (const p of a.panels) {
           if (p.id.startsWith('session-') && p.api.renderer !== 'always') {
             p.api.setRenderer('always')
+          }
+        }
+        // 存档里 threadId 丢失的会话页签没有内容可绑，剪掉（挂空组件会对
+        // 空 id 取 path/开流，直到手动关）。会话本体仍可从头栏重开。
+        for (const p of [...a.panels]) {
+          if (
+            p.id.startsWith('session-') &&
+            !(typeof p.params?.threadId === 'string' && p.params.threadId.trim())
+          ) {
+            a.removePanel(p)
           }
         }
         // 空预览页签（存档里 filePath 丢失/从未设置）没有内容，直接剪掉；

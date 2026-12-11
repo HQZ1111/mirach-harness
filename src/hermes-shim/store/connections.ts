@@ -79,7 +79,7 @@ export function setConnectionsRegistry(registry: null | DesktopConnectionsRegist
 export {
   _resetConnectionsForTests,
   initializeConnectionsRegistry
-} from '@/hermes-mirror/store/connections'
+} from '@/store/connections'
 export type {
   SelectConnectionOptions
-} from '@/hermes-mirror/store/connections'
+} from '@/store/connections'

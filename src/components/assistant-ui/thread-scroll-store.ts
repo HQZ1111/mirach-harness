@@ -21,7 +21,17 @@ import { createStore } from 'zustand'
  * 不该被记成 offset 后在恢复时被拽离边缘） */
 export const THREAD_SCROLL_STICKY_THRESHOLD_PX = 8
 
-export type ThreadScrollState = { mode: 'bottom' } | { mode: 'offset'; value: number }
+/** 精确锚：视口顶下方第一条可见轮（`data-turn-key`，= 开轮 user 消息 id）
+ *  及其相对视口顶的像素偏移（Robrix ScrollAnchors 的消息锚对偶）。
+ *  恢复时优先按它归位；条目被删/未渲染时才回退距底距离。 */
+export interface ThreadScrollAnchor {
+  turnKey: string
+  offset: number
+}
+
+export type ThreadScrollState =
+  | { mode: 'bottom' }
+  | { mode: 'offset'; value: number; anchor?: ThreadScrollAnchor }
 
 export const THREAD_SCROLL_STORAGE_KEY = 'mirach.harness.thread-scroll.v1'
 
@@ -39,12 +49,25 @@ export function scrollDistanceFromBottom(m: ScrollMetrics): number {
   return Math.max(0, m.scrollHeight - m.scrollTop - m.clientHeight)
 }
 
-/** 纯函数：实时指标分类为 bottom / 精确 offset（视口 onScroll 采样用） */
+/** 纯函数：实时指标分类为 bottom / 精确 offset（视口 onScroll 采样用）。
+ *  `anchor` 由调用方从 DOM 量（第一条可见轮的 key + 偏移）；非法锚丢弃。 */
 export function classifyScrollState(
   m: ScrollMetrics,
   threshold: number = THREAD_SCROLL_STICKY_THRESHOLD_PX,
+  anchor?: ThreadScrollAnchor | null,
 ): ThreadScrollState {
-  return scrollDistanceFromBottom(m) <= threshold ? { mode: 'bottom' } : { mode: 'offset', value: scrollDistanceFromBottom(m) }
+  const bottom = scrollDistanceFromBottom(m)
+  if (bottom <= threshold) return { mode: 'bottom' }
+  const validAnchor =
+    anchor &&
+    typeof anchor.turnKey === 'string' &&
+    anchor.turnKey.length > 0 &&
+    Number.isFinite(anchor.offset)
+      ? { turnKey: anchor.turnKey, offset: anchor.offset }
+      : undefined
+  return validAnchor
+    ? { mode: 'offset', value: bottom, anchor: validAnchor }
+    : { mode: 'offset', value: bottom }
 }
 
 /** 纯函数：在当前内容高度下重放 state 的目标 scrollTop（恢复执行用） */
@@ -54,6 +77,20 @@ export function threadScrollTargetTop(
 ): number {
   const max = Math.max(0, m.scrollHeight - m.clientHeight)
   return state.mode === 'bottom' ? max : Math.max(0, max - state.value)
+}
+
+/**
+ * 纯函数：锚点还在时的目标 scrollTop，锚缺失返回 null（调用方回退
+ * threadScrollTargetTop）。锚点数学与上方内容高度无关——prepend/折叠
+ * 展开/工具卡长高都不会漂，这正是只存距底距离的补强。
+ */
+export function threadScrollAnchorTargetTop(
+  state: ThreadScrollState,
+  m: { scrollTop: number; turnTop: number; viewportTop: number; max: number },
+): number | null {
+  if (state.mode !== 'offset' || !state.anchor) return null
+  const delta = m.turnTop - m.viewportTop - state.anchor.offset
+  return Math.min(m.max, Math.max(0, m.scrollTop + delta))
 }
 
 // ── 恢复请求（zustand vanilla，connection-store 同款）────────────────────
@@ -91,7 +128,18 @@ const parseThreadScrollState = (value: unknown): ThreadScrollState | null => {
     Number.isFinite(v.value) &&
     v.value >= 0
   ) {
-    return { mode: 'offset', value: v.value }
+    const rawAnchor = v.anchor as Record<string, unknown> | undefined
+    const anchor =
+      rawAnchor &&
+      typeof rawAnchor.turnKey === 'string' &&
+      rawAnchor.turnKey.length > 0 &&
+      typeof rawAnchor.offset === 'number' &&
+      Number.isFinite(rawAnchor.offset)
+        ? { turnKey: rawAnchor.turnKey, offset: rawAnchor.offset }
+        : undefined
+    return anchor
+      ? { mode: 'offset', value: v.value, anchor }
+      : { mode: 'offset', value: v.value }
   }
   return null
 }

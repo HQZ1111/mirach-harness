@@ -98,7 +98,7 @@ export {
   persistDesktopMetricsForTests,
   resetDesktopMetricsForTests,
   DESKTOP_METRICS_STATE_KEY
-} from '@/hermes-mirror/store/desktop-metrics'
+} from '@/store/desktop-metrics'
 export type {
   DesktopFeatureArea,
   DesktopFrictionKind,
@@ -117,4 +117,4 @@ export type {
   DesktopUndoTarget,
   DesktopMode,
   DesktopMetricsGate
-} from '@/hermes-mirror/store/desktop-metrics'
+} from '@/store/desktop-metrics'

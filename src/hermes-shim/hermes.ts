@@ -30,7 +30,7 @@
  */
 
 import { invokeOnce } from '@/lib/ipc'
-import type { SessionInfo, SessionMessage } from '@/hermes-mirror/types/hermes'
+import type { SessionInfo, SessionMessage } from '@/types/hermes'
 
 // Upstream's own type contract: the mirrored components import these same names
 // from `types/hermes`, so re-exporting keeps one source of truth and the shapes
@@ -74,7 +74,7 @@ export type {
   ToolsetInfo,
   ToolsetModel,
   ToolsetModelsResponse
-} from '@/hermes-mirror/types/hermes'
+} from '@/types/hermes'
 export type {
   AutomationBlueprint,
   AutomationBlueprintField,
@@ -83,8 +83,8 @@ export type {
   CronJobCreatePayload,
   CronJobSchedule,
   CronJobUpdates
-} from '@/hermes-mirror/types/cron'
-export type { CronOwnerScope } from '@/hermes-mirror/api/cron'
+} from '@/types/cron'
+export type { CronOwnerScope } from '@/api/cron'
 /** 旧契约里的 MCP 目录行（上游迁到别处后本地保留）。 */
 export type McpCatalogEntry = any
 
@@ -153,7 +153,7 @@ import type {
   ToolsetConfig,
   ToolsetInfo,
   ToolsetModelsResponse,
-} from '@/hermes-mirror/types/hermes'
+} from '@/types/hermes'
 
 // ── Profile scope ───────────────────────────────────────────────────────────
 //
@@ -474,7 +474,7 @@ export async function runToolsetPostSetup(
   name: string,
   key: string,
   _profile?: ProfileScope
-): Promise<import('@/hermes-mirror/types/hermes').ActionResponse & { key: string }> {
+): Promise<import('@/types/hermes').ActionResponse & { key: string }> {
   unsupported('toolsets.postSetup', 'pi 的工具集没有 post-setup 安装步骤')
   throw new Error('本宿主没有 post-setup 步骤')
 }
@@ -510,12 +510,12 @@ export async function getComputerUseStatus(_profile?: ProfileScope): Promise<Com
   }
 }
 
-export async function grantComputerUsePermissions(_profile?: ProfileScope): Promise<import('@/hermes-mirror/types/hermes').ActionResponse> {
+export async function grantComputerUsePermissions(_profile?: ProfileScope): Promise<import('@/types/hermes').ActionResponse> {
   unsupported('toolsets.computer.grant', 'pi 的电脑控制工具走宿主审批，没有可授予的 OS 权限')
   throw new Error('本宿主没有可授予的 OS 权限')
 }
 
-export async function getElevenLabsVoices(_profile?: ProfileScope): Promise<import('@/hermes-mirror/types/hermes').ElevenLabsVoicesResponse> {
+export async function getElevenLabsVoices(_profile?: ProfileScope): Promise<import('@/types/hermes').ElevenLabsVoicesResponse> {
   unsupported('audio.voices', '本宿主没有接入 ElevenLabs 语音服务')
   return { available: false, voices: [] }
 }
@@ -705,7 +705,7 @@ export async function saveHermesConfig(
   return saveHermesConfigRecord(patch, profile)
 }
 
-export async function getHermesConfigSchema(_profile?: ProfileScope): Promise<import('@/hermes-mirror/types/hermes').ConfigSchemaResponse> {
+export async function getHermesConfigSchema(_profile?: ProfileScope): Promise<import('@/types/hermes').ConfigSchemaResponse> {
   unsupported('config.schema', 'pi 的配置项由 Rust 侧强类型定义，没有可枚举的 schema 端点')
   return { fields: {} }
 }
@@ -728,23 +728,6 @@ export async function testMcpServer(name: string, _profile?: ProfileScope, _opti
     ok: result.ok,
     tools: result.tools
   }
-}
-
-export async function getMcpCatalog(_profile?: ProfileScope): Promise<McpCatalogResponse> {
-  unsupported(
-    'mcp.catalog',
-    'pi 没有 MCP 服务器目录（hermes 的 catalog 是它自带清单）——连接器页只列本机已配置的服务器'
-  )
-  return { diagnostics: [], entries: [] }
-}
-
-export async function installMcpCatalogEntry(
-  name: string,
-  _env: Record<string, string> = {},
-  _profile?: ProfileScope
-): Promise<{ action?: string; background?: boolean; name?: string; ok: boolean; pid?: number }> {
-  unsupported('mcp.catalog.install', 'pi 没有 MCP 目录可安装；请在「添加服务器」里直接填写命令或 URL')
-  throw new Error(`无法安装 ${name}：本宿主没有 MCP 服务器目录`)
 }
 
 export async function getActionStatus(
@@ -889,7 +872,7 @@ export async function revealEnvVar(_key: string, _profile?: ProfileScope): Promi
 export async function startOAuthLogin(
   _provider: string,
   _profile?: ProfileScope
-): Promise<import('@/hermes-mirror/types/hermes').OAuthStartResponse> {
+): Promise<import('@/types/hermes').OAuthStartResponse> {
   unsupported('oauth.login', 'pi 的提供方 OAuth 走设置页「提供方凭据」，不是工具集面板')
   throw new Error('提供方登录请到设置页「提供方凭据」完成（pi_login）')
 }
@@ -899,7 +882,7 @@ export async function pollOAuthSession(
   sessionId: string,
   _profile?: ProfileScope,
   _waitSeconds = 0
-): Promise<import('@/hermes-mirror/types/hermes').OAuthPollResponse> {
+): Promise<import('@/types/hermes').OAuthPollResponse> {
   unsupported(
     'oauth.poll',
     `pi 的提供方 OAuth 走设置页「提供方凭据」（pi_login），没有 hermes 的 ${providerId} 会话轮询端点`
@@ -911,7 +894,7 @@ export { getApiRequestConnection } from '@/hermes-shim/api/client'
 /* ── 2026-12-09 对齐上游：缺失成员的兼容层 ────────────────────────────
  * 类型能对上 mirror 契约的就重导出；上游有、宿主没有对应数据面的函数先给
  * 空实现（真值落地时逐个替换）。`any` 只出现在这些占位签名里。 */
-export { HermesGateway, HermesGateway as MirachGateway, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/hermes-mirror/api/client'
+export { HermesGateway, HermesGateway as MirachGateway, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/api/client'
 export type {
   AuxiliaryModelsResponse,
   AuxiliaryTaskAssignment,
@@ -938,7 +921,7 @@ export type {
   StatusResponse,
   TelegramOnboardingApplyResponse,
   TelegramOnboardingStartResponse,
-} from '@/hermes-mirror/types/hermes'
+} from '@/types/hermes'
 export type DelegationModelMap = any
 export type DelegationModelRoute = any
 export type DelegationProfileRoutes = any

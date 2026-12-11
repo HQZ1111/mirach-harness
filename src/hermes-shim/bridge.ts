@@ -528,7 +528,7 @@ export function installHostBridge(): void {
     // "是否已展示"）。宿主真实现 = hermes-shim 通知 store：上游 kind 是松
     // 字符串（electron/notification-types.ts），这里映射到宿主 toast 的四档；
     // 宿主 toast 无失败模式（恒展示并返回 id），`true` 是如实的"已展示"。
-    notify: async (payload: import('@/hermes-mirror/global').HermesNotification) => {
+    notify: async (payload: import('@/global').HermesNotification) => {
       const rawKind = typeof payload?.kind === 'string' ? payload.kind : ''
       const kind: 'error' | 'info' | 'success' | 'warning' =
         rawKind === 'error' ? 'error' : rawKind === 'warn' || rawKind === 'warning' ? 'warning' : rawKind === 'success' ? 'success' : 'info'

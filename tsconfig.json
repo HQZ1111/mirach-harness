@@ -28,7 +28,5 @@
     }
   },
   "include": ["src"],
-  // 上游 bots 的测试辅助（只被 .test 文件引用，生产不用）——与上游
-  // 自己的 tsconfig 一致：测试支撑不进主编译。
-  "exclude": ["src/hermes-mirror/**"]
+  "exclude": ["src/plugins/hermes-bots/**/*.test.*", "src/plugins/hermes-bots/**/test-utils.ts"]
 }

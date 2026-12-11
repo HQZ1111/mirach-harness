@@ -13,13 +13,13 @@ import { useEffect } from 'react'
 import { HostPage, HostPageHead } from '@/components/layout/host-page'
 import { ensureCapabilitiesWiring } from '@/components/panes/capabilities-pane'
 import { mainViewStore } from '@/components/panes/main-view-store'
-import { MessagingView } from '@/hermes-mirror/app/messaging'
-import { I18nProvider } from '@/hermes-mirror/i18n'
-import { $shellChoice } from '@/hermes-mirror/store/shell-variant'
+import { MessagingView } from '@/app/messaging'
+import { I18nProvider } from '@/i18n'
+import { $shellChoice } from '@/store/shell-variant'
 import { queryClient } from '@/hermes-shim/lib/query-client'
 
-import '@/hermes-mirror/app/redesign/tokens/index.css'
-import '@/hermes-mirror/app/redesign/portal-pages.css'
+import '@/app/redesign/tokens/index.css'
+import '@/app/redesign/portal-pages.css'
 
 function hostLocale(): 'en' | 'zh' {
   try {

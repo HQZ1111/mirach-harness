@@ -9,7 +9,7 @@
  */
 import { createStore } from 'zustand'
 
-import type { ConversationStatus } from '@/hermes-mirror/app/chat/composer/hooks/use-voice-conversation'
+import type { ConversationStatus } from '@/app/chat/composer/hooks/use-voice-conversation'
 
 interface ChainedVoiceState {
   active: boolean

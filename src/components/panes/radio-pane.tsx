@@ -52,7 +52,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { RowButton } from '@/components/ui/row-button'
 import { SearchField } from '@/components/ui/search-field'
-import { Tip } from '@/components/ui/tip'
+import { Tip } from '@/components/ui/tooltip'
 import { inTauri } from '@/lib/tauri-window'
 
 // ═══════════════════════════════════════════════════════════════════════════════

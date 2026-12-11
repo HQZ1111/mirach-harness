@@ -7,7 +7,7 @@
  * 承载理由），所以展示串把 description 拼在 label 后，`labelByDisplay`
  * 负责提交时映射回 label。
  */
-import { type ClarifyQuestion, RECOMMENDED_LABEL } from '@/hermes-mirror/store/clarify'
+import { type ClarifyQuestion, RECOMMENDED_LABEL } from '@/store/clarify'
 
 import type { AskQuestion } from './ask-bridge'
 

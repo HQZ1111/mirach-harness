@@ -15,7 +15,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query'
 
-import { I18nProvider } from '@/hermes-mirror/i18n'
+import { I18nProvider } from '@/i18n'
 import { useContributions } from '@/hermes-shim/contrib/react/use-contributions'
 import { queryClient } from '@/hermes-shim/lib/query-client'
 

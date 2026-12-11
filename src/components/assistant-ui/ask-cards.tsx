@@ -16,14 +16,14 @@
  */
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 
-import { I18nProvider } from '@/hermes-mirror/i18n'
+import { I18nProvider } from '@/i18n'
 
-import { ClarifyConfirmBar } from '@/hermes-mirror/components/assistant-ui/clarify/core/confirm-bar'
-import { emptyStage, QuestionBlock } from '@/hermes-mirror/components/assistant-ui/clarify/core/question-block'
-import { CLARIFY_ICON_CLASS, ClarifyShell } from '@/hermes-mirror/components/assistant-ui/clarify/core/shell'
-import { useClarifyKeys } from '@/hermes-mirror/components/assistant-ui/clarify/core/use-clarify-keys'
-import { handleClarifySubmitShortcut } from '@/hermes-mirror/components/assistant-ui/clarify/submit-shortcut'
-import { type ClarifyQuestion } from '@/hermes-mirror/store/clarify'
+import { ClarifyConfirmBar } from '@/components/assistant-ui/clarify/core/confirm-bar'
+import { emptyStage, QuestionBlock } from '@/components/assistant-ui/clarify/core/question-block'
+import { CLARIFY_ICON_CLASS, ClarifyShell } from '@/components/assistant-ui/clarify/core/shell'
+import { useClarifyKeys } from '@/components/assistant-ui/clarify/core/use-clarify-keys'
+import { handleClarifySubmitShortcut } from '@/components/assistant-ui/clarify/submit-shortcut'
+import { type ClarifyQuestion } from '@/store/clarify'
 import { useI18n } from '@/i18n'
 import { MessageQuestion } from '@/lib/icons'
 import { dispatchNativeNotification } from '@/lib/native-notify'

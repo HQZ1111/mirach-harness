@@ -70,7 +70,7 @@ export {
   getApiRequestProfile,
   setApiRequestProfile,
   STARTUP_REQUEST_TIMEOUT_MS,
-} from '@/hermes-mirror/api/client'
+} from '@/api/client'
 
 export {
   ambientOwnerConnectionId,
@@ -88,11 +88,11 @@ export {
   setSessionOwnerResolver,
   PROMPT_SUBMIT_REQUEST_TIMEOUT_MS,
   HermesGateway,
-} from '@/hermes-mirror/api/client'
+} from '@/api/client'
 export type {
   GatewaySessionWire,
   OwnerScope,
   ResolvedOwner,
   SessionOwnerResolver,
   SessionReadOwnerRoute,
-} from '@/hermes-mirror/api/client'
+} from '@/api/client'

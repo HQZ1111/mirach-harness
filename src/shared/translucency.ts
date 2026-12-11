@@ -271,27 +271,6 @@ export function normalizeState(payload: unknown, glassSupported: boolean): Trans
   }
 }
 
-/**
- * The resolved state a surface should assume before anyone has said otherwise.
- *
- * Main needs this at window CREATION on a first launch: the renderer has not
- * reported yet, and a window created with the opaque backing cannot reliably
- * be swapped to glass moments later (see `windowBackingOptions`). Guessing the
- * appearance from `nativeTheme` is close enough — the renderer's first resolved
- * send corrects any mismatch while the window is still young, and every launch
- * after the first reads the persisted state instead.
- */
-export function defaultTranslucencyState(
-  appearance: Appearance,
-  glassSupported: boolean,
-  isWindows: boolean
-): TranslucencyState {
-  return {
-    ...defaultTranslucencyValues(appearance, isWindows),
-    mode: normalizeMode(undefined, glassSupported)
-  }
-}
-
 /** Keep only the value keys actually present, each normalized. Unknown keys drop. */
 function normalizeValues(payload: unknown): Partial<TranslucencyValues> {
   const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {}

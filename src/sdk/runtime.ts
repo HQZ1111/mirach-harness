@@ -7,8 +7,8 @@
  * React 必须复用宿主单例，第二个实例会让 hooks 直接炸。
  *
  * 与上游的两处差异（都是宿主稳定性要求）：
- * 1. SDK barrel 用 **动态 import**：`sdk/index` 会拖入 hermes-mirror 组件树，
- *    其中任何一个未解析的 hermes 内部别名都会让静态 import 直接把整页打白。
+ * 1. SDK barrel 用 **动态 import**：`sdk/index` 会拖入整棵宿主组件树，
+ *    其中任何一个未解析的别名都会让静态 import 直接把整页打白。
  *    动态加载后失败只影响插件（loader 报 error 记录），壳不受影响。
  * 2. 命名空间在 install 时才读取（同上游的惰性理由：import 环）。
  */

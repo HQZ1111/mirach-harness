@@ -32,8 +32,10 @@ import {
   classifyScrollState,
   getSavedThreadScroll,
   saveThreadScroll,
+  threadScrollAnchorTargetTop,
   threadScrollBridge,
   threadScrollTargetTop,
+  type ThreadScrollAnchor,
 } from "@/components/assistant-ui/thread-scroll-store";
 import { useErrorBridge } from "@/components/assistant-ui/error-bridge";
 import { useUsageBridge } from "@/components/assistant-ui/usage-bridge";
@@ -103,6 +105,13 @@ import {
   groupMessagesIntoTurns,
   isLastContentAssistantOfTurn,
 } from "@/components/assistant-ui/turn-units";
+import {
+  TranscriptAnchors,
+  collectAnchorItems,
+  findAnchorElement,
+  type AnchorItem,
+  type AnchorsSource,
+} from "@/components/assistant-ui/transcript-anchors";
 import {
   FIRST_PAINT_BUDGET,
   FULL_TRANSCRIPT_BUDGET,
@@ -954,6 +963,28 @@ const MessageTurnList: FC = () => {
       ),
     [ids, roleSig],
   );
+  // 锚点同源数据：消息对象引用（页副本判定）与窗口预算共用一份映射。
+  const messageById = useMemo(
+    () =>
+      new Map<string, WindowMessageLike>(
+        (aui.thread.getState().messages as readonly (WindowMessageLike & { id: string })[]).map(
+          (m) => [m.id, m],
+        ),
+      ),
+    [aui, ids, roleSig],
+  );
+  const messageByIdRef = useRef(messageById);
+  messageByIdRef.current = messageById;
+  // 滚动锚（scroll_anchors.rs 移植）：保存“上次绘制后”的锚与列表位置。
+  const anchorsRef = useRef<TranscriptAnchors | null>(null);
+  const anchorDataRef = useRef<{ keys: string[]; objects: Map<string, unknown> }>({
+    keys: [],
+    objects: new Map(),
+  });
+  /** 工作段点开/收起：锚**段后第一条**（Robrix `through_toggle` 的
+   *  “summary 滚出视口就钉 range.end”规则）。段本身向下长高时锚段顶会
+   *  钉住一个不动的顶，阅读位照样跳。 */
+  const toggleAnchorRef = useRef<{ key: string; offset: number } | null>(null);
   // ── 转录渲染窗口（hermes transcript-window 移植，2026-11-19）───────────
   // 切会话先挂尾部小预算，随后自动补齐到已加载全部（见下方 effect）。
   // 只裁剪**渲染**，不动 store 与 scrollTop（滚动记忆单一所有者不受扰）。
@@ -975,6 +1006,10 @@ const MessageTurnList: FC = () => {
     prevThreadKeyRef.current = threadKey;
     setRenderBudget(FIRST_PAINT_BUDGET);
     setExpandTarget(null);
+    // 换会话：旧会话的锚/对象引用对新 key 序没有意义（同键碰撞会误 pin），
+    // 清空让下一次提交重新捕获；恢复窗口由 thread-scroll 的请求负责。
+    anchorsRef.current = null;
+    anchorDataRef.current = { keys: [], objects: new Map() };
   }
   // **补齐策略**（2026-11-27 修正）：
   //
@@ -1009,14 +1044,10 @@ const MessageTurnList: FC = () => {
     });
     return () => cancelAnimationFrame(frame);
   }, [renderBudget, expandTarget, turns.length]);
-  const window_ = useMemo(() => {
-    const byId = new Map<string, WindowMessageLike>(
-      (aui.thread.getState().messages as readonly (WindowMessageLike & { id: string })[]).map(
-        (m) => [m.id, m],
-      ),
-    );
-    return selectTranscriptWindow(turns, byId, renderBudget);
-  }, [turns, renderBudget, aui, roleSig]);
+  const window_ = useMemo(
+    () => selectTranscriptWindow(turns, messageById, renderBudget),
+    [turns, messageById, renderBudget],
+  );
   const windowStartRef = useRef(window_.startTurn);
   windowStartRef.current = window_.startTurn;
   // 已加载历史后面还有更老的一页（tail 水合），「显示更早」走后端补页，
@@ -1069,6 +1100,224 @@ const MessageTurnList: FC = () => {
     node.addEventListener('wheel', onWheel, { passive: true });
     return () => node.removeEventListener('wheel', onWheel);
   }, []);
+
+  // ── 滚动锚主线（scroll_anchors.rs：capture → refind → pin）────────────
+  // 锚条目 = 消息根 + 消息内工作段（见 transcript-anchors 头注）。每次提交
+  // 前锚已由上一条提交的 layout effect + scroll 跟随维护在 ref 里；提交后
+  // 用新 key 序 refind，pin 回原屏幕位置。窗口裁剪与 PREPEND 一样按“上方
+  // 条目变了”处理。
+  const anchorSource = (
+    viewport: HTMLElement,
+    items: readonly AnchorItem[],
+  ): AnchorsSource => ({
+    items: () => items,
+    scrollTop: () => viewport.scrollTop,
+    viewportRect: () => viewport.getBoundingClientRect(),
+  });
+  /** 旧/新 key 是否同一个消息对象（工作段无对象，一律算同一）。 */
+  const sameAnchorObject = (oldKey: string, newKey: string): boolean => {
+    if (oldKey.startsWith("s:") || newKey.startsWith("s:")) return true;
+    const oldId = oldKey.replace(/^m:/, "").replace(/^orphan:/, "");
+    const newId = newKey.replace(/^m:/, "").replace(/^orphan:/, "");
+    const oldObj = anchorDataRef.current.objects.get(oldKey);
+    return oldObj !== undefined && oldObj === messageByIdRef.current.get(newId);
+  };
+  /**
+   * 把锚钉回原屏幕位置（capture/refind/pin 的“pin”段）。keys 不变时
+   * （本地展开/收起、图片加载）就是纯高度补偿。
+   */
+  const pinToAnchors = (
+    viewport: HTMLElement,
+    items: readonly AnchorItem[],
+    addedAtFront: boolean,
+  ): void => {
+    const byKey = new Map(items.map((item) => [item.key, item]));
+    const newKeys = items.map((item) => item.key);
+    const source = anchorSource(viewport, items);
+    const prev = anchorDataRef.current.keys;
+    let anchors = anchorsRef.current;
+    if (prev.length > 0 && anchors) {
+      // **先吃掉上次提交以来的滚动**（Robrix 的 take → follow_list）。滚动
+      // 事件到 rAF 之间的同步 render 会让 rAF 晚于本 layout effect；不先跟
+      // 一遍就会拿过时偏移把用户刚滚走的视口 pin 回去（表现为滚不动）。
+      anchors = anchors.followList(source, prev);
+      anchors.refind(prev, newKeys, addedAtFront, (oldIndex, newIndex) => {
+        const oldKey = prev[oldIndex];
+        const newKey = newKeys[newIndex];
+        if (oldKey === undefined || newKey === undefined) return false;
+        return sameAnchorObject(oldKey, newKey);
+      });
+      const layoutAt = (key: string): string => byKey.get(key)?.layout ?? "";
+      const pinned = anchors.pin(newKeys, layoutAt);
+      if (pinned) {
+        const [index, offset] = pinned;
+        const el = byKey.get(newKeys[index] ?? "")?.el;
+        if (el) {
+          const target = TranscriptAnchors.targetScrollTop(
+            [index, offset],
+            el,
+            source.viewportRect(),
+            source.scrollTop(),
+            Math.max(0, viewport.scrollHeight - viewport.clientHeight),
+          );
+          if (Math.abs(viewport.scrollTop - target) > 1) {
+            viewport.scrollTo({ top: target, behavior: "instant" });
+          }
+        }
+      }
+    }
+    anchorsRef.current = TranscriptAnchors.capture(source, newKeys);
+    anchorsRef.current.rememberListPosition(source, newKeys);
+  };
+  useLayoutEffect(() => {
+    const viewport = listRef.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    const items = collectAnchorItems(viewport);
+    const newKeys = items.map((item) => item.key);
+    const prev = anchorDataRef.current.keys;
+    if (prev.length > 0) {
+      const addedAtFront = newKeys.length > prev.length && newKeys[0] !== prev[0];
+      pinToAnchors(viewport, items, addedAtFront);
+    } else {
+      const source = anchorSource(viewport, items);
+      anchorsRef.current = TranscriptAnchors.capture(source, newKeys);
+      anchorsRef.current.rememberListPosition(source, newKeys);
+    }
+    anchorDataRef.current = {
+      keys: newKeys,
+      objects: new Map(
+        newKeys
+          .filter((key) => key.startsWith("m:"))
+          .map((key) => [key, messageByIdRef.current.get(key.slice(2))]),
+      ),
+    };
+    // 每帧都跑（不是只在 keys 变时）：流式增量会改上方内容的高度，更新
+    // 之间也可能有滚动——这两个都得靠锚校正。对象引用由 ref 现取。
+  });
+  // 工作段开关：点之前记下**段后第一条**的屏幕位置（段内向下展开时，
+  // 段顶不动、段后内容整体下移，只有钉住后者才不丢阅读位——Robrix
+  // `toggle_state_event_group` 同判据：summary 已滚出就钉 range.end）。
+  useEffect(() => {
+    const viewport = listRef.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    const onClick = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      const trigger = target?.closest('[data-slot="aui_work-segment-trigger"]');
+      if (!trigger) return;
+      const segment =
+        trigger.closest('[data-slot="aui_work-segment"]') ?? trigger;
+      const vpRect = viewport.getBoundingClientRect();
+      const segmentBottom = segment.getBoundingClientRect().bottom;
+      const after = collectAnchorItems(viewport).find(
+        (item) => item.el.getBoundingClientRect().top >= segmentBottom - 1,
+      );
+      if (!after) {
+        toggleAnchorRef.current = null;
+        return;
+      }
+      const snapshot = {
+        key: after.key,
+        offset: after.el.getBoundingClientRect().top - vpRect.top,
+      };
+      toggleAnchorRef.current = snapshot;
+      // 段没有高度变化（空段/纯切换图标）时不会有 resize，别让快照漏到
+      // 下一次无关的尺寸变化上。
+      window.setTimeout(() => {
+        if (toggleAnchorRef.current === snapshot) toggleAnchorRef.current = null;
+      }, 600);
+    };
+    viewport.addEventListener("click", onClick, true);
+    return () => viewport.removeEventListener("click", onClick, true);
+  }, []);
+  // 本地高度变化（展开/收起工作段、图片解码完成、markdown 回流）不会让
+  // 本组件重渲染，靠 ResizeObserver 补同一个 pin。Robrix 的对应触发是
+  // `toggle_state_event_group()` 里的显式 take/pin；DOM 端统一交给尺寸
+  // 观察。贴底时跳过（交给尾部跟随），恢复请求在途时跳过（恢复循环说了算）。
+  useEffect(() => {
+    // listRef 是 `display: contents`（自身没有盒子），观察它的父列——子轮
+    // 的高度变化会汇总到父列高度上。
+    const node = listRef.current?.parentElement;
+    const viewport = node?.closest<HTMLElement>('[data-slot="aui_thread-viewport"]');
+    if (!node || !viewport) return;
+    let raf = 0;
+    const observer = new ResizeObserver(() => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (threadScrollBridge.getState().scrollRestoreRequest) return;
+        const items = collectAnchorItems(viewport);
+        const source = anchorSource(viewport, items);
+        const pendingToggle = toggleAnchorRef.current;
+        if (pendingToggle) {
+          toggleAnchorRef.current = null;
+          const after = items.find((item) => item.key === pendingToggle.key);
+          if (after) {
+            const vpRect = viewport.getBoundingClientRect();
+            const target =
+              viewport.scrollTop +
+              (after.el.getBoundingClientRect().top - vpRect.top) -
+              pendingToggle.offset;
+            const max = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+            const clamped = Math.min(max, Math.max(0, target));
+            if (Math.abs(viewport.scrollTop - clamped) > 1) {
+              viewport.scrollTo({ top: clamped, behavior: "instant" });
+            }
+          }
+          const keys = items.map((item) => item.key);
+          anchorsRef.current = TranscriptAnchors.capture(source, keys);
+          anchorsRef.current.rememberListPosition(source, keys);
+          return;
+        }
+        const distance =
+          viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+        if (distance <= 8) {
+          // 贴底：让尾部跟随继续把视图锁在最新，别用锚拽回去。
+          const keys = items.map((item) => item.key);
+          anchorsRef.current = TranscriptAnchors.capture(source, keys);
+          anchorsRef.current.rememberListPosition(source, keys);
+          return;
+        }
+        pinToAnchors(viewport, items, false);
+      });
+    });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+  // 更新之间的滚动必须跟到锚上（否则 pin 用的是过时偏移）。
+  useEffect(() => {
+    const viewport = listRef.current?.closest<HTMLElement>(
+      '[data-slot="aui_thread-viewport"]',
+    );
+    if (!viewport) return;
+    // 滚动跟随必须每次现收条目：这个 effect 只跑一次，闭包里的固定列表
+    // 会随消息增删过期。
+    const source: AnchorsSource = {
+      items: () => collectAnchorItems(viewport),
+      scrollTop: () => viewport.scrollTop,
+      viewportRect: () => viewport.getBoundingClientRect(),
+    };
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        anchorsRef.current?.followList(source, anchorDataRef.current.keys);
+      });
+    };
+    viewport.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      viewport.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
   // 时间线标记按「第几条消息之前」分桶（ZCode `lightBoundary` 语义：模型
   // 切换落在轮顶，渲染在该轮 user 气泡之前）。尾部水合时下标按
   // `loadedCount - fromEnd` 换算——见 bucketMarkers 注释。
@@ -1404,7 +1653,21 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
       lastHeight = elNow.scrollHeight;
       const hasContent = elNow.scrollHeight > elNow.clientHeight + 1;
       if (hasContent || saved.mode === "bottom") {
-        const top = threadScrollTargetTop(saved, elNow);
+        // 优先消息锚（条目还在时完全不受上方高度变化影响）；锚未渲染
+        // （补页在途/被窗口裁掉）先按距底距离落位，后续帧继续试锚。
+        let top: number | null = null;
+        if (saved.mode === "offset" && saved.anchor) {
+          const turn = findAnchorElement(elNow, saved.anchor.turnKey);
+          if (turn) {
+            top = threadScrollAnchorTargetTop(saved, {
+              scrollTop: elNow.scrollTop,
+              turnTop: turn.getBoundingClientRect().top,
+              viewportTop: elNow.getBoundingClientRect().top,
+              max: Math.max(0, elNow.scrollHeight - elNow.clientHeight),
+            });
+          }
+        }
+        if (top === null) top = threadScrollTargetTop(saved, elNow);
         const now = performance.now();
         // 高度变了 = 刚插进一页（PREPEND/水合）：即使还在 100ms 节流窗内也
         // 当场校正，否则这一帧会画在错位处（用户："内容会跳闪一下"）。
@@ -1456,6 +1719,21 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
     },
     [],
   );
+  // 量视口顶下方第一条**可见轮**作锚（Robrix ScrollAnchors capture 的
+  // 最小版）：轮 key 稳定（开轮 user 消息 id），offset 允许为负 =
+  // 用户正停在该轮中部。prepend/折叠/工具卡长高时按 key 归位，不靠
+  // 距底距离硬算。
+  const captureTurnAnchor = (viewport: HTMLElement): ThreadScrollAnchor | null => {
+    const vpRect = viewport.getBoundingClientRect();
+    const vpBottom = vpRect.top + viewport.clientHeight;
+    for (const item of collectAnchorItems(viewport)) {
+      const rect = item.el.getBoundingClientRect();
+      if (rect.bottom > vpRect.top + 1 && rect.top < vpBottom) {
+        return { turnKey: item.key, offset: rect.top - vpRect.top };
+      }
+    }
+    return null;
+  };
   const onViewportScroll = useCallback(() => {
     const el = viewportRef.current;
     const sid = sessionIdRef.current;
@@ -1466,7 +1744,7 @@ const ThreadRoot: FC<{ isEmpty: boolean; autoFocus: boolean; scoped: boolean }> 
       // 去抖窗口内换了会话：这次的量测属于新会话的 DOM，记到旧键会是错的
       // （恢复位置被污染）——直接丢弃，等新会话自己的滚动采样。
       if (!elNow || sessionIdRef.current !== sid) return;
-      saveThreadScroll(sid, classifyScrollState(elNow));
+      saveThreadScroll(sid, classifyScrollState(elNow, undefined, captureTurnAnchor(elNow)));
     }, 300);
   }, []);
 

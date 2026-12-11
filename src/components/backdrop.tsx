@@ -86,3 +86,6 @@ export function GlobalBackdrop() {
     </div>
   )
 }
+
+/** Compatibility alias (older chat surface imported `Backdrop`). */
+export const Backdrop = GlobalBackdrop

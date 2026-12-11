@@ -5,92 +5,9 @@
  * ''（调用方回退纯文本渲染，不猜语言）。
  */
 
-/** 最后一个路径段的扩展名（或 Dockerfile 等裸文件名的小写形式）。
- *  hermes filenameExtToken 同构：反斜杠归一成斜杠 + trim + 小写。 */
-function filenameExtToken(path: string | undefined): string {
-  const base = (path || '').replace(/\\/g, '/').split('/').pop()!.trim().toLowerCase()
-  const dot = base.lastIndexOf('.')
+import { shikiLanguageForFilename } from '@/components/shiki/markdown-code'
 
-  return dot > 0 ? base.slice(dot + 1) : base
-}
-
-// 文件扩展名 → Shiki bundled language id（hermes 原表逐值照抄；
-// 未知扩展名查不到 → ''，调用方走纯文本）。
-const SHIKI_LANGUAGE_BY_EXTENSION: Record<string, string> = {
-  astro: 'astro',
-  bash: 'bash',
-  c: 'c',
-  cc: 'cpp',
-  cjs: 'javascript',
-  clj: 'clojure',
-  cpp: 'cpp',
-  cs: 'csharp',
-  css: 'css',
-  cxx: 'cpp',
-  dart: 'dart',
-  dockerfile: 'docker',
-  ex: 'elixir',
-  exs: 'elixir',
-  fish: 'fish',
-  go: 'go',
-  gql: 'graphql',
-  graphql: 'graphql',
-  h: 'c',
-  hpp: 'cpp',
-  hs: 'haskell',
-  htm: 'html',
-  html: 'html',
-  ini: 'ini',
-  java: 'java',
-  jl: 'julia',
-  js: 'javascript',
-  json: 'json',
-  json5: 'json5',
-  jsonc: 'jsonc',
-  jsx: 'jsx',
-  kt: 'kotlin',
-  kts: 'kotlin',
-  less: 'less',
-  lua: 'lua',
-  makefile: 'make',
-  markdown: 'markdown',
-  md: 'markdown',
-  mdx: 'mdx',
-  mjs: 'javascript',
-  ml: 'ocaml',
-  mts: 'typescript',
-  nix: 'nix',
-  php: 'php',
-  pl: 'perl',
-  proto: 'proto',
-  ps1: 'powershell',
-  py: 'python',
-  pyi: 'python',
-  r: 'r',
-  rb: 'ruby',
-  rs: 'rust',
-  sass: 'sass',
-  scala: 'scala',
-  scss: 'scss',
-  sh: 'bash',
-  sql: 'sql',
-  svelte: 'svelte',
-  swift: 'swift',
-  tf: 'terraform',
-  toml: 'toml',
-  ts: 'typescript',
-  tsx: 'tsx',
-  vue: 'vue',
-  xml: 'xml',
-  yaml: 'yaml',
-  yml: 'yaml',
-  zig: 'zig',
-  zsh: 'bash',
-}
-
-export function shikiLanguageForFilename(path: string | undefined): string {
-  return SHIKI_LANGUAGE_BY_EXTENSION[filenameExtToken(path)] || ''
-}
+export { shikiLanguageForFilename }
 
 /** 该文件是否走代码渲染（扩展名在映射表内）。 */
 export function isCodePreviewFile(path: string | undefined): boolean {

@@ -1,17 +1,29 @@
 import { type ReactNode, useId, useRef, useState } from 'react'
 
-import { isSubmitEnter } from '@/components/panes/session-manage/ime'
 import { Codicon } from '@/components/ui/codicon'
 import { Command, CommandItem, CommandItemCheck, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { useI18n } from '@/i18n'
+import { isSubmitEnter } from '@/lib/ime'
 import { cn } from '@/lib/utils'
 
-// hermes `app/settings/combobox-input.tsx` 复制（只把 i18n 的按钮文案写死为
-// 简体中文，其余逻辑逐行一致）：自由输入 + 完整候选菜单；不用 `<datalist>`
-// （Chromium 原生灰弹层与全局菜单不一致，且按当前值过滤）。
+// cmdk highlights its first row whenever nothing is selected, which would make
+// Enter swap free text for that row. A value no row carries keeps the list
+// unhighlighted until the user actually arrows or points into it.
 const IDLE = '\u0000idle'
 
+/**
+ * Free-input combobox for open-world fields (voice/model/font names): a plain
+ * Input the user can type anything into, plus the app's menu listing ALL known
+ * options. This is the only suggestion list — never `<Input list>` +
+ * `<datalist>`: Chromium paints that as its own grey OS popup, out of step with
+ * every other menu, and it filters by the field's current value, so a field
+ * already holding a valid option (e.g. `gpt-4o-mini-tts`) suggested only that
+ * one entry. Suggestions filter by substring while typing, but an exact-match
+ * value shows the full list so an already-configured field still exposes
+ * every alternative.
+ */
 export function ComboboxInput({
   'aria-label': ariaLabel,
   className,
@@ -30,9 +42,11 @@ export function ComboboxInput({
   optionLabels?: Record<string, string>
   options: readonly string[]
   placeholder?: string
+  /** Custom row content, e.g. a font name set in its own face. */
   renderOption?: (option: string) => ReactNode
   value: string
 }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(IDLE)
   const anchorRef = useRef<HTMLDivElement>(null)
@@ -41,8 +55,10 @@ export function ComboboxInput({
   const listId = useId()
 
   const query = value.trim().toLowerCase()
-  const isExact = options.some((option) => option.toLowerCase() === query)
-  const visible = query && !isExact ? options.filter((option) => option.toLowerCase().includes(query)) : options
+  const isExact = options.some(option => option.toLowerCase() === query)
+
+  const visible = query && !isExact ? options.filter(option => option.toLowerCase().includes(query)) : options
+  // An empty menu is just a floating border; stay closed until something matches.
   const expanded = open && !disabled && visible.length > 0
 
   const openList = (next: boolean) => {
@@ -50,6 +66,8 @@ export function ComboboxInput({
     setActive(IDLE)
   }
 
+  // Focus stays in the Input, outside cmdk's root, so hand it the keys it
+  // navigates with.
   const forwardKey = (key: string) =>
     commandRef.current?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }))
 
@@ -62,28 +80,33 @@ export function ComboboxInput({
             aria-controls={expanded ? listId : undefined}
             aria-expanded={expanded}
             aria-label={ariaLabel}
-            // 高度对齐设置页控件（2026-11-30）：共享 Input 默认 h-9（根字体
-            // 15px 下 = 34px），与 `.set-input/.set-select` 的 30px 同排时
-            // 高出一截。twMerge 让 h-[30px] 覆盖 h-9。
-            className="h-[30px] w-full pr-7"
+            className="w-full pr-7"
             disabled={disabled}
-            onChange={(e) => {
+            onChange={e => {
               onChange(e.target.value)
               openList(true)
             }}
             onFocus={() => openList(true)}
-            onKeyDown={(e) => {
+            onKeyDown={e => {
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault()
-                if (expanded) forwardKey(e.key)
-                else openList(true)
+
+                if (expanded) {
+                  forwardKey(e.key)
+                } else {
+                  openList(true)
+                }
+
                 return
               }
+
               if (isSubmitEnter(e) && expanded && active !== IDLE) {
                 e.preventDefault()
                 forwardKey('Enter')
+
                 return
               }
+
               if (e.key === 'Escape' || e.key === 'Tab' || isSubmitEnter(e)) {
                 openList(false)
               }
@@ -94,7 +117,7 @@ export function ComboboxInput({
             value={value}
           />
           <button
-            aria-label="显示选项"
+            aria-label={t.settings.config.showOptions}
             className="absolute inset-y-0 right-1.5 flex items-center text-(--ui-text-tertiary) disabled:opacity-50"
             disabled={disabled}
             onClick={() => {
@@ -110,15 +133,19 @@ export function ComboboxInput({
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="z-[calc(var(--z-modal)+10)] min-w-(--radix-popover-trigger-width) p-1"
-        onInteractOutside={(e) => {
-          if (anchorRef.current?.contains(e.target as Node)) e.preventDefault()
+        className="min-w-(--radix-popover-trigger-width)"
+        // The field and its chevron own open/close; a press there isn't "outside".
+        onInteractOutside={e => {
+          if (anchorRef.current?.contains(e.target as Node)) {
+            e.preventDefault()
+          }
         }}
-        onOpenAutoFocus={(e) => e.preventDefault()}
+        onOpenAutoFocus={e => e.preventDefault()}
+        variant="menu"
       >
-        <Command onValueChange={setActive} ref={commandRef} shouldFilter={false} value={active}>
+        <Command onValueChange={setActive} ref={commandRef} shouldFilter={false} value={active} variant="menu">
           <CommandList id={listId}>
-            {visible.map((option) => (
+            {visible.map(option => (
               <CommandItem
                 key={option}
                 onSelect={() => {

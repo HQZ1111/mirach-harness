@@ -35,7 +35,7 @@ import { useReview, type ReviewFile } from '@/components/panes/review-store'
 import { Codicon } from '@/components/ui/codicon'
 import { DiffCount } from '@/components/ui/diff-count'
 import { Button } from '@/components/ui/button'
-import { Tip } from '@/components/ui/tip'
+import { Tip } from '@/components/ui/tooltip'
 import { openFilePreview } from '@/components/panes/hermes-sidebar/preview-opener'
 import { cn } from '@/lib/utils'
 

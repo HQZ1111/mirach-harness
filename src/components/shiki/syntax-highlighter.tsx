@@ -31,15 +31,15 @@ const AuiSyntaxHighlighter = lazy(() =>
 )
 // 富围栏（上游 embeds 家族）：svg / listing 两种语言渲染成富媒体卡，
 // mermaid 已由本文件下方的 MermaidDiagram 承担。懒加载避免进主包。
-const LazySvgFence = lazy(() => import('@/hermes-mirror/components/assistant-ui/embeds/svg-embed'))
-const LazyListingFence = lazy(() => import('@/hermes-mirror/components/assistant-ui/embeds/listing-embed'))
+const LazySvgFence = lazy(() => import('@/components/assistant-ui/embeds/svg-embed'))
+const LazyListingFence = lazy(() => import('@/components/assistant-ui/embeds/listing-embed'))
 import { MermaidDiagram } from '@/components/assistant-ui/elements/mermaid-diagram'
 import { ArtifactCard } from '@/components/assistant-ui/elements/artifact-card'
 import { useThreadSessionId } from '@/components/assistant-ui/thread-session-id'
 import { mainViewStore } from '@/components/panes/main-view-store'
-import { detectArtifact } from '@/hermes-mirror/lib/artifact-detect'
+import { detectArtifact } from '@/lib/artifact-detect'
 import { $artifactsPage } from '@/components/panes/artifacts-code-store'
-import { upsertArtifact } from '@/hermes-mirror/store/artifacts'
+import { upsertArtifact } from '@/store/artifacts'
 import { CodeCard, CodeCardBody, CodeCopyButton } from './code-card'
 import { ExpandableBlock } from './expandable-block'
 import { chunkByLines, exceedsHighlightBudget, isLikelyProseCodeBlock } from './markdown-code'

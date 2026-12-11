@@ -21,7 +21,7 @@ export declare const TITLEBAR_AREAS: {
  *  them as text chips in the card's badge row, ordered by plugin id, capped
  *  per plugin, removed with the plugin. Never touch the board's markup.
  *  `KanbanCardBadges` is the row the board itself renders. */
-export { KANBAN_CARD_AREAS, KANBAN_CARD_BADGE_HUES, KANBAN_CARD_BADGE_LIMITS, type KanbanCard, type KanbanCardBadge, type KanbanCardBadgeContribution, type KanbanCardBadgeHue, KanbanCardBadges, type KanbanCardBadgeTone, type KanbanCardBoard } from '@/hermes-mirror/contrib/kanban-card-badges';
+export { KANBAN_CARD_AREAS, KANBAN_CARD_BADGE_HUES, KANBAN_CARD_BADGE_LIMITS, type KanbanCard, type KanbanCardBadge, type KanbanCardBadgeContribution, type KanbanCardBadgeHue, KanbanCardBadges, type KanbanCardBadgeTone, type KanbanCardBoard } from '@/contrib/kanban-card-badges';
 /** Draw the `MEDIA:` files your package's OWN tools produced, in place of the
  *  built-in player (ownership is checked against the backend's tool registry). */
-export { TOOL_MEDIA_RENDERER_AREA, type ToolMediaFile, type ToolMediaRendererContribution, type ToolMediaRendererProps } from '@/hermes-mirror/lib/tool-media-renderers';
+export { TOOL_MEDIA_RENDERER_AREA, type ToolMediaFile, type ToolMediaRendererContribution, type ToolMediaRendererProps } from '@/lib/tool-media-renderers';

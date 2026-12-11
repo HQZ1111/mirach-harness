@@ -303,7 +303,7 @@ export interface PlanLimitWords {
   limitThenWaitLarge: string
 }
 
-export const PLAN_LIMIT_WORDS_EN: PlanLimitWords = {
+const PLAN_LIMIT_WORDS_EN: PlanLimitWords = {
   resetsIn: duration => `resets in ${duration}`,
   limitReached: name => `${name.charAt(0).toUpperCase()}${name.slice(1)} limit reached`,
   // "You've hit your <name> limit" words (agent/usage_gauges.py `gauge_limit_name`).
@@ -312,34 +312,4 @@ export const PLAN_LIMIT_WORDS_EN: PlanLimitWords = {
   limitThenCreditsLarge: 'Large models now use your credits (pay as you go)',
   limitThenWait: 'only Free models until then',
   limitThenWaitLarge: 'Large models paused until then'
-}
-
-/** One-line limit summary for terminal pickers:
- *  "Weekly limit reached · resets in 21h · paid models now use your credits (pay as you go)". */
-export function planLimitLine(
-  provider: PlanProvider | null | undefined,
-  nowMs: number = Date.now(),
-  words: PlanLimitWords = PLAN_LIMIT_WORDS_EN
-): string {
-  const limit = planLimit(provider)
-
-  if (!limit) {
-    return ''
-  }
-
-  const name = gaugeTitle(limit.gauge, words.limitNames)
-  const when = formatResetsIn(limit.gauge.resets_at_ms, nowMs)
-  // Under a minute: no "resets in soon"; the limit line alone reads right until the next refresh.
-  const head = `${words.limitReached(name)}${when && when !== 'soon' ? ` · ${words.resetsIn(when)}` : ''}`
-  const all = limit.scope === 'all'
-
-  if (limit.then === 'credits') {
-    return `${head} · ${all ? words.limitThenCredits : words.limitThenCreditsLarge}`
-  }
-
-  if (limit.then === 'wait') {
-    return `${head} · ${all ? words.limitThenWait : words.limitThenWaitLarge}`
-  }
-
-  return head
 }

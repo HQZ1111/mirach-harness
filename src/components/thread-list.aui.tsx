@@ -68,6 +68,7 @@ import {
   useSessionUnread,
   type SessionRowGroup,
 } from "@/components/panes/session-manage/session-catalog";
+import { prefetchTranscriptPeek } from "@/components/assistant-ui/transcript-paging";
 import { botChatPaths, botDisplayName, botsStore, DEFAULT_BOT_AVATAR, DEFAULT_BOT_NAME, useBotsStore } from "@/components/panes/hub/bots-store";
 import { switchProfileBridge, useActiveProfile } from "@/components/panes/session-manage/active-profile-bridge";
 import { isBotModePlumbingTitle, useHiddenSessions } from "@/components/panes/hub/hidden-sessions";
@@ -244,7 +245,7 @@ export const ThreadList: FC = () => {
  */
 export const ThreadListSearch = forwardRef<
   HTMLInputElement,
-  Omit<ComponentPropsWithoutRef<typeof Input>, "value" | "onChange"> & {
+  Omit<ComponentPropsWithoutRef<typeof Input>, "value" | "onChange" | "size" | "prefix" | "suffix" | "containerClassName"> & {
     value: string;
     onValueChange: (value: string) => void;
   }
@@ -1814,6 +1815,36 @@ const ThreadListItemInner: FC = () => {
   const [menuAnchor, setMenuAnchor] = useState<"trigger" | "point">("trigger");
   const [menuPoint, setMenuPoint] = useState({ x: 0, y: 0 });
   const kebabRef = useRef<HTMLButtonElement | null>(null);
+  // 行第一次可见（挂载）就预取尾部一页——Robrix `PREPAGINATE_VISIBLE_ROOMS`
+  // 的逐字语义（首次绘制即发 50 条预分页，见 rooms_list.rs:2045）。
+  // 每行只做一次（prefetchedPaths），失败时悬停可再试。
+  useEffect(() => {
+    if (path) prefetchTranscriptPeek(path);
+  }, [path]);
+  // 悬停 250ms 补一次（首见失败/缓存过期）：点击打开时 peek 直接命中，
+  // 首屏不再等文件 IO。
+  const prefetchTimerRef = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      if (prefetchTimerRef.current !== undefined)
+        window.clearTimeout(prefetchTimerRef.current);
+    },
+    [],
+  );
+  const armPrefetch = () => {
+    if (!path) return;
+    if (prefetchTimerRef.current !== undefined)
+      window.clearTimeout(prefetchTimerRef.current);
+    prefetchTimerRef.current = window.setTimeout(() => {
+      prefetchTimerRef.current = undefined;
+      if (path) prefetchTranscriptPeek(path);
+    }, 250);
+  };
+  const disarmPrefetch = () => {
+    if (prefetchTimerRef.current === undefined) return;
+    window.clearTimeout(prefetchTimerRef.current);
+    prefetchTimerRef.current = undefined;
+  };
 
   // ── 动作实现（⋯ 与右键共用；数据面真相在 runtime 适配器/桥，失败在那
   //    里 console.error 可见）──
@@ -1972,6 +2003,8 @@ const ThreadListItemInner: FC = () => {
           )}
           data-slot="aui_thread-list-item"
           style={sortable?.style}
+          onPointerEnter={armPrefetch}
+          onPointerLeave={disarmPrefetch}
           onContextMenu={(e) => {
             // 行上右键 = 落点式菜单（与全局右键同一形态）；preventDefault
             // 压掉 WebView2 原生菜单。

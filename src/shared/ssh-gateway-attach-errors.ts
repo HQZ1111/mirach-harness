@@ -30,7 +30,7 @@ export function isSshGatewayAttachErrorKind(kind: unknown): kind is SshGatewayAt
 const IPC_TAGGED_MESSAGE = /^(?:Error invoking remote method '[^']+': (?:\w*Error: )?)?\[ssh-gateway-attach:([a-z-]+)\] ([\s\S]*)$/
 
 /** main side: the error to reject an IPC call with, so the attach kind survives the boundary. */
-export function sshGatewayAttachIpcError(error: unknown): unknown {
+function sshGatewayAttachIpcError(error: unknown): unknown {
   const kind = sshGatewayAttachErrorKind(error)
 
   if (!kind || decodeSshGatewayAttachIpcMessage((error as Error).message)) {
@@ -38,14 +38,6 @@ export function sshGatewayAttachIpcError(error: unknown): unknown {
   }
 
   return Object.assign(new Error(`[ssh-gateway-attach:${kind}] ${String((error as Error).message ?? '')}`), { kind })
-}
-
-/** An `ipcMain.handle` handler whose SSH gateway attach failure keeps its kind across invoke(). */
-export function withSshGatewayAttachKind<A extends unknown[], R>(handler: (...args: A) => Promise<R>) {
-  return (...args: A): Promise<R> =>
-    handler(...args).catch((error: unknown) => {
-      throw sshGatewayAttachIpcError(error)
-    })
 }
 
 /** The kind and the user-facing message of a tagged IPC rejection message, or null. */

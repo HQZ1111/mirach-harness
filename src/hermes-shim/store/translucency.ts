@@ -44,8 +44,8 @@ import {
 } from '@hermes/shared/translucency'
 import { atom, computed } from 'nanostores'
 
-import { isMacPlatform, isWindowsPlatform } from '@/hermes-mirror/lib/platform'
-import { readJson, writeJson } from '@/hermes-mirror/lib/storage'
+import { isMacPlatform, isWindowsPlatform } from '@/lib/platform'
+import { readJson, writeJson } from '@/lib/storage'
 
 export {
   defaultTranslucencyValues,
@@ -382,4 +382,4 @@ export {
   endTranslucencyPeek,
   resetTranslucencyPeek,
   pulseTranslucencyPeek
-} from '@/hermes-mirror/store/translucency'
+} from '@/store/translucency'

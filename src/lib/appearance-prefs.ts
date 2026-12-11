@@ -10,7 +10,7 @@
  */
 import { createStore } from 'zustand/vanilla'
 
-import { $chatFontFamily } from '@/hermes-mirror/themes/chat-font'
+import { $chatFontFamily } from '@/themes/chat-font'
 import { logoFilterFor } from '@/lib/logo-tint'
 
 export const UI_SCALE_PRESETS = [90, 100, 110, 125, 150, 175] as const

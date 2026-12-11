@@ -7,7 +7,7 @@ import {
   isCodePreviewFile,
   shikiLanguageForFilename,
 } from './code-language'
-import { chunkTextLines } from './fixed-row-window'
+import { chunkTextLines } from '@/components/chat/fixed-row-window'
 
 describe('shikiLanguageForFilename（扩展名 → Shiki 语言，未知不猜）', () => {
   it('任务清单内的扩展名逐一映射', () => {

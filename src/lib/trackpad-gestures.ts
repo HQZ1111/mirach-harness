@@ -1,14 +1,13 @@
-/**
- * 触控板手势（hermes `lib/trackpad-gestures.ts`）。
- *
- * 上游识别 pinch / 双指横扫 / smart zoom。宿主保留同形 API，事件源用
- * wheel + ctrlKey（浏览器把 pinch 报成 ctrl+wheel）。
- *
- * 2026-11-16：补齐上游的 `isSmartZoomWheel` / `isPinchZoomWheel` /
- * `createDoubleTapDetector`。hermes-mirror 的 `use-zoom-pan` 直接 import 它们；
- * 缺失会让 vite pre-transform 500，整页白屏。
- */
-export type TrackpadGesture = 'pinch-in' | 'pinch-out' | 'swipe-left' | 'swipe-right'
+// Trackpad / pointer gesture primitives shared across canvas + DOM surfaces.
+//
+// macOS quirk (Chromium/Electron): both pinch-zoom and "smart zoom" arrive as
+// `wheel` events with `ctrlKey` synthetically set — there is no dedicated DOM
+// event for either. They're disambiguated by their deltas:
+//   - pinch-to-zoom: ctrlKey + a non-zero delta
+//   - smart zoom:    ctrlKey + zero deltas   (the two-finger double-tap)
+// Plain two-finger scroll has ctrlKey === false. Centralising this here keeps
+// every zoom/pan surface from re-deriving the same OS trivia (and getting it
+// wrong, which makes smart-zoom read as a zoom-in).
 
 export interface WheelLike {
   ctrlKey: boolean
@@ -16,10 +15,31 @@ export interface WheelLike {
   deltaY: number
 }
 
-/** macOS "smart zoom"（双指双击）：ctrl+wheel 且 delta 全 0。 */
-export function isSmartZoomWheel(event: WheelLike): boolean {
-  return event.ctrlKey && event.deltaX === 0 && event.deltaY === 0
+/** macOS "smart zoom" (two-finger double-tap): a ctrl-wheel with no delta. */
+export function isSmartZoomWheel(e: WheelLike): boolean {
+  return e.ctrlKey && e.deltaX === 0 && e.deltaY === 0
 }
 
+export const DOUBLE_TAP_MS = 300
 
+/**
+ * Stateful double-tap detector for surfaces where a real `dblclick` may never
+ * fire (e.g. a trackpad with tap-to-click off). Call it once per discrete tap;
+ * it returns true when two taps land within `thresholdMs` of each other, then
+ * resets so a third tap starts a fresh pair.
+ */
+export function createDoubleTapDetector(thresholdMs: number = DOUBLE_TAP_MS): (now?: number) => boolean {
+  let last = 0
 
+  return (now: number = Date.now()): boolean => {
+    if (now - last < thresholdMs) {
+      last = 0
+
+      return true
+    }
+
+    last = now
+
+    return false
+  }
+}

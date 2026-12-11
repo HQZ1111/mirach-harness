@@ -87,11 +87,3 @@ export function HostPageTabs<T extends string>({
     </div>
   )
 }
-
-export function HostPageScroll({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={cn('host-page__scroll', className)}>
-      <div className="host-page__inner host-page__sections">{children}</div>
-    </div>
-  )
-}

@@ -30,4 +30,4 @@ export {
   RECONNECT_ATTEMPT_TIMEOUT_MS,
   withTimeout,
   withPausableTimeout
-} from '@/hermes-mirror/lib/with-timeout'
+} from '@/lib/with-timeout'

@@ -47,8 +47,8 @@ export {
   saveMcpServers,
   listMcpServers,
   setMcpServerEnabled
-} from '@/hermes-mirror/api/mcp'
+} from '@/api/mcp'
 export type {
   McpToolAnnotations,
   McpServerToolsFilterPayload
-} from '@/hermes-mirror/api/mcp'
+} from '@/api/mcp'

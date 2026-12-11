@@ -26,19 +26,8 @@ export function requestBotsAction(request: BotsActionRequest): void {
 }
 
 /** 面板挂载时取走最后一个请求（没有 = null）。 */
-export function consumeBotsRequest(): BotsActionRequest | null {
+function consumeBotsRequest(): BotsActionRequest | null {
   const request = pending
   pending = null
   return request
-}
-
-/** 面板在屏时订阅后续请求；返回退订。 */
-export function subscribeBotsRequests(listener: (request: BotsActionRequest) => void): () => void {
-  const handler = (event: Event): void => {
-    const detail = (event as CustomEvent<BotsActionRequest>).detail
-    if (!detail || typeof detail !== 'object') return
-    listener(detail)
-  }
-  window.addEventListener(BOTS_REQUEST_EVENT, handler)
-  return () => window.removeEventListener(BOTS_REQUEST_EVENT, handler)
 }

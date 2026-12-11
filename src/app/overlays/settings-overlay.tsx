@@ -3423,7 +3423,7 @@ export function SettingsOverlay({
           )}
 
           {/* ── 核心连接（基础设置 / 核心连接）：Mirach gateway-settings 的镜像
-              移植页（src/hermes-mirror/app/settings/gateway-settings.tsx，
+              移植页（src/app/settings/gateway-settings.tsx，
               2026-11-29）——本机 / 远程 / SSH 三张模式卡 + 远程表单 + SSH
               表单 + 保存/测试 + 诊断行 + 底部连接注册表
               （`ConnectionsRegistrySection`）。云 / 托管更新 / 钥匙串加密开关

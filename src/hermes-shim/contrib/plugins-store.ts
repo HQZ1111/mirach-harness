@@ -152,7 +152,7 @@ export async function setPluginEnabled(id: string, enabled: boolean): Promise<vo
 export {
   installedDesktopCatalogEntries,
   enableCatalogDesktopPlugin
-} from '@/hermes-mirror/contrib/plugins-store'
+} from '@/contrib/plugins-store'
 export type {
   PackageOrigin
-} from '@/hermes-mirror/contrib/plugins-store'
+} from '@/contrib/plugins-store'

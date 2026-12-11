@@ -13,4 +13,4 @@ export const $hapticsMuted = atom(false)
 export {
   setHapticsMuted,
   toggleHapticsMuted
-} from '@/hermes-mirror/store/haptics'
+} from '@/store/haptics'

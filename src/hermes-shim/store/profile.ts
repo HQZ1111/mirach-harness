@@ -18,7 +18,7 @@ import { atom, computed } from 'nanostores'
  *  scoped query in the capabilities tree treats as the ambient profile. */
 export const $activeGatewayProfile = atom<string>('default')
 
-export type { AgentProfileRoute } from '@/hermes-mirror/store/profile'
+export type { AgentProfileRoute } from '@/store/profile'
 
 /** Upstream normalizes profile names for cache keys; with one profile the key is
  *  a constant, but the signature is kept (call sites pass `null`, strings and
@@ -49,7 +49,7 @@ export const ALL_PROFILES = 'all'
  * 上游把这些原语做成 `/api/profiles` 的客户端；宿主里「agent / profile」
  * 就是机器人（bot = 具名 profile home），所以列表从 botsStore 投影，
  * 预热/新会话走宿主 IPC。只补镜像新代码需要的名字，不发明行为。 */
-import type { ProfileInfo } from '@/hermes-mirror/types/hermes'
+import type { ProfileInfo } from '@/types/hermes'
 import { invoke } from '@tauri-apps/api/core'
 import { botsStore } from '@/components/panes/hub/bots-store'
 import { switchProfileBridge } from '@/components/panes/session-manage/active-profile-bridge'
@@ -140,14 +140,14 @@ export {
   setProfileOrder,
   sidebarProfileForScope,
   sortByProfileOrder,
-} from '@/hermes-mirror/store/profile'
+} from '@/store/profile'
 
 export {
   $freshSessionRequest,
   $newChatConnectionId,
   $newChatProfile,
   $newChatRoute,
-} from '@/hermes-mirror/store/profile'
+} from '@/store/profile'
 
 export {
   captureNewChatSource,
@@ -155,7 +155,7 @@ export {
   isLegacyNewChatProfile,
   openGatewayAgent,
   pinLegacyNewChatProfile,
-} from '@/hermes-mirror/store/profile'
+} from '@/store/profile'
 
 /* 上游 profile 剩下的助手（镜像实现已同步；宿主同名实现保留在上方，
  * 这些是补齐面）。 */
@@ -173,5 +173,5 @@ export {
   switchProfileToSlot,
   switchToDefaultProfile,
   toggleShowAllProfiles,
-} from '@/hermes-mirror/store/profile'
-export type { EnsureGatewayAgentOptions } from '@/hermes-mirror/store/profile'
+} from '@/store/profile'
+export type { EnsureGatewayAgentOptions } from '@/store/profile'

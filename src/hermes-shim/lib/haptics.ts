@@ -126,4 +126,4 @@ export function triggerHaptic(intent: HapticIntent = 'selection') {
 /* 上游同步补齐：mirror 同名模块的导出（2026-12-09） */
 export {
   registerHapticTrigger
-} from '@/hermes-mirror/lib/haptics'
+} from '@/lib/haptics'

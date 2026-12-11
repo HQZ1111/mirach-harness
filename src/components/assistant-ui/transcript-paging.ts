@@ -316,17 +316,90 @@ export async function ensureFullTranscript(): Promise<void> {
   }
 }
 
-/**
- * 文件尾预览（**不依赖引擎打开**，大会话秒开第二步）：
- * 读 JSONL 尾部一页，沿 parentId 回溯当前叶分支并裁到轮首。
- * 失败返回 null（等引擎打开后的正式水合兜底，错误已 console 可见）。
- */
-export async function peekTranscriptTail(path: string, limit = TRANSCRIPT_PAGE_SIZE): Promise<{
+type PeekResult = {
   messages: TurnMessage[]
   entryIds: string[]
   hasMore: boolean
   sessionId: string | null
-} | null> {
+}
+
+/** 悬停预取缓存：短 TTL（文件可能刚追加）+ 小容量（只服务"马上要点"的
+ *  那几行）。键含 limit，避免预览页大小不同时串用。 */
+const PEEK_CACHE_TTL_MS = 60_000
+const PEEK_CACHE_LIMIT = 8
+const peekCache = new Map<string, { at: number; data: PeekResult }>()
+const peekInFlight = new Map<string, Promise<PeekResult | null>>()
+/** 已预取过的 path（Robrix `has_been_shown`：行第一次可见只做一次）。 */
+const prefetchedPaths = new Set<string>()
+const peekKey = (path: string, limit: number): string => `${limit}\u0000${path}`
+
+/** 会话面板关闭：丢掉它的预取缓存（重开时文件可能已变，重新读更稳）。 */
+export function clearPrefetchedPeek(path: string): void {
+  prefetchedPaths.delete(path)
+  const suffix = `\u0000${path}`
+  for (const key of [...peekCache.keys()]) {
+    if (key.endsWith(suffix)) peekCache.delete(key)
+  }
+  for (const key of [...peekInFlight.keys()]) {
+    if (key.endsWith(suffix)) peekInFlight.delete(key)
+  }
+}
+
+function rememberPeek(key: string, data: PeekResult): void {
+  peekCache.delete(key)
+  peekCache.set(key, { at: Date.now(), data })
+  while (peekCache.size > PEEK_CACHE_LIMIT) {
+    const oldest = peekCache.keys().next().value
+    if (oldest === undefined) break
+    peekCache.delete(oldest)
+  }
+}
+
+/** 悬停预取（Robrix 房间行可见即预分页的宿主对偶，2026-12-11）：行
+ *  pointerenter 250ms 后触发；结果进短 TTL 缓存，点击时的 peekTranscriptTail
+ *  直接命中。失败静默（正式水合仍会走）。 */
+export function prefetchTranscriptPeek(path: string, limit = TRANSCRIPT_PAGE_SIZE): void {
+  if (!path) return
+  if (prefetchedPaths.has(path)) return
+  const key = peekKey(path, limit)
+  const hit = peekCache.get(key)
+  if (hit && Date.now() - hit.at <= PEEK_CACHE_TTL_MS) return
+  if (peekInFlight.has(key)) return
+  const pending = peekTranscriptTail(path, limit)
+    .then((data) => {
+      peekInFlight.delete(key)
+      if (data) {
+        // 成功才记“已预取”：失败/空页保留给悬停重试。
+        prefetchedPaths.add(path)
+        rememberPeek(key, data)
+      }
+      return data
+    })
+    .catch((e) => {
+      peekInFlight.delete(key)
+      console.error('[transcript] 会话尾部预取失败', e)
+      return null
+    })
+  peekInFlight.set(key, pending)
+}
+
+/**
+ * 文件尾预览（**不依赖引擎打开**，大会话秒开第二步）：
+ * 读 JSONL 尾部一页，沿 parentId 回溯当前叶分支并裁到轮首。
+ * 失败返回 null（等引擎打开后的正式水合兜底，错误已 console 可见）。
+ *
+ * 悬停预取命中直接返回；同一 path 的预取在途时等待它，避免双读。
+ */
+export async function peekTranscriptTail(path: string, limit = TRANSCRIPT_PAGE_SIZE): Promise<PeekResult | null> {
+  const key = peekKey(path, limit)
+  const hit = peekCache.get(key)
+  if (hit) {
+    if (Date.now() - hit.at <= PEEK_CACHE_TTL_MS) return hit.data
+    peekCache.delete(key)
+  }
+  const pending = peekInFlight.get(key)
+  if (pending) return pending
+
   let page: MessagesPageWire
   try {
     page = await invoke<MessagesPageWire>('pi_peek_session_tail', {
@@ -339,12 +412,14 @@ export async function peekTranscriptTail(path: string, limit = TRANSCRIPT_PAGE_S
   }
   const wire = Array.isArray(page?.messages) ? page.messages : []
   if (wire.length === 0) return null
-  return {
+  const result: PeekResult = {
     messages: hydratePiMessages(wire, page?.entryIds),
     entryIds: Array.isArray(page?.entryIds) ? page.entryIds : [],
     hasMore: page?.hasMore === true,
     sessionId: typeof page?.sessionId === 'string' ? page.sessionId : null,
   }
+  rememberPeek(key, result)
+  return result
 }
 
 /** 把预览结果挂进 actor（引擎页到达前的快速首屏）。 */

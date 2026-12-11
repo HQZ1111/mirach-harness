@@ -16,7 +16,7 @@
  * - 技能与工具 → 主区视图切到 CapabilitiesPane（hermes SkillsPage 的移植，
  *   数据面 pi_capabilities）；
  * - 定时任务 → 主区视图切到 CronPane（2026-10-29 接通：后端 pi_cron.rs +
- *   前端 hermes-mirror/app/cron 上游逐字复制）；
+ *   前端 src/app/cron 上游逐字复制）；
  * - 消息平台 / 产物 → pi 无对等物（无消息平台桥、无独立制品实体）——
  *   hermes 视觉放行，点击弹诚实提示条（本组件内渲染、可关闭），不装假跳转。
  *
@@ -136,7 +136,7 @@ const ITEMS: EntryItem[] = [
     label: '定时任务',
     // 2026-10-29：**已接通**（此前是"pi 无 cron"的诚实提示）。
     // 后端 = src-tauri/src/pi_cron.rs（存储/调度/执行/IPC，模块头有对
-    // hermes cron/ 的语义对照）；前端 = hermes-mirror/app/cron/（上游逐字
+    // hermes cron/ 的语义对照）；前端 = src/app/cron/（上游逐字
     // 复制）+ hermes-shim/api/cron.ts（数据面换成 pi_cron_* IPC）。
     // 与「技能与工具」同形态：替换对话区（上游 `/cron` 是顶级路由）。
     available: true,

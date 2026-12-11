@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Tip } from '@/components/ui/tip'
+import { Tip } from '@/components/ui/tooltip'
 import {
   botDisplayName,
   botsStore,

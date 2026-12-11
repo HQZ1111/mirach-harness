@@ -29,7 +29,7 @@ import {
   $pluginRecords,
   setPluginEnabled,
 } from '@/hermes-shim/contrib/plugins-store'
-import { TextTab, TextTabMeta } from '@/hermes-mirror/components/ui/text-tab'
+import { TextTab, TextTabMeta } from '@/components/ui/text-tab'
 import {
   discoverRuntimePlugins,
   pluginRuntimeRoot,

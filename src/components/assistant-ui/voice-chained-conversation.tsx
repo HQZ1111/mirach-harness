@@ -19,9 +19,9 @@
 import { useEffect } from 'react'
 import { useAui, useAuiState } from '@assistant-ui/react'
 
-import { useComposerScope } from '@/hermes-mirror/app/chat/composer/scope'
-import { useVoiceConversation } from '@/hermes-mirror/app/chat/composer/hooks/use-voice-conversation'
-import type { PendingVoiceResponse } from '@/hermes-mirror/app/chat/composer/hooks/voice-conversation-speech'
+import { useComposerScope } from '@/app/chat/composer/scope'
+import { useVoiceConversation } from '@/app/chat/composer/hooks/use-voice-conversation'
+import type { PendingVoiceResponse } from '@/app/chat/composer/hooks/voice-conversation-speech'
 import { invoke } from '@tauri-apps/api/core'
 import { MicIcon, MicOffIcon, PhoneOffIcon } from 'lucide-react'
 import { useStore as useNanoStore } from '@nanostores/react'

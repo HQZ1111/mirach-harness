@@ -30,7 +30,7 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DiffCount } from '@/components/ui/diff-count'
-import { Tip } from '@/components/ui/tip'
+import { Tip } from '@/components/ui/tooltip'
 import { fsOpenPath, fsRevealPath } from '@/lib/fs'
 
 import { ReviewFileTree } from './file-tree'

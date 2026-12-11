@@ -27,9 +27,9 @@ import type {
   CronJob,
   CronJobCreatePayload,
   CronJobUpdates,
-} from '@/hermes-mirror/types/cron'
-import type { SessionInfo } from '@/hermes-mirror/types/hermes'
-import type { CronOwnerScope } from '@/hermes-mirror/api/cron'
+} from '@/types/cron'
+import type { SessionInfo } from '@/types/hermes'
+import type { CronOwnerScope } from '@/api/cron'
 
 /** `pi_cron_jobs` 的返回形状（`src-tauri/src/pi_cron.rs::pi_cron_jobs`）。 */
 interface JobsSnapshot {
@@ -234,7 +234,7 @@ export {
   getCronJob,
   getOwnerCronDeliveryTargets,
   cancelCronJobRun
-} from '@/hermes-mirror/api/cron'
+} from '@/api/cron'
 export type {
   CronOwnerScope
-} from '@/hermes-mirror/api/cron'
+} from '@/api/cron'
