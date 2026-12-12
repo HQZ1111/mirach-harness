@@ -1,7 +1,7 @@
 {
   "name": "mirach-setup",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.18",
   "description": "Mirach Harness Setup —— 桌面端安装器（hermes bootstrap-installer 移植）",
   "type": "module",
   "scripts": {

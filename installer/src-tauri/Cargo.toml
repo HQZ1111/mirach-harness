@@ -1,6 +1,6 @@
 [package]
 name = "mirach-setup"
-version = "0.1.13"
+version = "0.1.18"
 description = "Mirach Harness Setup —— 桌面端安装器（hermes bootstrap-installer 移植）"
 authors = ["Mirach"]
 edition = "2021"
