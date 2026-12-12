@@ -155,6 +155,10 @@ fn stage_payload(app: &AppHandle, root: &Path, log: &dyn Fn(&str)) -> StageResul
 }
 
 /// 找随包 payload：Tauri `bundle.resources` 落在 resource_dir 下。
+///
+/// 正式安装器要能**单 exe 分发**（用户只下载一个安装页）：release 构建把
+/// payload 直接嵌进二进制；资源目录里有同名文件时仍优先用文件（开发/调试
+/// 可以热换 payload，不必重编）。
 fn payload_zip(app: &AppHandle) -> Result<PathBuf, String> {
     use tauri::Manager;
     let dir = app
@@ -163,13 +167,30 @@ fn payload_zip(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("读不到安装器资源目录: {e}"))?;
     let candidate = dir.join("payload").join("MirachHarness.zip");
     if candidate.is_file() {
-        Ok(candidate)
-    } else {
-        Err(format!(
-            "安装包不完整：缺少 {}（构建时需把桌面端产物打进 bundle.resources 的 payload/）",
-            candidate.display()
-        ))
+        return Ok(candidate);
     }
+    #[cfg(not(debug_assertions))]
+    {
+        const EMBEDDED: &[u8] = include_bytes!("../payload/MirachHarness.zip");
+        let temp = std::env::temp_dir().join(format!(
+            "mirach-setup-payload-{}.zip",
+            env!("CARGO_PKG_VERSION")
+        ));
+        let needs_write = temp
+            .metadata()
+            .map(|m| m.len() as usize != EMBEDDED.len())
+            .unwrap_or(true);
+        if needs_write {
+            std::fs::write(&temp, EMBEDDED)
+                .map_err(|e| format!("无法展开内嵌 payload 到 {}: {e}", temp.display()))?;
+        }
+        return Ok(temp);
+    }
+    #[allow(unreachable_code)]
+    Err(format!(
+        "安装包不完整：缺少 {}（构建时需把桌面端产物打进 bundle.resources 的 payload/）",
+        candidate.display()
+    ))
 }
 
 // ── shortcuts ──────────────────────────────────────────────────────────────
